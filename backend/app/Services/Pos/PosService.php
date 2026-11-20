@@ -15,6 +15,7 @@ use App\Models\PosReturn;
 use App\Models\PosReturnItem;
 use App\Models\PosSale;
 use App\Models\PosSaleItem;
+use App\Models\PosSalePayment;
 use App\Models\PosShift;
 use App\Models\PosSupplier;
 use App\Models\PosTerminal;
@@ -80,6 +81,13 @@ final class PosService
                 $products->whereHas('category', fn ($query) => $query
                     ->where('tenant_id', $tenant->id)
                     ->where(fn ($match) => $match->where('uuid', $category)->orWhere('name', $category)));
+            })
+            ->when($filters['letter'] ?? null, function ($products, $letter): void {
+                if (strtoupper($letter) === '#') {
+                    $products->whereRaw("name REGEXP '^[^A-Za-z]'");
+                } else {
+                    $products->where('name', 'like', strtoupper($letter).'%');
+                }
             })
             ->whereHas('variants', fn ($variants) => $variants
                 ->where('tenant_id', $tenant->id)
@@ -193,24 +201,30 @@ final class PosService
 
     public function openShift(PosTerminal $terminal, array $data, User $user): array
     {
-        if ($terminal->currentShift()) {
-            throw ValidationException::withMessages(['terminal' => ['Terminal already has an open shift.']]);
-        }
+        return DB::transaction(function () use ($terminal, $data, $user): array {
+            $lockedTerminal = PosTerminal::whereKey($terminal->id)->lockForUpdate()->firstOrFail();
 
-        $openingFloat = (float) ($data['opening_float'] ?? 0);
+            if (PosShift::where('terminal_id', $lockedTerminal->id)
+                ->where('status', 'open')
+                ->exists()) {
+                throw ValidationException::withMessages(['terminal' => ['Terminal already has an open shift.']]);
+            }
 
-        $shift = PosShift::create([
-            'tenant_id' => $terminal->tenant_id,
-            'terminal_id' => $terminal->id,
-            'opened_by' => $user->id,
-            'opening_float' => $openingFloat,
-            'expected_cash' => $openingFloat,
-            'status' => 'open',
-            'opened_at' => now(),
-            'notes' => $data['notes'] ?? null,
-        ]);
+            $openingFloat = (float) ($data['opening_float'] ?? 0);
 
-        return $this->shiftPayload($shift->fresh('sales'));
+            $shift = PosShift::create([
+                'tenant_id' => $lockedTerminal->tenant_id,
+                'terminal_id' => $lockedTerminal->id,
+                'opened_by' => $user->id,
+                'opening_float' => $openingFloat,
+                'expected_cash' => $openingFloat,
+                'status' => 'open',
+                'opened_at' => now(),
+                'notes' => $data['notes'] ?? null,
+            ]);
+
+            return $this->shiftPayload($shift->fresh('sales'));
+        });
     }
 
     public function closeShift(PosShift $shift, array $data, User $user): array
@@ -237,12 +251,21 @@ final class PosService
 
     public function createSale(Tenant $tenant, array $data, User $user): array
     {
+        return DB::transaction(fn () => $this->createSaleWithinTransaction($tenant, $data, $user));
+    }
+
+    private function createSaleWithinTransaction(Tenant $tenant, array $data, User $user): array
+    {
         $terminal = PosTerminal::where('uuid', $data['terminal_id'])->first();
         if (! $terminal || $terminal->tenant_id !== $tenant->id) {
             throw ValidationException::withMessages(['terminal_id' => ['Terminal not found.']]);
         }
 
-        $shift = PosShift::where('terminal_id', $terminal->id)->where('status', 'open')->first();
+        $shift = PosShift::where('tenant_id', $tenant->id)
+            ->where('terminal_id', $terminal->id)
+            ->where('status', 'open')
+            ->lockForUpdate()
+            ->first();
         if (! $shift) {
             throw ValidationException::withMessages(['shift' => ['No open shift found. Open a shift before making sales.']]);
         }
@@ -311,9 +334,7 @@ final class PosService
         $discountAmount = round($discountAmount, 2);
         $totalAmount = round($subtotal + $taxAmount - $discountAmount, 2);
 
-        $paymentMethod = $data['payment_method'] ?? 'cash';
-        $cashTendered = (float) ($data['cash_tendered'] ?? 0);
-        $cashChange = $paymentMethod === 'cash' ? max(0, round($cashTendered - $totalAmount, 2)) : 0;
+        [$paymentMethod, $cashTendered, $cashChange, $payments] = $this->resolveSalePayments($data, $totalAmount);
 
         $sale = PosSale::create([
             'tenant_id' => $tenant->id,
@@ -322,7 +343,7 @@ final class PosService
             'shift_id' => $shift->id,
             'user_id' => $user->id,
             'customer_id' => $this->resolveCustomerId($data['customer_id'] ?? null),
-            'reference' => 'POS-' . Str::upper(Str::random(8)),
+            'reference' => 'POS-'.Str::upper(Str::random(8)),
             'status' => 'completed',
             'subtotal' => $subtotal,
             'tax_amount' => $taxAmount,
@@ -334,6 +355,16 @@ final class PosService
             'cash_change' => $cashChange,
             'notes' => $data['notes'] ?? null,
         ]);
+
+        foreach ($payments as $payment) {
+            PosSalePayment::create([
+                'tenant_id' => $tenant->id,
+                'sale_id' => $sale->id,
+                'method' => $payment['method'],
+                'amount' => $payment['amount'],
+                'reference' => $payment['reference'],
+            ]);
+        }
 
         foreach ($lines as $line) {
             PosSaleItem::create([
@@ -367,7 +398,7 @@ final class PosService
             );
         }
 
-        $receiptNumber = 'RCPT-' . Str::upper(Str::random(8));
+        $receiptNumber = 'RCPT-'.Str::upper(Str::random(8));
         $sale->load('items');
 
         PosReceipt::create([
@@ -397,6 +428,7 @@ final class PosService
                 'payment_method' => $paymentMethod,
                 'cash_tendered' => $cashTendered,
                 'cash_change' => $cashChange,
+                'payments' => $payments,
             ]),
             'printed' => true,
             'printed_at' => now(),
@@ -404,13 +436,88 @@ final class PosService
 
         $sale->update(['receipt_number' => $receiptNumber]);
 
-        return $this->salePayload($sale->fresh(['items', 'receipt', 'terminal', 'shift', 'user', 'customer']));
+        return $this->salePayload($sale->fresh(['items', 'payments', 'receipt', 'terminal', 'shift', 'user', 'customer']));
+    }
+
+    /**
+     * @return array{0: string, 1: ?float, 2: float, 3: list<array{method: string, amount: float, reference: ?string}>}
+     */
+    private function resolveSalePayments(array $data, float $totalAmount): array
+    {
+        $method = $data['payment_method'] ?? 'cash';
+        $providedPayments = $data['payments'] ?? [];
+        $totalCents = (int) round($totalAmount * 100);
+
+        if ($method === 'mixed') {
+            $payments = array_map(fn (array $payment): array => [
+                'method' => $payment['method'],
+                'amount' => round((float) $payment['amount'], 2),
+                'reference' => $payment['reference'] ?? null,
+            ], $providedPayments);
+            $paidCents = array_sum(array_map(
+                fn (array $payment): int => (int) round($payment['amount'] * 100),
+                $payments,
+            ));
+
+            if ($paidCents !== $totalCents) {
+                throw ValidationException::withMessages([
+                    'payments' => ['Split payment amounts must add up exactly to the sale total.'],
+                ]);
+            }
+
+            if (count(array_unique(array_column($payments, 'method'))) < 2) {
+                throw ValidationException::withMessages([
+                    'payments' => ['A mixed payment must use at least two different payment methods.'],
+                ]);
+            }
+
+            $cashCents = array_sum(array_map(
+                fn (array $payment): int => $payment['method'] === 'cash'
+                    ? (int) round($payment['amount'] * 100)
+                    : 0,
+                $payments,
+            ));
+            $cashTendered = $cashCents > 0
+                ? round((float) ($data['cash_tendered'] ?? ($cashCents / 100)), 2)
+                : null;
+            $cashTenderedCents = (int) round(($cashTendered ?? 0) * 100);
+
+            if ($cashTenderedCents < $cashCents) {
+                throw ValidationException::withMessages([
+                    'cash_tendered' => ['Cash received must cover the cash portion of the split payment.'],
+                ]);
+            }
+
+            return ['mixed', $cashTendered, round(($cashTenderedCents - $cashCents) / 100, 2), $payments];
+        }
+
+        if ($providedPayments !== []) {
+            throw ValidationException::withMessages([
+                'payments' => ['Provide payment lines only when using the mixed payment method.'],
+            ]);
+        }
+
+        $tendered = $method === 'cash'
+            ? round((float) ($data['cash_tendered'] ?? $totalAmount), 2)
+            : null;
+        if ($method === 'cash' && (int) round(($tendered ?? 0) * 100) < $totalCents) {
+            throw ValidationException::withMessages([
+                'cash_tendered' => ['Cash tendered must be at least the sale total.'],
+            ]);
+        }
+
+        return [
+            $method,
+            $tendered,
+            $method === 'cash' ? round(($tendered ?? 0) - $totalAmount, 2) : 0.0,
+            [['method' => $method, 'amount' => $totalAmount, 'reference' => null]],
+        ];
     }
 
     public function listSales(Tenant $tenant, array $filters = []): array
     {
         $query = PosSale::where('tenant_id', $tenant->id)
-            ->with(['items', 'terminal', 'shift', 'user', 'customer'])
+            ->with(['items', 'payments', 'receipt', 'terminal', 'shift', 'user', 'customer'])
             ->orderByDesc('created_at');
 
         if (! empty($filters['status'])) {
@@ -433,7 +540,7 @@ final class PosService
     {
         abort_unless($sale->tenant_id === $tenant->id, 404);
 
-        return $this->salePayload($sale->fresh(['items', 'receipt', 'terminal', 'shift', 'user', 'customer']));
+        return $this->salePayload($sale->fresh(['items', 'payments', 'receipt', 'terminal', 'shift', 'user', 'customer']));
     }
 
     public function reconcileShift(PosShift $shift, User $user): array
@@ -534,7 +641,7 @@ final class PosService
 
         $purchase = PosPurchase::create([
             'tenant_id' => $tenant->id,
-            'reference' => 'PUR-' . Str::upper(Str::random(8)),
+            'reference' => 'PUR-'.Str::upper(Str::random(8)),
             'branch_id' => $this->resolveBranchId($data['branch_id'] ?? null, $tenant->id),
             'supplier_id' => $supplier->id,
             'user_id' => $user->id,
@@ -594,19 +701,29 @@ final class PosService
     public function cashReconciliation(Tenant $tenant, string $shiftId): array
     {
         $shift = PosShift::where('tenant_id', $tenant->id)->where('uuid', $shiftId)->firstOrFail();
-        $sales = $shift->sales()->whereIn('status', ['completed', 'partially_returned', 'returned'])->get();
+        $sales = $shift->sales()
+            ->with('payments')
+            ->whereIn('status', ['completed', 'partially_returned', 'returned'])
+            ->get();
         $returns = $shift->returns()->where('status', 'completed')->get();
+        $salesByMethod = fn (string $method): float => (float) $sales->sum(
+            fn (PosSale $sale): float => $sale->payments->isNotEmpty()
+                ? (float) $sale->payments->where('method', $method)->sum('amount')
+                : ($sale->payment_method === $method ? (float) $sale->total_amount : 0.0),
+        );
+        $cashSales = $salesByMethod('cash');
+        $cashRefunds = (float) $returns->where('refund_method', 'cash')->sum('total_amount');
 
         return [
             'shift_id' => $shift->uuid,
             'opening_float' => (float) $shift->opening_float,
-            'expected_cash' => (float) $shift->expected_cash,
+            'expected_cash' => (float) $shift->opening_float + $cashSales - $cashRefunds,
             'actual_cash' => $shift->actual_cash !== null ? (float) $shift->actual_cash : null,
             'cash_variance' => $shift->cash_variance !== null ? (float) $shift->cash_variance : null,
-            'cash_sales' => (float) $sales->where('payment_method', 'cash')->sum('total_amount'),
-            'card_sales' => (float) $sales->where('payment_method', 'card')->sum('total_amount'),
-            'mpesa_sales' => (float) $sales->where('payment_method', 'mpesa')->sum('total_amount'),
-            'cash_refunds' => (float) $returns->where('refund_method', 'cash')->sum('total_amount'),
+            'cash_sales' => $cashSales,
+            'card_sales' => $salesByMethod('card'),
+            'mpesa_sales' => $salesByMethod('mpesa'),
+            'cash_refunds' => $cashRefunds,
             'total_sales' => $shift->totalSales(),
             'transaction_count' => $sales->count(),
             'return_count' => $returns->count(),
@@ -912,7 +1029,6 @@ final class PosService
             );
         }
     }
-
 
     private function recordMovement(
         Tenant $tenant,
@@ -1227,6 +1343,12 @@ final class PosService
                 'line_total' => (float) $item->line_total,
                 'tax_amount' => (float) $item->tax_amount,
                 'discount_amount' => (float) $item->discount_amount,
+            ])->all(),
+            'payments' => $sale->payments->map(fn (PosSalePayment $payment) => [
+                'id' => $payment->uuid,
+                'method' => $payment->method,
+                'amount' => (float) $payment->amount,
+                'reference' => $payment->reference,
             ])->all(),
             'receipt' => $sale->receipt ? [
                 'receipt_number' => $sale->receipt->receipt_number,
