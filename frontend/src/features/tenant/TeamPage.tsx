@@ -1,4 +1,5 @@
 import { Fragment, useState, type FormEvent } from 'react'
+import { useParams } from '@tanstack/react-router'
 import {
   Alert,
   Badge,
@@ -20,14 +21,34 @@ import {
   useInvitations,
   useMemberDirectory,
   useRemoveMember,
+  useResendInvitation,
   useRevokeInvitation,
+  useUpdateInvitation,
   useTenantRoles,
   useUpdateMember,
+  usePlatformTenant,
 } from '../../lib/auth/hooks'
 import { formatDateTime } from '../../lib/formatting'
+import { CollapsibleForm } from '../../components/ui'
 
 function describeError(error: unknown): string {
   return error instanceof ApiError ? error.message : 'The change could not be saved. Try again.'
+}
+
+function invitationEmailNotice(email: string, status: string | undefined): string {
+  if (status === 'delivered') {
+    return `Delivery of the invitation email to ${email} is confirmed. New team members must change their temporary password on first sign-in.`
+  }
+  if (status === 'accepted') {
+    return `The mail provider accepted the invitation email for ${email}; delivery is not yet confirmed. New team members must change their temporary password on first sign-in.`
+  }
+  if (status === 'processing') {
+    return `The invitation email to ${email} is being processed; delivery is not yet confirmed. Use Resend if it does not arrive.`
+  }
+  if (status === 'failed') {
+    return `The invitation exists, but email delivery to ${email} failed. Use Resend to try again.`
+  }
+  return `Invitation created for ${email}; its email is queued and delivery is not yet confirmed. Use Resend if it does not arrive. New team members must change their temporary password on first sign-in.`
 }
 
 function statusTone(status: string): 'green' | 'amber' | 'gray' | 'red' {
@@ -35,6 +56,105 @@ function statusTone(status: string): 'green' | 'amber' | 'gray' | 'red' {
   if (status === 'pending') return 'amber'
   if (status === 'revoked' || status === 'expired') return 'red'
   return 'gray'
+}
+
+function permissionLabel(permission: string): string {
+  const labels: Record<string, string> = {
+    'tenant.users.manage': 'Invite staff and manage their roles and branch access',
+    'tenant.update': 'Update organisation settings',
+    'tenant.approve': 'Approve business accounts',
+    'branch.create': 'Create branches',
+    'branch.update': 'Update branches',
+    'branch.view': 'View branches',
+    'catalogue.create': 'Add catalogue products',
+    'catalogue.update': 'Edit catalogue products',
+    'catalogue.import': 'Import catalogue files',
+    'catalogue.confirm': 'Confirm catalogue accuracy',
+    'catalogue.snapshot.view': 'View catalogue snapshots',
+    'inventory.view': 'View inventory',
+    'inventory.movement.create': 'Record inventory movements',
+    'inventory.adjust': 'Adjust inventory balances',
+    'inventory.snapshot.create': 'Create inventory snapshots',
+    'stocktake.schedule.manage': 'Manage stock-taking schedules',
+    'stocktake.request.create': 'Create stock-taking requests',
+    'stocktake.request.submit': 'Submit stock-taking requests',
+    'stocktake.request.cancel': 'Cancel stock-taking requests',
+    'stocktake.quote.view': 'View stock-taking quotes',
+    'stocktake.quote.accept': 'Accept stock-taking quotes',
+    'stocktake.quote.issue': 'Issue stock-taking quotes',
+    'stocktake.job.review': 'Review stock-taking jobs',
+    'stocktake.job.approve': 'Approve stock-taking jobs',
+    'stocktake.job.assign': 'Assign stock-taking jobs',
+    'stocktake.job.monitor': 'Monitor stock-taking jobs',
+    'stocktake.count.view': 'View stock counts',
+    'stocktake.count.submit': 'Submit stock counts',
+    'stocktake.count.recount.request': 'Request stock recounts',
+    'stocktake.results.review': 'Review stock-taking results',
+    'stocktake.results.accept': 'Accept stock-taking results',
+    'stocktake.dispute.create': 'Raise stock-taking disputes',
+    'stocktake.dispute.resolve': 'Resolve stock-taking disputes',
+    'finance.invoice.view': 'View business invoices',
+    'finance.payment.record': 'Record business payments',
+    'finance.refund.approve': 'Approve refunds',
+    'finance.ledger.view': 'View the financial ledger',
+    'finance.payout.prepare': 'Prepare payouts',
+    'finance.payout.approve': 'Approve payouts',
+    'report.view': 'View business reports',
+    'report.export': 'Export business reports',
+    'audit.view': 'View audit logs',
+    'pos.sales.create': 'Process POS sales',
+    'pos.refund.create': 'Process POS refunds',
+    'pos.shift.open': 'Open POS shifts',
+    'pos.shift.close': 'Close POS shifts',
+    'pos.manage': 'Manage POS terminals and settings',
+    'integration.manage': 'Manage integrations',
+    'settings.manage': 'Manage platform settings',
+    'pricing.manage': 'Manage pricing',
+    'support.request': 'Contact business support',
+    'catalogue.view': 'View the product catalogue',
+    'tenant.view': 'View organisation information',
+  }
+  return labels[permission] ?? permission.replace(/[._]/g, ' ')
+}
+
+function RoleChecklist({ roles }: { roles: TenantRole[] }) {
+  return (
+    <Card title="Role and permissions checklist">
+      <p className="mb-4 text-sm text-gray-600">
+        Each role is a preset permission bundle. Select the least-privileged role that fits the
+        person’s work. You can assign multiple roles to an accepted member; individual permissions
+        are not granted outside these audited role bundles.
+      </p>
+      <div className="grid gap-3 lg:grid-cols-2">
+        {roles
+          .filter((role) => role.slug !== 'business-owner')
+          .map((role) => (
+            <details key={role.slug} className="rounded-lg border border-gray-200 p-3">
+              <summary className="cursor-pointer font-medium text-gray-900">
+                {role.name}
+                <span className="ml-2 text-xs font-normal text-gray-500">
+                  {(role.permissions ?? []).length} permissions
+                </span>
+              </summary>
+              <p className="mt-2 text-sm text-gray-600">{role.description}</p>
+              <ul className="mt-3 space-y-1">
+                {(role.permissions ?? []).map((permission) => (
+                  <li key={permission} className="flex items-start gap-2 text-xs text-gray-700">
+                    <input
+                      type="checkbox"
+                      checked
+                      readOnly
+                      className="mt-0.5 h-3.5 w-3.5 rounded border-gray-300"
+                    />
+                    <span title={permission}>{permissionLabel(permission)}</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ))}
+      </div>
+    </Card>
+  )
 }
 
 function MemberEditor({
@@ -54,7 +174,9 @@ function MemberEditor({
 }) {
   const update = useUpdateMember(tenantId)
   const remove = useRemoveMember(tenantId)
-  const [selectedRoles, setSelectedRoles] = useState<string[]>(member.roles.map((role) => role.slug))
+  const [selectedRoles, setSelectedRoles] = useState<string[]>(
+    member.roles.map((role) => role.slug),
+  )
   const [selectedBranches, setSelectedBranches] = useState<string[]>(
     member.branch_scopes.map((scope) => scope.id),
   )
@@ -70,15 +192,20 @@ function MemberEditor({
           <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Roles</p>
           <div className="space-y-1">
             {roles.map((role) => (
-              <label key={role.slug} className="flex items-center gap-2 text-sm text-gray-700">
-                <input
-                  type="checkbox"
-                  className="h-4 w-4 rounded border-gray-300"
-                  checked={selectedRoles.includes(role.slug)}
-                  onChange={() => setSelectedRoles((current) => toggle(current, role.slug))}
-                />
-                {role.name}
-              </label>
+              <div key={role.slug}>
+                <label className="flex items-center gap-2 text-sm text-gray-700">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 rounded border-gray-300"
+                    checked={selectedRoles.includes(role.slug)}
+                    onChange={() => setSelectedRoles((current) => toggle(current, role.slug))}
+                  />
+                  {role.name}
+                </label>
+                {selectedRoles.includes(role.slug) && (
+                  <p className="ml-6 mt-1 text-xs text-gray-500">{role.description}</p>
+                )}
+              </div>
             ))}
           </div>
         </div>
@@ -153,20 +280,27 @@ function InvitationsSection({
   roles,
   branchOptions,
   canManage,
+  invitationsError,
 }: {
   tenantId: string
   invitations: Invitation[]
   roles: TenantRole[]
   branchOptions: { id: string; name: string }[]
   canManage: boolean
+  invitationsError: boolean
 }) {
   const create = useCreateInvitation(tenantId)
+  const resend = useResendInvitation(tenantId)
   const revoke = useRevokeInvitation(tenantId)
+  const updateInvitation = useUpdateInvitation(tenantId)
   const [values, setValues] = useState({ email: '', role: '', branch_id: '' })
+  const [editingInvitationId, setEditingInvitationId] = useState<string | null>(null)
+  const [editValues, setEditValues] = useState({ role: '', branch_id: '' })
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
   const pending = invitations.filter((invitation) => invitation.status === 'pending')
+  const selectableRoles = roles.filter((role) => role.slug !== 'business-owner')
 
   if (!canManage) {
     return (
@@ -191,7 +325,28 @@ function InvitationsSection({
       {
         onSuccess: (invitation) => {
           setValues({ email: '', role: '', branch_id: '' })
-          setNotice(`Invitation sent to ${invitation.email}.`)
+          setNotice(invitationEmailNotice(invitation.email, invitation.email_status))
+        },
+        onError: (err) => setError(describeError(err)),
+      },
+    )
+  }
+
+  function submitInvitationEdit(event: FormEvent) {
+    event.preventDefault()
+    if (!editingInvitationId) return
+    setError(null)
+    setNotice(null)
+    updateInvitation.mutate(
+      {
+        invitationId: editingInvitationId,
+        role: editValues.role,
+        branch_id: editValues.branch_id || null,
+      },
+      {
+        onSuccess: () => {
+          setEditingInvitationId(null)
+          setNotice('Invitation access updated. Resend it if the recipient should receive the revised role details.')
         },
         onError: (err) => setError(describeError(err)),
       },
@@ -201,51 +356,88 @@ function InvitationsSection({
   return (
     <Card title="Invite a team member">
       <div className="space-y-5">
+        <p className="text-sm text-gray-600">
+          Choose a role to grant its listed permissions. New team members receive an emailed
+          temporary password and must change it on first sign-in. Existing members keep their
+          current password. Business Owner access can only be assigned to an existing member by a
+          Business Owner.
+        </p>
         {error && <Alert kind="error">{error}</Alert>}
+        {invitationsError && (
+          <Alert kind="error">Could not load invitations. Refresh the page to try again.</Alert>
+        )}
         {notice && <Alert kind="success">{notice}</Alert>}
-        <form
-          className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_200px_200px_auto] lg:items-end"
-          onSubmit={submit}
-        >
-          <Field
-            label="Email address"
-            name="invite_email"
-            type="email"
-            required
-            value={values.email}
-            onChange={(event) => setValues((v) => ({ ...v, email: event.target.value }))}
-          />
-          <Select
-            label="Role"
-            name="invite_role"
-            required
-            value={values.role}
-            onChange={(event) => setValues((v) => ({ ...v, role: event.target.value }))}
+        <CollapsibleForm>
+          <form
+            className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_200px_200px_auto] lg:items-end"
+            onSubmit={submit}
           >
-            <option value="">Select a role</option>
-            {roles.map((role) => (
-              <option key={role.slug} value={role.slug}>
-                {role.name}
-              </option>
-            ))}
-          </Select>
-          <Select
-            label="Branch access"
-            name="invite_branch"
-            value={values.branch_id}
-            onChange={(event) => setValues((v) => ({ ...v, branch_id: event.target.value }))}
-          >
-            <option value="">All branches</option>
-            {branchOptions.map((branch) => (
-              <option key={branch.id} value={branch.id}>
-                {branch.name}
-              </option>
-            ))}
-          </Select>
-          <Button type="submit" loading={create.isPending}>
-            Create invitation
-          </Button>
-        </form>
+            <Field
+              label="Email address"
+              name="invite_email"
+              type="email"
+              required
+              value={values.email}
+              onChange={(event) => setValues((v) => ({ ...v, email: event.target.value }))}
+            />
+            <Select
+              label="Role"
+              name="invite_role"
+              required
+              value={values.role}
+              onChange={(event) => setValues((v) => ({ ...v, role: event.target.value }))}
+            >
+              <option value="">Select a role</option>
+              {selectableRoles.map((role) => (
+                <option key={role.slug} value={role.slug}>
+                  {role.name}
+                </option>
+              ))}
+            </Select>
+            <Select
+              label="Branch access"
+              name="invite_branch"
+              value={values.branch_id}
+              onChange={(event) => setValues((v) => ({ ...v, branch_id: event.target.value }))}
+            >
+              <option value="">All branches</option>
+              {branchOptions.map((branch) => (
+                <option key={branch.id} value={branch.id}>
+                  {branch.name}
+                </option>
+              ))}
+            </Select>
+            <Button type="submit" loading={create.isPending}>
+              Create invitation
+            </Button>
+          </form>
+        </CollapsibleForm>
+        {values.role &&
+          (() => {
+            const selectedRole = roles.find((role) => role.slug === values.role)
+            if (!selectedRole) return null
+            return (
+              <div className="rounded-lg border border-brand-200 bg-brand-50 p-4">
+                <p className="text-sm font-medium text-brand-900">
+                  {selectedRole.name} permissions
+                </p>
+                <p className="mt-1 text-sm text-brand-800">{selectedRole.description}</p>
+                <ul className="mt-3 grid gap-1 sm:grid-cols-2">
+                  {(selectedRole.permissions ?? []).map((permission) => (
+                    <li key={permission} className="flex items-start gap-2 text-xs text-brand-900">
+                      <input
+                        type="checkbox"
+                        checked
+                        readOnly
+                        className="mt-0.5 h-3.5 w-3.5 rounded border-brand-300"
+                      />
+                      <span title={permission}>{permissionLabel(permission)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )
+          })()}
 
         <div>
           <h3 className="mb-2 text-sm font-semibold text-gray-900">Pending invitations</h3>
@@ -254,31 +446,140 @@ function InvitationsSection({
           ) : (
             <Table headers={['Email', 'Role', 'Branch', 'Expires', 'Status', '']}>
               {pending.map((invitation) => (
-                <tr key={invitation.id} className="hover:bg-gray-50">
-                  <td className="px-4 py-3 font-medium text-gray-900">{invitation.email}</td>
-                  <td className="px-4 py-3 text-gray-600">{invitation.role_name ?? invitation.role ?? '—'}</td>
-                  <td className="px-4 py-3 text-gray-600">{invitation.branch_name ?? 'All branches'}</td>
-                  <td className="px-4 py-3 text-gray-600">
-                    {invitation.expires_at ? formatDateTime(invitation.expires_at) : '—'}
-                  </td>
-                  <td className="px-4 py-3">
-                    <Badge tone={statusTone(invitation.status)}>{invitation.status}</Badge>
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <Button
-                      variant="secondary"
-                      loading={revoke.isPending && revoke.variables === invitation.id}
-                      onClick={() => {
-                        if (!window.confirm(`Revoke the invitation for ${invitation.email}?`)) return
-                        revoke.mutate(invitation.id, {
-                          onError: (err) => setError(describeError(err)),
-                        })
-                      }}
-                    >
-                      Revoke
-                    </Button>
-                  </td>
-                </tr>
+                <Fragment key={invitation.id}>
+                  <tr className="hover:bg-gray-50">
+                    <td className="px-4 py-3 font-medium text-gray-900">{invitation.email}</td>
+                    <td className="px-4 py-3 text-gray-600">
+                      {invitation.role_name ?? invitation.role ?? '—'}
+                    </td>
+                    <td className="px-4 py-3 text-gray-600">
+                      {invitation.branch_name ?? 'All branches'}
+                    </td>
+                    <td className="px-4 py-3 text-gray-600">
+                      {invitation.expires_at ? formatDateTime(invitation.expires_at) : '—'}
+                    </td>
+                    <td className="px-4 py-3">
+                      <Badge tone={statusTone(invitation.status)}>{invitation.status}</Badge>
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <div className="flex justify-end gap-2">
+                        <Button
+                          variant="secondary"
+                          onClick={() => {
+                            setError(null)
+                            setNotice(null)
+                            setEditingInvitationId(invitation.id)
+                            setEditValues({
+                              role: invitation.role ?? '',
+                              branch_id: invitation.branch_id ?? '',
+                            })
+                          }}
+                        >
+                          Edit access
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          loading={resend.isPending && resend.variables === invitation.id}
+                          onClick={() => {
+                            setError(null)
+                            setNotice(null)
+                            resend.mutate(invitation.id, {
+                              onSuccess: (result) =>
+                                setNotice(
+                                  invitationEmailNotice(invitation.email, result.email_status),
+                                ),
+                              onError: (err) => setError(describeError(err)),
+                            })
+                          }}
+                        >
+                          Resend
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          loading={revoke.isPending && revoke.variables === invitation.id}
+                          onClick={() => {
+                            if (!window.confirm(`Revoke the invitation for ${invitation.email}?`))
+                              return
+                            revoke.mutate(invitation.id, {
+                              onError: (err) => setError(describeError(err)),
+                            })
+                          }}
+                        >
+                          Revoke
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                  {editingInvitationId === invitation.id && (
+                    <tr>
+                      <td colSpan={6} className="bg-gray-50 px-4 py-4">
+                        <form className="space-y-4" onSubmit={submitInvitationEdit}>
+                          <div className="grid gap-3 sm:grid-cols-2">
+                            <Select
+                              label="Permission bundle"
+                              name={`edit_invite_role_${invitation.id}`}
+                              required
+                              value={editValues.role}
+                              onChange={(event) =>
+                                setEditValues((current) => ({ ...current, role: event.target.value }))
+                              }
+                            >
+                              <option value="">Select a role</option>
+                              {selectableRoles.map((role) => (
+                                <option key={role.slug} value={role.slug}>
+                                  {role.name}
+                                </option>
+                              ))}
+                            </Select>
+                            <Select
+                              label="Branch access"
+                              name={`edit_invite_branch_${invitation.id}`}
+                              value={editValues.branch_id}
+                              onChange={(event) =>
+                                setEditValues((current) => ({ ...current, branch_id: event.target.value }))
+                              }
+                            >
+                              <option value="">All branches</option>
+                              {branchOptions.map((branch) => (
+                                <option key={branch.id} value={branch.id}>
+                                  {branch.name}
+                                </option>
+                              ))}
+                            </Select>
+                          </div>
+                          {roles.find((role) => role.slug === editValues.role) && (
+                            <div className="rounded-lg border border-brand-200 bg-brand-50 p-3">
+                              <p className="text-sm font-medium text-brand-900">
+                                {roles.find((role) => role.slug === editValues.role)?.name} permissions
+                              </p>
+                              <ul className="mt-2 grid gap-1 sm:grid-cols-2">
+                                {(roles.find((role) => role.slug === editValues.role)?.permissions ?? []).map(
+                                  (permission) => (
+                                    <li key={permission} className="text-xs text-brand-900">
+                                      {permissionLabel(permission)}
+                                    </li>
+                                  ),
+                                )}
+                              </ul>
+                            </div>
+                          )}
+                          <div className="flex gap-2">
+                            <Button type="submit" loading={updateInvitation.isPending}>
+                              Save access
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              onClick={() => setEditingInvitationId(null)}
+                            >
+                              Cancel
+                            </Button>
+                          </div>
+                        </form>
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
               ))}
             </Table>
           )}
@@ -289,24 +590,45 @@ function InvitationsSection({
 }
 
 export function TeamPage() {
+  const params = useParams({ strict: false }) as { tenantId?: string }
   const { data: user, isLoading } = useCurrentUser()
-  const tenant = user?.current_tenant ?? null
-  const tenantId = tenant?.id
-  const directory = useMemberDirectory(tenantId)
-  const roles = useTenantRoles(tenantId)
-  const branches = useBranches(tenantId)
-  const invitations = useInvitations(tenantId)
+  const platformTenant = usePlatformTenant(params.tenantId)
+  const tenant = params.tenantId ? (platformTenant.data ?? null) : (user?.current_tenant ?? null)
+  const tenantId = params.tenantId ?? tenant?.id
+  const isPlatformAdmin =
+    user?.roles.some(
+      (role) => role.scope === 'platform' && !role.tenant_id && role.slug === 'super-admin',
+    ) ?? false
+  const canManage = isPlatformAdmin || Boolean(user?.permissions.includes('tenant.users.manage'))
+  const directory = useMemberDirectory(tenantId, canManage)
+  const roles = useTenantRoles(tenantId, canManage)
+  const branches = useBranches(tenantId, canManage)
+  const invitations = useInvitations(tenantId, canManage)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  if (isLoading) return <PageLoader />
+  if (isLoading || (params.tenantId && platformTenant.isLoading)) return <PageLoader />
   if (!tenant || !tenantId) {
     return <Alert kind="error">Select a business before viewing its team.</Alert>
   }
+  if (!canManage) {
+    return (
+      <Alert kind="error">
+        You need team-management permission to view this organisation’s members.
+      </Alert>
+    )
+  }
 
   const members = directory.data?.members ?? []
-  const canManage = directory.data?.canManage ?? false
-  const branchOptions = (branches.data ?? []).map((branch) => ({ id: branch.id, name: branch.name }))
+  const branchOptions = (branches.data ?? []).map((branch) => ({
+    id: branch.id,
+    name: branch.name,
+  }))
+  const isOwner = user?.roles.some((role) => role.slug === 'business-owner') ?? false
+  const assignableRoles = (roles.data ?? []).filter(
+    (role) => isOwner || role.slug !== 'business-owner',
+  )
+  const invitationRoles = assignableRoles.filter((role) => role.slug !== 'business-owner')
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -320,7 +642,10 @@ export function TeamPage() {
       {directory.isLoading && <PageLoader label="Loading members…" />}
 
       {directory.data && members.length === 0 && (
-        <EmptyState title="No members yet" description="Invite your branch and inventory managers below." />
+        <EmptyState
+          title="No members yet"
+          description="Invite your branch and inventory managers below."
+        />
       )}
 
       {directory.data && members.length > 0 && (
@@ -340,7 +665,9 @@ export function TeamPage() {
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap gap-1">
-                      {member.roles.length === 0 && <span className="text-xs text-gray-500">No role</span>}
+                      {member.roles.length === 0 && (
+                        <span className="text-xs text-gray-500">No role</span>
+                      )}
                       {member.roles.map((role) => (
                         <span
                           key={role.slug}
@@ -379,7 +706,7 @@ export function TeamPage() {
                       <MemberEditor
                         tenantId={tenantId}
                         member={member}
-                        roles={roles.data ?? []}
+                        roles={assignableRoles}
                         branchOptions={branchOptions}
                         onDone={() => setEditingId(null)}
                         onError={(message) => setError(message)}
@@ -393,12 +720,15 @@ export function TeamPage() {
         </Card>
       )}
 
+      {canManage && roles.data && <RoleChecklist roles={invitationRoles} />}
+
       <InvitationsSection
         tenantId={tenantId}
         invitations={invitations.data ?? []}
-        roles={(roles.data ?? []).filter((role) => role.slug !== 'business-owner')}
+        roles={invitationRoles}
         branchOptions={branchOptions}
         canManage={canManage}
+        invitationsError={invitations.isError}
       />
     </div>
   )

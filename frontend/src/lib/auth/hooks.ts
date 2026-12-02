@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  assertAuthStorageAvailable,
   api,
   clearStoredToken,
   getStoredToken,
   setStoredTenantId,
   setStoredToken,
+  setStoredUserId,
 } from '../api/client'
 import {
   auditLogSchema,
@@ -30,6 +32,7 @@ import {
   stockZoneSchema,
   tenantRoleSchema,
   tenantSchema,
+  tenantActivitySchema,
   unitDirectorySchema,
   userSchema,
   warehouseSchema,
@@ -57,6 +60,7 @@ import {
   type StockZone,
   type Tenant,
   type TenantRole,
+  type TenantActivity,
   type UnitDirectory,
   type User,
   type Warehouse,
@@ -65,7 +69,11 @@ import {
 export function useCurrentUser() {
   return useQuery({
     queryKey: ['me'],
-    queryFn: async () => userSchema.parse(await api.get<User>('/me')),
+    queryFn: async () => {
+      const user = userSchema.parse(await api.get<User>('/me'))
+      setStoredUserId(user.id)
+      return user
+    },
     enabled: getStoredToken() !== null,
     retry: false,
     staleTime: 60_000,
@@ -87,7 +95,13 @@ export function useTenantOnboarding(tenantId: string | null | undefined) {
 export function useUpdateTenantOnboarding(tenantId: string | undefined) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async ({ step, action }: { step: string; action: 'skip' | 'resume' | 'continue' | 'finish' }) =>
+    mutationFn: async ({
+      step,
+      action,
+    }: {
+      step: string
+      action: 'skip' | 'resume' | 'continue' | 'finish'
+    }) =>
       onboardingProgressSchema.parse(
         await api.patch(`/tenants/${tenantId}/onboarding/${step}`, { action }),
       ),
@@ -102,10 +116,20 @@ export function useLogin() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (input: LoginInput) => {
+      assertAuthStorageAvailable()
+      const desktopDevice =
+        typeof window !== 'undefined' && window.brathamatuDesktop?.isDesktop
+          ? window.brathamatuDesktop.device.getInfo()
+          : undefined
       const result = authResponseSchema.parse(
-        await api.post('/auth/login', { ...input, device_name: 'web' }),
+        await api.post('/auth/login', {
+          ...input,
+          device_name: desktopDevice ? 'desktop' : 'web',
+          ...(desktopDevice ? { desktop_device: desktopDevice } : {}),
+        }),
       )
       setStoredToken(result.token)
+      setStoredUserId(result.user.id)
       setStoredTenantId(result.user.current_tenant?.id ?? result.user.tenants[0]?.id ?? null)
       return result.user
     },
@@ -119,8 +143,10 @@ export function useRegister() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (input: RegisterInput) => {
+      assertAuthStorageAvailable()
       const result = authResponseSchema.parse(await api.post('/auth/register', input))
       setStoredToken(result.token)
+      setStoredUserId(result.user.id)
       setStoredTenantId(result.user.current_tenant?.id ?? null)
       sessionStorage.setItem('brathamatu.verification_email_sent', 'sent')
       if (result.verification_test_code) {
@@ -188,7 +214,8 @@ export function useDashboard() {
 export function usePlatformOverview(enabled = true) {
   return useQuery({
     queryKey: ['platform', 'overview'],
-    queryFn: async () => platformOverviewSchema.parse(await api.get<PlatformOverview>('/platform/overview')),
+    queryFn: async () =>
+      platformOverviewSchema.parse(await api.get<PlatformOverview>('/platform/overview')),
     enabled,
     retry: false,
   })
@@ -213,6 +240,8 @@ export function useCreateTenant() {
       name: string
       industry?: string
       business_type?: string
+      module_selection?: 'pos' | 'stocktaking' | 'both'
+      activity_category_slugs?: string[]
       operating_mode?: string
       timezone?: string
     }) => tenantSchema.parse(await api.post('/tenants', input)),
@@ -226,8 +255,9 @@ export function useCreateTenant() {
 export function useUpdateTenant(tenantId: string | undefined) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (input: Partial<Tenant>) =>
-      tenantSchema.parse(await api.patch(`/tenants/${tenantId}`, input)),
+    mutationFn: async (
+      input: Partial<Tenant> & { module_selection?: 'pos' | 'stocktaking' | 'both' },
+    ) => tenantSchema.parse(await api.patch(`/tenants/${tenantId}`, input)),
     onSuccess: async () => {
       await queryClient.invalidateQueries()
     },
@@ -254,7 +284,9 @@ export function usePlatformTenants(params: { search?: string; status?: string; p
       if (params.search) query.set('search', params.search)
       if (params.status) query.set('status', params.status)
       if (params.page) query.set('page', String(params.page))
-      const { data, meta } = await api.getWithMeta<Tenant[]>(`/platform/tenants?${query.toString()}`)
+      const { data, meta } = await api.getWithMeta<Tenant[]>(
+        `/platform/tenants?${query.toString()}`,
+      )
       return {
         tenants: data.map((tenant) => tenantSchema.parse(tenant)),
         pagination: paginatedMetaSchema.parse({
@@ -285,7 +317,9 @@ export function useAuditLogs(params: { action?: string; page?: number }) {
       const query = new URLSearchParams()
       if (params.action) query.set('action', params.action)
       if (params.page) query.set('page', String(params.page))
-      const { data, meta } = await api.getWithMeta<AuditLog[]>(`/platform/audit-logs?${query.toString()}`)
+      const { data, meta } = await api.getWithMeta<AuditLog[]>(
+        `/platform/audit-logs?${query.toString()}`,
+      )
       return {
         logs: data.map((log) => auditLogSchema.parse(log)),
         pagination: paginatedMetaSchema.parse({
@@ -348,17 +382,134 @@ export interface BranchInput {
   timezone?: string | null
   status?: string
   is_default?: boolean
+  activity_ids?: string[]
 }
 
-export function useBranches(tenantId: string | null | undefined) {
+export function useBranches(tenantId: string | null | undefined, enabled = true) {
   return useQuery({
     queryKey: ['tenants', tenantId, 'branches'],
     queryFn: async () => {
       const result = await api.get<Branch[]>(`/tenants/${tenantId}/branches`)
       return result.map((branch) => branchSchema.parse(branch))
     },
+    enabled: Boolean(tenantId && enabled),
+    retry: false,
+  })
+}
+
+export function useTenantActivities(tenantId: string | null | undefined, enabled = true) {
+  return useQuery({
+    queryKey: ['tenants', tenantId, 'activities'],
+    queryFn: async () => {
+      const result = await api.get<TenantActivity[]>(`/tenants/${tenantId}/activities`)
+      return result.map((activity) => tenantActivitySchema.parse(activity))
+    },
+    enabled: Boolean(tenantId && enabled),
+    retry: false,
+  })
+}
+
+export function useCreateTenantActivity(tenantId: string | undefined) {
+  const invalidate = useTenantStructureInvalidator(tenantId)
+  return useMutation({
+    mutationFn: async (input: { name: string; category_slug?: string | null }) =>
+      tenantActivitySchema.parse(await api.post(`/tenants/${tenantId}/activities`, input)),
+    onSuccess: invalidate,
+  })
+}
+
+export function useUpdateTenantActivity(tenantId: string | undefined) {
+  const invalidate = useTenantStructureInvalidator(tenantId)
+  return useMutation({
+    mutationFn: async ({
+      activityId,
+      input,
+    }: {
+      activityId: string
+      input: {
+        name?: string
+        category_slug?: string | null
+        status?: string
+        is_primary?: boolean
+      }
+    }) =>
+      tenantActivitySchema.parse(
+        await api.patch(`/tenants/${tenantId}/activities/${activityId}`, input),
+      ),
+    onSuccess: invalidate,
+  })
+}
+
+export interface MixedActivityTerminal {
+  id: string | null
+  name: string | null
+  profile_key: string | null
+}
+
+export interface MixedActivitySummary {
+  tenant: { id: string; name: string; catalogue_policy: string }
+  activities: Array<{
+    id: string
+    name: string
+    is_primary: boolean
+    category: { stable_key: string; slug: string; name: string } | null
+    branch_ids: string[]
+    department_ids: string[]
+    catalogue_scope: 'shared' | 'separated'
+    terminals: MixedActivityTerminal[]
+  }>
+  open_conflicts: Array<{
+    id: string
+    activity_id: string | null
+    type: string
+    severity: string
+    description: string
+    context: Record<string, unknown>
+    created_at: string | null
+  }>
+}
+
+export function useMixedActivitySummary(tenantId: string | null | undefined) {
+  return useQuery({
+    queryKey: ['tenants', tenantId, 'mixed-activities'],
+    queryFn: () => api.get<MixedActivitySummary>(`/tenants/${tenantId}/mixed-activities/summary`),
     enabled: Boolean(tenantId),
     retry: false,
+  })
+}
+
+export function useAssignActivityTerminal(tenantId: string | undefined) {
+  const invalidate = useTenantStructureInvalidator(tenantId)
+  return useMutation({
+    mutationFn: async ({ activityId, terminalId }: { activityId: string; terminalId: string }) =>
+      api.put<{ activity_id: string; terminal_id: string; status: string }>(
+        `/tenants/${tenantId}/activities/${activityId}/terminals/${terminalId}`,
+      ),
+    onSuccess: invalidate,
+  })
+}
+
+export function useUpdateActivityCataloguePolicy(tenantId: string | undefined) {
+  const invalidate = useTenantStructureInvalidator(tenantId)
+  return useMutation({
+    mutationFn: async ({
+      activityId,
+      catalogueScope,
+      configuration,
+    }: {
+      activityId: string
+      catalogueScope: 'shared' | 'separated'
+      configuration?: Record<string, unknown>
+    }) =>
+      api.put<{
+        activity_id: string
+        catalogue_scope: string
+        configuration: Record<string, unknown>
+      }>(`/tenants/${tenantId}/activities/${activityId}/catalogue-policy`, {
+        catalogue_scope: catalogueScope,
+        configuration: configuration ?? {},
+      }),
+    onSuccess: invalidate,
   })
 }
 
@@ -404,8 +555,12 @@ export function useDepartments(tenantId: string | null | undefined) {
 export function useCreateDepartment(tenantId: string | undefined) {
   const invalidate = useTenantStructureInvalidator(tenantId)
   return useMutation({
-    mutationFn: async (input: { name: string; code?: string | null; branch_id?: string | null }) =>
-      departmentSchema.parse(await api.post(`/tenants/${tenantId}/departments`, input)),
+    mutationFn: async (input: {
+      name: string
+      code?: string | null
+      branch_id?: string | null
+      activity_ids?: string[]
+    }) => departmentSchema.parse(await api.post(`/tenants/${tenantId}/departments`, input)),
     onSuccess: invalidate,
   })
 }
@@ -418,11 +573,18 @@ export function useUpdateDepartment(tenantId: string | undefined) {
       input,
     }: {
       departmentId: string
-      input: { name?: string; code?: string | null; branch_id?: string | null; status?: string }
-    }) => api.patch<{ id: string; name: string; status: string }>(
-      `/tenants/${tenantId}/departments/${departmentId}`,
-      input,
-    ),
+      input: {
+        name?: string
+        code?: string | null
+        branch_id?: string | null
+        status?: string
+        activity_ids?: string[]
+      }
+    }) =>
+      api.patch<{ id: string; name: string; status: string }>(
+        `/tenants/${tenantId}/departments/${departmentId}`,
+        input,
+      ),
     onSuccess: invalidate,
   })
 }
@@ -476,10 +638,11 @@ export function useUpdateWarehouse(tenantId: string | undefined) {
         address?: string | null
         status?: string
       }
-    }) => api.patch<{ id: string; name: string; status: string }>(
-      `/tenants/${tenantId}/warehouses/${warehouseId}`,
-      input,
-    ),
+    }) =>
+      api.patch<{ id: string; name: string; status: string }>(
+        `/tenants/${tenantId}/warehouses/${warehouseId}`,
+        input,
+      ),
     onSuccess: invalidate,
   })
 }
@@ -529,10 +692,11 @@ export function useUpdateStockLocation(tenantId: string | undefined) {
     }: {
       locationId: string
       input: { is_default?: boolean }
-    }) => api.patch<{ id: string; name: string; status: string; is_default: boolean }>(
-      `/tenants/${tenantId}/stock-locations/${locationId}`,
-      input,
-    ),
+    }) =>
+      api.patch<{ id: string; name: string; status: string; is_default: boolean }>(
+        `/tenants/${tenantId}/stock-locations/${locationId}`,
+        input,
+      ),
     onSuccess: invalidate,
   })
 }
@@ -546,7 +710,10 @@ export function useDeactivateStockLocation(tenantId: string | undefined) {
   })
 }
 
-export function useStockZones(tenantId: string | null | undefined, locationId: string | null | undefined) {
+export function useStockZones(
+  tenantId: string | null | undefined,
+  locationId: string | null | undefined,
+) {
   return useQuery({
     queryKey: ['tenants', tenantId, 'stock-locations', locationId, 'zones'],
     queryFn: async () => {
@@ -571,7 +738,10 @@ export function useCreateStockZone(tenantId: string | undefined, locationId: str
   })
 }
 
-export function useStockBins(tenantId: string | null | undefined, zoneId: string | null | undefined) {
+export function useStockBins(
+  tenantId: string | null | undefined,
+  zoneId: string | null | undefined,
+) {
   return useQuery({
     queryKey: ['tenants', tenantId, 'stock-zones', zoneId, 'bins'],
     queryFn: async () => {
@@ -587,19 +757,21 @@ export function useCreateStockBin(tenantId: string | undefined, zoneId: string |
   const invalidate = useTenantStructureInvalidator(tenantId)
   return useMutation({
     mutationFn: async (input: { name: string; code?: string | null }) =>
-      stockBinSchema.parse(await api.post(`/tenants/${tenantId}/stock-zones/${zoneId}/bins`, input)),
+      stockBinSchema.parse(
+        await api.post(`/tenants/${tenantId}/stock-zones/${zoneId}/bins`, input),
+      ),
     onSuccess: invalidate,
   })
 }
 
-export function useInvitations(tenantId: string | null | undefined) {
+export function useInvitations(tenantId: string | null | undefined, enabled = true) {
   return useQuery({
     queryKey: ['tenants', tenantId, 'invitations'],
     queryFn: async () => {
       const result = await api.get<Invitation[]>(`/tenants/${tenantId}/invitations`)
       return result.map((invitation) => invitationSchema.parse(invitation))
     },
-    enabled: Boolean(tenantId),
+    enabled: Boolean(tenantId && enabled),
     retry: false,
   })
 }
@@ -616,6 +788,27 @@ export function useCreateInvitation(tenantId: string | undefined) {
   })
 }
 
+export function useUpdateInvitation(tenantId: string | undefined) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({
+      invitationId,
+      role,
+      branch_id,
+    }: {
+      invitationId: string
+      role: string
+      branch_id: string | null
+    }) =>
+      invitationSchema.parse(
+        await api.patch(`/tenants/${tenantId}/invitations/${invitationId}`, { role, branch_id }),
+      ),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'invitations'] })
+    },
+  })
+}
+
 export function useRevokeInvitation(tenantId: string | undefined) {
   const queryClient = useQueryClient()
   return useMutation({
@@ -627,33 +820,38 @@ export function useRevokeInvitation(tenantId: string | undefined) {
   })
 }
 
+export function useResendInvitation(tenantId: string | undefined) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (invitationId: string) =>
+      api.post<{ email_status: string; status: string }>(
+        `/tenants/${tenantId}/invitations/${invitationId}/resend`,
+      ),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'invitations'] })
+    },
+  })
+}
+
 export function useInvitationPreview(token: string | undefined) {
   return useQuery({
     queryKey: ['invitations', 'preview', token],
     queryFn: async () =>
-      invitationPreviewSchema.parse(await api.get<InvitationPreview>(`/public/invitations/${token}`)),
+      invitationPreviewSchema.parse(
+        await api.get<InvitationPreview>(`/public/invitations/${token}`),
+      ),
     enabled: Boolean(token),
     retry: false,
   })
 }
 
 export function useActivateInvitation() {
-  const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async ({
-      token,
-      ...input
-    }: {
-      token: string
-      name: string
-      password: string
-      password_confirmation: string
-    }) => authResponseSchema.parse(await api.post(`/public/invitations/${token}/activate`, input)),
-    onSuccess: async (result) => {
-      setStoredToken(result.token)
-      setStoredTenantId(result.user.current_tenant?.id ?? result.user.tenants[0]?.id ?? null)
-      await queryClient.invalidateQueries()
-    },
+    mutationFn: async ({ token, ...input }: { token: string; name: string }) =>
+      api.post<{ activated: boolean; email: string }>(
+        `/public/invitations/${token}/activate`,
+        input,
+      ),
   })
 }
 
@@ -669,19 +867,19 @@ export function useAcceptInvitation() {
   })
 }
 
-export function useTenantRoles(tenantId: string | null | undefined) {
+export function useTenantRoles(tenantId: string | null | undefined, enabled = true) {
   return useQuery({
     queryKey: ['tenants', tenantId, 'roles'],
     queryFn: async () => {
       const result = await api.get<TenantRole[]>(`/tenants/${tenantId}/roles`)
       return result.map((role) => tenantRoleSchema.parse(role))
     },
-    enabled: Boolean(tenantId),
+    enabled: Boolean(tenantId && enabled),
     retry: false,
   })
 }
 
-export function useMemberDirectory(tenantId: string | null | undefined) {
+export function useMemberDirectory(tenantId: string | null | undefined, enabled = true) {
   return useQuery({
     queryKey: ['tenants', tenantId, 'team'],
     queryFn: async () => {
@@ -691,7 +889,7 @@ export function useMemberDirectory(tenantId: string | null | undefined) {
         canManage: Boolean(meta?.can_manage),
       }
     },
-    enabled: Boolean(tenantId),
+    enabled: Boolean(tenantId && enabled),
     retry: false,
   })
 }
@@ -745,6 +943,7 @@ export interface ProductInput {
   category?: string | null
   category_id?: string | null
   description?: string | null
+  pos_options?: Array<{ id: string; label: string; price: number }>
   base_unit?: string | null
   packaging_unit?: string | null
   packaging_factor?: number | null
@@ -752,6 +951,7 @@ export interface ProductInput {
   status?: string
   supplier_ref?: string | null
   cost_price?: number | null
+  selling_price?: number | null
   attributes?: Record<string, unknown> | null
 }
 
@@ -770,6 +970,7 @@ function useCatalogueInvalidator(tenantId: string | undefined) {
     void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'catalogue-imports'] })
     void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'products'] })
     void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'product-categories'] })
+    void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'pos', 'categories'] })
     void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'units'] })
     void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
   }
@@ -779,7 +980,9 @@ export function useCatalogueSummary(tenantId: string | null | undefined) {
   return useQuery({
     queryKey: ['tenants', tenantId, 'catalogue'],
     queryFn: async () =>
-      catalogueSummarySchema.parse(await api.get<CatalogueSummary>(`/tenants/${tenantId}/catalogue`)),
+      catalogueSummarySchema.parse(
+        await api.get<CatalogueSummary>(`/tenants/${tenantId}/catalogue`),
+      ),
     enabled: Boolean(tenantId),
     retry: false,
   })
@@ -813,7 +1016,10 @@ export function useProducts(tenantId: string | null | undefined, filters: Produc
   })
 }
 
-export function useProduct(tenantId: string | null | undefined, productId: string | null | undefined) {
+export function useProduct(
+  tenantId: string | null | undefined,
+  productId: string | null | undefined,
+) {
   return useQuery({
     queryKey: ['tenants', tenantId, 'products', productId],
     queryFn: async () =>
@@ -837,6 +1043,20 @@ export function useUpdateProduct(tenantId: string | undefined) {
   return useMutation({
     mutationFn: async ({ productId, input }: { productId: string; input: Partial<ProductInput> }) =>
       productSchema.parse(await api.patch(`/tenants/${tenantId}/products/${productId}`, input)),
+    onSuccess: invalidate,
+  })
+}
+
+export function useUploadProductImage(tenantId: string | undefined) {
+  const invalidate = useCatalogueInvalidator(tenantId)
+  return useMutation({
+    mutationFn: async ({ productId, file }: { productId: string; file: File }) => {
+      const form = new FormData()
+      form.append('image', file)
+      return productSchema.parse(
+        await api.upload(`/tenants/${tenantId}/products/${productId}/image`, form),
+      )
+    },
     onSuccess: invalidate,
   })
 }
@@ -900,9 +1120,7 @@ export function useCreateProductCategory(tenantId: string | undefined) {
   const invalidate = useCatalogueInvalidator(tenantId)
   return useMutation({
     mutationFn: async (input: { name: string; code?: string | null; parent_id?: string | null }) =>
-      productCategorySchema.parse(
-        await api.post(`/tenants/${tenantId}/product-categories`, input),
-      ),
+      productCategorySchema.parse(await api.post(`/tenants/${tenantId}/product-categories`, input)),
     onSuccess: invalidate,
   })
 }
@@ -995,7 +1213,13 @@ export function useUploadCatalogueImport(tenantId: string | undefined) {
 export function useUpdateImportMapping(tenantId: string | undefined) {
   const invalidate = useCatalogueInvalidator(tenantId)
   return useMutation({
-    mutationFn: async ({ importId, mapping }: { importId: string; mapping: Record<string, string> }) =>
+    mutationFn: async ({
+      importId,
+      mapping,
+    }: {
+      importId: string
+      mapping: Record<string, string>
+    }) =>
       catalogueImportSchema.parse(
         await api.patch(`/tenants/${tenantId}/catalogue/imports/${importId}/mapping`, { mapping }),
       ),
@@ -1006,13 +1230,7 @@ export function useUpdateImportMapping(tenantId: string | undefined) {
 export function useCommitCatalogueImport(tenantId: string | undefined) {
   const invalidate = useCatalogueInvalidator(tenantId)
   return useMutation({
-    mutationFn: async ({
-      importId,
-      strategy,
-    }: {
-      importId: string
-      strategy: 'skip' | 'update'
-    }) =>
+    mutationFn: async ({ importId, strategy }: { importId: string; strategy: 'skip' | 'update' }) =>
       api.post<{ import: CatalogueImport; version: Record<string, unknown> }>(
         `/tenants/${tenantId}/catalogue/imports/${importId}/commit`,
         { duplicate_strategy: strategy },
@@ -1045,6 +1263,110 @@ export function useDeclareCatalogue(tenantId: string | undefined) {
         },
       ),
     onSuccess: invalidate,
+  })
+}
+
+export interface CatalogueAttribute {
+  id: string
+  key: string
+  label: string
+  value_type: 'string' | 'number' | 'boolean' | 'integer' | 'array'
+  allowed_values: unknown[] | null
+  required: boolean
+  status: string
+}
+
+export interface CatalogueRecommendation {
+  id: string
+  product_id: string | null
+  product_name: string | null
+  type: string
+  status: 'pending' | 'approved' | 'rejected'
+  risk_level: string
+  title: string
+  explanation: string
+  proposed_changes: Record<string, unknown>
+  evidence: Record<string, unknown>
+  source: string
+  created_at: string | null
+  reviewed_at: string | null
+  decision_reason: string | null
+}
+
+export function useCatalogueAttributes(tenantId: string | null | undefined) {
+  return useQuery({
+    queryKey: ['tenants', tenantId, 'catalogue-attributes'],
+    queryFn: () => api.get<CatalogueAttribute[]>(`/tenants/${tenantId}/catalogue/attributes`),
+    enabled: Boolean(tenantId),
+  })
+}
+
+export function useCreateCatalogueAttribute(tenantId: string | undefined) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: {
+      key: string
+      label: string
+      value_type: CatalogueAttribute['value_type']
+      allowed_values?: unknown[]
+      required?: boolean
+    }) => api.post<CatalogueAttribute>(`/tenants/${tenantId}/catalogue/attributes`, input),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: ['tenants', tenantId, 'catalogue-attributes'],
+      })
+    },
+  })
+}
+
+export function useCatalogueRecommendations(tenantId: string | null | undefined) {
+  return useQuery({
+    queryKey: ['tenants', tenantId, 'catalogue-recommendations'],
+    queryFn: () =>
+      api.get<CatalogueRecommendation[]>(`/tenants/${tenantId}/catalogue/recommendations`),
+    enabled: Boolean(tenantId),
+  })
+}
+
+export function useAnalyzeCatalogue(tenantId: string | undefined) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input?: { product_id?: string }) =>
+      api.post<{
+        products_analyzed: number
+        signals_created: number
+        recommendations_created: number
+      }>(`/tenants/${tenantId}/catalogue/intelligence/analyze`, input ?? {}),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: ['tenants', tenantId, 'catalogue-recommendations'],
+      })
+    },
+  })
+}
+
+export function useReviewCatalogueRecommendation(tenantId: string | undefined) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      recommendationId,
+      decision,
+      reason,
+    }: {
+      recommendationId: string
+      decision: 'approve' | 'reject'
+      reason?: string
+    }) =>
+      api.post<CatalogueRecommendation>(
+        `/tenants/${tenantId}/catalogue/recommendations/${recommendationId}/${decision === 'approve' ? 'approve' : 'reject'}`,
+        decision === 'reject' ? { reason } : reason ? { reason } : {},
+      ),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: ['tenants', tenantId, 'catalogue-recommendations'],
+      })
+      await queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'products'] })
+    },
   })
 }
 

@@ -14,6 +14,7 @@ import {
   type ProcedureDraft,
 } from './ProcedureEditor'
 import { describeError } from './shared'
+import { CollapsibleForm } from '../../components/ui'
 
 function draftsFromVersion(version: ProcedureTemplateVersion | null): ProcedureDraft {
   const base = emptyProcedureDraft()
@@ -162,6 +163,7 @@ function PublishVersionForm({
         </div>
       }
     >
+      <CollapsibleForm>
       <form className="space-y-4" onSubmit={submit}>
         {notice && <Alert kind="success">{notice}</Alert>}
         {publish.isError && <Alert kind="error">{describeError(publish.error)}</Alert>}
@@ -191,6 +193,7 @@ function PublishVersionForm({
           New versions do not rewrite jobs already assigned; assign the new version from the job’s operations panel.
         </p>
       </form>
+      </CollapsibleForm>
     </Card>
   )
 }
@@ -240,6 +243,7 @@ function CreateTemplateForm({ onClose }: { onClose: () => void }) {
         </Button>
       }
     >
+      <CollapsibleForm>
       <form className="space-y-4" onSubmit={submit}>
         {notice && <Alert kind="success">{notice}</Alert>}
         {create.isError && <Alert kind="error">{describeError(create.error)}</Alert>}
@@ -271,6 +275,7 @@ function CreateTemplateForm({ onClose }: { onClose: () => void }) {
           Create template
         </Button>
       </form>
+      </CollapsibleForm>
     </Card>
   )
 }

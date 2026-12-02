@@ -46,10 +46,6 @@ final class StocktakeRequestService
         if ($productCount === 0) {
             $reasons[] = 'Your catalogue has no active products.';
         }
-        if ($catalogue !== null && ! $confirmed) {
-            $reasons[] = 'Declare that your catalogue is accurate before requesting a stock take.';
-        }
-
         return [
             'id' => $catalogue?->uuid,
             'catalogue_id' => $catalogue?->id,
@@ -58,7 +54,7 @@ final class StocktakeRequestService
             'version_number' => $version?->version_number,
             'product_count' => $productCount,
             'confirmed' => $confirmed,
-            'ready' => $catalogue !== null && $version !== null && $productCount > 0 && $confirmed,
+            'ready' => $catalogue !== null && $version !== null && $productCount > 0,
             'reasons' => $reasons,
         ];
     }

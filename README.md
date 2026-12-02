@@ -1,7 +1,7 @@
-# BRATHAMATU Stocktake Platform
+# BrathaMatu Stocktake Platform
 
-Multi-tenant stock-taking SaaS and managed marketplace, with integrated BRATHAMATU POS.
-**Single source of truth:** `BRATHAMATU_STOCKTAKE_MASTER_IMPLEMENTATION.md` — read it before changing anything.
+Multi-tenant stock-taking SaaS and managed marketplace, with integrated BrathaMatu POS.
+**Single source of truth:** `BrathaMatu_STOCKTAKE_MASTER_IMPLEMENTATION.md` — read it before changing anything.
 
 ## Repository layout
 
@@ -101,7 +101,7 @@ Phases 0–21 are implemented and browser-verified against the master specificat
 - Phase 13 — tenant review, reconciliation reports and disputes
 - Phase 14 — completion, maker-checker payouts and finance operations
 - Phase 15 — recurring and on-demand schedules with occurrence tracking
-- Phase 16 — BRATHAMATU POS core (terminal, barcode, sales, receipts, shifts, reconciliation,
+- Phase 16 — BrathaMatu POS core (terminal, barcode, sales, receipts, shifts, reconciliation,
   back office purchases/suppliers/customers/returns/transfers)
 - Phase 17 — POS stock-taking commissioning, authorisation and cancellation
 - Phase 18 — external POS/ERP integrations (connections, mappings, sync runs, webhooks, conflicts)
@@ -122,13 +122,13 @@ Verification at this commit: `php artisan test` 182 passed (2121 assertions), `n
 
 A separate master plan covers the public website, CMS, lead CRM, SEO, structured data, Google/Meta
 integrations, campaigns, analytics and marketing automation:
-`docs/BRATHAMATU_PUBLIC_WEBSITE_MASTER_PLAN.md`.
+`docs/BrathaMatu_PUBLIC_WEBSITE_MASTER_PLAN.md`.
 
 Phases 0–8 are complete at the engineering level. The public site is server-rendered Blade at `/`
 (Laravel backend), while TanStack React remains the app and marketing-admin frontend. Branding is
-BRATHAMATU throughout the stock-taking platform, POS and public site. Phase 2 added
+BrathaMatu throughout the stock-taking platform, POS and public site. Phase 2 added
 the core marketing pages and published `/privacy`, `/terms` and `/cookies` as noindex notices pending
-legal sign-off. Phase 3 added the ten stock-taking and ten BRATHAMATU POS landing pages, with hub links,
+legal sign-off. Phase 3 added the ten stock-taking and ten BrathaMatu POS landing pages, with hub links,
 unique metadata and quote/demo CTA journeys. Phase 4 added the CMS admin at `/platform/marketing`:
 section editor with signed previews, draft → review → approved → scheduled → published workflow with
 version history and restore, separation of duties, an audit trail, navigation and content libraries,

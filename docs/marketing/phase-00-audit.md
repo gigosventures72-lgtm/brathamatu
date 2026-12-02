@@ -2,7 +2,7 @@
 
 Status: **complete — awaiting architecture approval** (2026-11-16)
 Scope: the public website, SEO and marketing platform described in
-[BRATHAMATU_PUBLIC_WEBSITE_MASTER_PLAN.md](../BRATHAMATU_PUBLIC_WEBSITE_MASTER_PLAN.md).
+[BrathaMatu_PUBLIC_WEBSITE_MASTER_PLAN.md](../BrathaMatu_PUBLIC_WEBSITE_MASTER_PLAN.md).
 
 No Phase 1 code has been written. This phase only inspected the existing repositories and produced
 the route map, data model, API contract, rendering decision, integration prerequisites, backlog and
@@ -10,7 +10,7 @@ risk register.
 
 ## 1. What already exists
 
-The repository is the completed BRATHAMATU stock-taking platform (operational Phases 0–21). It is a
+The repository is the completed BrathaMatu stock-taking platform (operational Phases 0–21). It is a
 mature, authenticated multi-tenant API plus a React operations SPA. It contains **no public website,
 no CMS, no marketing or SEO functionality**.
 
@@ -131,13 +131,13 @@ their encrypted-credential, webhook and sync-run patterns should be reused.
 
 | Item | Current repository | New plan |
 | --- | --- | --- |
-| Company/product brand | BRATHAMATU Stocktake, BRATHAMATU POS | BRATHAMATU Stocktake, BRATHAMATU POS (aligned 2026-11-16) |
+| Company/product brand | BrathaMatu Stocktake, BrathaMatu POS | BrathaMatu Stocktake, BrathaMatu POS (aligned 2026-11-16) |
 | Domain topology | One SPA origin + API origin (`FRONTEND_URL`) | Public website plus app (domains undecided) |
 | API namespace | `/api/v1/platform/*` | Proposal uses `/api/v1/admin/*` |
 | Permission hook | `content.manage` umbrella | Granular CMS/SEO/leads/campaign permissions |
 | Rendering | Client-only SPA | Server-rendered or reliably prerendered |
 
-These were decisions, not defects. Brand naming was resolved on 2026-11-16 (BRATHAMATU across the
+These were decisions, not defects. Brand naming was resolved on 2026-11-16 (BrathaMatu across the
 stock-taking platform, POS and public website); domain topology, API namespace and rendering approach
 were settled before Phase 1.
 

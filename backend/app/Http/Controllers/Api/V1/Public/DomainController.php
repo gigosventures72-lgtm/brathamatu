@@ -35,6 +35,16 @@ final class DomainController extends Controller
         ]);
 
         try {
+            $domains->normalize($data['slug']);
+        } catch (InvalidArgumentException $exception) {
+            throw ValidationException::withMessages(['slug' => [$exception->getMessage()]]);
+        }
+
+        if (! $domains->isGeneratedSlug($data['slug'], $data['business_name'])) {
+            throw ValidationException::withMessages(['slug' => ['Choose one of the workspace addresses generated for your business.']]);
+        }
+
+        try {
             $result = $domains->reserve(
                 $data['slug'],
                 $data['business_name'],

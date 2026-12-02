@@ -6,9 +6,13 @@ use App\Jobs\ProcessCatalogueImport;
 use App\Models\Catalogue;
 use App\Models\CatalogueImport;
 use App\Models\Product;
+use App\Models\CatalogueRecommendation;
+use App\Models\CatalogueAttributeDefinition;
+use App\Models\ProductVariant;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\Catalogue\CatalogueImportProcessor;
+use App\Services\Catalogue\CatalogueSpreadsheet;
 use App\Services\Catalogue\TabularFileReader;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -63,10 +67,13 @@ class CatalogueTest extends TestCase
             'packaging_unit' => 'carton',
             'packaging_factor' => 12,
             'cost_price' => 150,
+            'selling_price' => 220,
         ])->assertCreated()
             ->assertJsonPath('data.sku', 'MF-2KG')
             ->assertJsonPath('data.category.name', 'Dry goods')
             ->assertJsonPath('data.packaging_factor', 12)
+            ->assertJsonPath('data.selling_price', 220)
+            ->assertJsonPath('data.variants.0.attributes.retail_price', 220)
             ->json('data');
 
         $this->assertDatabaseHas('unit_conversions', ['factor' => 12]);
@@ -76,8 +83,12 @@ class CatalogueTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.product_count', 1)
             ->assertJsonPath('data.current_version.version_number', 1)
-            ->assertJsonPath('data.readiness.ready', false)
+            ->assertJsonPath('data.readiness.ready', true)
             ->json('data');
+
+        $this->as($owner, $tenant)->getJson('/api/v1/dashboard')
+            ->assertOk()
+            ->assertJsonPath('data.onboarding.catalogue_ready', true);
 
         $estimate = $this->as($owner, $tenant)->getJson('/api/v1/catalogue-pricing/estimate?product_count=100')
             ->assertOk()
@@ -184,6 +195,57 @@ class CatalogueTest extends TestCase
             "/api/v1/tenants/{$tenant->uuid}/catalogue/imports/{$import->uuid}/commit",
             ['duplicate_strategy' => 'skip'],
         )->assertStatus(422);
+    }
+
+    public function test_catalogue_template_and_export_download_excel_workbooks(): void
+    {
+        $tenant = Tenant::create(['name' => 'Acme Retail', 'status' => 'active']);
+        $otherTenant = Tenant::create(['name' => 'Other Retail', 'status' => 'active']);
+        $owner = $this->memberOf($tenant);
+        $otherOwner = $this->memberOf($otherTenant);
+
+        $this->as($owner, $tenant)->postJson("/api/v1/tenants/{$tenant->uuid}/products", [
+            'name' => 'Maize & Beans',
+            'sku' => 'MAIZE-BEANS',
+            'base_unit' => 'piece',
+            'cost_price' => 73.25,
+        ])->assertCreated();
+        $this->as($otherOwner, $otherTenant)->postJson("/api/v1/tenants/{$otherTenant->uuid}/products", [
+            'name' => 'Other tenant product',
+            'sku' => 'OTHER-001',
+            'base_unit' => 'piece',
+        ])->assertCreated();
+
+        $template = $this->as($owner, $tenant)
+            ->get("/api/v1/tenants/{$tenant->uuid}/catalogue/template")
+            ->assertOk()
+            ->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $this->assertStringContainsString(
+            'catalogue-import-template.xlsx',
+            (string) $template->baseResponse->headers->get('content-disposition'),
+        );
+        $templateBody = $template->streamedContent();
+        $this->assertStringStartsWith('PK', $templateBody);
+
+        $export = $this->as($owner, $tenant)
+            ->get("/api/v1/tenants/{$tenant->uuid}/catalogue/export")
+            ->assertOk()
+            ->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $exportBody = $export->streamedContent();
+        $path = tempnam(sys_get_temp_dir(), 'catalogue-test-');
+        $this->assertNotFalse($path);
+        file_put_contents($path, $exportBody);
+        $archive = new ZipArchive;
+        $this->assertSame(true, $archive->open($path));
+        $worksheet = $archive->getFromName('xl/worksheets/sheet1.xml');
+        $archive->close();
+        unlink($path);
+
+        $this->assertIsString($worksheet);
+        $this->assertStringContainsString('Maize &amp; Beans', $worksheet);
+        $this->assertStringContainsString('MAIZE-BEANS', $worksheet);
+        $this->assertStringContainsString('Cost price', $worksheet);
+        $this->assertStringNotContainsString('Other tenant product', $worksheet);
     }
 
     public function test_duplicate_rows_can_be_updated_on_a_second_import(): void
@@ -378,5 +440,80 @@ XML;
         $this->as($owner, $tenant)->getJson("/api/v1/tenants/{$tenant->uuid}/catalogue")
             ->assertOk()
             ->assertJsonPath('data.current_version.version_number', 2);
+    }
+
+    public function test_phase_three_attributes_signals_and_recommendation_approval_are_tenant_safe(): void
+    {
+        $tenant = Tenant::create(['name' => 'Intelligence Retail', 'status' => 'active']);
+        $owner = $this->memberOf($tenant);
+        $reviewer = $this->memberOf($tenant);
+
+        $attribute = $this->as($owner, $tenant)->postJson("/api/v1/tenants/{$tenant->uuid}/catalogue/attributes", [
+            'key' => 'pack_size',
+            'label' => 'Pack size',
+            'value_type' => 'string',
+            'allowed_values' => ['small', 'medium', 'large'],
+        ])->assertCreated()
+            ->assertJsonPath('data.key', 'pack_size')
+            ->json('data');
+
+        $product = $this->as($owner, $tenant)->postJson("/api/v1/tenants/{$tenant->uuid}/products", [
+            'name' => 'Milk 1L',
+            'sku' => 'MILK-1L',
+            'brand' => 'Fresh Dairy',
+            'category' => 'Dairy',
+            'base_unit' => 'bottle',
+        ])->assertCreated()->json('data');
+
+        $this->as($owner, $tenant)->putJson(
+            "/api/v1/tenants/{$tenant->uuid}/catalogue/attributes/{$attribute['id']}/products/{$product['id']}",
+            ['value' => 'medium'],
+        )->assertOk()->assertJsonPath('data.value', 'medium');
+
+        $analysis = $this->as($owner, $tenant)->postJson(
+            "/api/v1/tenants/{$tenant->uuid}/catalogue/intelligence/analyze",
+            ['product_id' => $product['id']],
+        )->assertOk()
+            ->assertJsonPath('data.products_analyzed', 1)
+            ->json('data');
+        $this->assertGreaterThanOrEqual(1, $analysis['recommendations_created']);
+
+        $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/products/{$product['id']}/classification-signals")
+            ->assertOk()
+            ->assertJsonStructure(['data' => [['id', 'source', 'key', 'value', 'confidence', 'evidence']]]);
+
+        $productId = Product::where('tenant_id', $tenant->id)->where('uuid', $product['id'])->value('id');
+        $recommendation = CatalogueRecommendation::query()
+            ->where('tenant_id', $tenant->id)
+            ->where('product_id', $productId)
+            ->where('status', 'pending')
+            ->first();
+        $this->assertNotNull($recommendation);
+
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/catalogue/recommendations/{$recommendation->uuid}/approve")
+            ->assertStatus(422);
+
+        $this->as($reviewer, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/catalogue/recommendations/{$recommendation->uuid}/approve", [
+                'reason' => 'Reviewed and accepted after checking the dairy product.',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'approved');
+
+        $this->assertDatabaseHas('catalogue_recommendations', [
+            'tenant_id' => $tenant->id,
+            'uuid' => $recommendation->uuid,
+            'status' => 'approved',
+        ]);
+        $this->assertDatabaseHas('catalogue_attribute_definitions', [
+            'tenant_id' => $tenant->id,
+            'key' => 'pack_size',
+        ]);
+        $this->assertDatabaseHas('catalogue_attribute_values', [
+            'tenant_id' => $tenant->id,
+            'attribute_definition_id' => CatalogueAttributeDefinition::where('tenant_id', $tenant->id)->where('key', 'pack_size')->value('id'),
+        ]);
     }
 }

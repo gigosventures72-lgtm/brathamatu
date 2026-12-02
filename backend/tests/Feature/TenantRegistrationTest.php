@@ -23,6 +23,9 @@ class TenantRegistrationTest extends TestCase
             'business_name' => 'Green Valley Supermarket',
             'display_name' => 'Green Valley',
             'industry' => 'Retail',
+            'activity_category_slugs' => ['retail-grocery', 'food-production-bakery'],
+            'module_selection' => 'both',
+            'operating_mode' => 'external',
             'country' => 'KE',
             'county' => 'Nairobi',
             'owner_name' => 'Amina Odhiambo',
@@ -50,7 +53,19 @@ class TenantRegistrationTest extends TestCase
             ->assertJsonPath('data.completed', true);
 
         $tenant = Tenant::where('slug', 'greenvalley')->firstOrFail();
-        $this->assertDatabaseHas('tenants', ['slug' => 'greenvalley', 'status' => 'active']);
+        $this->assertDatabaseHas('tenants', [
+            'slug' => 'greenvalley',
+            'status' => 'active',
+            'operating_mode' => 'external',
+        ]);
+        $this->assertSame(['pos', 'stocktaking'], $tenant->fresh()->requested_modules);
+        $activities = $tenant->activities()->orderByDesc('is_primary')->get();
+        $this->assertCount(2, $activities);
+        $this->assertTrue($activities->first()->is_primary);
+        $this->assertSame(
+            2,
+            Branch::where('tenant_id', $tenant->id)->where('is_default', true)->firstOrFail()->activities()->count(),
+        );
         $this->assertDatabaseHas('users', ['email' => 'amina@example.co.ke', 'must_change_password' => false]);
         $this->assertDatabaseHas('tenant_domains', ['slug' => 'greenvalley', 'status' => 'allocated']);
         $branch = Branch::where('tenant_id', $tenant->id)->where('is_default', true)->firstOrFail();
@@ -69,6 +84,7 @@ class TenantRegistrationTest extends TestCase
 
         $payload = [
             'business_name' => 'First Business',
+            'operating_mode' => 'manual',
             'owner_name' => 'Owner One',
             'owner_email' => 'taken@example.com',
             'slug' => 'firstbusiness',
@@ -87,12 +103,70 @@ class TenantRegistrationTest extends TestCase
             ->assertJsonPath('error.details.owner_email.0', 'An account already exists for this email address.');
     }
 
+    public function test_registration_rejects_an_unsupported_operating_mode(): void
+    {
+        $this->postJson('/api/v1/public/registration', [
+            'business_name' => 'Unsupported Mode Store',
+            'operating_mode' => 'unknown',
+            'owner_name' => 'Owner Name',
+            'owner_email' => 'unsupported@example.com',
+            'slug' => 'unsupportedstore',
+            'domain_accepted' => true,
+            'password' => 'StrongPass1!',
+            'password_confirmation' => 'StrongPass1!',
+        ])->assertUnprocessable()
+            ->assertJsonStructure(['error' => ['details' => ['operating_mode']]]);
+
+        $this->assertDatabaseCount('registration_attempts', 0);
+    }
+
+    public function test_registration_rejects_a_custom_address_not_generated_for_the_business(): void
+    {
+        $this->postJson('/api/v1/public/registration', [
+            'business_name' => 'Green Valley Supermarket',
+            'owner_name' => 'Owner Name',
+            'owner_email' => 'custom-address@example.test',
+            'slug' => 'myrealbusinessdomain',
+            'domain_accepted' => true,
+            'password' => 'StrongPass1!',
+            'password_confirmation' => 'StrongPass1!',
+        ])->assertUnprocessable()
+            ->assertJsonPath('error.details.slug.0', 'Choose one of the workspace addresses generated for your business.');
+
+        $this->assertDatabaseCount('registration_attempts', 0);
+        $this->assertDatabaseCount('domain_reservations', 0);
+    }
+
+    public function test_legacy_registration_request_without_operating_mode_defaults_to_manual(): void
+    {
+        Mail::fake();
+
+        $this->postJson('/api/v1/public/registration', [
+            'business_name' => 'Legacy Mode Store',
+            'owner_name' => 'Owner Name',
+            'owner_email' => 'legacy-mode@example.test',
+            'slug' => 'legacymodestore',
+            'domain_accepted' => true,
+            'password' => 'StrongPass1!',
+            'password_confirmation' => 'StrongPass1!',
+        ])->assertCreated()
+            ->assertJsonPath('data.slug', 'legacymodestore');
+
+        $this->assertDatabaseHas('registration_attempts', [
+            'owner_email' => 'legacy-mode@example.test',
+            'operating_mode' => 'manual',
+        ]);
+        $attempt = RegistrationAttempt::where('owner_email', 'legacy-mode@example.test')->firstOrFail();
+        $this->assertSame(['stocktaking'], $attempt->requested_modules);
+    }
+
     public function test_duplicate_domain_request_returns_conflict_alternatives(): void
     {
         Mail::fake();
 
         $payload = [
             'business_name' => 'Green Valley Supermarket',
+            'operating_mode' => 'manual',
             'owner_name' => 'Owner One',
             'owner_email' => 'owner1@example.com',
             'slug' => 'greenvalley',
@@ -118,6 +192,7 @@ class TenantRegistrationTest extends TestCase
 
         $start = $this->postJson('/api/v1/public/registration', [
             'business_name' => 'Cool Store',
+            'operating_mode' => 'manual',
             'owner_name' => 'Owner Name',
             'owner_email' => 'cool@example.com',
             'slug' => 'coolstore',
@@ -148,6 +223,7 @@ class TenantRegistrationTest extends TestCase
 
         $payload = [
             'business_name' => 'Idempotent Store',
+            'operating_mode' => 'manual',
             'owner_name' => 'Owner Name',
             'owner_email' => 'idempotent@example.com',
             'slug' => 'idempotentstore',
@@ -170,6 +246,7 @@ class TenantRegistrationTest extends TestCase
 
         $payload = [
             'business_name' => 'Idempotent Store',
+            'operating_mode' => 'manual',
             'owner_name' => 'Owner Name',
             'owner_email' => 'idempotent@example.com',
             'slug' => 'idempotentstore',
@@ -198,6 +275,7 @@ class TenantRegistrationTest extends TestCase
 
         $payload = [
             'business_name' => 'Expired Store',
+            'operating_mode' => 'manual',
             'owner_name' => 'Owner Name',
             'owner_email' => 'expired@example.com',
             'slug' => 'expiredstore',
@@ -227,6 +305,7 @@ class TenantRegistrationTest extends TestCase
     {
         $this->postJson('/api/v1/public/registration', [
             'business_name' => 'Accept Store',
+            'operating_mode' => 'manual',
             'owner_name' => 'Owner Name',
             'owner_email' => 'accept@example.com',
             'slug' => 'acceptstore',

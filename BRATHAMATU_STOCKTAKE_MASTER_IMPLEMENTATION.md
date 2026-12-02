@@ -1,10 +1,10 @@
-# BRATHAMATU STOCKTAKE PLATFORM
+# BrathaMatu STOCKTAKE PLATFORM
 ## Master Implementation Specification and Single Source of Truth
 
 **Document status:** Master product, architecture, database, API, security, delivery and acceptance specification  
 **Version:** 1.0  
 **Date:** 11 November 2026  
-**Owner / Platform operator:** BRATHAMATU  
+**Owner / Platform operator:** BrathaMatu  
 **Backend:** Laravel 13  
 **Frontend:** TanStack React application  
 **Database:** MySQL 8  
@@ -16,15 +16,15 @@
 
 # 0. DOCUMENT AUTHORITY AND PROJECT RULES
 
-This document is the authoritative source of truth for the BRATHAMATU Stocktake platform. Every developer, coding agent, backend engineer, frontend engineer, tester and deployment operator must follow it.
+This document is the authoritative source of truth for the BrathaMatu Stocktake platform. Every developer, coding agent, backend engineer, frontend engineer, tester and deployment operator must follow it.
 
 If code, an issue, an old prompt, a generated screen or an informal discussion conflicts with this document, this document takes precedence until an explicitly approved change is recorded in its Change Control Register.
 
 ## 0.1 Product vision
 
-Build a professional, secure, multi-tenant stock-taking SaaS and managed stock-taking marketplace operated by BRATHAMATU. The platform serves businesses that need accurate physical inventory counts, and a managed workforce of verified stock takers who carry out assignments under BRATHAMATU's operational controls.
+Build a professional, secure, multi-tenant stock-taking SaaS and managed stock-taking marketplace operated by BrathaMatu. The platform serves businesses that need accurate physical inventory counts, and a managed workforce of verified stock takers who carry out assignments under BrathaMatu's operational controls.
 
-The platform must also include BRATHAMATU POS as an integrated point-of-sale product. Businesses using BRATHAMATU POS and businesses using external POS/ERP systems, spreadsheets or manual records must all be able to use the stock-taking marketplace.
+The platform must also include BrathaMatu POS as an integrated point-of-sale product. Businesses using BrathaMatu POS and businesses using external POS/ERP systems, spreadsheets or manual records must all be able to use the stock-taking marketplace.
 
 The system must support:
 - Individual businesses, growing SMEs, chains, franchises, agencies and enterprise organisations.
@@ -32,7 +32,7 @@ The system must support:
 - On-demand, weekly, fortnightly, monthly, quarterly, half-yearly, annual and custom-date stock-taking.
 - Full physical stock takes, cycle counts, spot checks, blind counts, guided counts, double counts and recounts.
 - Tenant-owned product catalogues as the authoritative reference for count work.
-- BRATHAMATU review, quotation, deposit collection, job approval, assignment, quality control, tenant sign-off and stock-taker payouts.
+- BrathaMatu review, quotation, deposit collection, job approval, assignment, quality control, tenant sign-off and stock-taker payouts.
 - Stock-taker onboarding, verification, training, scheduling, performance and progression.
 - Financial accounting, payments, reconciliation, refunds, payouts, disputes and auditable financial history.
 - Browser-first operational workflows, responsive layouts and accessible user experiences.
@@ -46,8 +46,8 @@ The system must support:
 4. Use tenant isolation on every tenant-owned record, query, file, export, search operation, notification and background job.
 5. A tenant's catalogue is the source of truth for product identity and the reference used for a stock-taking job.
 6. Stock takers may record physical quantities and authorised observations only. They cannot edit tenant catalogue master data.
-7. A stock-taking job is a managed commercial engagement. BRATHAMATU controls review, pricing, assignment, quality, payout and dispute resolution.
-8. Tenant charge and stock-taker compensation are separate confidential financial values. A stock taker must not see the tenant's commercial charge or BRATHAMATU margin.
+7. A stock-taking job is a managed commercial engagement. BrathaMatu controls review, pricing, assignment, quality, payout and dispute resolution.
+8. Tenant charge and stock-taker compensation are separate confidential financial values. A stock taker must not see the tenant's commercial charge or BrathaMatu margin.
 9. Financial transactions, count submissions, approvals and audit records must be immutable or revisioned. Do not silently overwrite history.
 10. Every important workflow must have explicit statuses, permissions, validation, notifications, audit events and tests.
 11. All phases must be browser-tested using real application routes and realistic seeded data.
@@ -60,9 +60,9 @@ The system must support:
 
 The platform architecture must support these choices without hardcoding unconfirmed commercial values:
 - Catalogue fee formula: known proposed points are KSh 100 for 100 products and KSh 2,000 for catalogues up to 6,000 products, with a stated maximum charge of KSh 2,000 even above 6,000 products. The exact calculation between these points is pending confirmation. Implement versioned, admin-configurable pricing tiers/formulas and do not silently select a formula.
-- Job deposit: amount or percentage, minimum/maximum, due date and refund rules must be configurable by BRATHAMATU. The exact default percentage is pending confirmation.
-- BRATHAMATU POS commercial relationship: support separately billed jobs, preferential prices and subscription-included access as configurable product/plan policies. Do not assume one is approved.
-- Recount cost responsibility: configurable after investigation. Possible outcomes include BRATHAMATU bearing the cost, stock taker bearing it when a verified counting error is established, tenant paying for a requested additional recount, or split allocation.
+- Job deposit: amount or percentage, minimum/maximum, due date and refund rules must be configurable by BrathaMatu. The exact default percentage is pending confirmation.
+- BrathaMatu POS commercial relationship: support separately billed jobs, preferential prices and subscription-included access as configurable product/plan policies. Do not assume one is approved.
+- Recount cost responsibility: configurable after investigation. Possible outcomes include BrathaMatu bearing the cost, stock taker bearing it when a verified counting error is established, tenant paying for a requested additional recount, or split allocation.
 - Recurring schedule commercial model: support reminder-only, proposed job generation requiring tenant authorisation, and prepaid/contracted service schedules. No recurring paid job or charge may occur without valid tenant authorisation and configured contractual authority.
 - Tax treatment, accounting recognition, payment holding structure, marketplace legal obligations and any regulated escrow/payment activity require Kenyan legal and accounting review before production launch.
 
@@ -74,8 +74,8 @@ Represent these as settings, policy records or pricing versions with effective d
 
 ## 1.1 Parties
 
-### BRATHAMATU
-Platform owner and operator. BRATHAMATU:
+### BrathaMatu
+Platform owner and operator. BrathaMatu:
 - Owns and administers the platform.
 - Approves tenant organisations and platform users where required.
 - Reviews stock-taking requests and catalogue readiness.
@@ -85,7 +85,7 @@ Platform owner and operator. BRATHAMATU:
 - Monitors job delivery and quality.
 - Handles disputes, recounts, refunds and escalations.
 - Authorises stock-taker payouts.
-- Operates BRATHAMATU POS and platform integrations.
+- Operates BrathaMatu POS and platform integrations.
 - Maintains platform-wide financial, security and audit controls.
 
 ### Tenant / Business
@@ -94,14 +94,14 @@ The business commissioning stock-taking. It:
 - Supplies and maintains an accurate catalogue.
 - Declares catalogue accuracy and ownership/authority to submit the data.
 - Selects stock-taking scope and schedule.
-- Requests jobs and pays deposits/invoices to BRATHAMATU.
+- Requests jobs and pays deposits/invoices to BrathaMatu.
 - Provides access, site instructions and relevant stock movement cut-off information.
 - Reviews completed results, accepts them, requests corrections/recounts or raises a dispute.
 - Receives reports and approved reconciliation exports.
 - Controls tenant users, roles and access.
 
 ### Stock taker
-A verified worker assigned by BRATHAMATU. The stock taker:
+A verified worker assigned by BrathaMatu. The stock taker:
 - Completes onboarding, identity checks and required training.
 - Sets skills, availability and service areas.
 - Accepts an assignment and its disclosed compensation.
@@ -124,20 +124,20 @@ A verified worker assigned by BRATHAMATU. The stock taker:
 7. Tenant chooses scope, method, timing, locations, products, required procedures and service requirements.
 8. System produces a preliminary estimate using the active pricing policy.
 9. Tenant pays the required deposit before formal job submission/commissioning proceeds. The exact amount is determined by configured deposit policy.
-10. BRATHAMATU reviews catalogue readiness, scope, complexity, schedule, safety, staffing, travel and special requirements.
-11. BRATHAMATU issues the final quote, separately recording tenant charge, tax/fees, expenses and stock-taker compensation.
+10. BrathaMatu reviews catalogue readiness, scope, complexity, schedule, safety, staffing, travel and special requirements.
+11. BrathaMatu issues the final quote, separately recording tenant charge, tax/fees, expenses and stock-taker compensation.
 12. Tenant accepts the quote and pays the required balance or satisfies the approved payment terms.
-13. BRATHAMATU verifies payment and approves the job for execution.
-14. BRATHAMATU assigns a suitable stock taker or team.
+13. BrathaMatu verifies payment and approves the job for execution.
+14. BrathaMatu assigns a suitable stock taker or team.
 15. Stock taker accepts the disclosed assignment and acknowledges the versioned SOP.
 16. Work is performed using the approved catalogue snapshot and stock cut-off rules.
 17. Count entries are saved, submitted and locked as revisions.
 18. Platform QA and/or supervisor verifies completeness and anomalies. Independent sample counts and recounts may be required.
-19. BRATHAMATU submits the report to the tenant.
+19. BrathaMatu submits the report to the tenant.
 20. Tenant reviews results and accepts, requests correction/recount or disputes.
-21. BRATHAMATU resolves outstanding issues.
+21. BrathaMatu resolves outstanding issues.
 22. Tenant confirms successful completion or an authorised resolution is recorded.
-23. BRATHAMATU finance authorises the stock-taker payout.
+23. BrathaMatu finance authorises the stock-taker payout.
 24. Payout is processed and reconciled.
 25. Job is closed; reports, evidence, financial records and audit history remain available under retention policy.
 
@@ -148,8 +148,8 @@ A verified worker assigned by BRATHAMATU. The stock taker:
 - Stock taker sees their agreed compensation, approved expenses/reimbursements and payout status only.
 - Stock taker must not see tenant invoice amount, platform margin, pricing formula, tenant discounts or platform financial reports.
 - Tenant sees its own quote, invoice, deposit, balance, authorised fees and payment history.
-- Tenant does not see internal worker compensation or BRATHAMATU margin.
-- BRATHAMATU authorised finance/administration roles can see both sides and margin.
+- Tenant does not see internal worker compensation or BrathaMatu margin.
+- BrathaMatu authorised finance/administration roles can see both sides and margin.
 - All access to sensitive financial details must be permission-checked and audited.
 - Job financial terms become locked at the approved commercial milestone. Amendments require authorised reason, version history and tenant consent where the change affects tenant obligations.
 
@@ -166,7 +166,7 @@ Implement a proper double-entry financial ledger. Distinguish:
 - Payout liabilities and payout settlements.
 - Unallocated and unmatched receipts.
 
-Do not treat a database field named `escrow` as legally regulated escrow. Before launch, BRATHAMATU must obtain Kenyan legal/accounting advice on collection, holding, settlement, marketplace obligations, tax treatment and any payment-service licensing implications. Use a licensed payment provider and documented settlement arrangement.
+Do not treat a database field named `escrow` as legally regulated escrow. Before launch, BrathaMatu must obtain Kenyan legal/accounting advice on collection, holding, settlement, marketplace obligations, tax treatment and any payment-service licensing implications. Use a licensed payment provider and documented settlement arrangement.
 
 ---
 
@@ -207,7 +207,7 @@ Use RBAC plus resource policies and tenant scoping. A user may hold more than on
 | Job Requester | Create draft requests and submit only within permission/approval policy. |
 | Results Reviewer | Review reports, accept work, request recount or raise a dispute. |
 | Auditor (Tenant) | Read-only access to approved records and reports. |
-| POS Manager | BRATHAMATU POS configuration, sales, shifts, products and reports within branch scope. |
+| POS Manager | BrathaMatu POS configuration, sales, shifts, products and reports within branch scope. |
 | POS Cashier | POS transactions and assigned shift operations only. |
 | Tenant Read-only User | Explicitly permitted read-only data. |
 
@@ -294,7 +294,7 @@ Do not assume every business needs every level. Allow optional structures and co
 4. Accept terms, privacy and service agreement.
 5. Create branches and locations or import them.
 6. Invite users and assign roles.
-7. Select BRATHAMATU POS, external POS/ERP or manual/spreadsheet operating mode.
+7. Select BrathaMatu POS, external POS/ERP or manual/spreadsheet operating mode.
 8. Upload/create catalogue.
 9. Resolve validation errors.
 10. Confirm catalogue declaration.
@@ -314,7 +314,7 @@ A catalogue may originate from:
 - Excel import (`.xlsx`).
 - CSV import.
 - Manual product entry by authorised tenant users.
-- BRATHAMATU POS.
+- BrathaMatu POS.
 - External POS/ERP API integration.
 - Approved bulk data integration.
 
@@ -455,7 +455,7 @@ If a worker finds an unlisted product, mismatched barcode, wrong label, unexpect
 1. Do not allow worker to create/edit the catalogue product.
 2. Create an exception record.
 3. Capture barcode if present, photo, description, location, observed unit and notes.
-4. Notify authorised tenant inventory manager and BRATHAMATU supervisor.
+4. Notify authorised tenant inventory manager and BrathaMatu supervisor.
 5. Allow authorised tenant user to resolve/add product through catalogue workflow.
 6. If the job snapshot changes, create a formally approved snapshot amendment or a separate supplemental count scope. Preserve the original snapshot and history.
 
@@ -533,7 +533,7 @@ Offline capability may be delivered in a later phase, but database/API contracts
 
 ## 6.2 Job review and quotation
 
-BRATHAMATU review considers:
+BrathaMatu review considers:
 - Catalogue completeness and quality.
 - Number of products/SKUs and locations.
 - Branch count and geographic distance.
@@ -689,7 +689,7 @@ A schedule occurrence is not itself a job. It may produce a proposed request or 
 
 - Configurable advance reminders (e.g. 30, 14, 7, 1 days; values configurable).
 - Notify tenant owner and selected branch/inventory contacts.
-- Notify BRATHAMATU operations of expected demand.
+- Notify BrathaMatu operations of expected demand.
 - Generate staffing forecast from future schedules.
 - Allow tenant to reschedule, skip or pause within policy.
 - Track missed schedules and overdue stock takes.
@@ -745,7 +745,7 @@ Recommend stock takers using:
 - Agency/team arrangement.
 - Conflict of interest and prior tenant feedback.
 
-Final assignment remains subject to BRATHAMATU authority. Record recommendation reasons and human override.
+Final assignment remains subject to BrathaMatu authority. Record recommendation reasons and human override.
 
 ## 8.3 Worker progression
 
@@ -836,7 +836,7 @@ Before counting, establish an agreed cut-off timestamp and process for sales, pu
 - Calculate expected balance at count time.
 - Reconcile post-cut-off movement transparently.
 
-For BRATHAMATU POS, use sale/purchase/transfer event data. For external POS, support API or uploaded movement logs. For manual businesses, provide signed movement log templates and supervised cut-off process.
+For BrathaMatu POS, use sale/purchase/transfer event data. For external POS, support API or uploaded movement logs. For manual businesses, provide signed movement log templates and supervised cut-off process.
 
 ## 9.5 Reconciliation
 
@@ -859,8 +859,8 @@ Stock takers cannot approve inventory adjustments. Tenant-authorised inventory/f
 Build a configurable investigation outcome:
 - Worker error confirmed: compensation/cost allocation may be charged to worker only according to fair, disclosed contract and applicable law.
 - Tenant requested additional count outside agreed scope: tenant may be charged.
-- Catalogue or tenant data issue: tenant/BRATHAMATU allocation per contract.
-- BRATHAMATU process/assignment failure: platform bears cost.
+- Catalogue or tenant data issue: tenant/BrathaMatu allocation per contract.
+- BrathaMatu process/assignment failure: platform bears cost.
 - Unclear or shared responsibility: split/waive/escalate.
 
 Do not automatically deduct disputed costs from worker earnings. Require evidence, reason, authorised approval, worker notice and appeal. Avoid unlawful wage deductions.
@@ -871,7 +871,7 @@ Do not automatically deduct disputed costs from worker earnings. Require evidenc
 
 ## 10.1 Tenant review
 
-After BRATHAMATU QA, publish results to authorised tenant reviewers. Provide:
+After BrathaMatu QA, publish results to authorised tenant reviewers. Provide:
 - Summary and detailed product/location results.
 - Exceptions and evidence.
 - Reconciliation report.
@@ -883,7 +883,7 @@ After BRATHAMATU QA, publish results to authorised tenant reviewers. Provide:
 - Add comments and attachments.
 - Download reports.
 
-A configurable review window may be used (example 48 hours), with reminders. Silence should escalate to BRATHAMATU under policy; do not automatically treat silence as acceptance for every contract.
+A configurable review window may be used (example 48 hours), with reminders. Silence should escalate to BrathaMatu under policy; do not automatically treat silence as acceptance for every contract.
 
 ## 10.2 Dispute workflow
 
@@ -1017,9 +1017,9 @@ Support full/partial refunds, credits, deposit treatment, cancellation fees, cha
 
 ---
 
-# 12. BRATHAMATU POS — INTEGRATED PRODUCT
+# 12. BrathaMatu POS — INTEGRATED PRODUCT
 
-BRATHAMATU POS is a major product integrated with stock-taking, not a decorative add-on.
+BrathaMatu POS is a major product integrated with stock-taking, not a decorative add-on.
 
 ## 12.1 POS modules
 
@@ -1042,9 +1042,9 @@ BRATHAMATU POS is a major product integrated with stock-taking, not a decorative
 - Reports and audit history.
 - Offline-capable POS architecture where required.
 
-## 12.2 BRATHAMATU POS and stock-taking
+## 12.2 BrathaMatu POS and stock-taking
 
-A BRATHAMATU POS tenant can:
+A BrathaMatu POS tenant can:
 - View catalogue readiness.
 - Commission stock-taking.
 - Select branches and locations.
@@ -1055,7 +1055,7 @@ A BRATHAMATU POS tenant can:
 - Review discrepancies and reports.
 - Request recounts and approve completion.
 
-Using BRATHAMATU POS makes service commissioning easier, but must not automatically create a paid stock-taking job. Tenant must explicitly authorise the service and charges unless covered by a valid prepaid agreement.
+Using BrathaMatu POS makes service commissioning easier, but must not automatically create a paid stock-taking job. Tenant must explicitly authorise the service and charges unless covered by a valid prepaid agreement.
 
 ## 12.3 Commercial relationship
 
@@ -1068,7 +1068,7 @@ Do not treat inclusion of access as unlimited free labour. Clearly define job al
 
 ## 12.4 External POS/ERP support
 
-Businesses without BRATHAMATU POS must be supported through:
+Businesses without BrathaMatu POS must be supported through:
 - Excel/CSV imports.
 - Manual catalogue and movement uploads.
 - REST API.
@@ -1428,7 +1428,7 @@ Use InnoDB, `utf8mb4`, UTC timestamps stored consistently, explicit currency cod
 - `expense_approvals`
 - `currency_rates` (only if multi-currency is enabled)
 
-## 15.13 BRATHAMATU POS
+## 15.13 BrathaMatu POS
 
 - `pos_terminals`
 - `pos_devices`
@@ -1753,7 +1753,7 @@ Suggested error response:
 - `/admin/payouts`
 - `/admin/payouts/{id}/approve`
 
-### BRATHAMATU POS
+### BrathaMatu POS
 - `/pos/terminals`
 - `/pos/shifts`
 - `/pos/shifts/{id}/open`
@@ -2045,7 +2045,7 @@ Build a polished, professional SaaS interface. Visual design should be consisten
 - Payout history.
 - Support.
 
-## 19.4 BRATHAMATU screens
+## 19.4 BrathaMatu screens
 
 - Executive overview.
 - Tenant management.
@@ -2248,10 +2248,10 @@ Test at minimum:
 2. Select branches, products and method.
 3. Choose date and SOP.
 4. Pay deposit in sandbox.
-5. BRATHAMATU reviews and requests clarification.
+5. BrathaMatu reviews and requests clarification.
 6. Issue final quote.
 7. Tenant accepts and pays balance.
-8. BRATHAMATU approves and assigns worker.
+8. BrathaMatu approves and assigns worker.
 
 ### Worker execution
 1. Worker logs in.
@@ -2292,7 +2292,7 @@ Test at minimum:
 5. Close shift and reconcile.
 6. Request stock take from POS.
 7. Confirm tenant must authorise job/payment.
-8. Compare BRATHAMATU POS and stock-taking catalogue snapshot.
+8. Compare BrathaMatu POS and stock-taking catalogue snapshot.
 
 ### Security
 1. Tenant A cannot access Tenant B records.
@@ -2575,7 +2575,7 @@ Frontend:
 
 **Exit:** on-demand and recurring schedules work without duplicate jobs or unauthorised charges.
 
-## Phase 16 — BRATHAMATU POS core
+## Phase 16 — BrathaMatu POS core
 
 - Terminals, shifts, sales, products and barcode.
 - Payments and receipts.
@@ -2605,7 +2605,7 @@ Frontend:
 - Mapping, logs, retries and conflicts.
 - Webhooks and scheduled sync.
 
-**Exit:** external-POS tenant can onboard catalogue and movement data without using BRATHAMATU POS.
+**Exit:** external-POS tenant can onboard catalogue and movement data without using BrathaMatu POS.
 
 ## Phase 19 — Reporting, support and platform intelligence
 
@@ -2717,10 +2717,10 @@ The platform is not complete until all of the following are true:
 
 ## Jobs and workforce
 - Tenant can request on-demand jobs.
-- BRATHAMATU can review and quote.
+- BrathaMatu can review and quote.
 - Deposit and balance are enforced according to policy.
 - Separate tenant charge and worker compensation are protected.
-- BRATHAMATU can assign verified workers.
+- BrathaMatu can assign verified workers.
 - Worker acknowledges SOP and accepts assignment.
 - Worker can record quantity-only counts.
 - Unknown product workflow is available.
@@ -2749,7 +2749,7 @@ The platform is not complete until all of the following are true:
 - Worker cannot see tenant financial charge or margin.
 
 ## POS and integrations
-- BRATHAMATU POS sales and inventory movements work.
+- BrathaMatu POS sales and inventory movements work.
 - POS can request stock-taking with tenant authorisation.
 - External POS businesses can import/sync catalogue and movement data.
 - Integrations have logs, retries and credential protection.
@@ -2780,20 +2780,20 @@ Every change must be recorded with:
 
 ## 28.1 Decisions confirmed by product owner
 
-- Platform owner/operator is BRATHAMATU.
+- Platform owner/operator is BrathaMatu.
 - Backend is Laravel 13.
 - Frontend is TanStack React.
 - The product is a multi-tenant stock-taking SaaS and managed marketplace.
-- BRATHAMATU reviews and approves jobs.
-- Tenant pays BRATHAMATU, not the stock taker.
-- BRATHAMATU sets tenant charge and worker compensation separately.
-- BRATHAMATU assigns stock takers.
+- BrathaMatu reviews and approves jobs.
+- Tenant pays BrathaMatu, not the stock taker.
+- BrathaMatu sets tenant charge and worker compensation separately.
+- BrathaMatu assigns stock takers.
 - Tenant reviews results and confirms successful completion.
-- BRATHAMATU pays stock taker after successful completion review and payout authorisation.
-- BRATHAMATU retains platform margin.
+- BrathaMatu pays stock taker after successful completion review and payout authorisation.
+- BrathaMatu retains platform margin.
 - Tenant catalogue is mandatory and is the authoritative stock-taking reference.
 - Stock taker can input physical quantity only and cannot alter catalogue details.
-- BRATHAMATU POS is part of the product ecosystem.
+- BrathaMatu POS is part of the product ecosystem.
 - Businesses using external POS must also be supported.
 - Businesses may request stock takes on demand, monthly, annually or at other frequencies.
 - The system must be developed in phases and tested in a browser.
@@ -2805,7 +2805,7 @@ Every change must be recorded with:
 |---|---|---|
 | Catalogue pricing | KSh 100 for 100 products; KSh 2,000 for up to 6,000; maximum KSh 2,000 even above 6,000 | Exact formula/bands between price points; what counts as a product |
 | Job deposit | Deposit required before job commissioning | Default percentage/fixed amount, minimum, deadline and refund rules |
-| BRATHAMATU POS relationship | POS must make stock-taking easy to request | Separately billed, preferential price, plan inclusion or configurable combination |
+| BrathaMatu POS relationship | POS must make stock-taking easy to request | Separately billed, preferential price, plan inclusion or configurable combination |
 | Recount cost | Must be investigated and fairly attributed | Exact default responsibility matrix and worker deduction/appeal policy |
 | Recurring schedules | On-demand and recurring schedules required | Which commercial modes are enabled by default and contract terms |
 | Accounting | Full finance/ledger functionality required | Accountant-approved chart, revenue recognition, tax treatment and fund handling |
@@ -2891,9 +2891,9 @@ NEXT PHASE:
 
 # 30. FINAL PRODUCT RULE
 
-BRATHAMATU Stocktake must be built as one coherent platform with a single trusted backend, clear tenant boundaries, role-specific experiences, reliable stock data, auditable financial controls and browser-verified workflows.
+BrathaMatu Stocktake must be built as one coherent platform with a single trusted backend, clear tenant boundaries, role-specific experiences, reliable stock data, auditable financial controls and browser-verified workflows.
 
-The objective is not merely to create dashboards or CRUD pages. The objective is to deliver a functioning commercial stock-taking operation: businesses onboard their catalogues, request and schedule counts, pay BRATHAMATU, receive verified stock-taking services, review results and reconcile inventory; stock takers perform controlled quantity-only work and receive authorised compensation; BRATHAMATU manages the marketplace, quality, finances, workforce and platform operations.
+The objective is not merely to create dashboards or CRUD pages. The objective is to deliver a functioning commercial stock-taking operation: businesses onboard their catalogues, request and schedule counts, pay BrathaMatu, receive verified stock-taking services, review results and reconcile inventory; stock takers perform controlled quantity-only work and receive authorised compensation; BrathaMatu manages the marketplace, quality, finances, workforce and platform operations.
 
 **No phase is complete until its backend, database, API, frontend, permissions, automated tests and real browser workflow all work together.**
 

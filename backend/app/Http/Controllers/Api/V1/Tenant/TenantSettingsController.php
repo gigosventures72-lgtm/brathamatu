@@ -1,0 +1,273 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1\Tenant;
+
+use App\Http\Controllers\Controller;
+use App\Models\Tenant;
+use App\Models\TenantPaymentSetting;
+use App\Models\TenantSetting;
+use App\Services\Audit\AuditLogger;
+use App\Support\ApiResponse;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+
+final class TenantSettingsController extends Controller
+{
+    private const BRANDING_KEY = 'documents.branding';
+
+    public function showBranding(Request $request, Tenant $tenant): JsonResponse
+    {
+        $this->authorize('view', $tenant);
+
+        return ApiResponse::success($this->brandingPayload($tenant));
+    }
+
+    public function updateBranding(Request $request, Tenant $tenant, AuditLogger $audit): JsonResponse
+    {
+        $this->authorize('update', $tenant);
+
+        $data = $request->validate([
+            'receipt_title' => ['required', 'string', 'min:2', 'max:160'],
+            'header_text' => ['nullable', 'string', 'max:160'],
+            'footer_text' => ['nullable', 'string', 'max:300'],
+            'primary_color' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+        ]);
+
+        $setting = $this->brandingSetting($tenant);
+        $before = $setting->value ?? [];
+        $value = [
+            'receipt_title' => trim($data['receipt_title']),
+            'header_text' => trim((string) ($data['header_text'] ?? '')),
+            'footer_text' => trim((string) ($data['footer_text'] ?? '')),
+            'primary_color' => strtoupper($data['primary_color']),
+            'logo_path' => $before['logo_path'] ?? null,
+        ];
+
+        $setting->value = $value;
+        $setting->save();
+        $audit->log(
+            'tenant.branding.updated',
+            $setting,
+            null,
+            array_intersect_key($before, array_flip(['receipt_title', 'header_text', 'footer_text', 'primary_color'])),
+            array_intersect_key($value, array_flip(['receipt_title', 'header_text', 'footer_text', 'primary_color'])),
+            $tenant->id,
+            $request->user()->id,
+        );
+
+        return ApiResponse::success($this->brandingPayload($tenant));
+    }
+
+    public function uploadLogo(Request $request, Tenant $tenant, AuditLogger $audit): JsonResponse
+    {
+        $this->authorize('update', $tenant);
+
+        $data = $request->validate([
+            'logo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+        ]);
+
+        $setting = $this->brandingSetting($tenant);
+        $value = $setting->value ?? [];
+        $oldPath = $value['logo_path'] ?? null;
+        $path = $data['logo']->storePublicly('tenants/'.$tenant->uuid.'/branding', 'public');
+        $value['logo_path'] = $path;
+        $setting->value = $value;
+        $setting->save();
+
+        $this->deleteTenantLogo($tenant, $oldPath);
+        $audit->log(
+            'tenant.branding.logo.updated',
+            $setting,
+            null,
+            ['logo_configured' => is_string($oldPath) && $oldPath !== ''],
+            ['logo_configured' => true],
+            $tenant->id,
+            $request->user()->id,
+        );
+
+        return ApiResponse::success($this->brandingPayload($tenant));
+    }
+
+    public function deleteLogo(Request $request, Tenant $tenant, AuditLogger $audit): JsonResponse
+    {
+        $this->authorize('update', $tenant);
+
+        $setting = $this->brandingSetting($tenant);
+        $value = $setting->value ?? [];
+        $oldPath = $value['logo_path'] ?? null;
+        unset($value['logo_path']);
+        $setting->value = $value;
+        $setting->save();
+
+        $this->deleteTenantLogo($tenant, $oldPath);
+        $audit->log(
+            'tenant.branding.logo.removed',
+            $setting,
+            null,
+            ['logo_configured' => is_string($oldPath) && $oldPath !== ''],
+            ['logo_configured' => false],
+            $tenant->id,
+            $request->user()->id,
+        );
+
+        return ApiResponse::success($this->brandingPayload($tenant));
+    }
+
+    public function logo(Tenant $tenant)
+    {
+        $path = $this->brandingSetting($tenant)->value['logo_path'] ?? null;
+        $prefix = 'tenants/'.$tenant->uuid.'/branding/';
+        $disk = Storage::disk('public');
+
+        abort_unless(is_string($path) && str_starts_with($path, $prefix) && $disk->exists($path), 404);
+
+        return $disk->response($path, basename($path), [
+            'Cache-Control' => 'public, max-age=3600',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    public function showMpesa(Request $request, Tenant $tenant): JsonResponse
+    {
+        $this->authorize('view', $tenant);
+
+        return ApiResponse::success($this->mpesaPayload(
+            TenantPaymentSetting::query()->where('tenant_id', $tenant->id)->first(),
+        ));
+    }
+
+    public function updateMpesa(Request $request, Tenant $tenant, AuditLogger $audit): JsonResponse
+    {
+        $this->authorize('update', $tenant);
+
+        $existing = TenantPaymentSetting::query()->where('tenant_id', $tenant->id)->first();
+        $secretRule = $existing === null ? 'required' : 'nullable';
+        $data = $request->validate([
+            'environment' => ['required', Rule::in(['sandbox', 'production'])],
+            'shortcode' => ['required', 'string', 'regex:/^[0-9]{5,12}$/'],
+            'transaction_type' => ['required', Rule::in(['CustomerPayBillOnline', 'CustomerBuyGoodsOnline'])],
+            'consumer_key' => [$secretRule, 'string', 'max:255'],
+            'consumer_secret' => [$secretRule, 'string', 'max:255'],
+            'passkey' => [$secretRule, 'string', 'max:500'],
+        ]);
+
+        $credentials = $existing?->credentials ?? [];
+        foreach (['consumer_key', 'consumer_secret', 'passkey'] as $field) {
+            if (isset($data[$field]) && trim($data[$field]) !== '') {
+                $credentials[$field] = trim($data[$field]);
+            }
+        }
+
+        foreach (['consumer_key', 'consumer_secret', 'passkey'] as $field) {
+            if (! isset($credentials[$field]) || trim((string) $credentials[$field]) === '') {
+                throw ValidationException::withMessages([
+                    $field => ['Enter this credential before saving the STK configuration.'],
+                ]);
+            }
+        }
+
+        $setting = TenantPaymentSetting::query()->updateOrCreate(
+            ['tenant_id' => $tenant->id],
+            [
+                'environment' => $data['environment'],
+                'shortcode' => $data['shortcode'],
+                'transaction_type' => $data['transaction_type'],
+                'credentials' => $credentials,
+                'updated_by' => $request->user()->id,
+            ],
+        );
+
+        $audit->log(
+            'tenant.payment.mpesa.updated',
+            $setting,
+            null,
+            ['configured' => $existing !== null],
+            [
+                'configured' => true,
+                'environment' => $setting->environment,
+                'shortcode' => $setting->shortcode,
+                'transaction_type' => $setting->transaction_type,
+            ],
+            $tenant->id,
+            $request->user()->id,
+        );
+
+        return ApiResponse::success($this->mpesaPayload($setting));
+    }
+
+    public function deleteMpesa(Request $request, Tenant $tenant, AuditLogger $audit): JsonResponse
+    {
+        $this->authorize('update', $tenant);
+
+        $setting = TenantPaymentSetting::query()->where('tenant_id', $tenant->id)->first();
+        if ($setting !== null) {
+            $audit->log(
+                'tenant.payment.mpesa.removed',
+                $setting,
+                null,
+                ['configured' => true],
+                ['configured' => false],
+                $tenant->id,
+                $request->user()->id,
+            );
+            $setting->delete();
+        }
+
+        return ApiResponse::success($this->mpesaPayload(null));
+    }
+
+    private function brandingSetting(Tenant $tenant): TenantSetting
+    {
+        return TenantSetting::query()->firstOrNew([
+            'tenant_id' => $tenant->id,
+            'key' => self::BRANDING_KEY,
+        ]);
+    }
+
+    private function brandingPayload(Tenant $tenant): array
+    {
+        $value = $this->brandingSetting($tenant)->value ?? [];
+
+        return [
+            'receipt_title' => $value['receipt_title'] ?? $tenant->name,
+            'header_text' => $value['header_text'] ?? '',
+            'footer_text' => $value['footer_text'] ?? '',
+            'primary_color' => $value['primary_color'] ?? '#1F2937',
+            'logo_url' => ! empty($value['logo_path'])
+                ? '/api/v1/public/tenants/'.$tenant->uuid.'/branding/logo'
+                : null,
+            'business_phone' => $tenant->phone ?? '',
+            'business_email' => $tenant->email ?? '',
+            'business_address' => $tenant->address ?? '',
+        ];
+    }
+
+    private function mpesaPayload(?TenantPaymentSetting $setting): array
+    {
+        $credentials = $setting?->credentials ?? [];
+
+        return [
+            'configured' => $setting !== null,
+            'environment' => $setting?->environment ?? 'sandbox',
+            'shortcode' => $setting?->shortcode ?? '',
+            'transaction_type' => $setting?->transaction_type ?? 'CustomerPayBillOnline',
+            'credentials_configured' => [
+                'consumer_key' => filled($credentials['consumer_key'] ?? null),
+                'consumer_secret' => filled($credentials['consumer_secret'] ?? null),
+                'passkey' => filled($credentials['passkey'] ?? null),
+            ],
+            'checkout_mode' => 'sandbox',
+        ];
+    }
+
+    private function deleteTenantLogo(Tenant $tenant, mixed $path): void
+    {
+        $prefix = 'tenants/'.$tenant->uuid.'/branding/';
+        if (is_string($path) && str_starts_with($path, $prefix)) {
+            Storage::disk('public')->delete($path);
+        }
+    }
+}

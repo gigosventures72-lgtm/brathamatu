@@ -201,7 +201,7 @@ test.describe('Campaign management', () => {
     await login(page, tenant)
     await page.goto('/platform/marketing/campaigns')
     await expect(
-      page.getByText('Platform administration is only available to BRATHAMATU platform roles.'),
+      page.getByText('Platform administration is only available to BrathaMatu platform roles.'),
     ).toBeVisible()
     await page.screenshot({ path: `${outputDir}/05-tenant-denied.png`, fullPage: true })
   })

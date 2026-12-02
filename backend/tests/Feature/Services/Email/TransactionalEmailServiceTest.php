@@ -113,13 +113,14 @@ class TransactionalEmailServiceTest extends TestCase
                 'role_name' => 'Inventory Manager',
                 'accept_url' => 'https://example.test/invitations/accept?token=secure',
                 'expires_at' => now()->addDays(7)->toIso8601String(),
+                'initial_password' => 'TemporaryPass1!',
             ],
             'payload_expires_at' => now()->addDays(7),
         ]);
 
         $retried = app(TransactionalEmailService::class)->retry($log);
 
-        Mail::assertQueued(UserInvitationMail::class);
+        Mail::assertQueued(UserInvitationMail::class, fn (UserInvitationMail $mail): bool => $mail->temporaryPassword === 'TemporaryPass1!');
         $this->assertSame('queued', $retried->status);
         $this->assertSame($log->uuid, $retried->uuid);
     }

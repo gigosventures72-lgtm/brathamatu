@@ -69,7 +69,7 @@ class BlogPost extends Model
 
     public function authorLabel(?string $fallback = null): string
     {
-        return $this->author_name ?: ($this->author?->name ?: ($fallback ?? 'BRATHAMATU'));
+        return $this->author_name ?: ($this->author?->name ?: ($fallback ?? 'BrathaMatu'));
     }
 
     public function effectiveExcerpt(int $limit = 180): string

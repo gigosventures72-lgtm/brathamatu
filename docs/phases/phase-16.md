@@ -1,11 +1,11 @@
-# Phase 16 — BRATHAMATU POS core
+# Phase 16 — BrathaMatu POS core
 
 Status: **passed for the commission/sell/reconcile scope** (backend tests, frontend build, browser acceptance)
 Date: 2026-11-15
 
 ## Objective
 
-Deliver the BRATHAMATU POS core: terminals, shifts, sales, products and barcode, payments and
+Deliver the BrathaMatu POS core: terminals, shifts, sales, products and barcode, payments and
 receipts, purchases and suppliers, inventory movement integration and cash reconciliation.
 Exit criterion: **a POS sale and its stock movement are consistent, auditable and visible in
 stock snapshots.**
@@ -72,7 +72,7 @@ Signed in as `owner@demosupermarket.test` on the Demo Supermarket tenant.
 5. Changed Till 2 status to maintenance and back to active.
 6. Opened Till 2, sold Bread 400g (`POS-73YUIVGE`, receipt `RCPT-UKULUSUD`, KES 70), closed
    with counted cash 1,070 (expected 1,070, variance 0) and reconciled.
-7. Inventory page: movements list both sales under `BRATHAMATU_POS`; the post-fix sale shows
+7. Inventory page: movements list both sales under `BrathaMatu_POS`; the post-fix sale shows
    location "Shop floor" and quantity on hand dropped 479 → 478. Balances tab lists 8 rows
    after opening stock was seeded.
 

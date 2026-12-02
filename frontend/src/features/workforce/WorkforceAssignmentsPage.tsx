@@ -10,6 +10,7 @@ import {
   useWorkforceAssignments,
   useWorkforceProfile,
 } from '../../lib/workforce/hooks'
+import { useCurrentUser } from '../../lib/auth/hooks'
 
 function errorMessage(error: unknown): string {
   return error instanceof ApiError ? error.message : 'Something went wrong. Try again.'
@@ -23,17 +24,33 @@ function statusTone(status: string): 'green' | 'amber' | 'red' | 'gray' {
 }
 
 export function WorkforceAssignmentsPage() {
+  const user = useCurrentUser()
   const profile = useWorkforceProfile()
-  const assignments = useWorkforceAssignments()
+  const canViewAssignments = user.data?.permissions.includes('assignment.view') ?? false
+  const assignments = useWorkforceAssignments(canViewAssignments)
 
-  if (profile.isLoading || assignments.isLoading) {
+  if (user.isLoading || profile.isLoading || (canViewAssignments && assignments.isLoading)) {
     return <PageLoader label="Loading your assignments…" />
+  }
+
+  if (!canViewAssignments) {
+    return (
+      <div className="mx-auto max-w-3xl space-y-4">
+        <PageHeader title="Assignments" description="Jobs offered to you by BrathaMatu." />
+        <Alert kind="info">
+          Assignment offers become available after your workforce profile is verified and required training is complete.
+        </Alert>
+        <Link to="/workforce/profile" className="text-sm font-medium text-brand-700 hover:underline">
+          Review my workforce profile →
+        </Link>
+      </div>
+    )
   }
 
   if (!profile.data) {
     return (
       <div className="mx-auto max-w-3xl space-y-4">
-        <PageHeader title="Assignments" description="Jobs offered to you by BRATHAMATU." />
+        <PageHeader title="Assignments" description="Jobs offered to you by BrathaMatu." />
         <Alert kind="info">
           Complete your workforce profile and verification before assignment offers can reach you.
         </Alert>
@@ -66,7 +83,7 @@ export function WorkforceAssignmentsPage() {
       <section className="space-y-3">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">Open offers</h2>
         {offers.length === 0 ? (
-          <EmptyState title="No open offers" description="BRATHAMATU will offer you eligible jobs as they are approved." />
+          <EmptyState title="No open offers" description="BrathaMatu will offer you eligible jobs as they are approved." />
         ) : (
           offers.map((assignment) => <OfferCard key={assignment.id} assignment={assignment} />)
         )}

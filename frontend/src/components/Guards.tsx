@@ -19,7 +19,7 @@ export function RequirePlatform({ children }: { children: ReactNode }) {
 
   if (isLoading) return <PageLoader />
   if (!user?.roles.some((role) => role.scope === 'platform' && !role.tenant_id)) {
-    return <GateFailure message="Platform administration is only available to BRATHAMATU platform roles." />
+    return <GateFailure message="Platform administration is only available to BrathaMatu platform roles." />
   }
 
   return <>{children}</>

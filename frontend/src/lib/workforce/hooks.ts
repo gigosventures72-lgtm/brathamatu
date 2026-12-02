@@ -82,10 +82,11 @@ export function useReplaceWorkforceAvailability() {
   })
 }
 
-export function useWorkforceAssignments() {
+export function useWorkforceAssignments(enabled = true) {
   return useQuery({
     queryKey: ['workforce', 'assignments'],
     queryFn: fetchWorkforceAssignments,
+    enabled,
     retry: false,
   })
 }
@@ -107,10 +108,11 @@ export function useDeclineWorkforceAssignment() {
   })
 }
 
-export function useWorkforceEarnings() {
+export function useWorkforceEarnings(enabled = true) {
   return useQuery({
     queryKey: ['workforce', 'earnings'],
     queryFn: fetchWorkforceEarnings,
+    enabled,
     retry: false,
   })
 }

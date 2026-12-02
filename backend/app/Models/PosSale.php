@@ -24,6 +24,7 @@ class PosSale extends Model
             'total_amount' => 'decimal:2',
             'cash_tendered' => 'decimal:2',
             'cash_change' => 'decimal:2',
+            'profile_context' => 'array',
         ];
     }
 
@@ -60,6 +61,11 @@ class PosSale extends Model
     public function items(): HasMany
     {
         return $this->hasMany(PosSaleItem::class, 'sale_id')->orderBy('id');
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(PosSalePayment::class, 'sale_id')->orderBy('id');
     }
 
     public function receipt(): HasOne

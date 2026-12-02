@@ -10,6 +10,7 @@ use App\Models\CatalogueVersion;
 use App\Models\Tenant;
 use App\Services\Audit\AuditLogger;
 use App\Services\Catalogue\CatalogueImportProcessor;
+use App\Services\Catalogue\CatalogueSpreadsheet;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -33,6 +34,22 @@ final class CatalogueImportController extends Controller
             ->get();
 
         return ApiResponse::success($imports->map(fn (CatalogueImport $import) => $this->payload($import))->values());
+    }
+
+    public function template(
+        Request $request,
+        Tenant $tenant,
+        CatalogueSpreadsheet $spreadsheet,
+    ): \Symfony\Component\HttpFoundation\StreamedResponse {
+        $this->assertCan($request, $tenant, 'catalogue.import');
+
+        $path = $spreadsheet->createWorkbook(
+            'Import Template',
+            array_values(CatalogueImportProcessor::CANONICAL_FIELDS),
+            [],
+        );
+
+        return $spreadsheet->download($path, 'catalogue-import-template.xlsx');
     }
 
     public function store(Request $request, Tenant $tenant, AuditLogger $audit): JsonResponse

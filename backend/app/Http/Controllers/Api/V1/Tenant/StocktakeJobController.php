@@ -209,7 +209,7 @@ final class StocktakeJobController extends Controller
             }
         }
 
-        $job = $workflow->transition($job, 'submitted', $request->user(), 'Request submitted to BRATHAMATU.');
+        $job = $workflow->transition($job, 'submitted', $request->user(), 'Request submitted to BrathaMatu.');
         $audit->log('stocktake.job.submitted', $job, null, null, ['reference' => $job->reference]);
 
         return ApiResponse::success($presenter->tenantPayload($job->fresh(), $request->user()));

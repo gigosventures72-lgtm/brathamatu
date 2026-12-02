@@ -9,10 +9,13 @@ use App\Models\CatalogueDeclaration;
 use App\Models\CatalogueImport;
 use App\Models\CatalogueInvoice;
 use App\Models\CatalogueVersion;
+use App\Models\Product;
 use App\Models\ProductBarcode;
 use App\Models\ProductCategory;
 use App\Models\ProductVariant;
 use App\Models\Tenant;
+use App\Services\Catalogue\CatalogueImportProcessor;
+use App\Services\Catalogue\CatalogueSpreadsheet;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -67,9 +70,6 @@ final class CatalogueController extends Controller
         if ($productCount === 0) {
             $reasons[] = 'Your catalogue has no active products.';
         }
-        if ($catalogue !== null && ! $confirmed) {
-            $reasons[] = 'Declare that the catalogue is accurate.';
-        }
         if ($latestImport !== null && in_array($latestImport->status, ['queued', 'processing'], true)) {
             $reasons[] = 'An import is still being processed.';
         }
@@ -94,10 +94,36 @@ final class CatalogueController extends Controller
                 'has_catalogue' => $catalogue !== null && $currentVersion !== null,
                 'has_products' => $productCount > 0,
                 'confirmed' => $confirmed,
-                'ready' => $catalogue !== null && $currentVersion !== null && $productCount > 0 && $confirmed,
+                'ready' => $catalogue !== null && $currentVersion !== null && $productCount > 0,
                 'reasons' => $reasons,
             ],
         ]);
+    }
+
+    public function export(
+        Request $request,
+        Tenant $tenant,
+        CatalogueSpreadsheet $spreadsheet,
+    ): \Symfony\Component\HttpFoundation\StreamedResponse {
+        $this->assertCan($request, $tenant, 'catalogue.view');
+
+        $fields = array_keys(CatalogueImportProcessor::CANONICAL_FIELDS);
+        $withCost = $request->user()->hasPermission('catalogue.update', $tenant->id);
+        if (! $withCost) {
+            $fields = array_values(array_diff($fields, ['cost_price']));
+        }
+
+        $headers = array_map(
+            fn (string $field): string => CatalogueImportProcessor::CANONICAL_FIELDS[$field],
+            $fields,
+        );
+        $path = $spreadsheet->createWorkbook(
+            'Catalogue Export',
+            $headers,
+            $this->exportRows($tenant, $fields),
+        );
+
+        return $spreadsheet->download($path, 'catalogue-export.xlsx');
     }
 
     public function versions(Request $request, Tenant $tenant, Catalogue $catalogue): JsonResponse
@@ -128,6 +154,78 @@ final class CatalogueController extends Controller
             ->get();
 
         return ApiResponse::success($declarations->map(fn (CatalogueDeclaration $declaration) => $this->declarationPayload($declaration))->values());
+    }
+
+    /**
+     * @param  array<int, string>  $fields
+     * @return \Generator<int, array<int, scalar|null>>
+     */
+    private function exportRows(Tenant $tenant, array $fields): \Generator
+    {
+        $lastId = 0;
+        do {
+            $products = Product::query()
+                ->where('tenant_id', $tenant->id)
+                ->where('id', '>', $lastId)
+                ->with([
+                    'category.parent',
+                    'variants.baseUnit',
+                    'variants.packagingUnit',
+                    'variants.barcodes',
+                ])
+                ->orderBy('id')
+                ->limit(200)
+                ->get();
+
+            foreach ($products as $product) {
+                $variants = $product->variants->sortBy('id');
+                if ($variants->isEmpty()) {
+                    yield $this->exportProductRow($product, null, $fields);
+                    continue;
+                }
+
+                foreach ($variants as $variant) {
+                    yield $this->exportProductRow($product, $variant, $fields);
+                }
+            }
+
+            $lastId = (int) $products->last()?->id;
+        } while ($products->isNotEmpty());
+    }
+
+    /**
+     * @param  array<int, string>  $fields
+     * @return array<int, scalar|null>
+     */
+    private function exportProductRow(Product $product, ?ProductVariant $variant, array $fields): array
+    {
+        $category = $product->category;
+        $barcode = $variant?->barcodes
+            ->sort(fn (ProductBarcode $first, ProductBarcode $second): int => (
+                ((int) $second->is_primary <=> (int) $first->is_primary)
+                ?: ($first->id <=> $second->id)
+            ))
+            ->first();
+        $values = [
+            'name' => $product->name,
+            'variant_name' => $variant?->name,
+            'sku' => $variant?->sku,
+            'barcode' => $barcode?->barcode,
+            'barcode_type' => $barcode?->type,
+            'brand' => $product->brand,
+            'category' => $category?->parent?->name ?? $category?->name,
+            'subcategory' => $category?->parent ? $category->name : null,
+            'description' => $product->description,
+            'unit' => $variant?->baseUnit?->code,
+            'packaging_unit' => $variant?->packagingUnit?->code,
+            'packaging_factor' => $variant?->packaging_factor,
+            'tracking_mode' => $product->tracking_mode,
+            'status' => $product->status,
+            'supplier_ref' => $product->supplier_ref,
+            'cost_price' => $product->cost_price,
+        ];
+
+        return array_values(array_intersect_key($values, array_flip($fields)));
     }
 
     private function versionPayload(CatalogueVersion $version): array

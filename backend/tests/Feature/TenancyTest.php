@@ -161,6 +161,104 @@ class TenancyTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'tenant.updated']);
     }
 
+    public function test_tenant_operating_modes_can_only_move_up_the_upgrade_path(): void
+    {
+        $tenant = Tenant::create([
+            'name' => 'Mode Upgrade Test',
+            'status' => 'active',
+            'operating_mode' => 'manual',
+        ]);
+        $owner = $this->memberOf($tenant);
+        $token = $owner->createToken('test')->plainTextToken;
+        $url = '/api/v1/tenants/'.$tenant->uuid;
+
+        $this->withToken($token)->patchJson($url, ['operating_mode' => 'external'])
+            ->assertOk()
+            ->assertJsonPath('data.operating_mode', 'external');
+
+        $this->app->make('auth')->forgetGuards();
+        $this->withToken($token)->patchJson($url, ['operating_mode' => 'manual'])
+            ->assertUnprocessable()
+            ->assertJsonPath('error.details.operating_mode.0', fn ($message) => str_contains($message, 'cannot be switched to a lower mode'));
+        $this->assertSame('external', $tenant->fresh()->operating_mode);
+
+        $this->app->make('auth')->forgetGuards();
+        $this->withToken($token)->patchJson($url, ['operating_mode' => 'brathamatu_pos'])
+            ->assertOk()
+            ->assertJsonPath('data.operating_mode', 'brathamatu_pos');
+
+        $this->app->make('auth')->forgetGuards();
+        $this->withToken($token)->patchJson($url, ['operating_mode' => 'external'])
+            ->assertUnprocessable()
+            ->assertJsonPath('error.details.operating_mode.0', fn ($message) => str_contains($message, 'cannot be switched to a lower mode'));
+        $this->assertSame('brathamatu_pos', $tenant->fresh()->operating_mode);
+
+        $this->app->make('auth')->forgetGuards();
+        $this->withToken($token)->patchJson($url, ['operating_mode' => 'brathamatu_pos'])
+            ->assertOk();
+    }
+
+    public function test_manual_mode_can_upgrade_directly_to_brathamatu_pos(): void
+    {
+        $tenant = Tenant::create([
+            'name' => 'Direct POS Upgrade Test',
+            'status' => 'active',
+            'operating_mode' => 'manual',
+        ]);
+        $owner = $this->memberOf($tenant);
+
+        $this->withToken($owner->createToken('test')->plainTextToken)
+            ->patchJson('/api/v1/tenants/'.$tenant->uuid, ['operating_mode' => 'brathamatu_pos'])
+            ->assertOk()
+            ->assertJsonPath('data.operating_mode', 'brathamatu_pos');
+    }
+
+    public function test_tenant_role_catalog_includes_permission_checklists_and_only_tenant_roles(): void
+    {
+        $tenant = Tenant::create(['name' => 'Role Catalog Test', 'status' => 'active']);
+        $admin = $this->memberOf($tenant, 'business-admin');
+
+        $response = $this->withToken($admin->createToken('test')->plainTextToken)
+            ->getJson('/api/v1/tenants/'.$tenant->uuid.'/roles')
+            ->assertOk();
+
+        $roles = collect($response->json('data'))->keyBy('slug');
+        $this->assertArrayNotHasKey('business-owner', $roles->all());
+        $this->assertArrayNotHasKey('super-admin', $roles->all());
+        $this->assertSame(
+            'Manage business settings, staff, branches, catalogue, inventory, requests and reporting.',
+            $roles['business-admin']['description'],
+        );
+        $this->assertContains('tenant.users.manage', $roles['business-admin']['permissions']);
+        $this->assertContains('pos.sales.create', $roles['pos-cashier']['permissions']);
+        $this->assertNotContains('tenant.users.manage', $roles['pos-cashier']['permissions']);
+    }
+
+    public function test_only_business_owner_can_grant_business_owner_role(): void
+    {
+        $tenant = Tenant::create(['name' => 'Role Assignment Test', 'status' => 'active']);
+        $this->memberOf($tenant, 'business-owner');
+        $admin = $this->memberOf($tenant, 'business-admin');
+        $staff = $this->memberOf($tenant, 'tenant-read-only');
+
+        $this->withToken($admin->createToken('test')->plainTextToken)
+            ->patchJson('/api/v1/tenants/'.$tenant->uuid.'/members/'.$staff->uuid, [
+                'roles' => ['business-owner'],
+            ])
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('user_roles', [
+            'user_id' => $staff->id,
+            'tenant_id' => $tenant->id,
+            'role_id' => \App\Models\Role::where('slug', 'tenant-read-only')->value('id'),
+        ]);
+        $this->assertDatabaseMissing('user_roles', [
+            'user_id' => $staff->id,
+            'tenant_id' => $tenant->id,
+            'role_id' => \App\Models\Role::where('slug', 'business-owner')->value('id'),
+        ]);
+    }
+
     public function test_dashboard_is_tenant_aware(): void
     {
         $tenant = Tenant::create(['name' => 'Tenant A', 'status' => 'active']);
@@ -172,6 +270,45 @@ class TenancyTest extends TestCase
             ->assertJsonPath('data.workspace', 'tenant')
             ->assertJsonPath('data.tenant.id', $tenant->uuid)
             ->assertJsonPath('data.stats.tenant_members', 1);
+
+        $this->assertIsString($tenant->uuid);
+        $this->assertSame(0, $tenant->fresh()->branches()->count());
+        $this->assertArrayHasKey('catalogue_ready', $this->withToken($user->createToken('test')->plainTextToken)->getJson('/api/v1/dashboard')->json('data.onboarding'));
+    }
+
+    public function test_dashboard_hides_team_counts_from_staff_without_team_permission(): void
+    {
+        $tenant = Tenant::create(['name' => 'Tenant A', 'status' => 'active']);
+        $this->memberOf($tenant);
+        $staff = $this->memberOf($tenant, 'branch-manager');
+
+        $this->withToken($staff->createToken('test')->plainTextToken)
+            ->getJson('/api/v1/dashboard')
+            ->assertOk()
+            ->assertJsonPath('data.stats.tenant_members', 0)
+            ->assertJsonPath('data.stats.pending_invitations', 0);
+    }
+
+    public function test_dashboard_platform_and_workforce_workspaces_are_permission_scoped(): void
+    {
+        $platform = User::factory()->create();
+        $platform->assignRole('super-admin');
+        $this->app->make('auth')->forgetGuards();
+        $this->withToken($platform->createToken('test')->plainTextToken)
+            ->getJson('/api/v1/dashboard')
+            ->assertOk()
+            ->assertJsonPath('data.workspace', 'platform')
+            ->assertJsonStructure(['data' => ['platform_roles', 'stats']]);
+
+        $worker = User::factory()->create();
+        $worker->assignRole('verified-stock-taker');
+        $this->app->make('auth')->forgetGuards();
+        $this->app->forgetScopedInstances();
+        $this->withToken($worker->createToken('test')->plainTextToken)
+            ->getJson('/api/v1/dashboard')
+            ->assertOk()
+            ->assertJsonPath('data.workspace', 'workforce')
+            ->assertJsonStructure(['data' => ['worker_roles', 'stats']]);
     }
 
     public function test_audit_log_failure_is_recorded_for_bad_login(): void

@@ -8,7 +8,7 @@ return [
     |--------------------------------------------------------------------------
     |
     | Here you can configure credentials and settings for external POS/ERP systems
-    | that integrate with the BRATHAMATU stock-taking platform.
+    | that integrate with the BrathaMatu stock-taking platform.
     |
     | Supported systems should have their own configuration block below.
     |

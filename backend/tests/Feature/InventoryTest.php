@@ -89,7 +89,7 @@ class InventoryTest extends TestCase
             'stock_location_id' => $location,
             'type' => 'opening',
             'reference' => 'OPEN-1',
-            'occurred_at' => '2026-11-01 08:00:00',
+            'occurred_at' => now()->subDays(2)->toDateTimeString(),
             'lines' => [['sku' => 'SUG-1KG', 'quantity' => 100, 'unit_cost' => 120]],
         ])->assertCreated()
             ->assertJsonPath('data.type', 'opening')
@@ -100,7 +100,7 @@ class InventoryTest extends TestCase
             'stock_location_id' => $location,
             'type' => 'sale',
             'reference' => 'POS-1',
-            'occurred_at' => '2026-11-02 09:00:00',
+            'occurred_at' => now()->subDay()->toDateTimeString(),
             'lines' => [['sku' => 'SUG-1KG', 'quantity' => 10]],
         ])->assertCreated()->assertJsonPath('data.lines.0.quantity', -10);
 

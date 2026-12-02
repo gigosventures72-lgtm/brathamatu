@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\CanonicalHost;
 use App\Http\Middleware\EnsurePasswordChanged;
+use App\Http\Middleware\EnsureCapabilityEntitlement;
 use App\Http\Middleware\EnsurePermission;
 use App\Http\Middleware\EnsurePlatformRole;
 use App\Http\Middleware\EnsureWorkforceRole;
@@ -39,6 +40,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'password.changed' => EnsurePasswordChanged::class,
             'permission' => EnsurePermission::class,
             'platform' => EnsurePlatformRole::class,
+            'entitlement' => EnsureCapabilityEntitlement::class,
             'workforce' => EnsureWorkforceRole::class,
         ]);
     })

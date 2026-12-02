@@ -182,6 +182,8 @@ class PosStocktakeTest extends TestCase
     {
         ['tenant' => $tenant, 'owner' => $owner, 'products' => $products] = $this->tenantWithProducts(1);
         $variantId = $products[0]['variants'][0]['id'];
+        $variant = \App\Models\ProductVariant::where('uuid', $variantId)->firstOrFail();
+        $variant->update(['attributes' => array_merge($variant->attributes ?? [], ['retail_price' => 100])]);
 
         $terminal = $this->as($owner, $tenant)
             ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals", ['name' => 'Till 1'])
@@ -201,9 +203,7 @@ class PosStocktakeTest extends TestCase
                 'cash_tendered' => 500,
                 'items' => [[
                     'variant_id' => $variantId,
-                    'product_name' => 'Product 1',
                     'quantity' => 2,
-                    'unit_price' => 100,
                 ]],
             ])
             ->assertCreated()

@@ -1,7 +1,10 @@
 import { useState } from 'react'
 import { Alert, Badge, Button, Card, Field, PageHeader, Select, Table } from '../../components/ui'
+import { useQuery } from '@tanstack/react-query'
 import { useCurrentUser } from '../../lib/auth/hooks'
 import { ApiError } from '../../lib/api/client'
+import { api } from '../../lib/api/client'
+import { industryTaxonomySchema } from '../../lib/api/schemas'
 import {
   useCreatePosTerminal,
   usePosShifts,
@@ -12,6 +15,11 @@ import {
 export function PosTerminalsPage() {
   const { data: user } = useCurrentUser()
   const tenantId = user?.current_tenant?.id
+  const taxonomyQuery = useQuery({
+    queryKey: ['industry-taxonomy'],
+    queryFn: async () => industryTaxonomySchema.parse(await api.get('/public/industry-taxonomy')),
+    retry: false,
+  })
 
   const terminalsQuery = usePosTerminals(tenantId)
   const shiftsQuery = usePosShifts(tenantId)
@@ -21,9 +29,12 @@ export function PosTerminalsPage() {
   const [name, setName] = useState('')
   const [deviceId, setDeviceId] = useState('')
   const [status, setStatus] = useState<'active' | 'inactive' | 'maintenance'>('active')
+  const [industryCategorySlug, setIndustryCategorySlug] = useState('')
   const [error, setError] = useState<string | null>(null)
 
   const terminals = terminalsQuery.data ?? []
+  const categories = taxonomyQuery.data?.categories ?? []
+  const selectedCategory = categories.find((category) => category.slug === industryCategorySlug)
   const openShifts = (shiftsQuery.data ?? []).filter((shift) => shift.status === 'open')
 
   function handleCreate() {
@@ -34,12 +45,14 @@ export function PosTerminalsPage() {
         name: name.trim(),
         device_id: deviceId.trim() || undefined,
         status,
+        industry_category_slug: industryCategorySlug || undefined,
       },
       {
         onSuccess: () => {
           setName('')
           setDeviceId('')
           setStatus('active')
+          setIndustryCategorySlug('')
         },
         onError: (err) =>
           setError(err instanceof ApiError ? err.message : 'Could not create the terminal.'),
@@ -66,6 +79,11 @@ export function PosTerminalsPage() {
       />
 
       {error && <Alert kind="error">{error}</Alert>}
+      {taxonomyQuery.isError && (
+        <Alert kind="error">
+          Could not load the business category directory. Refresh and retry before choosing a category.
+        </Alert>
+      )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="lg:col-span-4">
@@ -84,6 +102,39 @@ export function PosTerminalsPage() {
                 placeholder="POS-001"
                 hint="Optional hardware or register identifier."
               />
+              <Select
+                label="Business category"
+                value={industryCategorySlug}
+                onChange={(event) => setIndustryCategorySlug(event.target.value)}
+              >
+                <option value="">General POS (no category selected)</option>
+                {categories.map((category) => {
+                  const parent = categories.find((candidate) => candidate.slug === category.parent_slug)
+                  return (
+                    <option key={category.slug} value={category.slug}>
+                      {parent ? `${parent.name} / ${category.name}` : category.name}
+                    </option>
+                  )
+                })}
+              </Select>
+              {selectedCategory && (
+                <div className="space-y-2 rounded-lg border border-gray-200 bg-gray-50 p-3">
+                  <p className="text-sm font-medium">
+                    {selectedCategory.profile_key} POS · {selectedCategory.cart_mode.replace('_', ' ')} cart
+                  </p>
+                  <p className="text-xs text-gray-600">
+                    Recommended workflows for this category. Actual use remains subject to tenant access and permissions.
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {selectedCategory.recommended_features.map((feature) => (
+                      <Badge key={feature.slug} tone="gray">{feature.name}</Badge>
+                    ))}
+                    {selectedCategory.recommended_features.length === 0 && (
+                      <span className="text-xs text-gray-500">Standard sales and inventory workflows</span>
+                    )}
+                  </div>
+                </div>
+              )}
               <Select
                 label="Status"
                 value={status}
@@ -113,7 +164,7 @@ export function PosTerminalsPage() {
                 No terminals yet — create one to start selling.
               </p>
             ) : (
-              <Table headers={['Terminal', 'Device', 'Status', 'Shift', 'Actions']}>
+              <Table headers={['Terminal', 'Profile', 'Device', 'Status', 'Shift', 'Actions']}>
                 {terminals.map((terminal) => {
                   const shift = openShifts.find((candidate) => candidate.terminal_id === terminal.id)
                   return (
@@ -121,6 +172,15 @@ export function PosTerminalsPage() {
                       <td className="px-4 py-3">
                         <div className="font-medium">{terminal.name}</div>
                         <div className="text-xs text-gray-500">{terminal.id}</div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <Badge tone="gray">{terminal.profile_key ?? 'general'} · {terminal.cart_mode ?? 'retail'}</Badge>
+                        {terminal.profile_settings && !Array.isArray(terminal.profile_settings) &&
+                          typeof terminal.profile_settings.industry_category_name === 'string' && (
+                            <div className="mt-1 text-xs text-gray-500">
+                              {terminal.profile_settings.industry_category_name}
+                            </div>
+                          )}
                       </td>
                       <td className="px-4 py-3 text-gray-600">{terminal.device_id ?? '—'}</td>
                       <td className="px-4 py-3">

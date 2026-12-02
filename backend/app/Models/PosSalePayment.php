@@ -1,0 +1,25 @@
+<?php
+
+namespace App\Models;
+
+use App\Models\Concerns\BelongsToTenant;
+use App\Models\Concerns\HasPublicId;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class PosSalePayment extends Model
+{
+    use BelongsToTenant, HasPublicId;
+
+    protected $guarded = [];
+
+    protected function casts(): array
+    {
+        return ['amount' => 'decimal:2'];
+    }
+
+    public function sale(): BelongsTo
+    {
+        return $this->belongsTo(PosSale::class, 'sale_id');
+    }
+}

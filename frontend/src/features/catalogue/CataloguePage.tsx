@@ -13,12 +13,18 @@ import {
   StatCard,
   Table,
 } from '../../components/ui'
+import { ProductImage } from '../../components/ProductImage'
 import { api, ApiError } from '../../lib/api/client'
 import type { CatalogueImport, Product } from '../../lib/api/schemas'
 import {
   useCatalogueImport,
   useCatalogueImports,
   useCatalogueSummary,
+  useCatalogueAttributes,
+  useCatalogueRecommendations,
+  useAnalyzeCatalogue,
+  useCreateCatalogueAttribute,
+  useReviewCatalogueRecommendation,
   useCommitCatalogueImport,
   useCreateProduct,
   useCreateProductCategory,
@@ -33,8 +39,10 @@ import {
   useUnitDirectory,
   useUpdateImportMapping,
   useUploadCatalogueImport,
+  useUploadProductImage,
 } from '../../lib/auth/hooks'
 import { formatDateTime, formatKes } from '../../lib/formatting'
+import { CollapsibleForm } from '../../components/ui'
 
 function describeError(error: unknown): string {
   if (error instanceof ApiError) {
@@ -45,6 +53,17 @@ function describeError(error: unknown): string {
   return 'The change could not be saved. Try again.'
 }
 
+function downloadBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.append(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
 function statusTone(status: string): 'gray' | 'green' | 'red' | 'amber' {
   if (['active', 'ready', 'committed', 'issued'].includes(status)) return 'green'
   if (['failed', 'error', 'discontinued'].includes(status)) return 'red'
@@ -52,7 +71,7 @@ function statusTone(status: string): 'gray' | 'green' | 'red' | 'amber' {
   return 'gray'
 }
 
-type Tab = 'products' | 'imports' | 'units' | 'declaration'
+type Tab = 'products' | 'imports' | 'units' | 'intelligence'
 
 const initialProductValues = {
   name: '',
@@ -65,6 +84,7 @@ const initialProductValues = {
   packaging_unit: '',
   packaging_factor: '',
   cost_price: '',
+  selling_price: '',
 }
 
 const defaultDeclaration =
@@ -88,9 +108,11 @@ function ProductsPanel({
   const categories = useProductCategories(tenantId)
   const units = useUnitDirectory(tenantId)
   const createProduct = useCreateProduct(tenantId)
+  const uploadProductImage = useUploadProductImage(tenantId)
   const createCategory = useCreateProductCategory(tenantId)
   const discontinue = useDiscontinueProduct(tenantId)
   const [values, setValues] = useState(initialProductValues)
+  const [imageFile, setImageFile] = useState<File | null>(null)
   const [categoryName, setCategoryName] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
@@ -117,11 +139,25 @@ function ProductsPanel({
         packaging_unit: values.packaging_unit || null,
         packaging_factor: values.packaging_factor ? Number(values.packaging_factor) : null,
         cost_price: values.cost_price ? Number(values.cost_price) : null,
+        selling_price: values.selling_price ? Number(values.selling_price) : null,
         status: 'active',
       },
       {
         onSuccess: (product) => {
+          const imageToUpload = imageFile
           setValues(initialProductValues)
+          setImageFile(null)
+          if (imageToUpload) {
+            setNotice(`${product.name} added. Uploading its image…`)
+            uploadProductImage.mutate(
+              { productId: product.id, file: imageToUpload },
+              {
+                onSuccess: () => setNotice(`${product.name} added with an image.`),
+                onError: (err) => setError(`Product added, but its image could not be uploaded: ${describeError(err)}`),
+              },
+            )
+            return
+          }
           setNotice(`${product.name} added to the catalogue.`)
         },
         onError: (err) => {
@@ -192,12 +228,21 @@ function ProductsPanel({
           )}
           {products.data && products.data.products.length > 0 && (
             <>
-              <Table headers={['Product', 'SKU', 'Barcode', 'Category', 'Packaging', 'Status', '']}>
+              <Table headers={['Product', 'SKU', 'Barcode', 'Category', 'Packaging', 'Selling price', 'Status', '']}>
                 {products.data.products.map((product: Product) => (
                   <tr key={product.id} className="hover:bg-gray-50">
                     <td className="px-4 py-3">
-                      <p className="font-medium text-gray-900">{product.name}</p>
-                      <p className="text-xs text-gray-500">{product.brand ?? 'No brand'}</p>
+                      <div className="flex items-center gap-3">
+                        <ProductImage
+                          imageUrl={product.image_url}
+                          name={product.name}
+                          className="h-10 w-10 shrink-0 rounded-lg border border-gray-200 object-cover"
+                        />
+                        <div className="min-w-0">
+                          <p className="font-medium text-gray-900">{product.name}</p>
+                          <p className="text-xs text-gray-500">{product.brand ?? 'No brand'}</p>
+                        </div>
+                      </div>
                     </td>
                     <td className="px-4 py-3 font-mono text-xs text-gray-600">{product.sku ?? '—'}</td>
                     <td className="px-4 py-3 font-mono text-xs text-gray-600">{product.barcode ?? '—'}</td>
@@ -206,6 +251,9 @@ function ProductsPanel({
                       {product.packaging_unit
                         ? `1 ${product.packaging_unit} = ${product.packaging_factor ?? '?'} ${product.base_unit ?? ''}`
                         : product.base_unit ?? '—'}
+                    </td>
+                    <td className="px-4 py-3 text-gray-600">
+                      {product.selling_price != null ? formatKes(product.selling_price) : '—'}
                     </td>
                     <td className="px-4 py-3">
                       <Badge tone={statusTone(product.status)}>{product.status}</Badge>
@@ -269,6 +317,7 @@ function ProductsPanel({
 
       {canCreate && (
         <Card title="Add a product">
+          <CollapsibleForm label="Add a product">
           <form onSubmit={submit} className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <Field label="Product name" name="product_name" required value={values.name} error={fieldErrors.name} onChange={(e) => set('name', e.target.value)} />
@@ -289,14 +338,41 @@ function ProductsPanel({
                   </option>
                 ))}
               </Select>
-              <Field label="Packaging unit" name="product_packaging_unit" placeholder="e.g. carton" value={values.packaging_unit} error={fieldErrors.packaging_unit} onChange={(e) => set('packaging_unit', e.target.value)} />
+              <Select label="Packaging unit" name="product_packaging_unit" value={values.packaging_unit} error={fieldErrors.packaging_unit} onChange={(e) => set('packaging_unit', e.target.value)}>
+                <option value="">Select packaging unit</option>
+                {(units.data?.units ?? []).map((unit) => (
+                  <option key={unit.code} value={unit.code}>
+                    {unit.name} ({unit.code})
+                  </option>
+                ))}
+              </Select>
               <Field label="Base units per pack" name="product_packaging_factor" type="number" min="0" step="any" value={values.packaging_factor} error={fieldErrors.packaging_factor} onChange={(e) => set('packaging_factor', e.target.value)} hint="Required when a packaging unit is set" />
               <Field label="Cost price (KSh)" name="product_cost_price" type="number" min="0" step="any" value={values.cost_price} error={fieldErrors.cost_price} onChange={(e) => set('cost_price', e.target.value)} hint="Hidden from stock-taking workers" />
+              <Field label="Selling price (KSh)" name="product_selling_price" type="number" min="0" step="any" value={values.selling_price} error={fieldErrors.selling_price} onChange={(e) => set('selling_price', e.target.value)} hint="Used as the authoritative POS unit price" />
+              <div className="space-y-1">
+                <label htmlFor="product_image" className="block text-sm font-medium text-gray-700">
+                  Product image
+                </label>
+                <input
+                  id="product_image"
+                  name="product_image"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={(event) => setImageFile(event.target.files?.[0] ?? null)}
+                  className="block w-full text-sm text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-gray-100 file:px-3 file:py-2 file:text-sm file:font-medium file:text-gray-700"
+                />
+                <p className="text-xs text-gray-500">JPEG, PNG or WebP; up to 5 MB.</p>
+              </div>
             </div>
-            <Button type="submit" loading={createProduct.isPending} disabled={createProduct.isPending}>
+            <Button
+              type="submit"
+              loading={createProduct.isPending || uploadProductImage.isPending}
+              disabled={createProduct.isPending || uploadProductImage.isPending}
+            >
               Add product
             </Button>
           </form>
+          </CollapsibleForm>
         </Card>
       )}
 
@@ -315,6 +391,7 @@ function ProductsPanel({
             ) : (
               <p className="text-sm text-gray-500">No categories yet.</p>
             )}
+            <CollapsibleForm label="Add a category">
             <form
               className="flex flex-wrap items-end gap-3"
               onSubmit={(event) => {
@@ -334,6 +411,7 @@ function ProductsPanel({
                 Add category
               </Button>
             </form>
+            </CollapsibleForm>
           </div>
         </Card>
       )}
@@ -382,12 +460,7 @@ function ImportDetail({ tenantId, importId }: { tenantId: string; importId: stri
     setError(null)
     try {
       const blob = await api.download(`/tenants/${tenantId}/catalogue/imports/${itemId}/errors`)
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = 'catalogue-import-errors.csv'
-      link.click()
-      URL.revokeObjectURL(url)
+      downloadBlob(blob, 'catalogue-import-errors.csv')
     } catch (err) {
       setError(describeError(err))
     } finally {
@@ -413,6 +486,7 @@ function ImportDetail({ tenantId, importId }: { tenantId: string; importId: stri
         </div>
 
         {!locked && item.canonical_fields.length > 0 && (
+          <CollapsibleForm label="Open column mapping">
           <form onSubmit={submitMapping} className="space-y-4 rounded-lg border border-gray-200 bg-gray-50 p-4">
             <h3 className="text-sm font-semibold text-gray-900">Map your columns</h3>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -444,6 +518,7 @@ function ImportDetail({ tenantId, importId }: { tenantId: string; importId: stri
               )}
             </div>
           </form>
+          </CollapsibleForm>
         )}
 
         {item.rows.length > 0 && (
@@ -523,6 +598,7 @@ function ImportsPanel({ tenantId, canImport }: { tenantId: string; canImport: bo
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [downloadingTemplate, setDownloadingTemplate] = useState(false)
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -542,13 +618,39 @@ function ImportsPanel({ tenantId, canImport }: { tenantId: string; canImport: bo
     )
   }
 
+  async function downloadTemplate() {
+    setDownloadingTemplate(true)
+    setError(null)
+    try {
+      const blob = await api.download(`/tenants/${tenantId}/catalogue/template`)
+      downloadBlob(blob, 'catalogue-import-template.xlsx')
+    } catch (err) {
+      setError(describeError(err))
+    } finally {
+      setDownloadingTemplate(false)
+    }
+  }
+
   return (
     <div className="space-y-5">
       {canImport && (
-        <Card title="Upload a catalogue file">
+        <Card
+          title="Upload a catalogue file"
+          actions={
+            <Button
+              type="button"
+              variant="secondary"
+              loading={downloadingTemplate}
+              onClick={() => void downloadTemplate()}
+            >
+              Download Excel template
+            </Button>
+          }
+        >
+          {error && <Alert kind="error">{error}</Alert>}
+          {notice && <Alert kind="success">{notice}</Alert>}
+          <CollapsibleForm label="Upload a catalogue file">
           <form onSubmit={submit} className="space-y-4">
-            {error && <Alert kind="error">{error}</Alert>}
-            {notice && <Alert kind="success">{notice}</Alert>}
             <div className="grid gap-4 sm:grid-cols-[1fr_220px_auto] sm:items-end">
               <Field
                 key={file?.name ?? 'empty-file'}
@@ -573,6 +675,7 @@ function ImportsPanel({ tenantId, canImport }: { tenantId: string; canImport: bo
               </Button>
             </div>
           </form>
+          </CollapsibleForm>
         </Card>
       )}
 
@@ -668,6 +771,7 @@ function UnitsPanel({ tenantId, canUpdate }: { tenantId: string; canUpdate: bool
       {canUpdate && (
         <div className="grid gap-4 lg:grid-cols-2">
           <Card title="Add a unit">
+            <CollapsibleForm>
             <form
               className="grid gap-3 sm:grid-cols-2"
               onSubmit={(event) => {
@@ -707,9 +811,11 @@ function UnitsPanel({ tenantId, canUpdate }: { tenantId: string; canUpdate: bool
                 </Button>
               </div>
             </form>
+            </CollapsibleForm>
           </Card>
 
           <Card title="Add a conversion">
+            <CollapsibleForm>
             <form
               className="grid gap-3 sm:grid-cols-2"
               onSubmit={(event) => {
@@ -737,6 +843,7 @@ function UnitsPanel({ tenantId, canUpdate }: { tenantId: string; canUpdate: bool
                 </Button>
               </div>
             </form>
+            </CollapsibleForm>
           </Card>
         </div>
       )}
@@ -744,7 +851,7 @@ function UnitsPanel({ tenantId, canUpdate }: { tenantId: string; canUpdate: bool
   )
 }
 
-function DeclarationPanel({ tenantId, canConfirm }: { tenantId: string; canConfirm: boolean }) {
+export function DeclarationPanel({ tenantId, canConfirm }: { tenantId: string; canConfirm: boolean }) {
   const summary = useCatalogueSummary(tenantId)
   const estimate = usePricingEstimate(tenantId, summary.data?.product_count)
   const declare = useDeclareCatalogue(tenantId)
@@ -840,6 +947,7 @@ function DeclarationPanel({ tenantId, canConfirm }: { tenantId: string; canConfi
           ) : !canConfirm ? (
             <Alert kind="info">Only owners or managers with catalogue confirmation access can sign the declaration.</Alert>
           ) : (
+            <CollapsibleForm>
             <form
               className="space-y-3"
               onSubmit={(event) => {
@@ -909,6 +1017,7 @@ function DeclarationPanel({ tenantId, canConfirm }: { tenantId: string; canConfi
                 Sign declaration
               </Button>
             </form>
+            </CollapsibleForm>
           )}
         </Card>
       </div>
@@ -925,11 +1034,208 @@ function DeclarationPanel({ tenantId, canConfirm }: { tenantId: string; canConfi
   )
 }
 
+function IntelligencePanel({
+  tenantId,
+  canUpdate,
+  canConfirm,
+}: {
+  tenantId: string
+  canUpdate: boolean
+  canConfirm: boolean
+}) {
+  const attributes = useCatalogueAttributes(tenantId)
+  const recommendations = useCatalogueRecommendations(tenantId)
+  const analyze = useAnalyzeCatalogue(tenantId)
+  const createAttribute = useCreateCatalogueAttribute(tenantId)
+  const review = useReviewCatalogueRecommendation(tenantId)
+  const [attribute, setAttribute] = useState({
+    key: '',
+    label: '',
+    value_type: 'string' as 'string' | 'number' | 'boolean' | 'integer' | 'array',
+  })
+  const [reason, setReason] = useState('')
+  const [notice, setNotice] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  function submitAttribute(event: FormEvent) {
+    event.preventDefault()
+    setError(null)
+    setNotice(null)
+    createAttribute.mutate(attribute, {
+      onSuccess: () => {
+        setAttribute({ key: '', label: '', value_type: 'string' })
+        setNotice('Catalogue attribute definition created.')
+      },
+      onError: (caught) => setError(describeError(caught)),
+    })
+  }
+
+  return (
+    <div className="space-y-5">
+      {error && <Alert kind="error">{error}</Alert>}
+      {notice && <Alert kind="success">{notice}</Alert>}
+
+      <Card
+        title="Deterministic catalogue analysis"
+        actions={
+          <Button
+            variant="secondary"
+            loading={analyze.isPending}
+            disabled={!canUpdate}
+            onClick={() => {
+              setError(null)
+              setNotice(null)
+              analyze.mutate({}, {
+                onSuccess: (result) => setNotice(
+                  `Analyzed ${result.products_analyzed} products and created ${result.recommendations_created} recommendations.`,
+                ),
+                onError: (caught) => setError(describeError(caught)),
+              })
+            }}
+          >
+            Analyze active products
+          </Button>
+        }
+      >
+        <p className="text-sm text-gray-600">
+          Analysis is reproducible and explainable: current fields and deterministic keyword heuristics produce
+          classification signals and a recommendation queue. Model-assisted suggestions are not enabled.
+        </p>
+      </Card>
+
+      {canUpdate && (
+        <Card title="Product attributes">
+          <form onSubmit={submitAttribute} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Field
+              label="Attribute key"
+              name="attribute_key"
+              required
+              value={attribute.key}
+              onChange={(event) => setAttribute((current) => ({ ...current, key: event.target.value }))}
+              placeholder="e.g. pack_size"
+            />
+            <Field
+              label="Label"
+              name="attribute_label"
+              required
+              value={attribute.label}
+              onChange={(event) => setAttribute((current) => ({ ...current, label: event.target.value }))}
+            />
+            <Select
+              label="Value type"
+              name="attribute_value_type"
+              value={attribute.value_type}
+              onChange={(event) => setAttribute((current) => ({
+                ...current,
+                value_type: event.target.value as typeof attribute.value_type,
+              }))}
+            >
+              <option value="string">Text</option>
+              <option value="number">Number</option>
+              <option value="integer">Integer</option>
+              <option value="boolean">Boolean</option>
+              <option value="array">List</option>
+            </Select>
+            <div className="flex items-end">
+              <Button type="submit" loading={createAttribute.isPending}>Add attribute</Button>
+            </div>
+          </form>
+          {attributes.isLoading && <PageLoader label="Loading attributes…" />}
+          {attributes.data && attributes.data.length > 0 && (
+            <div className="mt-4 flex flex-wrap gap-2">
+              {attributes.data.map((item) => (
+                <Badge key={item.id} tone="gray">
+                  {item.label} · {item.value_type}
+                </Badge>
+              ))}
+            </div>
+          )}
+        </Card>
+      )}
+
+      <Card title="Recommendation approval queue">
+        {recommendations.isLoading && <PageLoader label="Loading recommendations…" />}
+        {recommendations.isError && <Alert kind="error">Recommendations could not be loaded.</Alert>}
+        {recommendations.data?.length === 0 && (
+          <Alert kind="info">No catalogue recommendations are pending or previously reviewed.</Alert>
+        )}
+        {recommendations.data && recommendations.data.length > 0 && (
+          <Table headers={['Product', 'Recommendation', 'Risk', 'Status', 'Decision']}>
+            {recommendations.data.map((item) => (
+              <tr key={item.id} className="border-t border-gray-200">
+                <td className="px-4 py-3">
+                  <p className="font-medium text-gray-900">{item.product_name ?? 'Unknown product'}</p>
+                  <p className="text-xs text-gray-500">{item.type}</p>
+                </td>
+                <td className="px-4 py-3">
+                  <p className="text-sm font-medium text-gray-800">{item.title}</p>
+                  <p className="mt-1 max-w-xl text-xs text-gray-500">{item.explanation}</p>
+                </td>
+                <td className="px-4 py-3">
+                  <Badge tone={item.risk_level === 'high' || item.risk_level === 'critical' ? 'red' : item.risk_level === 'medium' ? 'amber' : 'gray'}>
+                    {item.risk_level}
+                  </Badge>
+                </td>
+                <td className="px-4 py-3">
+                  <Badge tone={statusTone(item.status)}>{item.status}</Badge>
+                </td>
+                <td className="px-4 py-3">
+                  {item.status === 'pending' && canConfirm ? (
+                    <div className="flex flex-wrap items-end gap-2">
+                      <Field
+                        label="Decision reason"
+                        name={`recommendation_reason_${item.id}`}
+                        value={reason}
+                        onChange={(event) => setReason(event.target.value)}
+                      />
+                      <Button
+                        variant="secondary"
+                        loading={review.isPending}
+                        onClick={() => review.mutate(
+                          { recommendationId: item.id, decision: 'approve', reason: reason || undefined },
+                          {
+                            onSuccess: () => setNotice('Recommendation approved and applied where safe.'),
+                            onError: (caught) => setError(describeError(caught)),
+                          },
+                        )}
+                      >
+                        Approve
+                      </Button>
+                      <Button
+                        variant="danger"
+                        loading={review.isPending}
+                        disabled={reason.trim().length < 3}
+                        onClick={() => review.mutate(
+                          { recommendationId: item.id, decision: 'reject', reason },
+                          {
+                            onSuccess: () => setNotice('Recommendation rejected.'),
+                            onError: (caught) => setError(describeError(caught)),
+                          },
+                        )}
+                      >
+                        Reject
+                      </Button>
+                    </div>
+                  ) : (
+                    <span className="text-xs text-gray-500">{item.decision_reason ?? 'No decision reason'}</span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </Table>
+        )}
+      </Card>
+    </div>
+  )
+}
+
 export function CataloguePage() {
   const { data: user, isLoading } = useCurrentUser()
   const tenantId = user?.current_tenant?.id
   const summary = useCatalogueSummary(tenantId)
   const [tab, setTab] = useState<Tab>('products')
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState<string | null>(null)
 
   if (isLoading) return <PageLoader />
   if (!tenantId) return <Alert kind="error">Select a business before managing its catalogue.</Alert>
@@ -940,39 +1246,62 @@ export function CataloguePage() {
   const canUpdate = permissions.includes('catalogue.update')
   const canImport = permissions.includes('catalogue.import')
   const canConfirm = permissions.includes('catalogue.confirm')
-
   if (!canView) return <Alert kind="error">You do not have access to this catalogue.</Alert>
 
   const data = summary.data
+  async function exportCatalogue() {
+    setExporting(true)
+    setExportError(null)
+    try {
+      const blob = await api.download(`/tenants/${tenantId}/catalogue/export`)
+      downloadBlob(blob, 'catalogue-export.xlsx')
+    } catch (err) {
+      setExportError(describeError(err))
+    } finally {
+      setExporting(false)
+    }
+  }
+
   const tabs: { key: Tab; label: string }[] = [
     { key: 'products', label: 'Products' },
     { key: 'imports', label: 'Imports' },
     { key: 'units', label: 'Units' },
-    { key: 'declaration', label: 'Declaration' },
+    { key: 'intelligence', label: 'Intelligence' },
   ]
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <PageHeader
         title="Catalogue"
-        description="Import, validate and declare the products your stock take will count."
+        description="Import and validate the products available for stock-taking. Each request gets its own scope declaration."
         actions={
-          data ? (
-            <Badge tone={data.readiness.ready ? 'green' : 'amber'}>
-              {data.readiness.ready ? 'Catalogue ready' : 'Setup in progress'}
-            </Badge>
-          ) : undefined
+          <div className="flex items-center gap-2">
+            {data && (
+              <Badge tone={data.readiness.ready ? 'green' : 'amber'}>
+                {data.readiness.ready ? 'Catalogue ready' : 'Setup in progress'}
+              </Badge>
+            )}
+            <Button
+              type="button"
+              variant="secondary"
+              loading={exporting}
+              onClick={() => void exportCatalogue()}
+            >
+              Export Excel
+            </Button>
+          </div>
         }
       />
 
       {summary.isError && <Alert kind="error">The catalogue summary could not be loaded.</Alert>}
+      {exportError && <Alert kind="error">{exportError}</Alert>}
 
       {data && (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <StatCard label="Active products" value={data.product_count} hint={`${data.categories_count} categories`} />
           <StatCard label="Barcodes" value={data.barcodes_count} hint="Across all sellable variants" />
           <StatCard label="Current version" value={data.current_version ? `v${data.current_version.version_number}` : '—'} hint={data.current_version ? `${data.current_version.product_count} products` : 'Created on first product'} />
-          <StatCard label="Declaration" value={data.confirmed ? 'Signed' : 'Pending'} hint={data.confirmed_at ? formatDateTime(data.confirmed_at) : 'Confirm accuracy before requesting a count'} />
+          <StatCard label="Catalogue readiness" value={data.readiness.ready ? 'Ready' : 'In progress'} hint={data.readiness.ready ? 'Ready to scope a stock-taking request' : 'Add active products to continue'} />
         </div>
       )}
 
@@ -996,7 +1325,9 @@ export function CataloguePage() {
       {tab === 'products' && <ProductsPanel tenantId={tenantId} canCreate={canCreate} canUpdate={canUpdate} />}
       {tab === 'imports' && <ImportsPanel tenantId={tenantId} canImport={canImport} />}
       {tab === 'units' && <UnitsPanel tenantId={tenantId} canUpdate={canUpdate} />}
-      {tab === 'declaration' && <DeclarationPanel tenantId={tenantId} canConfirm={canConfirm} />}
+      {tab === 'intelligence' && (
+        <IntelligencePanel tenantId={tenantId} canUpdate={canUpdate} canConfirm={canConfirm} />
+      )}
     </div>
   )
 }

@@ -4,19 +4,29 @@ namespace App\Http\Controllers\Api\V1\Public;
 
 use App\Http\Controllers\Controller;
 use App\Services\Tenancy\TenantRegistrationService;
+use App\Services\Tenancy\TenantBusinessProfileService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 
 final class RegistrationController extends Controller
 {
-    public function start(Request $request, TenantRegistrationService $registrations): JsonResponse
+    public function start(
+        Request $request,
+        TenantRegistrationService $registrations,
+        TenantBusinessProfileService $profiles,
+    ): JsonResponse
     {
         $data = $request->validate([
             'business_name' => ['required', 'string', 'min:2', 'max:120'],
             'display_name' => ['nullable', 'string', 'min:2', 'max:120'],
             'industry' => ['nullable', 'string', 'max:100'],
+            'activity_category_slugs' => ['sometimes', 'array', 'min:1', 'max:25'],
+            'activity_category_slugs.*' => ['required', 'string', 'distinct', Rule::in($profiles->activeCategories()->pluck('slug')->all())],
+            'module_selection' => ['sometimes', Rule::in(['pos', 'stocktaking', 'both'])],
+            'operating_mode' => ['sometimes', 'required', Rule::in(['manual', 'external', 'brathamatu_pos'])],
             'country' => ['nullable', 'string', 'size:2'],
             'county' => ['nullable', 'string', 'max:100'],
             'owner_name' => ['required', 'string', 'min:2', 'max:120'],
@@ -26,6 +36,9 @@ final class RegistrationController extends Controller
             'domain_accepted' => ['required', 'accepted'],
             'password' => ['required', 'string', 'confirmed', Password::min(8)->letters()->numbers()->mixedCase()->symbols()],
         ]);
+        $data['operating_mode'] ??= 'manual';
+        $data['requested_modules'] = $profiles->normalizeModuleSelection($data['module_selection'] ?? null);
+        unset($data['module_selection']);
 
         $result = $registrations->start(
             $data,

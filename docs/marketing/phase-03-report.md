@@ -7,7 +7,7 @@ Previous: [phase-02-report.md](phase-02-report.md)
 
 ## Objective
 
-Publish the ten stock-taking and ten BRATHAMATU POS landing pages with unique, substantive content,
+Publish the ten stock-taking and ten BrathaMatu POS landing pages with unique, substantive content,
 working quote/demo journeys, unique metadata and browser-verified behaviour at 390, 768 and 1440 px.
 
 ## Delivered
@@ -17,7 +17,7 @@ working quote/demo journeys, unique metadata and browser-verified behaviour at 3
 Twenty published landing pages, each with a hero, introductory rich text, a linked service grid, a
 count-specific process, FAQs and a closing CTA band:
 
-| Stock-taking | BRATHAMATU POS |
+| Stock-taking | BrathaMatu POS |
 | --- | --- |
 | `/stock-taking/on-demand` | `/brathamatu-pos/retail` |
 | `/stock-taking/monthly` | `/brathamatu-pos/supermarket` |

@@ -28,11 +28,18 @@ final class DashboardController extends Controller
             ? $user->roles()->wherePivot('tenant_id', $tenant->id)->pluck('slug')->values()
             : collect();
 
-        $catalogue = $tenant
+        $canViewTeam = $tenant !== null && $user->hasPermission('tenant.users.manage', $tenant->id);
+        $canViewBranches = $tenant !== null && (
+            $user->hasPermission('branch.view', $tenant->id)
+            || $user->hasPermission('branch.create', $tenant->id)
+            || $user->hasPermission('branch.update', $tenant->id)
+        );
+        $canViewCatalogue = $tenant !== null && $user->hasPermission('catalogue.view', $tenant->id);
+
+        $catalogue = $canViewCatalogue
             ? \App\Models\Catalogue::query()->where('tenant_id', $tenant->id)->latest('id')->first()
             : null;
         $catalogueReady = $catalogue !== null
-            && $catalogue->confirmed_at !== null
             && $catalogue->currentVersion !== null
             && $catalogue->currentVersion->product_count > 0;
 
@@ -56,16 +63,16 @@ final class DashboardController extends Controller
                 'accessible_tenants' => $user->isPlatformAdmin()
                     ? \App\Models\Tenant::count()
                     : $user->memberships()->where('status', 'active')->count(),
-                'tenant_members' => $tenant ? $tenant->memberships()->where('status', 'active')->count() : 0,
-                'pending_invitations' => $tenant ? $tenant->invitations()->where('status', 'pending')->count() : 0,
+                'tenant_members' => $canViewTeam ? $tenant->memberships()->where('status', 'active')->count() : 0,
+                'pending_invitations' => $canViewTeam ? $tenant->invitations()->where('status', 'pending')->count() : 0,
                 'unread_notifications' => 0,
-                'branches' => $tenant ? $tenant->branches()->where('status', 'active')->count() : 0,
+                'branches' => $canViewBranches ? $tenant->branches()->where('status', 'active')->count() : 0,
                 'catalogue_products' => $catalogue?->currentVersion?->product_count ?? 0,
             ],
             'onboarding' => [
                 'has_tenant' => $user->memberships()->where('status', 'active')->exists(),
                 'email_verified' => $user->email_verified_at !== null,
-                'catalogue_ready' => $catalogueReady,
+                'catalogue_ready' => $canViewCatalogue && $catalogueReady,
             ],
         ]);
     }

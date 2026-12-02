@@ -9,6 +9,7 @@ import {
   createPosTerminal,
   createPosTransfer,
   fetchPosCustomers,
+  fetchPosCategories,
   fetchPosPurchases,
   fetchPosReturns,
   fetchPosSale,
@@ -35,11 +36,11 @@ import {
   type PosProductSearch,
 } from '../api/pos'
 
-export function usePosTerminals(tenantId: string | null | undefined) {
+export function usePosTerminals(tenantId: string | null | undefined, enabled = true) {
   return useQuery({
     queryKey: ['tenants', tenantId, 'pos', 'terminals'],
     queryFn: () => fetchPosTerminals(tenantId as string),
-    enabled: Boolean(tenantId),
+    enabled: Boolean(tenantId && enabled),
     retry: false,
   })
 }
@@ -75,11 +76,11 @@ export function useUpdatePosTerminal(tenantId: string | undefined) {
   })
 }
 
-export function usePosShifts(tenantId: string | null | undefined) {
+export function usePosShifts(tenantId: string | null | undefined, enabled = true) {
   return useQuery({
     queryKey: ['tenants', tenantId, 'pos', 'shifts'],
     queryFn: () => fetchPosShifts(tenantId as string),
-    enabled: Boolean(tenantId),
+    enabled: Boolean(tenantId && enabled),
     retry: false,
   })
 }
@@ -163,13 +164,23 @@ export function usePosProducts(tenantId: string | null | undefined, filters: {
   search?: string
   brand?: string
   category?: string
+  letter?: string
   page?: number
   perPage?: number
-}) {
+}, enabled = true) {
   return useQuery({
     queryKey: ['tenants', tenantId, 'pos', 'products', filters],
     queryFn: (): Promise<PosProductSearch> => fetchPosProducts(tenantId as string, filters),
-    enabled: Boolean(tenantId && filters.terminalId),
+    enabled: Boolean(tenantId && filters.terminalId && enabled),
+    retry: false,
+  })
+}
+
+export function usePosCategories(tenantId: string | null | undefined, enabled = true) {
+  return useQuery({
+    queryKey: ['tenants', tenantId, 'pos', 'categories'],
+    queryFn: () => fetchPosCategories(tenantId as string),
+    enabled: Boolean(tenantId && enabled),
     retry: false,
   })
 }

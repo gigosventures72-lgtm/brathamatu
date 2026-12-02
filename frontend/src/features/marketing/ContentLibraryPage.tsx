@@ -21,6 +21,7 @@ import {
   useUpdateFaq,
   useUpdateTestimonial,
 } from '../../lib/marketing/hooks'
+import { CollapsibleForm } from '../../components/ui'
 
 type Tab = 'banners' | 'ctas' | 'faqs' | 'testimonials'
 
@@ -169,6 +170,7 @@ function BannersSection({ report, notify }: SectionProps) {
 
       {canEdit && (
         <Card title="New banner">
+          <CollapsibleForm>
           <form onSubmit={submit} className="space-y-3">
             <Field label="Title" name="banner-title" value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} />
             <Field label="Body" name="banner-body" value={form.body} onChange={(event) => setForm({ ...form, body: event.target.value })} />
@@ -191,6 +193,7 @@ function BannersSection({ report, notify }: SectionProps) {
               Save banner
             </Button>
           </form>
+          </CollapsibleForm>
         </Card>
       )}
     </div>
@@ -278,6 +281,7 @@ function CtasSection({ report, notify }: SectionProps) {
 
       {canEdit && (
         <Card title="New call to action">
+          <CollapsibleForm>
           <form onSubmit={submit} className="space-y-3">
             <Field label="Key" name="cta-key" value={form.key} onChange={(event) => setForm({ ...form, key: event.target.value })} placeholder="request-quote" />
             <Field label="Label" name="cta-label" value={form.label} onChange={(event) => setForm({ ...form, label: event.target.value })} />
@@ -295,6 +299,7 @@ function CtasSection({ report, notify }: SectionProps) {
               Save
             </Button>
           </form>
+          </CollapsibleForm>
         </Card>
       )}
     </div>
@@ -380,6 +385,7 @@ function FaqsSection({ report, notify }: SectionProps) {
 
       {canEdit && (
         <Card title="New FAQ">
+          <CollapsibleForm>
           <form onSubmit={submit} className="space-y-3">
             <Field label="Question" name="faq-question" value={form.question} onChange={(event) => setForm({ ...form, question: event.target.value })} />
             <label className="space-y-1 text-sm text-gray-700">
@@ -399,6 +405,7 @@ function FaqsSection({ report, notify }: SectionProps) {
               Save FAQ
             </Button>
           </form>
+          </CollapsibleForm>
         </Card>
       )}
     </div>
@@ -500,6 +507,7 @@ function TestimonialsSection({ report, notify }: SectionProps) {
 
       {canEdit && (
         <Card title="New testimonial">
+          <CollapsibleForm>
           <form onSubmit={submit} className="space-y-3">
             <label className="space-y-1 text-sm text-gray-700">
               <span className="font-medium">Quote</span>
@@ -516,6 +524,7 @@ function TestimonialsSection({ report, notify }: SectionProps) {
               Save testimonial
             </Button>
           </form>
+          </CollapsibleForm>
         </Card>
       )}
     </div>

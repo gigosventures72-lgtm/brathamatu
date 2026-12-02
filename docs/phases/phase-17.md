@@ -5,7 +5,7 @@ Date: 2026-11-15
 
 ## Objective
 
-Deliver the tenant-facing flow for commissioning a stock-taking job from BRATHAMATU POS:
+Deliver the tenant-facing flow for commissioning a stock-taking job from BrathaMatu POS:
 catalogue readiness, explicit authorisation or a valid prepaid agreement, and job progress.
 Exit criterion: **a POS tenant can commission a job only with explicit authorisation or a valid
 prepaid agreement.**

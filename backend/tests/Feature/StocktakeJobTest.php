@@ -98,17 +98,6 @@ class StocktakeJobTest extends TestCase
             'cost_price' => 120,
         ])->assertCreated();
 
-        $summary = $this->as($owner, $tenant)->getJson("/api/v1/tenants/{$tenant->uuid}/catalogue")
-            ->assertOk()->json('data');
-
-        $this->as($owner, $tenant)->postJson(
-            "/api/v1/tenants/{$tenant->uuid}/catalogues/{$summary['id']}/declarations",
-            [
-                'declaration_text' => 'I confirm the catalogue products, units and barcodes are accurate.',
-                'confirm_accuracy' => true,
-            ],
-        )->assertCreated();
-
         return ['tenant' => $tenant, 'owner' => $owner, 'branch' => $branch['id'], 'location' => $location['id']];
     }
 

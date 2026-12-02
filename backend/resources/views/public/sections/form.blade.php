@@ -156,12 +156,12 @@
                 <div class="form-consent">
                     <label class="form-check">
                         <input type="checkbox" name="consent_transactional" value="1" required @checked(old('consent_transactional'))>
-                        <span>I agree that BRATHAMATU may contact me about this request.</span>
+                        <span>I agree that BrathaMatu may contact me about this request.</span>
                     </label>
                     @error('consent_transactional')<p class="field-error">{{ $message }}</p>@enderror
                     <label class="form-check">
                         <input type="checkbox" name="consent_marketing" value="1" @checked(old('consent_marketing'))>
-                        <span>Send me occasional stock-taking and BRATHAMATU POS updates.</span>
+                        <span>Send me occasional stock-taking and BrathaMatu POS updates.</span>
                     </label>
                 </div>
 

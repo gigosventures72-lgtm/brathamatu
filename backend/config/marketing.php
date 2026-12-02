@@ -7,11 +7,11 @@ return [
     | and can be overridden per environment until the owner confirms real values.
     */
     'brand' => [
-        'name' => env('MARKETING_BRAND_NAME', 'BRATHAMATU'),
-        'stocktake' => env('MARKETING_BRAND_STOCKTAKE', 'BRATHAMATU Stocktake'),
-        'pos' => env('MARKETING_BRAND_POS', 'BRATHAMATU POS'),
+        'name' => env('MARKETING_BRAND_NAME', 'BrathaMatu'),
+        'stocktake' => env('MARKETING_BRAND_STOCKTAKE', 'BrathaMatu Stocktake'),
+        'pos' => env('MARKETING_BRAND_POS', 'BrathaMatu POS'),
         'tagline' => env('MARKETING_BRAND_TAGLINE', 'Professional stock-taking and point-of-sale for growing businesses'),
-        'short_description' => env('MARKETING_BRAND_DESCRIPTION', 'Professional stock-taking services and BRATHAMATU POS for retail, wholesale and warehouse operations.'),
+        'short_description' => env('MARKETING_BRAND_DESCRIPTION', 'Professional stock-taking services and BrathaMatu POS for retail, wholesale and warehouse operations.'),
     ],
 
     'contact' => [
@@ -29,8 +29,8 @@ return [
     ],
 
     'seo' => [
-        'title_suffix' => env('MARKETING_SEO_TITLE_SUFFIX', ' | BRATHAMATU'),
-        'default_description' => env('MARKETING_SEO_DESCRIPTION', 'Professional stock-taking services and BRATHAMATU POS for businesses in Kenya.'),
+        'title_suffix' => env('MARKETING_SEO_TITLE_SUFFIX', ' | BrathaMatu'),
+        'default_description' => env('MARKETING_SEO_DESCRIPTION', 'Professional stock-taking services and BrathaMatu POS for businesses in Kenya.'),
     ],
 
     /*

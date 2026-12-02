@@ -3,7 +3,7 @@
 - Status: **Accepted** (2026-11-16)
 - Date: 2026-11-16
 - Phase: 0
-- Authority: BRATHAMATU_PUBLIC_WEBSITE_MASTER_PLAN.md §5 and §12
+- Authority: BrathaMatu_PUBLIC_WEBSITE_MASTER_PLAN.md §5 and §12
 
 ## Context
 

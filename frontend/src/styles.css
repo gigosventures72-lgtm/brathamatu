@@ -1,0 +1,431 @@
+/*
+ * Tailwind v4 entry: config lives here, with no tailwind.config.js or PostCSS plugin.
+ * - Keep every @import in this top block, above @theme and the rest of the file. Never @import a
+ *   remote URL: web fonts load through a <link> in src/routes/__root.tsx.
+ */
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* ------------------------------------------------------------------
+ * BrathaMatu workspace tokens (carried over from the original
+ * src/styles/index.css — used across dashboards, forms and POS).
+ * ------------------------------------------------------------------ */
+@theme {
+  --color-brand-50: #ecfdf5;
+  --color-brand-100: #d1fae5;
+  --color-brand-200: #a7f3d0;
+  --color-brand-300: #6ee7b7;
+  --color-brand-400: #34d399;
+  --color-brand-500: #10b981;
+  --color-brand-600: #059669;
+  --color-brand-700: #047857;
+  --color-brand-800: #065f46;
+  --color-brand-900: #064e3b;
+  --color-ink-900: #111827;
+  --color-ink-700: #374151;
+  --color-ink-500: #6b7280;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Inter Tight", "Inter", ui-sans-serif, system-ui, sans-serif;
+}
+
+/* ------------------------------------------------------------------
+ * Semantic tokens (public site + shared surfaces). Same emerald / ink
+ * family as the workspace so the homepage and app read as one product.
+ * ------------------------------------------------------------------ */
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-paper: var(--paper);
+  --color-sand: var(--sand);
+  --color-signal: var(--signal);
+  --color-signal-soft: var(--signal-soft);
+  --color-night: var(--night);
+  --color-night-raised: var(--night-raised);
+  --color-night-foreground: var(--night-foreground);
+  --color-night-muted: var(--night-muted);
+  --color-night-line: var(--night-line);
+  --color-ws-bg: var(--ws-bg);
+  --color-ws-sunken: var(--ws-sunken);
+  --color-ws-surface: var(--ws-surface);
+  --color-ws-raised: var(--ws-raised);
+  --color-ws-line: var(--ws-line);
+  --color-ws-line-strong: var(--ws-line-strong);
+  --color-ws-text: var(--ws-text);
+  --color-ws-muted: var(--ws-muted);
+  --color-ws-faint: var(--ws-faint);
+  --color-ws-gold: var(--ws-gold);
+  --color-ws-gold-deep: var(--ws-gold-deep);
+  --color-ws-gold-ink: var(--ws-gold-ink);
+  --color-ws-gold-soft: var(--ws-gold-soft);
+  --color-ws-success: var(--ws-success);
+  --color-ws-success-soft: var(--ws-success-soft);
+  --color-ws-warning: var(--ws-warning);
+  --color-ws-warning-soft: var(--ws-warning-soft);
+  --color-ws-danger: var(--ws-danger);
+  --color-ws-danger-soft: var(--ws-danger-soft);
+  --color-ws-info: var(--ws-info);
+  --color-ws-info-soft: var(--ws-info-soft);
+  --shadow-ws-card: var(--ws-shadow-card);
+  --shadow-ws-pop: var(--ws-shadow-pop);
+  --shadow-ws-glow: var(--ws-shadow-glow);
+  --shadow-soft: var(--elevation-soft);
+  --shadow-card: var(--elevation-card);
+  --shadow-float: var(--elevation-float);
+}
+
+:root {
+  --radius: 0.875rem;
+  /* Warm paper + deep green ink */
+  --background: oklch(0.985 0.005 100);
+  --foreground: oklch(0.2 0.02 168);
+  --paper: oklch(0.972 0.008 95);
+  --sand: oklch(0.94 0.022 85);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.2 0.02 168);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.2 0.02 168);
+  /* Deep emerald for primary actions; bright emerald as the signal accent */
+  --primary: oklch(0.43 0.09 165);
+  --primary-foreground: oklch(0.985 0.005 100);
+  --signal: oklch(0.7 0.16 160);
+  --signal-soft: oklch(0.95 0.04 162);
+  --secondary: oklch(0.955 0.01 120);
+  --secondary-foreground: oklch(0.2 0.02 168);
+  --muted: oklch(0.955 0.008 110);
+  --muted-foreground: oklch(0.47 0.016 165);
+  --accent: oklch(0.95 0.02 160);
+  --accent-foreground: oklch(0.3 0.06 165);
+  --destructive: oklch(0.577 0.245 27.325);
+  --destructive-foreground: oklch(0.985 0 0);
+  --border: oklch(0.905 0.008 120);
+  --input: oklch(0.9 0.008 120);
+  --ring: oklch(0.6 0.12 162);
+  /* Dark "night" surfaces match the workspace sidebar */
+  --night: oklch(0.19 0.02 170);
+  --night-raised: oklch(0.24 0.022 170);
+  --night-foreground: oklch(0.97 0.006 100);
+  --night-muted: oklch(0.74 0.015 160);
+  --night-line: oklch(1 0 0 / 0.1);
+  /* Elevation */
+  --elevation-soft: 0 1px 2px oklch(0.2 0.02 168 / 0.05), 0 2px 8px -2px oklch(0.2 0.02 168 / 0.06);
+  --elevation-card: 0 1px 2px oklch(0.2 0.02 168 / 0.04), 0 12px 32px -12px oklch(0.2 0.02 168 / 0.16);
+  --elevation-float: 0 2px 4px oklch(0.2 0.02 168 / 0.06), 0 32px 64px -24px oklch(0.2 0.02 168 / 0.32);
+
+  /* Workspace (dashboards, forms, POS): near-black surfaces with warm gold accents */
+  --ws-bg: oklch(0.145 0.004 286);
+  --ws-sunken: oklch(0.17 0.004 286);
+  --ws-surface: oklch(0.195 0.004 286);
+  --ws-raised: oklch(0.235 0.005 286);
+  --ws-line: oklch(1 0 0 / 0.075);
+  --ws-line-strong: oklch(1 0 0 / 0.14);
+  --ws-text: oklch(0.97 0.003 286);
+  --ws-muted: oklch(0.7 0.008 286);
+  --ws-faint: oklch(0.52 0.008 286);
+  --ws-gold: oklch(0.82 0.14 76);
+  --ws-gold-deep: oklch(0.68 0.15 60);
+  --ws-gold-ink: oklch(0.2 0.03 70);
+  --ws-gold-soft: oklch(0.82 0.14 76 / 0.13);
+  --ws-success: oklch(0.8 0.15 152);
+  --ws-success-soft: oklch(0.8 0.15 152 / 0.12);
+  --ws-warning: oklch(0.83 0.14 85);
+  --ws-warning-soft: oklch(0.83 0.14 85 / 0.13);
+  --ws-danger: oklch(0.72 0.18 25);
+  --ws-danger-soft: oklch(0.72 0.18 25 / 0.13);
+  --ws-info: oklch(0.78 0.1 235);
+  --ws-info-soft: oklch(0.78 0.1 235 / 0.13);
+  --ws-shadow-card: inset 0 1px 0 oklch(1 0 0 / 0.045), 0 1px 2px oklch(0 0 0 / 0.45), 0 18px 40px -24px oklch(0 0 0 / 0.8);
+  --ws-shadow-pop: inset 0 1px 0 oklch(1 0 0 / 0.06), 0 2px 6px oklch(0 0 0 / 0.5), 0 28px 60px -20px oklch(0 0 0 / 0.85);
+  --ws-shadow-glow: 0 0 0 1px oklch(0.82 0.14 76 / 0.35), 0 10px 40px -10px oklch(0.82 0.14 76 / 0.45);
+}
+
+/*
+ * Workspace scope. Existing workspace pages are written with the original light palette
+ * (bg-white, text-gray-900, brand-*, red-50 ...). Inside .ws those palette variables are
+ * remapped to the dark gold theme so every module adopts it without touching page logic.
+ */
+.ws {
+  color-scheme: dark;
+  background-color: var(--ws-bg);
+  color: var(--ws-text);
+  --color-white: oklch(0.195 0.004 286);
+  --color-gray-50: oklch(0.17 0.004 286);
+  --color-gray-100: oklch(0.235 0.005 286);
+  --color-gray-200: oklch(0.275 0.005 286);
+  --color-gray-300: oklch(0.33 0.006 286);
+  --color-gray-400: oklch(0.48 0.007 286);
+  --color-gray-500: oklch(0.66 0.008 286);
+  --color-gray-600: oklch(0.74 0.007 286);
+  --color-gray-700: oklch(0.83 0.005 286);
+  --color-gray-800: oklch(0.9 0.004 286);
+  --color-gray-900: oklch(0.97 0.003 286);
+  --color-gray-950: oklch(0.985 0.002 286);
+  --color-ink-900: oklch(0.145 0.004 286);
+  --color-ink-700: oklch(0.8 0.005 286);
+  --color-ink-500: oklch(0.66 0.008 286);
+  --color-brand-50: oklch(0.82 0.14 76 / 0.1);
+  --color-brand-100: oklch(0.82 0.14 76 / 0.16);
+  --color-brand-200: oklch(0.82 0.14 76 / 0.3);
+  --color-brand-300: oklch(0.6 0.12 70);
+  --color-brand-400: oklch(0.74 0.14 72);
+  --color-brand-500: oklch(0.8 0.14 74);
+  --color-brand-600: oklch(0.78 0.15 72);
+  --color-brand-700: oklch(0.82 0.14 76);
+  --color-brand-800: oklch(0.87 0.12 80);
+  --color-brand-900: oklch(0.9 0.1 82);
+  --color-brand-950: oklch(0.94 0.06 85);
+  --color-red-50: oklch(0.72 0.18 25 / 0.1);
+  --color-red-100: oklch(0.72 0.18 25 / 0.16);
+  --color-red-200: oklch(0.72 0.18 25 / 0.3);
+  --color-red-300: oklch(0.55 0.15 25);
+  --color-red-400: oklch(0.66 0.17 25);
+  --color-red-500: oklch(0.7 0.18 25);
+  --color-red-600: oklch(0.72 0.18 25);
+  --color-red-700: oklch(0.78 0.15 25);
+  --color-red-800: oklch(0.84 0.11 25);
+  --color-red-900: oklch(0.9 0.07 25);
+  --color-amber-50: oklch(0.83 0.14 85 / 0.1);
+  --color-amber-100: oklch(0.83 0.14 85 / 0.16);
+  --color-amber-200: oklch(0.83 0.14 85 / 0.3);
+  --color-amber-300: oklch(0.62 0.12 80);
+  --color-amber-400: oklch(0.76 0.14 80);
+  --color-amber-500: oklch(0.8 0.15 80);
+  --color-amber-600: oklch(0.8 0.14 82);
+  --color-amber-700: oklch(0.84 0.13 85);
+  --color-amber-800: oklch(0.88 0.1 88);
+  --color-amber-900: oklch(0.92 0.07 90);
+  --color-blue-50: oklch(0.78 0.1 235 / 0.1);
+  --color-blue-100: oklch(0.78 0.1 235 / 0.16);
+  --color-blue-200: oklch(0.78 0.1 235 / 0.3);
+  --color-blue-300: oklch(0.58 0.1 240);
+  --color-blue-400: oklch(0.7 0.11 240);
+  --color-blue-500: oklch(0.72 0.12 240);
+  --color-blue-600: oklch(0.76 0.11 238);
+  --color-blue-700: oklch(0.8 0.1 236);
+  --color-blue-800: oklch(0.86 0.08 235);
+  --color-blue-900: oklch(0.9 0.05 235);
+  --color-green-50: oklch(0.8 0.15 152 / 0.1);
+  --color-green-100: oklch(0.8 0.15 152 / 0.16);
+  --color-green-200: oklch(0.8 0.15 152 / 0.3);
+  --color-green-300: oklch(0.6 0.12 152);
+  --color-green-400: oklch(0.72 0.14 152);
+  --color-green-500: oklch(0.76 0.15 152);
+  --color-green-600: oklch(0.78 0.15 152);
+  --color-green-700: oklch(0.82 0.14 152);
+  --color-green-800: oklch(0.87 0.11 152);
+  --color-green-900: oklch(0.9 0.07 152);
+}
+
+.ws ::selection {
+  background: oklch(0.82 0.14 76 / 0.35);
+}
+
+.ws input::placeholder,
+.ws textarea::placeholder {
+  color: var(--ws-faint);
+}
+
+.ws input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+.ws select,
+.ws textarea {
+  background-color: var(--ws-sunken);
+}
+
+.ws input[type="checkbox"],
+.ws input[type="radio"] {
+  accent-color: var(--ws-gold);
+}
+
+/* Workspace defaults carried over from the original stylesheet. */
+@layer base {
+  body {
+    @apply bg-gray-50 text-gray-900 antialiased;
+  }
+}
+
+/* ------------------------------------------------------------------
+ * Public site utilities
+ * ------------------------------------------------------------------ */
+@utility container-site {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 76rem;
+  padding-inline: 1.25rem;
+  @media (min-width: 640px) {
+    padding-inline: 2rem;
+  }
+}
+
+@utility eyebrow {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--primary);
+}
+
+@utility headline {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+
+@utility grain-grid {
+  background-image:
+    linear-gradient(to right, oklch(0.2 0.02 168 / 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, oklch(0.2 0.02 168 / 0.05) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+
+@utility night-grid {
+  background-image:
+    linear-gradient(to right, oklch(1 0 0 / 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, oklch(1 0 0 / 0.045) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+
+/* Scroll-linked entrance where supported; content is always visible otherwise. */
+@utility reveal {
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      animation: reveal-up linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 30%;
+    }
+  }
+}
+
+@utility rise {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: rise-in 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+}
+
+@keyframes reveal-up {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes scan-line {
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.2;
+  }
+  50% {
+    transform: translateY(34px);
+    opacity: 1;
+  }
+}
+
+@utility ws-card {
+  background:
+    linear-gradient(180deg, oklch(1 0 0 / 0.025), transparent 40%),
+    var(--ws-surface);
+  border: 1px solid var(--ws-line);
+  border-radius: 1.1rem;
+  box-shadow: var(--ws-shadow-card);
+}
+
+@utility ws-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: oklch(1 0 0 / 0.12) transparent;
+}
+
+@utility skeleton {
+  background: linear-gradient(90deg, oklch(1 0 0 / 0.04), oklch(1 0 0 / 0.09), oklch(1 0 0 / 0.04));
+  background-size: 200% 100%;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: shimmer 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@utility scan {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: scan-line 2.8s ease-in-out infinite;
+  }
+}
+
+body:has(.ws) {
+  background-color: var(--ws-bg);
+}
+
+.pos-kiosk-page {
+  --ws-bg: #f3f3ea;
+  --ws-sunken: #f7f8f6;
+  --ws-surface: #ffffff;
+  --ws-raised: #efedfb;
+  --ws-line: rgb(39 42 46 / 10%);
+  --ws-line-strong: rgb(39 42 46 / 18%);
+  --ws-text: #242629;
+  --ws-muted: #687176;
+  --ws-faint: #899196;
+  --ws-gold: #57498e;
+  --ws-gold-deep: #463a7b;
+  --ws-gold-ink: #ffffff;
+  --ws-gold-soft: rgb(112 95 176 / 12%);
+  --ws-success: #24784b;
+  --ws-success-soft: rgb(36 120 75 / 10%);
+  --ws-warning: #a56a11;
+  --ws-warning-soft: rgb(165 106 17 / 11%);
+  --ws-danger: #b3313a;
+  --ws-danger-soft: rgb(179 49 58 / 10%);
+  --ws-info: #365d96;
+  --ws-info-soft: rgb(54 93 150 / 10%);
+  --ws-shadow-card: 0 8px 22px -18px rgb(22 28 35 / 35%);
+  --ws-shadow-pop: 0 18px 48px -20px rgb(22 28 35 / 45%);
+  --ws-shadow-glow: 0 0 0 1px rgb(112 95 176 / 30%), 0 8px 24px -8px rgb(112 95 176 / 32%);
+}

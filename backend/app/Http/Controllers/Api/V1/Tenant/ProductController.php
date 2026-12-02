@@ -18,6 +18,7 @@ use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -106,7 +107,12 @@ final class ProductController extends Controller
             'status' => ['nullable', Rule::in(['active', 'inactive', 'discontinued'])],
             'supplier_ref' => ['nullable', 'string', 'max:120'],
             'cost_price' => ['nullable', 'numeric', 'min:0'],
+            'selling_price' => ['nullable', 'numeric', 'gt:0'],
             'attributes' => ['nullable', 'array'],
+            'pos_options' => ['sometimes', 'array', 'max:30'],
+            'pos_options.*.id' => ['required', 'string', 'max:80', 'regex:/^[a-z0-9][a-z0-9_-]*$/', 'distinct'],
+            'pos_options.*.label' => ['required', 'string', 'max:120'],
+            'pos_options.*.price' => ['required', 'numeric', 'min:0', 'max:1000000'],
         ]);
 
         if (! empty($data['packaging_unit']) && empty($data['packaging_factor'])) {
@@ -124,6 +130,7 @@ final class ProductController extends Controller
                 'brand' => $data['brand'] ?? null,
                 'category_id' => $category?->id,
                 'description' => $data['description'] ?? null,
+                'pos_options' => $data['pos_options'] ?? [],
                 'status' => $data['status'] ?? 'active',
                 'tracking_mode' => $data['tracking_mode'] ?? 'quantity',
                 'supplier_ref' => $data['supplier_ref'] ?? null,
@@ -157,7 +164,10 @@ final class ProductController extends Controller
                 'base_unit_id' => $baseUnit->id,
                 'packaging_unit_id' => $packagingUnit?->id,
                 'packaging_factor' => $factor,
-                'attributes' => $data['attributes'] ?? null,
+                'attributes' => array_merge(
+                    $data['attributes'] ?? [],
+                    isset($data['selling_price']) ? ['retail_price' => (float) $data['selling_price']] : [],
+                ),
                 'status' => ($data['status'] ?? 'active') === 'discontinued' ? 'inactive' : ($data['status'] ?? 'active'),
             ]);
 
@@ -214,12 +224,16 @@ final class ProductController extends Controller
             'supplier_ref' => ['nullable', 'string', 'max:120'],
             'cost_price' => ['nullable', 'numeric', 'min:0'],
             'attributes' => ['nullable', 'array'],
+            'pos_options' => ['sometimes', 'array', 'max:30'],
+            'pos_options.*.id' => ['required', 'string', 'max:80', 'regex:/^[a-z0-9][a-z0-9_-]*$/', 'distinct'],
+            'pos_options.*.label' => ['required', 'string', 'max:120'],
+            'pos_options.*.price' => ['required', 'numeric', 'min:0', 'max:1000000'],
         ]);
 
         $variant = $product->variants()->orderBy('id')->first();
 
         $changed = DB::transaction(function () use ($data, $request, $tenant, $product, $variant, $units, $versions, $audit): bool {
-            $before = $product->only(['name', 'brand', 'category_id', 'description', 'status', 'tracking_mode', 'supplier_ref', 'cost_price']);
+            $before = $product->only(['name', 'brand', 'category_id', 'description', 'pos_options', 'status', 'tracking_mode', 'supplier_ref', 'cost_price']);
 
             $category = array_key_exists('category', $data) || array_key_exists('category_id', $data)
                 ? $this->resolveCategory($tenant, $data['category_id'] ?? null, $data['category'] ?? null)
@@ -230,6 +244,7 @@ final class ProductController extends Controller
                 'brand' => array_key_exists('brand', $data) ? $data['brand'] : null,
                 'category_id' => $category?->id,
                 'description' => array_key_exists('description', $data) ? $data['description'] : null,
+                'pos_options' => array_key_exists('pos_options', $data) ? $data['pos_options'] : null,
                 'status' => $data['status'] ?? null,
                 'tracking_mode' => $data['tracking_mode'] ?? null,
                 'supplier_ref' => array_key_exists('supplier_ref', $data) ? $data['supplier_ref'] : null,
@@ -317,6 +332,48 @@ final class ProductController extends Controller
         return ApiResponse::success(['status' => 'discontinued']);
     }
 
+    public function uploadImage(
+        Request $request,
+        Tenant $tenant,
+        Product $product,
+        CatalogueVersionService $versions,
+        AuditLogger $audit,
+    ): JsonResponse {
+        $this->assertCan($request, $tenant, 'catalogue.update');
+        $this->assertBelongsToTenant($tenant, $product);
+
+        $data = $request->validate([
+            'image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+        ]);
+        $path = $data['image']->storePublicly("tenants/{$tenant->uuid}/products/{$product->uuid}", 'public');
+        if (! is_string($path) || $path === '') {
+            throw new \RuntimeException('The product image could not be stored.');
+        }
+
+        $previousPath = $product->image_path;
+        $product->image_path = $path;
+        $product->save();
+
+        $catalogue = $this->catalogueFor($tenant, $request->user()->id);
+        $versions->publish($catalogue, $request->user(), 'manual', 'Product image updated: '.$product->name);
+        $audit->log(
+            'product.image_updated',
+            $product,
+            null,
+            ['image_path' => $previousPath],
+            ['image_path' => $path],
+            $tenant->id,
+        );
+
+        if ($previousPath !== null && $previousPath !== $path) {
+            Storage::disk('public')->delete($previousPath);
+        }
+
+        $product->load(['category', 'variants.baseUnit', 'variants.packagingUnit', 'variants.barcodes']);
+
+        return ApiResponse::success($this->payload($product, $this->canViewCost($request, $tenant), true));
+    }
+
     public function addBarcode(Request $request, Tenant $tenant, Product $product, CatalogueVersionService $versions, AuditLogger $audit): JsonResponse
     {
         $this->assertCan($request, $tenant, 'catalogue.update');
@@ -388,12 +445,14 @@ final class ProductController extends Controller
         $payload = [
             'id' => $product->uuid,
             'name' => $product->name,
+            'image_url' => $product->publicImageUrl(),
             'brand' => $product->brand,
             'category' => $product->category ? [
                 'id' => $product->category->uuid,
                 'name' => $product->category->name,
             ] : null,
             'description' => $product->description,
+            'pos_options' => $product->pos_options ?? [],
             'status' => $product->status,
             'tracking_mode' => $product->tracking_mode,
             'supplier_ref' => $product->supplier_ref,
@@ -405,6 +464,7 @@ final class ProductController extends Controller
             'base_unit' => $primary?->baseUnit?->code,
             'packaging_unit' => $primary?->packagingUnit?->code,
             'packaging_factor' => $primary?->packaging_factor !== null ? (float) $primary->packaging_factor : null,
+            'selling_price' => $this->configuredSellingPrice($primary),
             'variants_count' => $variants->count(),
             'created_at' => $product->created_at?->toIso8601String(),
             'updated_at' => $product->updated_at?->toIso8601String(),
@@ -483,5 +543,17 @@ final class ProductController extends Controller
             'status' => 'draft',
             'created_by' => $userId,
         ]);
+    }
+
+    private function configuredSellingPrice(?ProductVariant $variant): ?float
+    {
+        foreach (['retail_price', 'selling_price', 'unit_price', 'price'] as $key) {
+            $price = $variant?->attributes[$key] ?? null;
+            if (is_numeric($price) && is_finite((float) $price) && (float) $price > 0) {
+                return round((float) $price, 2);
+            }
+        }
+
+        return null;
     }
 }

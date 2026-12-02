@@ -26,6 +26,7 @@ final class UpdateTenantRequest extends FormRequest
             'phone' => ['sometimes', 'nullable', 'string', 'max:40'],
             'address' => ['sometimes', 'nullable', 'string', 'max:255'],
             'timezone' => ['sometimes', 'string', 'max:80'],
+            'module_selection' => ['sometimes', Rule::in(['pos', 'stocktaking', 'both'])],
             'operating_mode' => ['sometimes', Rule::in(['brathamatu_pos', 'external', 'manual'])],
             'status' => ['sometimes', Rule::in(['pending', 'active', 'suspended'])],
         ];

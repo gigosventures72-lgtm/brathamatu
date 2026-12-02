@@ -55,7 +55,7 @@ on publish. Public reads must not use the operational API rate limiter.
 | Method | Path | Purpose |
 | --- | --- | --- |
 | POST | `/public/forms/quote` | Stock-taking quotation request |
-| POST | `/public/forms/pos-demo` | BRATHAMATU POS demo request |
+| POST | `/public/forms/pos-demo` | BrathaMatu POS demo request |
 | POST | `/public/forms/contact` | General contact |
 | POST | `/public/forms/callback` | Callback request |
 | POST | `/public/forms/partnership` | Partnership enquiry |

@@ -17,6 +17,7 @@ import {
   useUpdateLeadStatus,
   type LeadStatus,
 } from '../../lib/marketing/leadHooks'
+import { CollapsibleForm } from '../../components/ui'
 
 const statusTone: Record<LeadStatus, 'gray' | 'green' | 'red' | 'amber'> = {
   new: 'amber',
@@ -192,6 +193,7 @@ export function LeadDetailPage() {
           <Card title="Work the lead">
             {canManage ? (
               <div className="space-y-5">
+                <CollapsibleForm>
                 <form className="flex flex-wrap items-end gap-3" onSubmit={submitStatus}>
                   <div className="w-52">
                     <Select label="Pipeline status" name="lead-status" value={currentStatus} onChange={(event) => setStatus(event.target.value as LeadStatus)}>
@@ -206,7 +208,9 @@ export function LeadDetailPage() {
                     Save status
                   </Button>
                 </form>
+                </CollapsibleForm>
 
+                <CollapsibleForm>
                 <form className="grid grid-cols-1 items-end gap-3 border-t border-gray-100 pt-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]" onSubmit={submitAssignment}>
                   <Select label="Assign to" name="lead-assignee" value={assignee} onChange={(event) => setAssignee(event.target.value)}>
                     <option value="">Select a team member</option>
@@ -221,7 +225,9 @@ export function LeadDetailPage() {
                     Assign
                   </Button>
                 </form>
+                </CollapsibleForm>
 
+                <CollapsibleForm>
                 <form className="space-y-3 border-t border-gray-100 pt-5" onSubmit={submitActivity}>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-[160px_minmax(0,1fr)]">
                     <Select label="Activity type" name="activity-type" value={activityType} onChange={(event) => setActivityType(event.target.value)}>
@@ -237,6 +243,7 @@ export function LeadDetailPage() {
                     Add activity
                   </Button>
                 </form>
+                </CollapsibleForm>
               </div>
             ) : (
               <p className="text-sm text-gray-500">Your role can view this lead but not change its status or assignment.</p>
@@ -318,6 +325,7 @@ export function LeadDetailPage() {
             )}
 
             {canManage && (
+              <CollapsibleForm>
               <form className="mt-4 space-y-3 border-t border-gray-100 pt-4" onSubmit={submitConsent}>
                 <Select label="Channel" name="consent-channel" value={consentChannel} onChange={(event) => setConsentChannel(event.target.value)}>
                   {['marketing', 'email', 'sms', 'whatsapp', 'analytics'].map((channel) => (
@@ -334,6 +342,7 @@ export function LeadDetailPage() {
                   Record consent
                 </Button>
               </form>
+              </CollapsibleForm>
             )}
           </Card>
 

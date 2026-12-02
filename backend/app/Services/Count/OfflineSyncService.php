@@ -4,6 +4,7 @@ namespace App\Services\Count;
 
 use App\Models\CountDeviceSession;
 use App\Models\CountEntry;
+use App\Models\CountEntryRevision;
 use App\Models\CountException;
 use App\Models\CountSession;
 use App\Models\CountSyncBatch;
@@ -76,6 +77,7 @@ final class OfflineSyncService
             'mode' => $this->counts->modeForJob($job),
             'scope' => $scope,
             'session_id' => $session?->uuid,
+            'session' => $session ? $this->counts->session($assignment, $session, $worker) : null,
             'expires_at' => now()->addHours(24)->toIso8601String(),
             'downloaded_at' => now()->toIso8601String(),
             'offline_note' => 'This package is for offline use only. All entries must sync before they are saved. Changes are not committed until the network sync completes.',
@@ -91,7 +93,7 @@ final class OfflineSyncService
      *     device_session_id?: string,
      *     items: [
      *       {
-     *         type: 'entry' | 'exception' | 'unknown_product',
+     *         type: 'entry' | 'revision' | 'exception' | 'unknown_product',
      *         idempotency_key: string,
      *         ... type-specific fields
      *       }
@@ -159,6 +161,7 @@ final class OfflineSyncService
         try {
             return match ($type) {
                 'entry' => $this->syncEntry($session, $item, $worker),
+                'revision' => $this->syncRevision($session, $item, $worker),
                 'exception' => $this->syncException($session, $item, $worker),
                 'unknown_product' => $this->syncUnknownProduct($session, $item, $worker),
                 default => ['idempotency_key' => $key, 'type' => $type, 'status' => 'rejected', 'reason' => "Unknown item type: {$type}."],
@@ -184,12 +187,105 @@ final class OfflineSyncService
      * @param  array<string, mixed>  $item
      * @return array<string, mixed>
      */
+    private function syncRevision(CountSession $session, array $item, User $worker): array
+    {
+        $key = (string) $item['idempotency_key'];
+        $data = validator($item, [
+            'raw_quantity' => ['required', 'numeric', 'min:0', 'max:999999999999'],
+            'raw_unit_id' => ['required', 'ulid'],
+            'observations' => ['nullable', 'array'],
+            'observations.*' => ['string', 'in:good,damaged,expired,quarantined,missing_label,inaccessible,unknown'],
+            'notes' => ['nullable', 'string', 'max:2000'],
+            'reason' => ['required', 'string', 'min:3', 'max:500'],
+        ])->validate();
+        $payloadHash = hash('sha256', json_encode([
+            'entry_id' => (string) ($item['entry_id'] ?? ''),
+            'raw_quantity' => number_format((float) $data['raw_quantity'], 6, '.', ''),
+            'raw_unit_id' => (string) $data['raw_unit_id'],
+            'observations' => array_values($data['observations'] ?? []),
+            'notes' => $data['notes'] ?? null,
+            'reason' => $data['reason'],
+        ], JSON_THROW_ON_ERROR));
+
+        $existingRevision = CountEntryRevision::where('idempotency_key', $key)->with('entry')->first();
+        if ($existingRevision !== null) {
+            if ($existingRevision->entry?->session_id !== $session->id) {
+                return ['idempotency_key' => $key, 'type' => 'revision', 'status' => 'conflict', 'reason' => 'This idempotency key belongs to another count session.'];
+            }
+            if ($existingRevision->payload_hash !== $payloadHash) {
+                return ['idempotency_key' => $key, 'type' => 'revision', 'status' => 'conflict', 'reason' => 'This idempotency key was already used for a different revision.'];
+            }
+
+            return ['idempotency_key' => $key, 'type' => 'revision', 'status' => 'synced', 'id' => $existingRevision->uuid, 'created' => false];
+        }
+
+        $entry = CountEntry::where('uuid', $item['entry_id'] ?? '')
+            ->where('session_id', $session->id)
+            ->first();
+        if ($entry === null) {
+            throw ValidationException::withMessages(['entry_id' => ['Count entry was not found in this session.']]);
+        }
+        if ($entry->status !== 'draft') {
+            $this->recordConflict($session, $entry, $item);
+
+            return [
+                'idempotency_key' => $key,
+                'type' => 'revision',
+                'status' => 'conflict',
+                'id' => $entry->uuid,
+                'reason' => 'Entry is already submitted and cannot be revised.',
+            ];
+        }
+
+        $variant = $entry->variant_id
+            ? ProductVariant::withoutGlobalScope('tenant')->whereKey($entry->variant_id)->with(['baseUnit', 'packagingUnit'])->first()
+            : null;
+        $unit = $variant
+            ? $this->approvedUnit($variant, (string) $data['raw_unit_id'])
+            : UnitOfMeasure::withoutGlobalScope('tenant')->where('uuid', $data['raw_unit_id'])->firstOrFail();
+
+        return DB::transaction(function () use ($entry, $data, $worker, $unit, $key, $payloadHash): array {
+            $revision = CountEntryRevision::create([
+                'entry_id' => $entry->id,
+                'raw_quantity' => $entry->raw_quantity,
+                'raw_unit_id' => $entry->raw_unit_id,
+                'normalized_quantity' => $entry->normalized_quantity,
+                'observations' => $entry->observations,
+                'notes' => $entry->notes,
+                'reason' => $data['reason'],
+                'actor_id' => $worker->id,
+                'idempotency_key' => $key,
+                'payload_hash' => $payloadHash,
+            ]);
+
+            $entry->update([
+                'raw_quantity' => $data['raw_quantity'],
+                'raw_unit_id' => $unit->id,
+                'normalized_quantity' => round((float) $data['raw_quantity'] * (float) $unit->factor_to_base, 6),
+                'observations' => $data['observations'] ?? null,
+                'notes' => $data['notes'] ?? null,
+                'revision_count' => $entry->revision_count + 1,
+                'synced_at' => now(),
+            ]);
+
+            return ['idempotency_key' => $key, 'type' => 'revision', 'status' => 'synced', 'id' => $revision->uuid, 'created' => true];
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $item
+     * @return array<string, mixed>
+     */
     private function syncEntry(CountSession $session, array $item, User $worker): array
     {
         $key = (string) $item['idempotency_key'];
         $existing = CountEntry::where('idempotency_key', $key)->first();
 
         if ($existing !== null) {
+            if ($existing->session_id !== $session->id) {
+                return ['idempotency_key' => $key, 'type' => 'entry', 'status' => 'conflict', 'reason' => 'This idempotency key belongs to another count session.'];
+            }
+
             // Idempotent: same values → synced. Different values → conflict.
             if ($this->entryValuesMatch($existing, $item)) {
                 return ['idempotency_key' => $key, 'type' => 'entry', 'status' => 'synced', 'id' => $existing->uuid, 'created' => false];
@@ -347,6 +443,10 @@ final class OfflineSyncService
             if ($type === 'entry') {
                 $existing = CountEntry::where('idempotency_key', $key)->first();
                 if ($existing) {
+                    if ($existing->session_id !== $session->id) {
+                        return ['idempotency_key' => $key, 'type' => $type, 'status' => 'conflict', 'reason' => 'This idempotency key belongs to another count session.'];
+                    }
+
                     if (! $this->entryValuesMatch($existing, $item)) {
                         $this->recordConflict($session, $existing, $item);
                     }
@@ -354,10 +454,58 @@ final class OfflineSyncService
                     return ['idempotency_key' => $key, 'type' => $type, 'status' => 'synced', 'id' => $existing->uuid, 'created' => false];
                 }
 
-                return ['idempotency_key' => $key, 'type' => $type, 'status' => 'rejected', 'reason' => 'Session is submitted; no new entries accepted.'];
+                return ['idempotency_key' => $key, 'type' => $type, 'status' => 'conflict', 'reason' => 'Session is submitted; no new entries accepted.'];
             }
 
-            return ['idempotency_key' => $key, 'type' => $type, 'status' => 'synced'];
+            if ($type === 'revision') {
+                $revision = CountEntryRevision::where('idempotency_key', $key)->with('entry')->first();
+                if ($revision) {
+                    if ($revision->entry?->session_id !== $session->id) {
+                        return ['idempotency_key' => $key, 'type' => $type, 'status' => 'conflict', 'reason' => 'This idempotency key belongs to another count session.'];
+                    }
+                    $payloadHash = hash('sha256', json_encode([
+                        'entry_id' => (string) ($item['entry_id'] ?? ''),
+                        'raw_quantity' => number_format((float) ($item['raw_quantity'] ?? 0), 6, '.', ''),
+                        'raw_unit_id' => (string) ($item['raw_unit_id'] ?? ''),
+                        'observations' => array_values($item['observations'] ?? []),
+                        'notes' => $item['notes'] ?? null,
+                        'reason' => $item['reason'] ?? '',
+                    ], JSON_THROW_ON_ERROR));
+                    if ($revision->payload_hash !== $payloadHash) {
+                        return ['idempotency_key' => $key, 'type' => $type, 'status' => 'conflict', 'reason' => 'This idempotency key was already used for a different revision.'];
+                    }
+
+                    return ['idempotency_key' => $key, 'type' => $type, 'status' => 'synced', 'id' => $revision->uuid, 'created' => false];
+                }
+
+                $entry = CountEntry::where('uuid', $item['entry_id'] ?? '')
+                    ->where('session_id', $session->id)
+                    ->first();
+                if ($entry) {
+                    $this->recordConflict($session, $entry, $item);
+                    return ['idempotency_key' => $key, 'type' => $type, 'status' => 'conflict', 'reason' => 'Session is submitted; no new revisions accepted.'];
+                }
+
+                return ['idempotency_key' => $key, 'type' => $type, 'status' => 'rejected', 'reason' => 'Count entry was not found in this session.'];
+            }
+
+            if ($type === 'exception') {
+                $existing = CountException::where('session_id', $session->id)
+                    ->where('type', $item['type_detail'] ?? $item['exception_type'] ?? '')
+                    ->where('description', $item['description'] ?? '')
+                    ->first();
+            } elseif ($type === 'unknown_product') {
+                $existing = UnknownProductReport::where('session_id', $session->id)
+                    ->where('barcode', $item['barcode'] ?? null)
+                    ->where('description', $item['description'] ?? '')
+                    ->first();
+            } else {
+                $existing = null;
+            }
+
+            return $existing
+                ? ['idempotency_key' => $key, 'type' => $type, 'status' => 'synced', 'id' => $existing->uuid, 'created' => false]
+                : ['idempotency_key' => $key, 'type' => $type, 'status' => 'conflict', 'reason' => 'Session is submitted; no new reports accepted.'];
         }, $items);
     }
 

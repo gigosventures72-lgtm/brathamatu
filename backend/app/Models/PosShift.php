@@ -69,7 +69,18 @@ class PosShift extends Model
 
     public function totalCashSales(): float
     {
-        return (float) $this->sales()->whereIn('status', ['completed', 'partially_returned', 'returned'])->where('payment_method', 'cash')->sum('total_amount');
+        $completedSales = $this->sales()->whereIn('status', ['completed', 'partially_returned', 'returned']);
+        $saleIdsWithPayments = (clone $completedSales)->whereHas('payments')->select('id');
+        $splitCash = (float) PosSalePayment::query()
+            ->where('method', 'cash')
+            ->whereIn('sale_id', $saleIdsWithPayments)
+            ->sum('amount');
+        $legacyCash = (float) (clone $completedSales)
+            ->where('payment_method', 'cash')
+            ->whereDoesntHave('payments')
+            ->sum('total_amount');
+
+        return $splitCash + $legacyCash;
     }
 
     public function totalCashRefunds(): float

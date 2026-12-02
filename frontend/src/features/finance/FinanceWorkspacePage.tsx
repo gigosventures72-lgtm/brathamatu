@@ -36,6 +36,7 @@ import {
 } from '../../lib/finance/hooks'
 import { formatDate, formatDateTime, formatMoney, formatStatusLabel } from '../../lib/formatting'
 import { describeError } from '../stocktake/shared'
+import { CollapsibleForm } from '../../components/ui'
 
 type Tone = 'gray' | 'green' | 'red' | 'amber'
 type Tab = 'overview' | 'payments' | 'ledger' | 'reconciliations' | 'refunds' | 'payouts'
@@ -698,6 +699,7 @@ function ReconciliationsTab({ canRecord }: { canRecord: boolean }) {
 
       {canRecord && (
         <Card title="Reconcile a provider statement">
+          <CollapsibleForm>
           <form className="space-y-3" onSubmit={submit}>
             <div className="grid gap-3 sm:grid-cols-3">
               <Select
@@ -742,6 +744,7 @@ function ReconciliationsTab({ canRecord }: { canRecord: boolean }) {
               Run reconciliation
             </Button>
           </form>
+          </CollapsibleForm>
         </Card>
       )}
 
@@ -954,6 +957,7 @@ function RefundsTab({
 
       {canRecord && (
         <Card title="Request a refund">
+          <CollapsibleForm>
           <form className="space-y-3" onSubmit={submit}>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field
@@ -993,6 +997,7 @@ function RefundsTab({
               Refunds post to the ledger only when processed. Approval is recorded separately for audit.
             </p>
           </form>
+          </CollapsibleForm>
         </Card>
       )}
 

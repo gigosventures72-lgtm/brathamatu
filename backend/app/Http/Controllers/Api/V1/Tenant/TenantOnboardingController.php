@@ -11,6 +11,7 @@ use App\Models\Product;
 use App\Models\StockLocation;
 use App\Models\StocktakeJob;
 use App\Models\Tenant;
+use App\Models\TenantActivity;
 use App\Models\TenantSetting;
 use App\Models\UnitOfMeasure;
 use App\Models\Warehouse;
@@ -25,17 +26,19 @@ final class TenantOnboardingController extends Controller
     use ChecksTenantAccess;
 
     private const STEPS = [
+        ['id' => 'module-selection', 'title' => 'Select your modules', 'required' => true, 'href' => '/settings'],
         ['id' => 'business-profile', 'title' => 'Business profile', 'required' => true, 'href' => '/settings'],
-        ['id' => 'locations', 'title' => 'Business locations', 'required' => true, 'href' => '/business/locations'],
-        ['id' => 'branches', 'title' => 'Branches', 'required' => false, 'href' => '/business/locations'],
+        ['id' => 'activities', 'title' => 'Business activities', 'required' => true, 'href' => '/settings'],
+        ['id' => 'branches', 'title' => 'Branches', 'required' => true, 'href' => '/business/locations'],
+        ['id' => 'locations', 'title' => 'Stock locations', 'required' => true, 'href' => '/business/locations'],
+        ['id' => 'catalogue', 'title' => 'Product catalogue', 'required' => true, 'href' => '/business/catalogue'],
+        ['id' => 'stocktake-readiness', 'title' => 'First stock-taking request', 'required' => true, 'href' => '/business/stocktaking/new'],
         ['id' => 'departments', 'title' => 'Departments', 'required' => false, 'href' => '/business/locations'],
         ['id' => 'warehouses', 'title' => 'Warehouses and storage', 'required' => false, 'href' => '/business/locations'],
         ['id' => 'users', 'title' => 'Users and staff', 'required' => false, 'href' => '/business/team'],
         ['id' => 'roles', 'title' => 'Roles and permissions', 'required' => false, 'href' => '/business/team'],
-        ['id' => 'catalogue', 'title' => 'Product catalogue', 'required' => true, 'href' => '/business/catalogue'],
         ['id' => 'inventory', 'title' => 'Inventory configuration', 'required' => false, 'href' => '/business/inventory'],
         ['id' => 'operations', 'title' => 'Business operations', 'required' => false, 'href' => '/pos'],
-        ['id' => 'stocktake-readiness', 'title' => 'First stock-taking request', 'required' => true, 'href' => '/business/stocktaking/new'],
         ['id' => 'final-review', 'title' => 'Final review', 'required' => false, 'href' => '/business/onboarding'],
     ];
 
@@ -109,8 +112,11 @@ final class TenantOnboardingController extends Controller
         $state = is_array($state) ? $state : [];
         $skipped = array_values(array_filter($state['skipped'] ?? [], 'is_string'));
 
+        $modules = $tenant->requested_modules ?: ['stocktaking'];
         $facts = [
+            'module-selection' => count(array_intersect($modules, ['pos', 'stocktaking'])) > 0,
             'business-profile' => filled($tenant->name) && filled($tenant->timezone),
+            'activities' => TenantActivity::query()->where('tenant_id', $tenant->id)->where('status', 'active')->exists(),
             'locations' => StockLocation::query()->where('tenant_id', $tenant->id)->where('status', 'active')->exists(),
             'branches' => Branch::query()->where('tenant_id', $tenant->id)->where('status', 'active')->exists(),
             'departments' => Department::query()->where('tenant_id', $tenant->id)->where('status', 'active')->exists(),
@@ -128,7 +134,13 @@ final class TenantOnboardingController extends Controller
             'final-review' => filled($state['finished_at'] ?? null),
         ];
 
-        $steps = collect(self::STEPS)->map(function (array $step) use ($facts, $skipped): array {
+        $steps = collect(self::STEPS)->map(function (array $step) use ($facts, $skipped, $modules): array {
+            if ($step['id'] === 'stocktake-readiness') {
+                $step['required'] = in_array('stocktaking', $modules, true);
+            } elseif ($step['id'] === 'operations') {
+                $step['required'] = in_array('pos', $modules, true);
+            }
+
             $step['status'] = $facts[$step['id']]
                 ? 'completed'
                 : (in_array($step['id'], $skipped, true) ? 'skipped' : 'pending');
@@ -137,11 +149,19 @@ final class TenantOnboardingController extends Controller
         })->values();
 
         $finishedCount = $steps->whereIn('status', ['completed', 'skipped'])->count();
-        $nextStep = $steps->first(fn (array $step): bool => in_array($step['status'], ['pending'], true));
+        $blockers = $steps->filter(fn (array $step): bool => $step['required'] && $step['status'] !== 'completed')
+            ->pluck('id')
+            ->values();
+        $nextStep = $steps->first(fn (array $step): bool => $step['required'] && $step['status'] === 'pending')
+            ?? $steps->first(fn (array $step): bool => $step['status'] === 'pending');
 
         return [
             'steps' => $steps,
             'completion_percent' => (int) round(($finishedCount / count(self::STEPS)) * 100),
+            'readiness_status' => $blockers->isEmpty()
+                ? 'ready'
+                : ($finishedCount === 0 ? 'not_started' : 'in_progress'),
+            'readiness_blockers' => $blockers,
             'current_step' => $state['current_step'] ?? $nextStep['id'] ?? 'final-review',
             'recommended_step' => $nextStep,
             'finished_at' => $state['finished_at'] ?? null,

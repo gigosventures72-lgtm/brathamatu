@@ -1,6 +1,62 @@
 {
-  "url": "http://127.0.0.1:5173/login",
-  "violations": [],
-  "passes": 15,
-  "incomplete": 0
+  "url": "http://127.0.0.1:8080/login",
+  "violations": [
+    {
+      "id": "color-contrast",
+      "impact": "serious",
+      "tags": [
+        "cat.color",
+        "wcag2aa",
+        "wcag143",
+        "TTv5",
+        "TT13.c",
+        "EN-301-549",
+        "EN-9.1.4.3",
+        "ACT",
+        "RGAAv4",
+        "RGAA-3.2.1"
+      ],
+      "description": "Ensure the contrast between foreground and background colors meets WCAG 2 AA minimum contrast ratio thresholds",
+      "help": "Elements must meet minimum color contrast ratio thresholds",
+      "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/color-contrast?application=playwright",
+      "nodes": [
+        {
+          "any": [
+            {
+              "id": "color-contrast",
+              "data": {
+                "fgColor": "#68686d",
+                "bgColor": "#0a0a0c",
+                "contrastRatio": 3.56,
+                "fontSize": "9.0pt (12px)",
+                "fontWeight": "normal",
+                "messageKey": null,
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": [
+                {
+                  "html": "<div class=\"ws grid min-h-screen lg:grid-cols-[1.05fr_1fr]\" data-tsd-source=\"/src/features/auth/LoginPage.tsx:151:5\">",
+                  "target": [
+                    ".ws"
+                  ]
+                }
+              ],
+              "impact": "serious",
+              "message": "Element has insufficient color contrast of 3.56 (foreground color: #68686d, background color: #0a0a0c, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+            }
+          ],
+          "all": [],
+          "none": [],
+          "impact": "serious",
+          "html": "<p class=\"mt-6 text-center text-xs text-ws-faint\" data-tsd-source=\"/src/features/auth/LoginPage.tsx:195:11\">BrathaMatu · Nairobi, Kenya · All amounts in KES</p>",
+          "target": [
+            ".mt-6"
+          ],
+          "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.56 (foreground color: #68686d, background color: #0a0a0c, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+        }
+      ]
+    }
+  ],
+  "passes": 22,
+  "incomplete": 1
 }

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Mail\UserInvitationMail;
 use App\Models\Branch;
 use App\Models\Invitation;
+use App\Models\Role;
 use App\Models\StockLocation;
 use App\Models\Tenant;
 use App\Models\User;
@@ -271,39 +272,147 @@ class OrganisationTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'invitation.accepted']);
     }
 
+    public function test_pending_invitation_access_can_be_updated_and_is_audited(): void
+    {
+        Mail::fake();
+        $tenant = Tenant::create(['name' => 'Acme Retail', 'status' => 'active']);
+        $owner = $this->memberOf($tenant);
+        $firstBranch = Branch::create([
+            'tenant_id' => $tenant->id,
+            'name' => 'Westlands',
+            'uuid' => (string) Str::ulid(),
+        ]);
+        $secondBranch = Branch::create([
+            'tenant_id' => $tenant->id,
+            'name' => 'CBD',
+            'uuid' => (string) Str::ulid(),
+        ]);
+        $otherTenant = Tenant::create(['name' => 'Other business', 'status' => 'active']);
+        $foreignBranch = Branch::create([
+            'tenant_id' => $otherTenant->id,
+            'name' => 'Other branch',
+            'uuid' => (string) Str::ulid(),
+        ]);
+        $created = $this->as($owner, $tenant)->postJson("/api/v1/tenants/{$tenant->uuid}/invitations", [
+            'email' => 'pending.member@example.test',
+            'role' => 'branch-manager',
+            'branch_id' => $firstBranch->uuid,
+        ])->assertCreated()->json('data');
+
+        $this->patchJson("/api/v1/tenants/{$tenant->uuid}/invitations/{$created['id']}", [
+            'role' => 'tenant-read-only',
+            'branch_id' => $secondBranch->uuid,
+        ])->assertOk()
+            ->assertJsonPath('data.role', 'tenant-read-only')
+            ->assertJsonPath('data.role_name', 'Tenant Read-only User')
+            ->assertJsonPath('data.branch_id', $secondBranch->uuid)
+            ->assertJsonPath('data.branch_name', 'CBD');
+
+        $invitation = Invitation::where('email', 'pending.member@example.test')->firstOrFail();
+        $this->assertSame(Role::where('slug', 'tenant-read-only')->value('id'), $invitation->role_id);
+        $this->assertSame($secondBranch->id, $invitation->branch_id);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'invitation.updated']);
+
+        $this->patchJson("/api/v1/tenants/{$tenant->uuid}/invitations/{$created['id']}", [
+            'role' => 'tenant-read-only',
+            'branch_id' => $foreignBranch->uuid,
+        ])->assertStatus(422);
+
+        $this->assertSame($secondBranch->id, $invitation->fresh()->branch_id);
+    }
+
     public function test_public_invitation_activation_creates_new_account_and_is_single_use(): void
     {
         Mail::fake();
+        config(['marketing.app_url' => 'https://frontend.example.test']);
         $tenant = Tenant::create(['name' => 'Acme Retail', 'status' => 'active']);
         $owner = $this->memberOf($tenant);
 
         $this->as($owner, $tenant)->postJson("/api/v1/tenants/{$tenant->uuid}/invitations", [
             'email' => 'new.member@example.test',
             'role' => 'tenant-read-only',
-        ])->assertCreated();
+        ])->assertCreated()->assertJsonPath('data.email_status', 'queued');
         $invitationToken = $this->queuedInvitationToken('new.member@example.test');
 
         $this->getJson("/api/v1/public/invitations/{$invitationToken}")
             ->assertOk()
             ->assertJsonPath('data.email', 'new.member@example.test')
+            ->assertJsonPath('data.account_setup_required', true)
             ->assertJsonPath('data.status', 'pending');
+
+        $temporaryPassword = null;
+        $acceptUrl = null;
+        Mail::assertQueued(UserInvitationMail::class, function (UserInvitationMail $mail) use (&$temporaryPassword, &$acceptUrl): bool {
+            $temporaryPassword = $mail->temporaryPassword;
+            $acceptUrl = $mail->acceptUrl;
+
+            return $temporaryPassword !== null && str_starts_with($mail->acceptUrl, 'https://frontend.example.test/invitations/accept?token=');
+        });
+        $this->assertIsString($temporaryPassword);
+        $this->assertIsString($acceptUrl);
+        $invitation = Invitation::where('email', 'new.member@example.test')->firstOrFail();
+        $this->assertTrue(Hash::check($temporaryPassword, $invitation->initial_password_hash));
 
         $response = $this->postJson("/api/v1/public/invitations/{$invitationToken}/activate", [
             'name' => 'New Member',
-            'password' => 'StrongPass1!',
-            'password_confirmation' => 'StrongPass1!',
         ])->assertOk()
-            ->assertJsonPath('data.user.email', 'new.member@example.test');
+            ->assertJsonPath('data.activated', true)
+            ->assertJsonPath('data.email', 'new.member@example.test');
 
-        $this->assertNotEmpty($response->json('data.token'));
         $user = User::where('email', 'new.member@example.test')->firstOrFail();
+        $this->assertTrue(Hash::check($temporaryPassword, $user->password));
+        $this->assertTrue((bool) $user->must_change_password);
         $this->assertTrue($user->isMemberOf($tenant));
         $this->assertDatabaseHas('user_roles', ['user_id' => $user->id, 'tenant_id' => $tenant->id]);
+        $this->assertNull($invitation->fresh()->initial_password_hash);
+
+        $login = $this->postJson('/api/v1/auth/login', [
+            'email' => 'new.member@example.test',
+            'password' => $temporaryPassword,
+        ])->assertOk()
+            ->assertJsonPath('data.user.must_change_password', true);
+        $authToken = $login->json('data.token');
+
+        $this->app->make('auth')->forgetGuards();
+        $this->withToken($authToken)->getJson('/api/v1/dashboard')->assertForbidden();
+        $this->withToken($authToken)->getJson('/api/v1/me')
+            ->assertOk()
+            ->assertJsonPath('data.must_change_password', true);
+        $this->withToken($authToken)->postJson('/api/v1/auth/change-initial-password', [
+            'password' => 'NewSecurePass2!',
+            'password_confirmation' => 'NewSecurePass2!',
+        ])->assertOk()
+            ->assertJsonPath('data.password_changed', true);
+        $this->withToken($authToken)->getJson('/api/v1/me')
+            ->assertOk()
+            ->assertJsonPath('data.must_change_password', false);
+
         $this->postJson("/api/v1/public/invitations/{$invitationToken}/activate", [
             'name' => 'New Member',
-            'password' => 'StrongPass1!',
-            'password_confirmation' => 'StrongPass1!',
         ])->assertStatus(422);
+    }
+
+    public function test_resending_invitation_reports_queue_status_and_uses_frontend_url(): void
+    {
+        Mail::fake();
+        config(['marketing.app_url' => 'https://frontend.example.test']);
+        $tenant = Tenant::create(['name' => 'Acme Retail', 'status' => 'active']);
+        $owner = $this->memberOf($tenant);
+        $created = $this->as($owner, $tenant)->postJson("/api/v1/tenants/{$tenant->uuid}/invitations", [
+            'email' => 'resend.member@example.test',
+            'role' => 'tenant-read-only',
+        ])->assertCreated()->json('data');
+
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/invitations/{$created['id']}/resend")
+            ->assertOk()
+            ->assertJsonPath('data.email_status', 'queued')
+            ->assertJsonPath('data.status', 'pending');
+
+        Mail::assertQueuedCount(2);
+        Mail::assertQueued(UserInvitationMail::class, function (UserInvitationMail $mail): bool {
+            return str_starts_with($mail->acceptUrl, 'https://frontend.example.test/invitations/accept?token=');
+        });
     }
 
     public function test_public_invitation_activation_cannot_reset_an_existing_accounts_password(): void
@@ -336,6 +445,35 @@ class OrganisationTest extends TestCase
             'token_hash' => hash('sha256', $invitationToken),
             'status' => 'pending',
         ]);
+    }
+
+    public function test_inviting_an_existing_account_does_not_assign_or_email_a_new_password(): void
+    {
+        Mail::fake();
+        $tenant = Tenant::create(['name' => 'Acme Retail', 'status' => 'active']);
+        $owner = $this->memberOf($tenant);
+        $existingUser = User::factory()->create([
+            'email' => 'existing.member@example.test',
+            'password' => Hash::make('OriginalPass1!'),
+        ]);
+
+        $this->as($owner, $tenant)->postJson("/api/v1/tenants/{$tenant->uuid}/invitations", [
+            'email' => 'existing.member@example.test',
+            'role' => 'tenant-read-only',
+        ])->assertCreated();
+        $invitationToken = $this->queuedInvitationToken('existing.member@example.test');
+        $invitation = Invitation::where('email', 'existing.member@example.test')->firstOrFail();
+
+        $this->assertNull($invitation->initial_password_hash);
+        Mail::assertQueued(
+            UserInvitationMail::class,
+            fn (UserInvitationMail $mail): bool => $mail->recipientEmail === $existingUser->email
+                && $mail->temporaryPassword === null,
+        );
+        $this->getJson("/api/v1/public/invitations/{$invitationToken}")
+            ->assertOk()
+            ->assertJsonPath('data.account_setup_required', false);
+        $this->assertTrue(Hash::check('OriginalPass1!', $existingUser->fresh()->password));
     }
 
     public function test_invitation_rejects_wrong_email_expired_and_revoked(): void
@@ -443,6 +581,9 @@ class OrganisationTest extends TestCase
             'email' => 'new@example.test',
             'role' => 'tenant-read-only',
         ])->assertStatus(403);
+
+        $this->as($clerk, $tenant)->getJson("/api/v1/tenants/{$tenant->uuid}/members")
+            ->assertStatus(403);
 
         $this->as($clerk, $tenant)->getJson("/api/v1/tenants/{$tenant->uuid}/roles")
             ->assertOk()

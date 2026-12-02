@@ -45,7 +45,7 @@ final class OfflineSyncController extends Controller
             'device_session_id' => ['nullable', 'string', 'max:60'],
             'items' => ['required', 'array', 'min:1', 'max:200'],
             'items.*.idempotency_key' => ['required', 'string', 'max:200'],
-            'items.*.type' => ['required', 'string', 'in:entry,exception,unknown_product'],
+            'items.*.type' => ['required', 'string', 'in:entry,revision,exception,unknown_product'],
             // entry fields
             'items.*.variant_id' => ['nullable', 'ulid'],
             'items.*.raw_quantity' => ['nullable', 'numeric', 'min:0'],
@@ -54,6 +54,9 @@ final class OfflineSyncController extends Controller
             'items.*.captured_at' => ['nullable', 'date'],
             'items.*.notes' => ['nullable', 'string', 'max:2000'],
             'items.*.device_session_id' => ['nullable', 'string', 'max:60'],
+            // revision fields
+            'items.*.entry_id' => ['nullable', 'ulid'],
+            'items.*.reason' => ['nullable', 'string', 'max:500'],
             // exception / unknown_product fields
             'items.*.exception_type' => ['nullable', 'string'],
             'items.*.type_detail' => ['nullable', 'string'],

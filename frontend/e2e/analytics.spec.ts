@@ -92,7 +92,7 @@ test.describe('consent-aware analytics', () => {
     await form.getByLabel('Email').fill(`analytics.${runId}@phase12.test`)
     await form.getByLabel('Branches or stock locations (optional)').fill('3')
     await form.getByLabel('Message (optional)').fill(`Phase 12 conversion journey ${runId}`)
-    await form.getByLabel(/I agree that BRATHAMATU may contact me/).check()
+    await form.getByLabel(/I agree that BrathaMatu may contact me/).check()
     await page.waitForTimeout(2400)
     await form.getByRole('button', { name: 'Send request' }).click()
     await expect(page.getByTestId('lead-success')).toContainText('Your reference is LD-')
@@ -136,7 +136,7 @@ test.describe('consent-aware analytics', () => {
     await login(page, tenant)
     await page.goto('/platform/marketing/analytics')
     await expect(
-      page.getByText('Platform administration is only available to BRATHAMATU platform roles.'),
+      page.getByText('Platform administration is only available to BrathaMatu platform roles.'),
     ).toBeVisible()
     await page.screenshot({ path: `${outputDir}/04-tenant-denied.png`, fullPage: true })
   })

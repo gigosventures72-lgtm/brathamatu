@@ -1,96 +1,31 @@
-/// <reference types="vitest/config" />
-import http from 'node:http'
-import type { Plugin } from 'vite'
-import { defineConfig, configDefaults } from 'vitest/config'
-import react from '@vitejs/plugin-react'
-import tailwindcss from '@tailwindcss/vite'
-
-const BACKEND_ORIGIN = 'http://127.0.0.1:8000'
-const SPA_PREFIXES = [
-  '/login',
-  '/register',
-  '/forgot-password',
-  '/verify',
-  '/onboarding',
-  '/app',
-  '/profile',
-  '/settings',
-  '/notifications',
-  '/support',
-  '/platform',
-  '/business',
-  '/invitations',
-  '/workforce',
-  '/pos',
-]
-
-const ASSET_PREFIXES = ['/@', '/src/', '/node_modules/', '/__', '/api']
-
-function servesSpa(pathname: string): boolean {
-  if (ASSET_PREFIXES.some((prefix) => pathname.startsWith(prefix))) {
-    return true
-  }
-
-  return SPA_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
-}
-
-// Public-site routes are Blade pages; everything outside the staff app is proxied to Laravel.
-function publicSiteProxy(): Plugin {
-  return {
-    name: 'brathamatu-public-site-proxy',
-    apply: 'serve',
-    configureServer(server) {
-      server.middlewares.use((req, res, next) => {
-        const pathname = new URL(req.url ?? '/', BACKEND_ORIGIN).pathname
-        if (servesSpa(pathname)) {
-          next()
-          return
-        }
-
-        const target = new URL(req.url ?? '/', BACKEND_ORIGIN)
-        const proxyRequest = http.request(
-          {
-            hostname: target.hostname,
-            port: target.port || 80,
-            path: `${target.pathname}${target.search}`,
-            method: req.method,
-            headers: req.headers,
-          },
-          (proxyResponse) => {
-            res.writeHead(proxyResponse.statusCode ?? 502, proxyResponse.headers)
-            proxyResponse.pipe(res)
-          },
-        )
-
-        proxyRequest.on('error', () => {
-          res.writeHead(502, { 'content-type': 'text/plain; charset=utf-8' })
-          res.end('The Laravel backend is not running on 127.0.0.1:8000.')
-        })
-
-        req.pipe(proxyRequest)
-      })
-    },
-  }
-}
+// @lovable.dev/vite-tanstack-config already includes the following — do NOT add them manually
+// or the app will break with duplicate plugins:
+//   - TanStack devtools (dev-only, first), tanstackStart, viteReact, tailwindcss, tsConfigPaths,
+//     nitro (build-only using cloudflare as a default target), VITE_* env injection, @ path alias,
+//     React/TanStack dedupe, error logger plugins, and sandbox detection (port/host/strictPort).
+// Never set ssr.external or resolve.external: the Worker has no runtime module resolution, so
+// the build fails. Never add compression (compressPublicAssets, vite-plugin-compression):
+// hosting already compresses at the edge.
+// You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
+import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
 export default defineConfig({
-  plugins: [publicSiteProxy(), react(), tailwindcss()],
-  server: {
-    host: '127.0.0.1',
-    port: 5173,
-    strictPort: true,
-    proxy: {
-      '/api': {
-        target: 'http://127.0.0.1:8000',
-        changeOrigin: true,
+  tanstackStart: {
+    spa: {
+      enabled: true,
+    },
+    // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
+    // nitro/vite builds from this
+    server: { entry: "server" },
+    // The BrathaMatu route table lives in src/app/routes.ts (flat, route IDs === URL paths).
+    router: { virtualRouteConfig: "./src/app/routes.ts" },
+  },
+  vite: {
+    server: {
+      // Local development against the Laravel API, as in the original frontend.
+      proxy: {
+        "/api": { target: "http://127.0.0.1:8000", changeOrigin: true },
       },
     },
   },
-  test: {
-    globals: true,
-    environment: 'jsdom',
-    setupFiles: ['./src/test/setup.ts'],
-    css: false,
-    exclude: [...configDefaults.exclude, 'e2e/**', 'e2e-public/**'],
-  },
-})
+});

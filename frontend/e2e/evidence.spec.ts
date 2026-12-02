@@ -73,10 +73,6 @@ test.describe('acceptance evidence', () => {
 
     const cartRow = page.locator('tr', { hasText: 'Sugar 1kg' }).first()
     await expect(cartRow).toBeVisible()
-    const priceInput = cartRow.locator('input[type="number"]').nth(1)
-    if ((await priceInput.inputValue()) === '0') {
-      await priceInput.fill('140')
-    }
 
     await expect(page.getByText('Searching…')).toBeHidden({ timeout: 60_000 })
     await page.getByLabel('Cash tendered').fill('1000')

@@ -210,13 +210,13 @@ class IntegrationTest extends TestCase
         $this->call('POST', "/api/v1/integrations/webhooks/{$uuid}", [], [], [], [
             'CONTENT_TYPE' => 'application/json',
             'HTTP_ACCEPT' => 'application/json',
-            'HTTP_X-BRATHAMATU-SIGNATURE' => 'deadbeef',
+            'HTTP_X-BrathaMatu-SIGNATURE' => 'deadbeef',
         ], $body)->assertStatus(401);
 
         $this->call('POST', "/api/v1/integrations/webhooks/{$uuid}", [], [], [], [
             'CONTENT_TYPE' => 'application/json',
             'HTTP_ACCEPT' => 'application/json',
-            'HTTP_X-BRATHAMATU-SIGNATURE' => hash_hmac('sha256', $body, 'super-secret-webhook'),
+            'HTTP_X-BrathaMatu-SIGNATURE' => hash_hmac('sha256', $body, 'super-secret-webhook'),
         ], $body)
             ->assertOk()
             ->assertJsonPath('data.status', 'processed');

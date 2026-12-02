@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { Alert, Badge, Button, Card, Field, PageHeader, PageLoader, Select } from '../../components/ui'
+import { useCurrentUser } from '../../lib/auth/hooks'
 import { ApiError } from '../../lib/api/client'
 import type {
   AvailabilityInput,
@@ -15,6 +16,7 @@ import {
   useSaveWorkforceProfile,
   useWorkforceProfile,
 } from '../../lib/workforce/hooks'
+import { CollapsibleForm } from '../../components/ui'
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const SKILL_LEVELS = ['basic', 'intermediate', 'advanced'] as const
@@ -35,6 +37,7 @@ function verificationTone(status: string): 'green' | 'amber' | 'red' | 'gray' {
 }
 
 export function WorkforceProfilePage() {
+  const user = useCurrentUser()
   const { data: profile, isLoading, isError } = useWorkforceProfile()
 
   if (isLoading) return <PageLoader label="Loading your workforce profile…" />
@@ -50,11 +53,13 @@ export function WorkforceProfilePage() {
     <div className="mx-auto max-w-5xl space-y-6">
       <PageHeader
         title="My workforce profile"
-        description="Your verified details, skills, service areas and availability determine which jobs BRATHAMATU can offer you."
+        description="Your verified details, skills, service areas and availability determine which jobs BrathaMatu can offer you."
         actions={
-          <Link to="/workforce/assignments" className="text-sm font-medium text-brand-700 hover:underline">
-            View assignments →
-          </Link>
+          user.data?.permissions.includes('assignment.view') ? (
+            <Link to="/workforce/assignments" className="text-sm font-medium text-brand-700 hover:underline">
+              View assignments →
+            </Link>
+          ) : undefined
         }
       />
 
@@ -101,10 +106,11 @@ function OnboardingForm() {
   }
 
   return (
-    <Card title="Join the BRATHAMATU workforce">
+    <Card title="Join the BrathaMatu workforce">
+      <CollapsibleForm>
       <form className="space-y-4" onSubmit={submit}>
         <p className="text-sm text-gray-600">
-          Register as a stock taker. BRATHAMATU verifies your identity, phone and training before
+          Register as a stock taker. BrathaMatu verifies your identity, phone and training before
           you become eligible for assignment offers.
         </p>
 
@@ -190,6 +196,7 @@ function OnboardingForm() {
           Create profile
         </Button>
       </form>
+      </CollapsibleForm>
     </Card>
   )
 }
@@ -253,6 +260,7 @@ function PersonalDetails({ profile }: { profile: WorkforceProfile }) {
 
   return (
     <Card title="Personal details">
+      <CollapsibleForm>
       <form className="space-y-4" onSubmit={submit}>
         {save.isError && <Alert kind="error">{errorMessage(save.error)}</Alert>}
         {saved && <Alert kind="success">Profile details saved.</Alert>}
@@ -321,6 +329,7 @@ function PersonalDetails({ profile }: { profile: WorkforceProfile }) {
           Save details
         </Button>
       </form>
+      </CollapsibleForm>
     </Card>
   )
 }
@@ -365,7 +374,7 @@ function ProgressionPanel({ profile }: { profile: WorkforceProfile }) {
 
       <Card title="Verification checks">
         {profile.verification_checks.length === 0 ? (
-          <p className="text-sm text-gray-500">No checks recorded yet. BRATHAMATU will verify your identity and phone.</p>
+          <p className="text-sm text-gray-500">No checks recorded yet. BrathaMatu will verify your identity and phone.</p>
         ) : (
           <ul className="space-y-2 text-sm">
             {profile.verification_checks.map((check, index) => (
@@ -422,6 +431,7 @@ function SkillsEditor({ profile }: { profile: WorkforceProfile }) {
 
   return (
     <Card title="Skills">
+      <CollapsibleForm>
       <form className="space-y-3" onSubmit={submit}>
         {save.isError && <Alert kind="error">{errorMessage(save.error)}</Alert>}
         {saved && <Alert kind="success">Skills saved.</Alert>}
@@ -481,6 +491,7 @@ function SkillsEditor({ profile }: { profile: WorkforceProfile }) {
           </Button>
         </div>
       </form>
+      </CollapsibleForm>
     </Card>
   )
 }
@@ -510,6 +521,7 @@ function ServiceAreasEditor({ profile }: { profile: WorkforceProfile }) {
 
   return (
     <Card title="Service areas">
+      <CollapsibleForm>
       <form className="space-y-3" onSubmit={submit}>
         {save.isError && <Alert kind="error">{errorMessage(save.error)}</Alert>}
         {saved && <Alert kind="success">Service areas saved.</Alert>}
@@ -563,6 +575,7 @@ function ServiceAreasEditor({ profile }: { profile: WorkforceProfile }) {
           </Button>
         </div>
       </form>
+      </CollapsibleForm>
     </Card>
   )
 }
@@ -590,6 +603,7 @@ function AvailabilityEditor({ profile }: { profile: WorkforceProfile }) {
 
   return (
     <Card title="Weekly availability">
+      <CollapsibleForm>
       <form className="space-y-3" onSubmit={submit}>
         {save.isError && <Alert kind="error">{errorMessage(save.error)}</Alert>}
         {saved && <Alert kind="success">Availability saved.</Alert>}
@@ -656,6 +670,7 @@ function AvailabilityEditor({ profile }: { profile: WorkforceProfile }) {
           </Button>
         </div>
       </form>
+      </CollapsibleForm>
     </Card>
   )
 }

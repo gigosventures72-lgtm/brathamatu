@@ -90,20 +90,62 @@ export const tenantSchema = z.object({
   status: z.string(),
   is_default: z.boolean().default(false),
   operating_mode: z.string(),
+  requested_modules: z.array(z.enum(['pos', 'stocktaking'])).default(['stocktaking']),
+  activities: z
+    .array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        status: z.string(),
+        is_primary: z.boolean(),
+        category: z.object({ slug: z.string(), name: z.string() }).nullable(),
+      }),
+    )
+    .optional(),
   members_count: z.number().optional(),
   branches_count: z.number().optional(),
   created_at: z.string().nullable().optional(),
 })
 export type Tenant = z.infer<typeof tenantSchema>
 
+export const industryTaxonomySchema = z.object({
+  version: z.string().nullable(),
+  categories: z.array(
+    z.object({
+      stable_key: z.string(),
+      slug: z.string(),
+      parent_slug: z.string().nullable(),
+      name: z.string(),
+      description: z.string().nullable(),
+      icon: z.string().nullable(),
+      suggested_capabilities: z.array(z.string()).default([]),
+      recommended_features: z
+        .array(
+          z.object({
+            slug: z.string(),
+            name: z.string(),
+            description: z.string().nullable(),
+            risk_level: z.string(),
+          }),
+        )
+        .default([]),
+      profile_key: z.string().default('retail'),
+      cart_mode: z.string().default('retail'),
+      required_onboarding_questions: z.array(z.unknown()).default([]),
+      configuration_pack_refs: z.array(z.string()).default([]),
+      suggested_catalogue_attributes: z.array(z.unknown()).default([]),
+      risk_classification: z.string(),
+    }),
+  ),
+})
+export type IndustryTaxonomy = z.infer<typeof industryTaxonomySchema>
+
 export const dashboardSchema = z.object({
   workspace: z.enum(['platform', 'tenant', 'workforce', 'onboarding']),
   platform_roles: z.array(z.string()),
   tenant_roles: z.array(z.string()),
   worker_roles: z.array(z.string()),
-  tenant: currentTenantSchema
-    .extend({ status: z.string() })
-    .nullable(),
+  tenant: currentTenantSchema.extend({ status: z.string() }).nullable(),
   stats: z.object({
     accessible_tenants: z.number(),
     tenant_members: z.number(),
@@ -131,6 +173,8 @@ export const onboardingStepSchema = z.object({
 export const onboardingProgressSchema = z.object({
   steps: z.array(onboardingStepSchema),
   completion_percent: z.number(),
+  readiness_status: z.enum(['not_started', 'in_progress', 'ready']),
+  readiness_blockers: z.array(z.string()),
   current_step: z.string(),
   recommended_step: onboardingStepSchema.nullable(),
   finished_at: z.string().nullable(),
@@ -165,6 +209,7 @@ export const tenantRoleSchema = z.object({
   slug: z.string(),
   name: z.string(),
   description: z.string().nullable().optional(),
+  permissions: z.array(z.string()).default([]),
 })
 export type TenantRole = z.infer<typeof tenantRoleSchema>
 
@@ -179,6 +224,7 @@ export const branchSchema = z.object({
   timezone: z.string(),
   status: z.string(),
   is_default: z.boolean().default(false),
+  activity_ids: z.array(z.string()).default([]),
   departments_count: z.number().default(0),
   warehouses_count: z.number().default(0),
   locations_count: z.number().default(0),
@@ -193,8 +239,29 @@ export const departmentSchema = z.object({
   status: z.string(),
   branch_id: z.string().nullable(),
   branch_name: z.string().nullable(),
+  activity_ids: z.array(z.string()).default([]),
 })
 export type Department = z.infer<typeof departmentSchema>
+
+export const tenantActivitySchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  status: z.string(),
+  is_primary: z.boolean(),
+  source: z.string(),
+  category: z
+    .object({
+      stable_key: z.string(),
+      slug: z.string(),
+      name: z.string(),
+      taxonomy_version: z.string().nullable(),
+      risk_classification: z.string(),
+    })
+    .nullable(),
+  branch_ids: z.array(z.string()).default([]),
+  department_ids: z.array(z.string()).default([]),
+})
+export type TenantActivity = z.infer<typeof tenantActivitySchema>
 
 export const warehouseSchema = z.object({
   id: z.string(),
@@ -249,6 +316,7 @@ export const invitationSchema = z.object({
   expires_at: z.string().nullable(),
   accepted_at: z.string().nullable(),
   created_at: z.string().nullable(),
+  email_status: z.string().optional(),
   token: z.string().optional(),
   accept_url: z.string().optional(),
 })
@@ -260,6 +328,7 @@ export const invitationPreviewSchema = z.object({
   email: z.string(),
   role: z.string().nullable(),
   branch: z.string().nullable(),
+  account_setup_required: z.boolean().default(false),
   status: z.string(),
   expires_at: z.string().nullable(),
 })
@@ -376,6 +445,13 @@ export const productBarcodeSchema = z.object({
 })
 export type ProductBarcode = z.infer<typeof productBarcodeSchema>
 
+export const productPosOptionSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  price: z.number(),
+})
+export type ProductPosOption = z.infer<typeof productPosOptionSchema>
+
 export const productVariantSchema = z.object({
   id: z.string(),
   name: z.string().nullable(),
@@ -392,9 +468,11 @@ export type ProductVariant = z.infer<typeof productVariantSchema>
 export const productSchema = z.object({
   id: z.string(),
   name: z.string(),
+  image_url: z.string().nullable().optional(),
   brand: z.string().nullable(),
   category: z.object({ id: z.string(), name: z.string() }).nullable(),
   description: z.string().nullable().optional(),
+  pos_options: z.array(productPosOptionSchema).default([]),
   status: z.string(),
   tracking_mode: z.string(),
   supplier_ref: z.string().nullable().optional(),
@@ -406,6 +484,7 @@ export const productSchema = z.object({
   base_unit: z.string().nullable().optional(),
   packaging_unit: z.string().nullable().optional(),
   packaging_factor: z.number().nullable().optional(),
+  selling_price: z.number().nullable().optional(),
   variants_count: z.number().default(1),
   cost_price: z.number().nullable().optional(),
   created_at: z.string().nullable().optional(),
@@ -431,9 +510,7 @@ export const catalogueImportSchema = catalogueImportSummarySchema.extend({
   committed_version_id: z.string().nullable().optional(),
   headers: z.array(z.string()).default([]),
   mapping: z.record(z.string(), z.string()).default({}),
-  canonical_fields: z
-    .array(z.object({ field: z.string(), label: z.string() }))
-    .default([]),
+  canonical_fields: z.array(z.object({ field: z.string(), label: z.string() })).default([]),
   rows: z.array(catalogueImportRowSchema).default([]),
 })
 export type CatalogueImport = z.infer<typeof catalogueImportSchema>
@@ -591,16 +668,18 @@ export const updateScheduleInputSchema = z.object({
   title: z.string().max(200).optional(),
   description: z.string().max(2000).optional().nullable(),
   mode: z.enum(['reminder', 'proposed', 'prepaid']).optional(),
-  frequency: z.enum([
-    'on_demand',
-    'weekly',
-    'fortnightly',
-    'monthly',
-    'quarterly',
-    'half_yearly',
-    'annual',
-    'custom',
-  ]).optional(),
+  frequency: z
+    .enum([
+      'on_demand',
+      'weekly',
+      'fortnightly',
+      'monthly',
+      'quarterly',
+      'half_yearly',
+      'annual',
+      'custom',
+    ])
+    .optional(),
   active: z.boolean().optional(),
   recurrence_config: z.record(z.string(), z.unknown()).optional().nullable(),
   ends_at: z.string().optional().nullable(),

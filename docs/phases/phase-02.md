@@ -64,7 +64,7 @@ See `docs/api/openapi.yaml` (v1.0.0-phase2):
 - Frontend: `npm run build` passes; `npm test -- --run` — **13 passed**.
 - Browser acceptance (Chrome, `http://127.0.0.1:5173`):
   1. Login as `owner@demosupermarket.test` → tenant dashboard (4 members, 1 business,
-     BRATHAMATU POS, readiness checklist); console clean.
+     BrathaMatu POS, readiness checklist); console clean.
   2. Team members lists all four seeded members with tenant-scoped roles.
   3. Settings update persists (`+254 700 123 456`) and is recorded as `tenant.updated`
      in the audit trail.

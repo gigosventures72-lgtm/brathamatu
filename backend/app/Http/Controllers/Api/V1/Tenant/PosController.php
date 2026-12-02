@@ -22,6 +22,7 @@ final class PosController extends Controller
     public function terminals(Request $request, Tenant $tenant, PosService $pos): JsonResponse
     {
         $this->assertAnyCan($request, $tenant, ['pos.manage', 'pos.sales.create', 'pos.shift.open', 'pos.shift.close']);
+
         return ApiResponse::success($pos->listTerminals($tenant));
     }
 
@@ -32,8 +33,13 @@ final class PosController extends Controller
             'name' => ['required', 'string', 'max:200'],
             'branch_id' => ['nullable', 'string', 'max:64'],
             'device_id' => ['nullable', 'string', 'max:100'],
+            'profile_key' => ['sometimes', 'string', 'max:60', 'in:general,retail,restaurant,wholesale,salon,hardware,pharmacy,hotel,fuel'],
+            'profile_settings' => ['sometimes', 'nullable', 'array'],
+            'industry_category_slug' => ['sometimes', 'string', 'max:120'],
+            'cart_mode' => ['sometimes', 'string', 'max:30', 'in:retail,table,order,sales_invoice,appointment'],
             'status' => ['sometimes', 'string', 'in:active,inactive,maintenance'],
         ]);
+
         return ApiResponse::success($pos->createTerminal($tenant, $data, $request->user()), 201);
     }
 
@@ -45,15 +51,28 @@ final class PosController extends Controller
             'name' => ['sometimes', 'string', 'max:200'],
             'branch_id' => ['nullable', 'string', 'max:64'],
             'device_id' => ['nullable', 'string', 'max:100'],
+            'profile_key' => ['sometimes', 'string', 'max:60', 'in:general,retail,restaurant,wholesale,salon,hardware,pharmacy,hotel,fuel'],
+            'profile_settings' => ['sometimes', 'nullable', 'array'],
+            'industry_category_slug' => ['sometimes', 'string', 'max:120'],
+            'cart_mode' => ['sometimes', 'string', 'max:30', 'in:retail,table,order,sales_invoice,appointment'],
             'status' => ['sometimes', 'string', 'in:active,inactive,maintenance'],
         ]);
+
         return ApiResponse::success($pos->updateTerminal($terminal, $data));
     }
 
     public function shifts(Request $request, Tenant $tenant, PosService $pos): JsonResponse
     {
         $this->assertAnyCan($request, $tenant, ['pos.shift.open', 'pos.shift.close', 'pos.manage']);
+
         return ApiResponse::success($pos->listShifts($tenant, $request->only(['status'])));
+    }
+
+    public function categories(Request $request, Tenant $tenant, PosService $pos): JsonResponse
+    {
+        $this->assertAnyCan($request, $tenant, ['pos.sales.create']);
+
+        return ApiResponse::success($pos->listCategories($tenant));
     }
 
     public function products(Request $request, Tenant $tenant, PosService $pos): JsonResponse
@@ -64,6 +83,7 @@ final class PosController extends Controller
             'search' => ['nullable', 'string', 'max:120'],
             'brand' => ['nullable', 'string', 'max:120'],
             'category' => ['nullable', 'string', 'max:120'],
+            'letter' => ['nullable', 'string', 'size:1'],
             'page' => ['nullable', 'integer', 'min:1'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:50'],
         ]);
@@ -80,7 +100,11 @@ final class PosController extends Controller
             'opening_float' => ['nullable', 'numeric', 'min:0'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
-        return ApiResponse::success($pos->openShift($terminal, $data, $request->user()), 201);
+
+        return ApiResponse::success(
+            $pos->openShift($terminal, $data, $request->user(), $request->header('Idempotency-Key')),
+            201,
+        );
     }
 
     public function closeShift(Request $request, Tenant $tenant, PosShift $shift, PosService $pos): JsonResponse
@@ -91,6 +115,7 @@ final class PosController extends Controller
             'actual_cash' => ['required', 'numeric', 'min:0'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
+
         return ApiResponse::success($pos->closeShift($shift, $data, $request->user()));
     }
 
@@ -98,18 +123,21 @@ final class PosController extends Controller
     {
         $this->assertAnyCan($request, $tenant, ['pos.shift.close']);
         abort_unless($shift->tenant_id === $tenant->id, 404);
+
         return ApiResponse::success($pos->reconcileShift($shift, $request->user()));
     }
 
     public function shiftReconciliation(Request $request, Tenant $tenant, string $shiftId, PosService $pos): JsonResponse
     {
         $this->assertAnyCan($request, $tenant, ['pos.shift.close', 'pos.manage']);
+
         return ApiResponse::success($pos->cashReconciliation($tenant, $shiftId));
     }
 
     public function sales(Request $request, Tenant $tenant, PosService $pos): JsonResponse
     {
         $this->assertAnyCan($request, $tenant, ['pos.sales.create']);
+
         return ApiResponse::success($pos->listSales($tenant, $request->only(['status', 'terminal_id', 'from', 'to'])));
     }
 
@@ -121,13 +149,20 @@ final class PosController extends Controller
             'customer_id' => ['nullable', 'string', 'max:64'],
             'payment_method' => ['sometimes', 'string', 'in:cash,mpesa,card,mixed'],
             'cash_tendered' => ['nullable', 'numeric', 'min:0'],
+            'payments' => ['required_if:payment_method,mixed', 'array', 'min:2'],
+            'payments.*.method' => ['required_with:payments', 'string', 'in:cash,mpesa,card'],
+            'payments.*.amount' => ['required_with:payments', 'numeric', 'gt:0'],
+            'payments.*.reference' => ['nullable', 'string', 'max:100'],
             'currency' => ['sometimes', 'string', 'size:3'],
             'notes' => ['nullable', 'string', 'max:1000'],
+            'profile_context' => ['sometimes', 'nullable', 'array'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.variant_id' => ['required', 'string', 'max:64'],
             'items.*.batch_id' => ['nullable', 'string', 'max:64'],
             'items.*.barcode' => ['nullable', 'string', 'max:100'],
             'items.*.quantity' => ['required', 'numeric', 'gt:0'],
+            'items.*.options' => ['sometimes', 'array', 'max:30'],
+            'items.*.options.*' => ['required', 'string', 'max:80', 'distinct'],
             'items.*.product_name' => ['prohibited'],
             'items.*.sku' => ['prohibited'],
             'items.*.unit' => ['prohibited'],
@@ -135,18 +170,24 @@ final class PosController extends Controller
             'items.*.tax_amount' => ['nullable', 'numeric', 'min:0'],
             'items.*.discount_amount' => ['nullable', 'numeric', 'min:0'],
         ]);
-        return ApiResponse::success($pos->createSale($tenant, $data, $request->user()), 201);
+
+        return ApiResponse::success(
+            $pos->createSale($tenant, $data, $request->user(), $request->header('Idempotency-Key')),
+            201,
+        );
     }
 
     public function showSale(Request $request, Tenant $tenant, PosSale $sale, PosService $pos): JsonResponse
     {
         $this->assertAnyCan($request, $tenant, ['pos.sales.create']);
+
         return ApiResponse::success($pos->getSale($tenant, $sale));
     }
 
     public function suppliers(Request $request, Tenant $tenant, PosService $pos): JsonResponse
     {
         $this->assertAnyCan($request, $tenant, ['pos.manage']);
+
         return ApiResponse::success($pos->listSuppliers($tenant));
     }
 
@@ -162,12 +203,14 @@ final class PosController extends Controller
             'tax_pin' => ['nullable', 'string', 'max:50'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
+
         return ApiResponse::success($pos->createSupplier($tenant, $data), 201);
     }
 
     public function purchases(Request $request, Tenant $tenant, PosService $pos): JsonResponse
     {
         $this->assertAnyCan($request, $tenant, ['pos.manage']);
+
         return ApiResponse::success($pos->listPurchases($tenant));
     }
 
@@ -192,12 +235,14 @@ final class PosController extends Controller
             'items.*.unit' => ['sometimes', 'string', 'max:20'],
             'items.*.unit_cost' => ['required', 'numeric', 'min:0'],
         ]);
+
         return ApiResponse::success($pos->createPurchase($tenant, $data, $request->user()), 201);
     }
 
     public function customers(Request $request, Tenant $tenant, PosService $pos): JsonResponse
     {
         $this->assertAnyCan($request, $tenant, ['pos.sales.create', 'pos.manage']);
+
         return ApiResponse::success($pos->listCustomers($tenant, $request->only(['search'])));
     }
 
@@ -211,6 +256,7 @@ final class PosController extends Controller
             'loyalty_id' => ['nullable', 'string', 'max:100'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
+
         return ApiResponse::success($pos->createCustomer($tenant, $data), 201);
     }
 
@@ -226,12 +272,14 @@ final class PosController extends Controller
             'notes' => ['nullable', 'string', 'max:1000'],
             'active' => ['sometimes', 'boolean'],
         ]);
+
         return ApiResponse::success($pos->updateCustomer($customer, $data));
     }
 
     public function returns(Request $request, Tenant $tenant, PosService $pos): JsonResponse
     {
         $this->assertAnyCan($request, $tenant, ['pos.refund.create', 'pos.manage']);
+
         return ApiResponse::success($pos->listReturns($tenant));
     }
 
@@ -247,12 +295,14 @@ final class PosController extends Controller
             'items.*.sale_item_id' => ['required', 'string', 'max:64'],
             'items.*.quantity' => ['required', 'numeric', 'gt:0'],
         ]);
+
         return ApiResponse::success($pos->createReturn($tenant, $data, $request->user()), 201);
     }
 
     public function transfers(Request $request, Tenant $tenant, PosService $pos): JsonResponse
     {
         $this->assertAnyCan($request, $tenant, ['pos.manage', 'inventory.movement.create']);
+
         return ApiResponse::success($pos->listTransfers($tenant));
     }
 
@@ -271,6 +321,7 @@ final class PosController extends Controller
             'items.*.quantity' => ['required', 'numeric', 'gt:0'],
             'items.*.unit' => ['sometimes', 'string', 'max:20'],
         ]);
+
         return ApiResponse::success($pos->createTransfer($tenant, $data, $request->user()), 201);
     }
 
@@ -278,6 +329,7 @@ final class PosController extends Controller
     {
         $this->assertAnyCan($request, $tenant, ['pos.manage', 'inventory.movement.create']);
         abort_unless($transfer->tenant_id === $tenant->id, 404);
+
         return ApiResponse::success($pos->receiveTransfer($tenant, $transfer, $request->user()));
     }
 }

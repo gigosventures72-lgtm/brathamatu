@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
+use Illuminate\Support\Facades\Storage;
 
 class Product extends Model
 {
@@ -17,7 +18,10 @@ class Product extends Model
 
     protected function casts(): array
     {
-        return ['cost_price' => 'decimal:2'];
+        return [
+            'cost_price' => 'decimal:2',
+            'pos_options' => 'array',
+        ];
     }
 
     public function category(): BelongsTo
@@ -33,5 +37,12 @@ class Product extends Model
     public function barcodes(): HasManyThrough
     {
         return $this->hasManyThrough(ProductBarcode::class, ProductVariant::class, 'product_id', 'variant_id');
+    }
+
+    public function publicImageUrl(): ?string
+    {
+        return $this->image_path !== null
+            ? Storage::disk('public')->url($this->image_path)
+            : null;
     }
 }

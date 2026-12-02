@@ -36,7 +36,7 @@ final class ManualProvider implements PaymentProvider
             instructions: [
                 'mode' => 'manual',
                 'label' => $this->kind === 'bank' ? 'Bank transfer' : 'Manual or cash payment',
-                'message' => 'BRATHAMATU finance confirms this payment after checking the bank or cash receipt. The request continues only after confirmation.',
+                'message' => 'BrathaMatu finance confirms this payment after checking the bank or cash receipt. The request continues only after confirmation.',
                 'amount' => (float) $payment->amount,
                 'currency' => $payment->currency,
                 'reference' => $payment->internal_reference,

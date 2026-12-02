@@ -16,6 +16,9 @@ use App\Models\StockTakerProfile;
 use App\Models\Tenant;
 use App\Models\UnitOfMeasure;
 use App\Models\UnknownProductReport;
+use App\Models\StocktakeCountProfile;
+use App\Models\StocktakeCountProfileVersion;
+use App\Models\StocktakeJobCountProfile;
 use App\Models\User;
 use Database\Seeders\RbacSeeder;
 use Database\Seeders\SopSeeder;
@@ -172,6 +175,65 @@ class CountEngineTest extends TestCase
             ->postJson("/api/v1/workforce/assignments/{$assignment->uuid}/check-in", ['method' => 'manual', 'site_label' => 'Nairobi Main Store'])
             ->assertOk()
             ->assertJsonPath('data.readiness.can_start_count', true);
+    }
+
+    public function test_adaptive_count_profile_is_pinned_and_enforces_blind_mode(): void
+    {
+        ['user' => $workerUser, 'profile' => $workerProfile, 'assignment' => $assignment, 'job' => $job] =
+            $this->scheduledAssignment();
+        $this->catalogue();
+        $manager = $this->platformUser();
+        $this->checkIn($workerUser, $assignment, $manager);
+
+        $profile = StocktakeCountProfile::query()->where('key', 'retail')->firstOrFail();
+        $owner = User::factory()->create();
+        $this->tenant->memberships()->create([
+            'user_id' => $owner->id,
+            'status' => 'active',
+            'joined_at' => now(),
+        ]);
+        $owner->assignRole('business-owner', $this->tenant->id);
+
+        $cutoff = now()->addHours(2)->toIso8601String();
+        $assigned = $this->as($owner)
+            ->withHeader('X-Tenant-Id', $this->tenant->uuid)
+            ->putJson("/api/v1/tenants/{$this->tenant->uuid}/stocktake-jobs/{$job->uuid}/count-profile", [
+                'profile_key' => 'retail',
+                'cutoff_at' => $cutoff,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.key', 'retail')
+            ->assertJsonPath('data.version', 1)
+            ->json('data');
+
+        $session = $this->as($workerUser)
+            ->postJson("/api/v1/workforce/assignments/{$assignment->uuid}/count/sessions", [
+                'idempotency_key' => 'phase-six-session',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.mode', 'blind')
+            ->json('data');
+
+        $this->assertDatabaseHas('count_sessions', [
+            'uuid' => $session['id'],
+            'profile_id' => $profile->id,
+            'profile_version_id' => StocktakeCountProfileVersion::where('profile_id', $profile->id)->where('version', 1)->value('id'),
+        ]);
+        $jobProfile = StocktakeJobCountProfile::where('job_id', $job->id)->firstOrFail();
+        $this->assertSame('retail', $jobProfile->snapshot['profile_key']);
+        $this->assertSame(1, $jobProfile->snapshot['profile_version']);
+        $this->assertTrue($jobProfile->snapshot['configuration']['require_blind']);
+        $this->assertNotNull($jobProfile->cutoff_at);
+
+        $workspace = $this->as($workerUser)
+            ->getJson("/api/v1/workforce/assignments/{$assignment->uuid}/count")
+            ->assertOk()
+            ->assertJsonPath('data.mode', 'blind')
+            ->assertJsonPath('data.count_profile.key', 'retail')
+            ->json('data');
+        $this->assertSame('blind', $workspace['count_profile']['configuration']['mode']);
+        $this->assertArrayNotHasKey('expected_quantity', $workspace['scope'][0] ?? []);
+        $this->assertArrayNotHasKey('valuation', $workspace['scope'][0] ?? []);
     }
 
     public function test_counting_requires_check_in_before_a_session_can_start(): void

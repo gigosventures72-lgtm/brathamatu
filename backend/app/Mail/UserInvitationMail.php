@@ -13,6 +13,7 @@ final class UserInvitationMail extends TrackedMailable
         public readonly string $roleName,
         public readonly string $acceptUrl,
         public readonly string $expiresAt,
+        public readonly ?string $temporaryPassword = null,
     ) {}
 
     public function envelope(): Envelope

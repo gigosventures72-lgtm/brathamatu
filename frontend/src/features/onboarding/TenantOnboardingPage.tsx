@@ -90,7 +90,9 @@ export function TenantOnboardingPage() {
       <Card title="Setup progress">
         <div className="space-y-3">
           <div className="flex items-center justify-between text-sm">
-            <span>{progress.data.completion_percent}% complete</span>
+            <span>
+              {progress.data.completion_percent}% complete · Readiness: {progress.data.readiness_status.replace('_', ' ')}
+            </span>
             <span className="text-gray-500">
               {progress.data.steps.filter((step) => step.status === 'completed' || step.status === 'skipped').length}
               {' of '}
@@ -113,6 +115,11 @@ export function TenantOnboardingPage() {
           <p className="text-xs text-gray-500">
             Your changes are saved as you skip steps. You can leave this page and return later.
           </p>
+          {progress.data.readiness_blockers.length > 0 && (
+            <p className="text-xs text-gray-600">
+              Required before ready: {progress.data.readiness_blockers.join(', ').replaceAll('-', ' ')}.
+            </p>
+          )}
         </div>
       </Card>
 
@@ -135,6 +142,16 @@ export function TenantOnboardingPage() {
                   {step.id === 'stocktake-readiness' && (
                     <p className="mt-1 text-sm text-gray-600">
                       Prepare your catalogue and locations here. Stock declarations are completed separately for each stocktaking request.
+                    </p>
+                  )}
+                  {step.id === 'branches' && (
+                    <p className="mt-1 text-sm text-gray-600">
+                      Review the provisioned Head Office or add the branches where your teams hold stock.
+                    </p>
+                  )}
+                  {step.id === 'locations' && (
+                    <p className="mt-1 text-sm text-gray-600">
+                      Review the provisioned Main Store or add the stock locations you want to count.
                     </p>
                   )}
                 </div>

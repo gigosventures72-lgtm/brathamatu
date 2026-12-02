@@ -4,6 +4,7 @@ import type { PlatformStocktakeJob, WorkerCompensationLine } from '../../lib/api
 import { formatMoney } from '../../lib/formatting'
 import { useIssuePlatformQuote } from '../../lib/stocktake/hooks'
 import { describeError, fromDateInput, toDateInput } from './shared'
+import { CollapsibleForm } from '../../components/ui'
 
 function numberValue(value: string): number {
   const parsed = Number(value)
@@ -79,6 +80,7 @@ export function QuoteBuilder({
       title={existing ? 'Revise quote' : 'Build quote'}
       actions={<span className="text-xs text-gray-500">Tenant charge and worker compensation stay separate.</span>}
     >
+      <CollapsibleForm>
       <form onSubmit={submit} className="space-y-5">
         {error && <Alert kind="error">{error}</Alert>}
 
@@ -205,6 +207,7 @@ export function QuoteBuilder({
           <p className="text-xs text-gray-500">Issuing sends the quote to the tenant for acceptance.</p>
         </div>
       </form>
+      </CollapsibleForm>
     </Card>
   )
 }

@@ -37,7 +37,7 @@ final class TransactionalEmailService
 
         $this->dispatch($mailable, $recipient, $log);
 
-        return $log;
+        return $log->refresh();
     }
 
     public function retry(EmailDeliveryLog $log): EmailDeliveryLog
@@ -64,6 +64,7 @@ final class TransactionalEmailService
                 (string) ($payload['role_name'] ?? ''),
                 (string) ($payload['accept_url'] ?? ''),
                 (string) ($payload['expires_at'] ?? ''),
+                isset($payload['initial_password']) ? (string) $payload['initial_password'] : null,
             ),
             default => throw new LogicException('No safe retry handler is registered for this email template.'),
         };

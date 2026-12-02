@@ -14,6 +14,7 @@ import { ApiError } from '../../lib/api/client'
 import type { PricingPolicy } from '../../lib/api/schemas'
 import { usePlatformPricing, useUpdatePricingPolicy } from '../../lib/auth/hooks'
 import { formatDateTime, formatKes } from '../../lib/formatting'
+import { CollapsibleForm } from '../../components/ui'
 
 function describeError(error: unknown): string {
   if (error instanceof ApiError) {
@@ -70,6 +71,7 @@ function PolicyForm({ policy }: { policy: PricingPolicy }) {
 
   return (
     <Card title="Catalogue pricing policy">
+      <CollapsibleForm>
       <form onSubmit={submit} className="space-y-4">
         {error && <Alert kind="error">{error}</Alert>}
         {notice && <Alert kind="success">{notice}</Alert>}
@@ -104,6 +106,7 @@ function PolicyForm({ policy }: { policy: PricingPolicy }) {
           Save policy
         </Button>
       </form>
+      </CollapsibleForm>
     </Card>
   )
 }

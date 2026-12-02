@@ -1901,8 +1901,8 @@
                 "width": 162,
                 "height": 40
               },
-              "snippet": "<a class=\"brand\" href=\"http://127.0.0.1:8001\" aria-label=\"BRATHAMATU home\">",
-              "nodeLabel": "B\nBRATHAMATU",
+              "snippet": "<a class=\"brand\" href=\"http://127.0.0.1:8001\" aria-label=\"BrathaMatu home\">",
+              "nodeLabel": "B\nBrathaMatu",
               "explanation": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
             }
           }

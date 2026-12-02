@@ -75,7 +75,7 @@ test.describe('Google integrations workspace', () => {
     await login(page, tenant)
     await page.goto('/platform/marketing/integrations/google')
     await expect(
-      page.getByText('Platform administration is only available to BRATHAMATU platform roles.'),
+      page.getByText('Platform administration is only available to BrathaMatu platform roles.'),
     ).toBeVisible()
     await page.screenshot({ path: `${outputDir}/03-tenant-denied.png`, fullPage: true })
   })

@@ -16,10 +16,10 @@ indexing and the browsing/SEO foundation, verified in a real browser at 390, 768
 - Blade public layout with skip link, sticky header, desktop and mobile navigation, footer, breadcrumbs
   and 404/410 error views.
 - Public routes in `backend/routes/web.php`: `/`, `/robots.txt`, `/sitemap.xml` and a CMS page fallback.
-- Twelve published pages: home, stock taking, BRATHAMATU POS, how it works, industries, pricing, resources,
+- Twelve published pages: home, stock taking, BrathaMatu POS, how it works, industries, pricing, resources,
   about, contact, request quote, book demo and FAQs.
 - Draft pages reserved for later content sign-off: privacy, terms, cookies plus the 10 stock-taking and
-  10 BRATHAMATU POS service sub-pages (Phase 2/3).
+  10 BrathaMatu POS service sub-pages (Phase 2/3).
 - Static design system in `backend/public/css/public.css` using the existing emerald brand palette,
   accessible focus states, reduced-motion support and responsive grids.
 - Static CSS only: production still needs no Node runtime.
@@ -34,7 +34,7 @@ indexing and the browsing/SEO foundation, verified in a real browser at 390, 768
   `PublicPageResolver`, `PublicChrome` and `PublicUrls`.
 - `MarketingContentSeeder` is idempotent: brand settings, pages, sections, metadata and menus are
   upserted, and existing page sections are never overwritten once created.
-- The public brand is BRATHAMATU / BRATHAMATU Stocktake / BRATHAMATU POS across content, routes,
+- The public brand is BrathaMatu / BrathaMatu Stocktake / BrathaMatu POS across content, routes,
   settings and the POS hub slug.
 
 ### SEO and indexing

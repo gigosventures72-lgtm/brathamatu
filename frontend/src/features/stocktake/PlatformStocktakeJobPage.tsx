@@ -26,6 +26,7 @@ import { JobCountsPanel } from '../count/JobCountsPanel'
 import { usePlatformJobCounts } from '../../lib/count/hooks'
 import { QuoteBuilder } from './QuoteBuilder'
 import { describeError, PriorityBadge, StatusBadge, SummaryRow, Timeline } from './shared'
+import { CollapsibleForm } from '../../components/ui'
 
 export function PlatformStocktakeJobPage() {
   const params = useParams({ strict: false }) as { jobId?: string }
@@ -135,6 +136,7 @@ export function PlatformStocktakeJobPage() {
               {permissions.can_send_information_request && (
                 <div>
                   {showInfoForm ? (
+                    <CollapsibleForm>
                     <form onSubmit={submitInformationRequest} className="space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-4">
                       <label className="block text-sm font-medium text-gray-700">What do you need from the tenant?</label>
                       <textarea
@@ -154,6 +156,7 @@ export function PlatformStocktakeJobPage() {
                         </Button>
                       </div>
                     </form>
+                    </CollapsibleForm>
                   ) : (
                     <Button variant="secondary" onClick={() => setShowInfoForm(true)}>
                       Request more information

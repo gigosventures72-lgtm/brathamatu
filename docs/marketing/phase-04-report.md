@@ -7,7 +7,7 @@ Previous: [phase-03-report.md](phase-03-report.md)
 
 ## Objective
 
-Give the BRATHAMATU team an admin surface for the public website: a page editor with section
+Give the BrathaMatu team an admin surface for the public website: a page editor with section
 management and preview, the draft → review → approved → scheduled → published workflow with version
 history and restore, navigation/banner/CTA/FAQ/testimonial management, and a media library with
 folders, alt text, captions, usage tracking and in-place replacement.
@@ -118,7 +118,7 @@ Browser journey (serial, one seeded editor and one publisher):
 6. Permission denial: editor cannot approve (button absent and direct API call returns 403);
    publisher schedules a page for `2027-01-15T10:00` and the scheduled state is shown; a support agent
    sees "You do not have permission to view this page."; a tenant owner sees "Platform administration
-   is only available to BRATHAMATU platform roles."
+   is only available to BrathaMatu platform roles."
 7. Staff login: the sign-in page links to the public site; loading the Vite origin root returns the
    Blade homepage. A super admin sees the Website section, the platform-overview "Public website" card
    and opens the marketing workspace.

@@ -12,6 +12,7 @@ import {
   type RedirectInput,
   type SeoDiagnostics,
 } from '../../lib/marketing/seoHooks'
+import { CollapsibleForm } from '../../components/ui'
 
 const issueLabels: { key: keyof SeoDiagnostics['summary']; label: string }[] = [
   { key: 'missing_metadata', label: 'Missing metadata' },
@@ -211,6 +212,7 @@ export function SeoPage() {
             )}
 
             {canManage ? (
+              <CollapsibleForm>
               <form onSubmit={submitRedirect} className="space-y-3 border-t border-gray-100 pt-4" data-testid="redirect-form">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <Field
@@ -252,6 +254,7 @@ export function SeoPage() {
                   Add redirect
                 </Button>
               </form>
+              </CollapsibleForm>
             ) : (
               <p className="border-t border-gray-100 pt-4 text-sm text-gray-500">
                 Adding or editing redirects requires the cms.publish permission.

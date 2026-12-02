@@ -12,7 +12,7 @@ import {
 const TYPE_LABELS: Record<string, string> = {
   faq: 'FAQPage — emitted when the page shows a visible FAQ',
   service: 'Service — stock-taking landing pages with service content',
-  software_application: 'SoftwareApplication — BRATHAMATU POS pages with a feature section',
+  software_application: 'SoftwareApplication — BrathaMatu POS pages with a feature section',
   article: 'Article / BlogPosting — needs a published blog post (Phase 8)',
   local_business: 'LocalBusiness — needs a verified location record',
 }

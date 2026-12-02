@@ -1,11 +1,29 @@
+import { Link } from '@tanstack/react-router'
 import { Alert, Card, PageHeader, PageLoader, StatCard, Table } from '../../components/ui'
 import { formatDateTime, formatMoney, formatStatusLabel } from '../../lib/formatting'
+import { useCurrentUser } from '../../lib/auth/hooks'
 import { useWorkforceEarnings } from '../../lib/workforce/hooks'
 
 export function WorkforceEarningsPage() {
-  const { data, isLoading, isError } = useWorkforceEarnings()
+  const user = useCurrentUser()
+  const canViewEarnings = user.data?.permissions.includes('earnings.view') ?? false
+  const { data, isLoading, isError } = useWorkforceEarnings(canViewEarnings)
 
-  if (isLoading) return <PageLoader label="Loading your earnings…" />
+  if (user.isLoading || (canViewEarnings && isLoading)) return <PageLoader label="Loading your earnings…" />
+
+  if (!canViewEarnings) {
+    return (
+      <div className="mx-auto max-w-3xl space-y-4">
+        <PageHeader title="Earnings" description="Your assignment compensation." />
+        <Alert kind="info">
+          Earnings become available after you are eligible for workforce assignments.
+        </Alert>
+        <Link to="/workforce/profile" className="text-sm font-medium text-brand-700 hover:underline">
+          Review my workforce profile →
+        </Link>
+      </div>
+    )
+  }
 
   const totals = data?.totals ?? {}
   const rows = data?.data ?? []

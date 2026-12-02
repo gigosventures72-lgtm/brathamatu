@@ -50,7 +50,7 @@ class PublicWebsiteTest extends TestCase
         $response->assertOk()
             ->assertSee('Accurate stock counts, without slowing your business')
             ->assertSee('Stock-taking services built around your schedule')
-            ->assertSee('BRATHAMATU POS for day-to-day operations')
+            ->assertSee('BrathaMatu POS for day-to-day operations')
             ->assertSee('How a stock take works')
             ->assertSee('Questions businesses ask')
             ->assertSee('Planning a count? Start with your scope.')
@@ -61,7 +61,7 @@ class PublicWebsiteTest extends TestCase
             ->assertSee('cta-band', false);
         $response->assertSee('<link rel="canonical" href="'.rtrim(url('/'), '/').'/">', false)
             ->assertSee('name="robots" content="noindex, follow"', false)
-            ->assertSee('BRATHAMATU | Professional stock-taking and BRATHAMATU POS');
+            ->assertSee('BrathaMatu | Professional stock-taking and BrathaMatu POS');
     }
 
     public function test_indexable_environment_marks_published_pages_as_indexable(): void
@@ -118,7 +118,7 @@ class PublicWebsiteTest extends TestCase
             '/brathamatu-pos/multi-branch' => ['Multi-branch POS with one operational view', '/book-demo'],
             '/brathamatu-pos/inventory-management' => ['Inventory management connected to sales and stock counts', '/book-demo'],
             '/brathamatu-pos/barcode-catalogue' => ['Barcode and product catalogue management for POS', '/book-demo'],
-            '/brathamatu-pos/stocktaking-integration' => ['Stock-taking integration inside the BRATHAMATU POS workflow', '/request-quote'],
+            '/brathamatu-pos/stocktaking-integration' => ['Stock-taking integration inside the BrathaMatu POS workflow', '/request-quote'],
         ];
 
         foreach ($pages as $path => [$heading, $cta]) {

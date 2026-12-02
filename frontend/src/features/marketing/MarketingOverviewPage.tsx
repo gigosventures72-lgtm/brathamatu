@@ -73,7 +73,7 @@ export function MarketingOverviewPage() {
     <div className="space-y-6">
       <PageHeader
         title="Marketing"
-        description="Public website content, publishing workflow and media assets for the BRATHAMATU brand."
+        description="Public website content, publishing workflow and media assets for the BrathaMatu brand."
       />
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">

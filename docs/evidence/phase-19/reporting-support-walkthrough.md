@@ -2,7 +2,7 @@
 
 Date: 2026-11-15
 Environment: local (`http://127.0.0.1:5173`, API `http://127.0.0.1:8000/api/v1`)
-Tenants: Demo Supermarket, platform (BRATHAMATU operations)
+Tenants: Demo Supermarket, platform (BrathaMatu operations)
 Users: `owner@demosupermarket.test` (business owner), `superadmin@brathamatu.test`
 
 ## Delivered

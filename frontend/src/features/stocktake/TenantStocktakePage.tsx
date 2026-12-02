@@ -10,7 +10,9 @@ import {
   StatCard,
   Table,
 } from '../../components/ui'
+import { RequireAnyPermission } from '../../components/Guards'
 import { useCurrentUser } from '../../lib/auth/hooks'
+import { TENANT_STOCKTAKE_VIEW_PERMISSIONS } from '../../lib/auth/permissions'
 import { formatDate, formatMoney } from '../../lib/formatting'
 import { useTenantStocktakeJobs } from '../../lib/stocktake/hooks'
 import { Pager, PriorityBadge, StatusBadge } from './shared'
@@ -30,6 +32,14 @@ const STATUS_OPTIONS = [
 ]
 
 export function TenantStocktakePage() {
+  return (
+    <RequireAnyPermission permissions={TENANT_STOCKTAKE_VIEW_PERMISSIONS}>
+      <TenantStocktakeRequests />
+    </RequireAnyPermission>
+  )
+}
+
+function TenantStocktakeRequests() {
   const { data: user, isLoading } = useCurrentUser()
   const tenantId = user?.current_tenant?.id
   const [status, setStatus] = useState('')
@@ -48,7 +58,7 @@ export function TenantStocktakePage() {
     <div className="mx-auto max-w-7xl space-y-6">
       <PageHeader
         title="Stock-taking jobs"
-        description="Request a stock take, follow BRATHAMATU review, pay the deposit and accept your quote."
+        description="Request a stock take, follow BrathaMatu review, pay the deposit and accept your quote."
         actions={
           <Link
             to="/business/stocktaking/new"
@@ -62,7 +72,7 @@ export function TenantStocktakePage() {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <StatCard label="Drafts" value={buckets?.drafts ?? 0} hint="Not yet submitted" />
         <StatCard label="Awaiting deposit" value={buckets?.awaiting_deposit ?? 0} hint="Payment or verification" />
-        <StatCard label="With BRATHAMATU" value={buckets?.with_platform ?? 0} hint="Review and quoting" />
+        <StatCard label="With BrathaMatu" value={buckets?.with_platform ?? 0} hint="Review and quoting" />
         <StatCard label="Active jobs" value={buckets?.active ?? 0} hint="Scheduled or counting" />
         <StatCard label="Closed" value={buckets?.closed ?? 0} hint="Completed or cancelled" />
       </div>

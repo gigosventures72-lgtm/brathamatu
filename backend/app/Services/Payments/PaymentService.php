@@ -12,6 +12,7 @@ use App\Models\StocktakeQuote;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Finance\LedgerService;
+use App\Services\Finance\SettlementLifecycleService;
 use App\Services\Payments\Contracts\ProviderCallback;
 use App\Services\Stocktake\StocktakeWorkflow;
 use App\Services\Stocktake\SystemActor;
@@ -27,6 +28,7 @@ final class PaymentService
         private readonly StocktakeWorkflow $workflow,
         private readonly LedgerService $ledger,
         private readonly AuditLogger $audit,
+        private readonly SettlementLifecycleService $settlementLifecycle,
     ) {}
 
     /**
@@ -399,6 +401,7 @@ final class PaymentService
                     ? [...($locked->metadata ?? []), 'callback' => $callbackPayload]
                     : $locked->metadata,
             ]);
+            $this->settlementLifecycle->recordPayment($locked, $actor instanceof User ? $actor : null);
 
             $allocation = PaymentAllocation::withoutGlobalScope('tenant')->where('payment_id', $locked->id)->first();
             if ($allocation !== null) {

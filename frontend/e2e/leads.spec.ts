@@ -39,7 +39,7 @@ async function submitQuote(page: Page): Promise<string> {
   await form.getByLabel('Preferred frequency (optional)').selectOption('Monthly')
   await form.getByLabel('Town or city (optional)').fill('Nairobi')
   await form.getByLabel('Message (optional)').fill(`Phase 5 browser journey ${runId}`)
-  await form.getByLabel(/I agree that BRATHAMATU may contact me/).check()
+  await form.getByLabel(/I agree that BrathaMatu may contact me/).check()
   await form.getByLabel(/Send me occasional stock-taking/).check()
 
   await page.waitForTimeout(2400)
@@ -158,7 +158,7 @@ test.describe('lead pipeline journey', () => {
     await login(page, tenant)
     await page.goto('/platform/marketing/leads')
     await expect(
-      page.getByText('Platform administration is only available to BRATHAMATU platform roles.'),
+      page.getByText('Platform administration is only available to BrathaMatu platform roles.'),
     ).toBeVisible()
     await page.screenshot({ path: `${outputDir}/10-tenant-denied.png`, fullPage: true })
   })

@@ -59,7 +59,7 @@ export function TenantOperationsCard({
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Job SOP</p>
           {!data.procedure ? (
-            <p className="mt-1 text-gray-500">BRATHAMATU has not attached a procedure yet.</p>
+            <p className="mt-1 text-gray-500">BrathaMatu has not attached a procedure yet.</p>
           ) : (
             <div className="mt-1">
               <p className="font-medium text-gray-900">

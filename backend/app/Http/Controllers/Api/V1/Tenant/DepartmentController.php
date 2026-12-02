@@ -8,9 +8,11 @@ use App\Models\Branch;
 use App\Models\Department;
 use App\Models\Tenant;
 use App\Services\Audit\AuditLogger;
+use App\Services\Tenancy\TenantBusinessProfileService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 final class DepartmentController extends Controller
@@ -34,17 +36,23 @@ final class DepartmentController extends Controller
 
         $branches = Branch::where('tenant_id', $tenant->id)->get(['id', 'uuid', 'name'])->keyBy('id');
 
-        return ApiResponse::success($query->get()->map(fn (Department $department) => [
+        return ApiResponse::success($query->with('activities:id,uuid')->get()->map(fn (Department $department) => [
             'id' => $department->uuid,
             'name' => $department->name,
             'code' => $department->code,
             'status' => $department->status,
             'branch_id' => $department->branch_id ? $branches->get($department->branch_id)?->uuid : null,
             'branch_name' => $department->branch_id ? $branches->get($department->branch_id)?->name : null,
+            'activity_ids' => $department->activities->pluck('uuid')->values(),
         ])->values());
     }
 
-    public function store(Request $request, Tenant $tenant, AuditLogger $audit): JsonResponse
+    public function store(
+        Request $request,
+        Tenant $tenant,
+        AuditLogger $audit,
+        TenantBusinessProfileService $profiles,
+    ): JsonResponse
     {
         $this->assertCan($request, $tenant, 'branch.update');
 
@@ -53,17 +61,25 @@ final class DepartmentController extends Controller
             'code' => ['nullable', 'string', 'max:40'],
             'branch_id' => ['nullable', 'string'],
             'status' => ['nullable', Rule::in(['active', 'inactive'])],
+            'activity_ids' => ['sometimes', 'array', 'min:1', 'max:100'],
+            'activity_ids.*' => ['required', 'string', 'distinct'],
         ]);
 
         $branch = $this->resolveBranch($tenant, $data['branch_id'] ?? null);
+        $activityUuids = $data['activity_ids'] ?? null;
 
-        $department = Department::create([
-            'tenant_id' => $tenant->id,
-            'branch_id' => $branch?->id,
-            'name' => $data['name'],
-            'code' => $data['code'] ?? null,
-            'status' => $data['status'] ?? 'active',
-        ]);
+        $department = DB::transaction(function () use ($data, $tenant, $branch, $profiles, $activityUuids): Department {
+            $department = Department::create([
+                'tenant_id' => $tenant->id,
+                'branch_id' => $branch?->id,
+                'name' => $data['name'],
+                'code' => $data['code'] ?? null,
+                'status' => $data['status'] ?? 'active',
+            ]);
+            $profiles->syncDepartmentActivities($department, $tenant, $activityUuids);
+
+            return $department->load('activities:id,uuid');
+        });
 
         $audit->log('department.created', $department, null, null, $department->only(['name', 'code']), $tenant->id);
 
@@ -74,10 +90,17 @@ final class DepartmentController extends Controller
             'status' => $department->status,
             'branch_id' => $branch?->uuid,
             'branch_name' => $branch?->name,
+            'activity_ids' => $department->activities->pluck('uuid')->values(),
         ], 201);
     }
 
-    public function update(Request $request, Tenant $tenant, Department $department, AuditLogger $audit): JsonResponse
+    public function update(
+        Request $request,
+        Tenant $tenant,
+        Department $department,
+        AuditLogger $audit,
+        TenantBusinessProfileService $profiles,
+    ): JsonResponse
     {
         $this->assertCan($request, $tenant, 'branch.update');
         $this->assertBelongsToTenant($tenant, $department);
@@ -87,20 +110,41 @@ final class DepartmentController extends Controller
             'code' => ['nullable', 'string', 'max:40'],
             'branch_id' => ['nullable', 'string'],
             'status' => ['nullable', Rule::in(['active', 'inactive'])],
+            'activity_ids' => ['sometimes', 'array', 'min:1', 'max:100'],
+            'activity_ids.*' => ['required', 'string', 'distinct'],
         ]);
 
         if (array_key_exists('branch_id', $data)) {
             $data['branch_id'] = $this->resolveBranch($tenant, $data['branch_id'])?->id;
         }
 
+        $activityUuids = $data['activity_ids'] ?? null;
+        $hasActivityIds = array_key_exists('activity_ids', $data);
+        unset($data['activity_ids']);
         $before = $department->only(array_keys($data));
-        $department->update($data);
+        $beforeActivityIds = $department->activities()->pluck('tenant_activities.uuid')->all();
+        DB::transaction(function () use ($department, $tenant, $profiles, $data, $activityUuids, $hasActivityIds): void {
+            $department->update($data);
+            if ($hasActivityIds) {
+                $profiles->syncDepartmentActivities($department, $tenant, $activityUuids);
+            }
+        });
+        $department->load('activities:id,uuid');
 
-        if ($department->wasChanged()) {
-            $audit->log('department.updated', $department, null, $before, $department->only(array_keys($data)), $tenant->id);
+        $afterActivityIds = $department->activities->pluck('uuid')->all();
+        if ($department->wasChanged() || $beforeActivityIds !== $afterActivityIds) {
+            $audit->log('department.updated', $department, null, $before, [
+                ...$department->only(array_keys($data)),
+                'activity_ids' => $afterActivityIds,
+            ], $tenant->id);
         }
 
-        return ApiResponse::success(['id' => $department->uuid, 'name' => $department->name, 'status' => $department->status]);
+        return ApiResponse::success([
+            'id' => $department->uuid,
+            'name' => $department->name,
+            'status' => $department->status,
+            'activity_ids' => $afterActivityIds,
+        ]);
     }
 
     public function destroy(Request $request, Tenant $tenant, Department $department, AuditLogger $audit): JsonResponse

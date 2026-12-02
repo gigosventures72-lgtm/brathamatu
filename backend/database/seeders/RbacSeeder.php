@@ -39,6 +39,10 @@ class RbacSeeder extends Seeder
         'leads.view', 'leads.manage', 'leads.export',
         'marketing.audit.view', 'marketing.settings.manage',
         'support.view', 'support.manage', 'support.request',
+        'releases.view', 'releases.manage', 'devices.view', 'devices.manage',
+        'industry.taxonomy.manage',
+        'configuration.view', 'configuration.manage', 'configuration.approve',
+        'capability.manage', 'entitlement.manage', 'feature_flag.manage',
         'workforce.view', 'workforce.manage', 'workforce.verify', 'workforce.profile.view',
         'assignment.view', 'assignment.accept', 'sop.acknowledge', 'job.checkin', 'sop.manage',
         'count.exception.create', 'earnings.view', 'qa.review', 'verification.manage',
@@ -72,6 +76,9 @@ class RbacSeeder extends Seeder
             'campaigns.view', 'campaigns.manage', 'campaigns.approve', 'campaigns.spend', 'analytics.view',
             'automation.view', 'automation.manage',
             'support.view', 'support.manage', 'assignment.view', 'assignment.accept',
+            'releases.view', 'releases.manage', 'devices.view', 'devices.manage',
+            'configuration.view', 'configuration.manage', 'configuration.approve',
+            'capability.manage', 'entitlement.manage', 'feature_flag.manage',
             'sop.acknowledge', 'job.checkin', 'count.exception.create', 'earnings.view',
             'workforce.profile.view', 'audit.view',
         ], true)));
@@ -79,7 +86,7 @@ class RbacSeeder extends Seeder
         $roles = [
             // Platform
             ['super-admin', 'Platform Super Admin', 'platform', $all],
-            ['platform-owner', 'Platform Owner / Director', 'platform', ['report.view', 'report.export', 'finance.ledger.view', 'audit.view', 'tenant.view', 'stocktake.job.monitor', 'pricing.manage', 'settings.manage', 'campaigns.view', 'campaigns.approve', 'analytics.view', 'automation.view', 'automation.manage']],
+            ['platform-owner', 'Platform Owner / Director', 'platform', ['report.view', 'report.export', 'finance.ledger.view', 'audit.view', 'tenant.view', 'stocktake.job.monitor', 'pricing.manage', 'settings.manage', 'configuration.view', 'configuration.approve', 'campaigns.view', 'campaigns.approve', 'analytics.view', 'automation.view', 'automation.manage']],
             ['operations-manager', 'Platform Operations Manager', 'platform', ['tenant.view', 'tenant.approve', 'stocktake.job.review', 'stocktake.job.approve', 'stocktake.job.assign', 'stocktake.job.monitor', 'stocktake.request.create', 'stocktake.request.submit', 'workforce.view', 'workforce.manage', 'stocktake.schedule.manage', 'report.view', 'catalogue.view', 'stocktake.quote.view', 'stocktake.quote.issue', 'sop.manage']],
             ['job-reviewer', 'Job Reviewer', 'platform', ['stocktake.job.review', 'catalogue.view', 'stocktake.quote.view', 'stocktake.request.submit', 'tenant.view']],
             ['workforce-manager', 'Workforce Manager', 'platform', ['workforce.view', 'workforce.manage', 'workforce.verify', 'stocktake.job.assign', 'assignment.view', 'report.view', 'sop.manage']],
@@ -90,6 +97,8 @@ class RbacSeeder extends Seeder
             ['support-agent', 'Support Agent', 'platform', ['support.view', 'tenant.view']],
             ['auditor', 'Auditor / Compliance Officer', 'platform', ['audit.view', 'report.view', 'report.export', 'finance.ledger.view', 'stocktake.job.monitor', 'tenant.view']],
             ['integration-admin', 'Integration Administrator', 'platform', ['integration.manage', 'tenant.view']],
+            ['release-manager', 'Desktop Release Manager', 'platform', ['releases.view', 'releases.manage', 'audit.view']],
+            ['device-manager', 'Desktop Device Manager', 'platform', ['devices.view', 'devices.manage', 'audit.view']],
             ['content-manager', 'Content / Marketing Manager', 'platform', ['cms.view', 'cms.edit', 'cms.review', 'cms.publish', 'media.manage', 'seo.manage', 'blog.manage', 'leads.view', 'leads.manage', 'leads.export', 'marketing.audit.view', 'marketing.settings.manage', 'social.publish', 'social.approve', 'campaigns.view', 'campaigns.manage', 'campaigns.approve', 'campaigns.spend', 'analytics.view', 'automation.view', 'automation.manage']],
             ['marketing-manager', 'Marketing Manager', 'platform', ['cms.view', 'cms.edit', 'cms.review', 'cms.publish', 'media.manage', 'seo.manage', 'blog.manage', 'leads.view', 'leads.manage', 'leads.export', 'marketing.audit.view', 'marketing.settings.manage', 'social.publish', 'social.approve', 'campaigns.view', 'campaigns.manage', 'campaigns.approve', 'campaigns.spend', 'analytics.view', 'automation.view', 'automation.manage']],
             ['content-editor', 'Content Editor', 'platform', ['cms.view', 'cms.edit', 'media.manage', 'seo.manage', 'blog.manage', 'leads.view', 'social.publish', 'campaigns.view', 'campaigns.manage']],

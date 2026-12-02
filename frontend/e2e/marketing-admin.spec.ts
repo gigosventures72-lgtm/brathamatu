@@ -249,7 +249,7 @@ test.describe('marketing CMS admin journey', () => {
     await login(page, tenant)
     await page.goto('/platform/marketing')
     await expect(
-      page.getByText('Platform administration is only available to BRATHAMATU platform roles.'),
+      page.getByText('Platform administration is only available to BrathaMatu platform roles.'),
     ).toBeVisible()
     await page.screenshot({ path: `${outputDir}/09-tenant-denied.png`, fullPage: true })
   })
@@ -260,7 +260,7 @@ test.describe('marketing CMS admin journey', () => {
     expect(await home.text()).toContain('Accurate stock counts, without slowing your business')
 
     await page.goto('/login')
-    const websiteLink = page.getByRole('link', { name: /Visit the public BRATHAMATU website/ })
+    const websiteLink = page.getByRole('link', { name: /Visit the public BrathaMatu website/ })
     await expect(websiteLink).toBeVisible()
     expect(await websiteLink.getAttribute('href')).toBe('/')
 

@@ -26,6 +26,7 @@ import {
   type EditorialStatus,
   type ResourceDownload,
 } from '../../lib/marketing/blogHooks'
+import { CollapsibleForm } from '../../components/ui'
 
 type Tab = 'posts' | 'taxonomy' | 'downloads' | 'editorial'
 
@@ -242,7 +243,7 @@ function PostEditor({
     format: post?.format ?? 'markdown',
     category_id: post?.category?.id ?? categories[0]?.id ?? '',
     tags: post?.tags.map((tag) => tag.name).join(', ') ?? '',
-    author_name: post?.author_name ?? 'BRATHAMATU Editorial',
+    author_name: post?.author_name ?? 'BrathaMatu Editorial',
     seo_title: post?.seo_title ?? '',
     seo_description: post?.seo_description ?? '',
     noindex: post?.noindex ?? false,
@@ -322,6 +323,7 @@ function PostEditor({
         </div>
       }
     >
+      <CollapsibleForm>
       <form className="space-y-4" onSubmit={save}>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <Field
@@ -535,6 +537,7 @@ function PostEditor({
           </p>
         )}
       </form>
+      </CollapsibleForm>
     </Card>
   )
 }
@@ -550,6 +553,7 @@ function TaxonomySection({ report, notify }: SectionProps) {
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <Card title="Categories">
+        <CollapsibleForm>
         <form
           className="mb-4 grid grid-cols-1 gap-3"
           onSubmit={(event) => {
@@ -593,6 +597,7 @@ function TaxonomySection({ report, notify }: SectionProps) {
             </Button>
           </div>
         </form>
+        </CollapsibleForm>
         {categories.isLoading ? (
           <PageLoader label="Loading categories…" />
         ) : (
@@ -612,6 +617,7 @@ function TaxonomySection({ report, notify }: SectionProps) {
       </Card>
 
       <Card title="Tags">
+        <CollapsibleForm>
         <form
           className="mb-4 grid grid-cols-1 gap-3"
           onSubmit={(event) => {
@@ -649,6 +655,7 @@ function TaxonomySection({ report, notify }: SectionProps) {
             </Button>
           </div>
         </form>
+        </CollapsibleForm>
         {tags.isLoading ? (
           <PageLoader label="Loading tags…" />
         ) : (
@@ -686,6 +693,7 @@ function DownloadsSection({ report, notify }: SectionProps) {
   return (
     <div className="space-y-4">
       <Card title="New download">
+        <CollapsibleForm>
         <form
           className="grid grid-cols-1 gap-3 md:grid-cols-2"
           onSubmit={(event) => {
@@ -765,6 +773,7 @@ function DownloadsSection({ report, notify }: SectionProps) {
             </Button>
           </div>
         </form>
+        </CollapsibleForm>
       </Card>
 
       <Card title="Downloads">
@@ -845,6 +854,7 @@ function EditorialSection({ report, notify }: SectionProps) {
   return (
     <div className="space-y-4">
       <Card title="New editorial item">
+        <CollapsibleForm>
         <form
           className="grid grid-cols-1 gap-3 md:grid-cols-2"
           onSubmit={(event) => {
@@ -900,6 +910,7 @@ function EditorialSection({ report, notify }: SectionProps) {
             </Button>
           </div>
         </form>
+        </CollapsibleForm>
       </Card>
 
       <Card title="Editorial calendar">

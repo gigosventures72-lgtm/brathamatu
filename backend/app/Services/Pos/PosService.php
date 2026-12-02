@@ -3,6 +3,8 @@
 namespace App\Services\Pos;
 
 use App\Models\Branch;
+use App\Models\IndustryCategory;
+use App\Models\IndustryTaxonomyVersion;
 use App\Models\InventoryBalance;
 use App\Models\InventoryBatch;
 use App\Models\InventoryMovement;
@@ -22,6 +24,7 @@ use App\Models\PosTerminal;
 use App\Models\PosTransfer;
 use App\Models\PosTransferItem;
 use App\Models\Product;
+use App\Models\ProductCategory;
 use App\Models\ProductVariant;
 use App\Models\StockLocation;
 use App\Models\Tenant;
@@ -32,12 +35,32 @@ use Illuminate\Validation\ValidationException;
 
 final class PosService
 {
+    public function __construct(private readonly PosProfileRegistry $profiles) {}
+
     public function listTerminals(Tenant $tenant): array
     {
         return PosTerminal::where('tenant_id', $tenant->id)
             ->orderBy('name')
             ->get()
             ->map(fn (PosTerminal $terminal) => $this->terminalPayload($terminal))
+            ->all();
+    }
+
+    public function listCategories(Tenant $tenant): array
+    {
+        return ProductCategory::query()
+            ->where('tenant_id', $tenant->id)
+            ->where('status', 'active')
+            ->with(['parent:id,uuid'])
+            ->withCount('products')
+            ->orderBy('name')
+            ->get()
+            ->map(fn (ProductCategory $category): array => [
+                'id' => $category->uuid,
+                'parent_id' => $category->parent?->uuid,
+                'name' => $category->name,
+                'products_count' => $category->products_count,
+            ])
             ->all();
     }
 
@@ -78,9 +101,27 @@ final class PosService
             })
             ->when($filters['brand'] ?? null, fn ($products, $brand) => $products->where('brand', 'like', "%{$brand}%"))
             ->when($filters['category'] ?? null, function ($products, $category) use ($tenant): void {
+                $selectedCategory = ProductCategory::query()
+                    ->where('tenant_id', $tenant->id)
+                    ->where('uuid', $category)
+                    ->first();
+
+                if ($selectedCategory !== null) {
+                    $categoryIds = ProductCategory::query()
+                        ->where('tenant_id', $tenant->id)
+                        ->where(fn ($query) => $query
+                            ->whereKey($selectedCategory->id)
+                            ->orWhere('parent_id', $selectedCategory->id))
+                        ->pluck('id');
+
+                    $products->whereIn('category_id', $categoryIds);
+
+                    return;
+                }
+
                 $products->whereHas('category', fn ($query) => $query
                     ->where('tenant_id', $tenant->id)
-                    ->where(fn ($match) => $match->where('uuid', $category)->orWhere('name', $category)));
+                    ->where('name', $category));
             })
             ->when($filters['letter'] ?? null, function ($products, $letter): void {
                 if (strtoupper($letter) === '#') {
@@ -147,11 +188,14 @@ final class PosService
             return [
                 'id' => $product->uuid,
                 'name' => $product->name,
+                'image_url' => $product->publicImageUrl(),
                 'brand' => $product->brand,
                 'category' => $product->category ? [
                     'id' => $product->category->uuid,
                     'name' => $product->category->name,
                 ] : null,
+                'description' => $product->description,
+                'pos_options' => $product->pos_options ?? [],
                 'status' => $product->status,
                 'sku' => $primary['sku'] ?? null,
                 'barcode' => $primary['barcode'] ?? null,
@@ -176,11 +220,16 @@ final class PosService
 
     public function createTerminal(Tenant $tenant, array $data, User $user): array
     {
+        $data = $this->applyIndustryCategoryProfile($data);
+        $profile = $this->profiles->validateTerminalProfile($data);
         $terminal = PosTerminal::create([
             'tenant_id' => $tenant->id,
             'branch_id' => $this->resolveBranchId($data['branch_id'] ?? null, $tenant->id),
             'name' => $data['name'],
             'device_id' => $data['device_id'] ?? null,
+            'profile_key' => $profile['profile_key'],
+            'profile_settings' => $profile['profile_settings'],
+            'cart_mode' => $profile['cart_mode'],
             'status' => $data['status'] ?? 'active',
             'notes' => $data['notes'] ?? null,
         ]);
@@ -190,8 +239,19 @@ final class PosService
 
     public function updateTerminal(PosTerminal $terminal, array $data): array
     {
+        $data = $this->applyIndustryCategoryProfile($data, $terminal);
         if (array_key_exists('branch_id', $data)) {
             $data['branch_id'] = $this->resolveBranchId($data['branch_id'], $terminal->tenant_id);
+        }
+        if (array_key_exists('profile_key', $data)
+            || array_key_exists('cart_mode', $data)
+            || array_key_exists('profile_settings', $data)) {
+            $profile = $this->profiles->validateTerminalProfile([
+                'profile_key' => $data['profile_key'] ?? $terminal->profile_key,
+                'cart_mode' => $data['cart_mode'] ?? $terminal->cart_mode,
+                'profile_settings' => $data['profile_settings'] ?? $terminal->profile_settings,
+            ]);
+            $data = array_merge($data, $profile);
         }
 
         $terminal->update($data);
@@ -199,10 +259,98 @@ final class PosService
         return $this->terminalPayload($terminal->fresh());
     }
 
-    public function openShift(PosTerminal $terminal, array $data, User $user): array
+    private function applyIndustryCategoryProfile(array $data, ?PosTerminal $terminal = null): array
     {
-        return DB::transaction(function () use ($terminal, $data, $user): array {
+        $categorySlug = $data['industry_category_slug']
+            ?? $terminal?->profile_settings['industry_category_slug']
+            ?? null;
+        $profileSettings = $data['profile_settings'] ?? $terminal?->profile_settings ?? [];
+        if (! is_array($profileSettings)) {
+            throw ValidationException::withMessages([
+                'profile_settings' => ['Profile settings must be a JSON object.'],
+            ]);
+        }
+
+        foreach ([
+            'industry_category_slug',
+            'industry_category_name',
+            'suggested_capabilities',
+            'configuration_pack_refs',
+            'suggested_catalogue_attributes',
+            'risk_classification',
+        ] as $reservedKey) {
+            unset($profileSettings[$reservedKey]);
+        }
+
+        if ($categorySlug === null) {
+            unset($data['industry_category_slug']);
+            if (array_key_exists('profile_settings', $data)) {
+                $data['profile_settings'] = $profileSettings;
+            }
+
+            return $data;
+        }
+
+        $versionId = IndustryTaxonomyVersion::query()
+            ->where('status', 'active')
+            ->latest('id')
+            ->value('id');
+        $category = IndustryCategory::query()
+            ->with('parent')
+            ->where('industry_taxonomy_version_id', $versionId)
+            ->where('slug', $categorySlug)
+            ->where('status', 'active')
+            ->first();
+
+        if ($category === null) {
+            throw ValidationException::withMessages([
+                'industry_category_slug' => ['Choose an active category from the published industry directory.'],
+            ]);
+        }
+
+        $profile = $this->profiles->forIndustryCategory($category);
+        $data['profile_key'] = $profile['profile_key'];
+        $data['cart_mode'] = $profile['cart_mode'];
+        $data['profile_settings'] = [
+            ...$profileSettings,
+            'industry_category_slug' => $category->slug,
+            'industry_category_name' => $category->name,
+            'suggested_capabilities' => $category->suggested_capabilities ?? [],
+            'configuration_pack_refs' => $category->configuration_pack_refs ?? [],
+            'suggested_catalogue_attributes' => $category->suggested_catalogue_attributes ?? [],
+            'risk_classification' => $category->risk_classification,
+        ];
+        unset($data['industry_category_slug']);
+
+        return $data;
+    }
+
+    public function openShift(PosTerminal $terminal, array $data, User $user, ?string $idempotencyKey = null): array
+    {
+        $hash = $idempotencyKey === null ? null : hash('sha256', json_encode([
+            'terminal_id' => $terminal->uuid,
+            'opening_float' => (float) ($data['opening_float'] ?? 0),
+            'notes' => $data['notes'] ?? null,
+        ], JSON_UNESCAPED_SLASHES));
+
+        return DB::transaction(function () use ($terminal, $data, $user, $idempotencyKey, $hash): array {
             $lockedTerminal = PosTerminal::whereKey($terminal->id)->lockForUpdate()->firstOrFail();
+
+            if ($idempotencyKey !== null) {
+                $existing = PosShift::where('tenant_id', $lockedTerminal->tenant_id)
+                    ->where('idempotency_key', $idempotencyKey)
+                    ->lockForUpdate()
+                    ->first();
+                if ($existing !== null) {
+                    if (! hash_equals((string) $existing->request_hash, (string) $hash)) {
+                        throw ValidationException::withMessages([
+                            'Idempotency-Key' => ['This idempotency key was already used for different shift details.'],
+                        ]);
+                    }
+
+                    return $this->shiftPayload($existing->fresh('sales'));
+                }
+            }
 
             if (PosShift::where('terminal_id', $lockedTerminal->id)
                 ->where('status', 'open')
@@ -221,6 +369,8 @@ final class PosService
                 'status' => 'open',
                 'opened_at' => now(),
                 'notes' => $data['notes'] ?? null,
+                'idempotency_key' => $idempotencyKey,
+                'request_hash' => $hash,
             ]);
 
             return $this->shiftPayload($shift->fresh('sales'));
@@ -249,17 +399,57 @@ final class PosService
         return $this->shiftPayload($shift->fresh('sales'));
     }
 
-    public function createSale(Tenant $tenant, array $data, User $user): array
+    public function createSale(Tenant $tenant, array $data, User $user, ?string $idempotencyKey = null): array
     {
-        return DB::transaction(fn () => $this->createSaleWithinTransaction($tenant, $data, $user));
+        $hash = $idempotencyKey === null ? null : hash('sha256', json_encode([
+            'tenant_id' => $tenant->uuid,
+            'sale' => $data,
+        ], JSON_UNESCAPED_SLASHES));
+
+        return DB::transaction(function () use ($tenant, $data, $user, $idempotencyKey, $hash): array {
+            if ($idempotencyKey !== null) {
+                $existing = PosSale::where('tenant_id', $tenant->id)
+                    ->where('idempotency_key', $idempotencyKey)
+                    ->lockForUpdate()
+                    ->first();
+                if ($existing !== null) {
+                    if (! hash_equals((string) $existing->request_hash, (string) $hash)) {
+                        throw ValidationException::withMessages([
+                            'Idempotency-Key' => ['This idempotency key was already used for different POS sale details.'],
+                        ]);
+                    }
+
+                    return $this->salePayload($existing->fresh([
+                        'items',
+                        'payments',
+                        'receipt',
+                        'terminal',
+                        'shift',
+                        'user',
+                        'customer',
+                    ]));
+                }
+            }
+
+            return $this->createSaleWithinTransaction($tenant, $data, $user, $idempotencyKey, $hash);
+        });
     }
 
-    private function createSaleWithinTransaction(Tenant $tenant, array $data, User $user): array
-    {
+    private function createSaleWithinTransaction(
+        Tenant $tenant,
+        array $data,
+        User $user,
+        ?string $idempotencyKey = null,
+        ?string $requestHash = null,
+    ): array {
         $terminal = PosTerminal::where('uuid', $data['terminal_id'])->first();
         if (! $terminal || $terminal->tenant_id !== $tenant->id) {
             throw ValidationException::withMessages(['terminal_id' => ['Terminal not found.']]);
         }
+        $profileContext = $this->profiles->validateSaleContext(
+            $terminal,
+            $data['profile_context'] ?? [],
+        );
 
         $shift = PosShift::where('tenant_id', $tenant->id)
             ->where('terminal_id', $terminal->id)
@@ -303,7 +493,9 @@ final class PosService
                 ]);
             }
 
-            $lineTotal = round($quantity * $unitPrice, 2);
+            $options = $this->resolveProductOptions($variant->product, $item['options'] ?? []);
+            $optionTotal = array_sum(array_column($options, 'price'));
+            $lineTotal = round($quantity * ($unitPrice + $optionTotal), 2);
             $tax = (float) ($item['tax_amount'] ?? 0);
             $discount = (float) ($item['discount_amount'] ?? 0);
             if ($discount > $lineTotal) {
@@ -323,6 +515,7 @@ final class PosService
                 'quantity' => $quantity,
                 'unit' => $variant->baseUnit?->code ?? 'pcs',
                 'unit_price' => $unitPrice,
+                'options' => $options,
                 'line_total' => $lineTotal,
                 'tax_amount' => $tax,
                 'discount_amount' => $discount,
@@ -354,6 +547,9 @@ final class PosService
             'cash_tendered' => $cashTendered,
             'cash_change' => $cashChange,
             'notes' => $data['notes'] ?? null,
+            'idempotency_key' => $idempotencyKey,
+            'request_hash' => $requestHash,
+            'profile_context' => $profileContext,
         ]);
 
         foreach ($payments as $payment) {
@@ -377,6 +573,7 @@ final class PosService
                 'quantity' => $line['quantity'],
                 'unit' => $line['unit'],
                 'unit_price' => $line['unit_price'],
+                'options' => $line['options'],
                 'line_total' => $line['line_total'],
                 'tax_amount' => $line['tax_amount'],
                 'discount_amount' => $line['discount_amount'],
@@ -419,6 +616,7 @@ final class PosService
                     'product_name' => $item->product_name,
                     'quantity' => (float) $item->quantity,
                     'unit_price' => (float) $item->unit_price,
+                    'options' => $item->options ?? [],
                     'line_total' => (float) $item->line_total,
                 ])->all(),
                 'subtotal' => $subtotal,
@@ -512,6 +710,40 @@ final class PosService
             $method === 'cash' ? round(($tendered ?? 0) - $totalAmount, 2) : 0.0,
             [['method' => $method, 'amount' => $totalAmount, 'reference' => null]],
         ];
+    }
+
+    /**
+     * @param  list<string>  $selectedIds
+     * @return list<array{id: string, label: string, price: float}>
+     */
+    private function resolveProductOptions(Product $product, array $selectedIds): array
+    {
+        $configured = $product->pos_options ?? [];
+        $resolved = [];
+
+        foreach ($selectedIds as $selectedId) {
+            $option = collect($configured)->first(
+                fn ($configuredOption): bool => is_array($configuredOption)
+                    && ($configuredOption['id'] ?? null) === $selectedId,
+            );
+
+            if (! is_array($option)
+                || ! is_string($option['label'] ?? null)
+                || ! is_numeric($option['price'] ?? null)
+                || (float) $option['price'] < 0) {
+                throw ValidationException::withMessages([
+                    'items' => ["The selected checkout option is unavailable for {$product->name}."],
+                ]);
+            }
+
+            $resolved[] = [
+                'id' => $selectedId,
+                'label' => $option['label'],
+                'price' => round((float) $option['price'], 2),
+            ];
+        }
+
+        return $resolved;
     }
 
     public function listSales(Tenant $tenant, array $filters = []): array
@@ -814,7 +1046,10 @@ final class PosService
                 throw ValidationException::withMessages(['items' => ["Return quantity for {$saleItem->product_name} exceeds the unreturned quantity."]]);
             }
 
-            $lineTotal = round($quantity * (float) $saleItem->unit_price, 2);
+            $unitPrice = $saleItem->quantity > 0
+                ? (float) $saleItem->line_total / (float) $saleItem->quantity
+                : (float) $saleItem->unit_price;
+            $lineTotal = round($quantity * $unitPrice, 2);
             $tax = $saleItem->quantity > 0 ? round((float) $saleItem->tax_amount * ($quantity / (float) $saleItem->quantity), 2) : 0;
             $total += $lineTotal;
             $taxTotal += $tax;
@@ -822,6 +1057,7 @@ final class PosService
             $lines[] = [
                 'sale_item' => $saleItem,
                 'quantity' => $quantity,
+                'unit_price' => $unitPrice,
                 'line_total' => $lineTotal,
                 'tax_amount' => $tax,
             ];
@@ -859,7 +1095,7 @@ final class PosService
                     'sku' => $saleItem->sku,
                     'quantity' => $line['quantity'],
                     'unit' => $saleItem->unit,
-                    'unit_price' => (float) $saleItem->unit_price,
+                    'unit_price' => $line['unit_price'],
                     'line_total' => $line['line_total'],
                 ]);
 
@@ -1278,6 +1514,9 @@ final class PosService
             'name' => $terminal->name,
             'branch_id' => $terminal->branch?->uuid,
             'device_id' => $terminal->device_id,
+            'profile_key' => $terminal->profile_key ?? 'general',
+            'profile_settings' => $terminal->profile_settings ?? null,
+            'cart_mode' => $terminal->cart_mode ?? 'retail',
             'status' => $terminal->status,
             'current_shift' => $activeShift ? [
                 'id' => $activeShift->uuid,
@@ -1331,6 +1570,7 @@ final class PosService
             'cash_tendered' => $sale->cash_tendered !== null ? (float) $sale->cash_tendered : null,
             'cash_change' => $sale->cash_change !== null ? (float) $sale->cash_change : null,
             'notes' => $sale->notes,
+            'profile_context' => $sale->profile_context ?? null,
             'created_at' => $sale->created_at?->toIso8601String(),
             'items' => $sale->items->map(fn (PosSaleItem $item) => [
                 'id' => $item->uuid,
@@ -1343,6 +1583,7 @@ final class PosService
                 'line_total' => (float) $item->line_total,
                 'tax_amount' => (float) $item->tax_amount,
                 'discount_amount' => (float) $item->discount_amount,
+                'options' => $item->options ?? [],
             ])->all(),
             'payments' => $sale->payments->map(fn (PosSalePayment $payment) => [
                 'id' => $payment->uuid,

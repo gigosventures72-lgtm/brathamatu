@@ -6,6 +6,7 @@ import {
   type CreateScheduleInput,
 } from '../../lib/api/schemas'
 import { useCreateTenantSchedule } from '../../lib/schedule/hooks'
+import { CollapsibleForm } from '../../components/ui'
 
 const MODES = [
   { value: 'reminder', label: 'Reminder only (no job created)' },
@@ -76,6 +77,7 @@ export function ScheduleForm({ tenantId, onSuccess, onCancel }: ScheduleFormProp
         <h2 className="text-sm font-semibold text-gray-900">New recurring stock-take</h2>
         <Button variant="secondary" onClick={onCancel}>Cancel</Button>
       </header>
+      <CollapsibleForm>
       <form onSubmit={handleSubmit} className="px-5 py-4 space-y-4">
         <Field label="Title" id="title" required>
           <input name="title" className="block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-2 focus:outline-brand-600" required />
@@ -110,6 +112,7 @@ export function ScheduleForm({ tenantId, onSuccess, onCancel }: ScheduleFormProp
           <Button type="submit" loading={submitting} disabled={submitting}>Create schedule</Button>
         </div>
       </form>
+      </CollapsibleForm>
     </Card>
   )
 }

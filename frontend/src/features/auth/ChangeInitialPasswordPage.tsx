@@ -28,13 +28,17 @@ export function ChangeInitialPasswordPage() {
       { password, password_confirmation: confirmation },
       {
         onSuccess: () => router.navigate({ to: '/app' }),
-        onError: (err) => setError(err instanceof ApiError ? err.message : 'Could not change your password.'),
+        onError: (err) =>
+          setError(err instanceof ApiError ? err.message : 'Could not change your password.'),
       },
     )
   }
 
   return (
-    <AuthLayout title="Create your new password" subtitle="This first-login password change is required">
+    <AuthLayout
+      title="Create your new password"
+      subtitle="This first-login password change is required"
+    >
       {error && <Alert kind="error">{error}</Alert>}
       <form onSubmit={submit} className="space-y-4" noValidate>
         <Field

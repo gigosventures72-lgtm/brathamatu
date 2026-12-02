@@ -27,6 +27,8 @@ class RegistrationAttempt extends Model
             'expires_at' => 'datetime',
             'domain_accepted_at' => 'datetime',
             'last_code_sent_at' => 'datetime',
+            'requested_modules' => 'array',
+            'activity_category_slugs' => 'array',
         ];
     }
 

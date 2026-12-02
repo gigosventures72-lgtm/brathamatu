@@ -1,8 +1,8 @@
-BRATHAMATU STOCKTAKE
+BrathaMatu STOCKTAKE
 Master Implementation Plan: Public Website, SEO & Marketing Platform
-This is the implementation blueprint for building the BRATHAMATU public website and its integrated marketing management system.
+This is the implementation blueprint for building the BrathaMatu public website and its integrated marketing management system.
 
-The objective is to build more than a normal company website. We are building a complete public-facing marketing and lead-generation platform, managed from the BRATHAMATU super-admin dashboard and connected to the existing stock-taking and BRATHAMATU POS systems.
+The objective is to build more than a normal company website. We are building a complete public-facing marketing and lead-generation platform, managed from the BrathaMatu super-admin dashboard and connected to the existing stock-taking and BrathaMatu POS systems.
 
 The plan uses our established technology stack:
 Component	Technology
@@ -30,7 +30,7 @@ The website must advertise two connected products.
 
 
 
-BRATHAMATU Stocktake
+BrathaMatu Stocktake
 
 Professional stock-taking services for businesses that need accurate physical stock counts, independent verification, cycle counts and recurring stock-taking.
 
@@ -46,7 +46,7 @@ Professional stock-taking services for businesses that need accurate physical st
 
 
 
-BRATHAMATU POS
+BrathaMatu POS
 
 A business point-of-sale platform supporting sales, products, inventory workflows, branches and stock-taking service requests.
 
@@ -55,11 +55,11 @@ A business point-of-sale platform supporting sales, products, inventory workflow
 The public website must explain the products, attract customers, capture enquiries, provide useful information and make it easy for businesses to request services.
 Primary business objectives
 1. Generate stock-taking service enquiries.
-2. Generate BRATHAMATU POS demo requests and registrations.
+2. Generate BrathaMatu POS demo requests and registrations.
 3. Advertise on-demand stock-taking.
 4. Advertise monthly and annual stock-taking.
 5. Advertise custom recurring stock-taking.
-6. Establish BRATHAMATU's credibility and online presence.
+6. Establish BrathaMatu's credibility and online presence.
 7. Improve organic search visibility.
 8. Manage Google and Meta integrations from super-admin.
 9. Track marketing performance and conversions.
@@ -72,7 +72,7 @@ Public website
 
 What customers, prospects and search engines see.
 
-Homepage, stock-taking pages, BRATHAMATU POS pages, industry pages, resources, contact and quote forms.
+Homepage, stock-taking pages, BrathaMatu POS pages, industry pages, resources, contact and quote forms.
 
 
 Experience 2
@@ -80,11 +80,11 @@ Customer and workforce application
 
 Existing authenticated operational platform.
 
-Business dashboards, stock-taking requests, job management, stock taker workflows and BRATHAMATU POS.
+Business dashboards, stock-taking requests, job management, stock taker workflows and BrathaMatu POS.
 
 
 Experience 3
-BRATHAMATU super-admin and marketing centre
+BrathaMatu super-admin and marketing centre
 
 The control centre for managing the public website and marketing.
 
@@ -98,7 +98,7 @@ The public website and marketing system must integrate with the existing applica
 The proposed navigation is:
 - Home
 - Stock Taking
-- BRATHAMATU POS
+- BrathaMatu POS
 - How It Works
 - Industries
 - Pricing
@@ -148,12 +148,12 @@ The navigation must be editable from the CMS.
 
 
 The homepage should contain:
-1. Professional hero section explaining what BRATHAMATU offers.
+1. Professional hero section explaining what BrathaMatu offers.
 2. Request a Stock-Taking Quote CTA.
-3. Explore BRATHAMATU POS CTA.
+3. Explore BrathaMatu POS CTA.
 4. On-demand, monthly, annual and recurring service options.
 5. Stock-taking service explanation.
-6. BRATHAMATU POS product introduction.
+6. BrathaMatu POS product introduction.
 7. Industries served.
 8. How the service works.
 9. Benefits and differentiators.
@@ -178,7 +178,7 @@ Independent verification	Independent physical count verification
 Recounts	Discrepancy investigations and recounts
 
 A recurring customer must still be able to request additional on-demand stock-taking jobs.
-3.4 BRATHAMATU POS pages
+3.4 BrathaMatu POS pages
 We should create dedicated pages for:
 - Retail POS.
 - Supermarket POS.
@@ -195,9 +195,9 @@ Create useful industry-specific pages for the businesses we intend to serve.
 
 Each page should explain:
 - The industry's inventory challenges.
-- How BRATHAMATU helps.
+- How BrathaMatu helps.
 - The relevant stock-taking process.
-- Relevant BRATHAMATU POS capabilities.
+- Relevant BrathaMatu POS capabilities.
 - The benefits and limitations.
 - How to request a quotation or demo.
 Do not generate hundreds of repetitive location or industry pages merely to target keywords.
@@ -241,7 +241,7 @@ The super-admin should have a dedicated marketing management section in the exis
 
 
 Proposed sidebar
-BRATHAMATU — Marketing
+BrathaMatu — Marketing
 
 Website Overview
 
@@ -308,7 +308,7 @@ Every enquiry from the website should appear in the internal CRM.
 
 Lead types:
 - Stock-taking quotation.
-- BRATHAMATU POS demo.
+- BrathaMatu POS demo.
 - General contact.
 - Callback request.
 - Partnership enquiry.
@@ -359,7 +359,7 @@ Stock-taking services
 - On-demand stock taking.
 - Warehouse stock taking.
 - Retail stock management.
-BRATHAMATU POS
+BrathaMatu POS
 - POS system Kenya.
 - Retail POS system.
 - Supermarket POS.
@@ -378,12 +378,12 @@ We must implement dynamic JSON-LD structured data.
 
 The application should generate structured data from approved CMS records and business settings.
 Schema	Where used
-Organization	BRATHAMATU identity
+Organization	BrathaMatu identity
 WebSite	Main website
 WebPage	Individual pages
 Service	Stock-taking service pages
-Product	Appropriate BRATHAMATU POS product information
-SoftwareApplication	BRATHAMATU POS software pages
+Product	Appropriate BrathaMatu POS product information
+SoftwareApplication	BrathaMatu POS software pages
 Article / BlogPosting	Blog articles
 BreadcrumbList	Page navigation
 FAQPage	Eligible visible FAQ content
@@ -538,7 +538,7 @@ An ordinary content editor or AI agent must never be able to spend money without
 Meta features will depend on approved app permissions, account eligibility and current API capabilities.
 
 9. Campaigns, analytics and automation
-The marketing platform should eventually allow BRATHAMATU to coordinate marketing activities from one place.
+The marketing platform should eventually allow BrathaMatu to coordinate marketing activities from one place.
 Campaign channels
 - Website landing pages.
 - Email.
@@ -685,7 +685,7 @@ Phase 2 — Core marketing pages
 - Homepage.
 - About.
 - Stock Taking.
-- BRATHAMATU POS.
+- BrathaMatu POS.
 - How It Works.
 - Industries.
 - Pricing.
@@ -702,7 +702,7 @@ Phase 3 — Service and product landing pages
 - Cycle counting.
 - Branch and warehouse.
 - Independent verification.
-- BRATHAMATU POS industry pages.
+- BrathaMatu POS industry pages.
 Exit gate: unique pages and working CTAs
 
 Phase 4 — CMS and media library
@@ -842,7 +842,7 @@ Mandatory user journeys
 1. A visitor opens the homepage.
 2. The visitor explores stock-taking services.
 3. The visitor reads the monthly and on-demand pages.
-4. The visitor explores BRATHAMATU POS.
+4. The visitor explores BrathaMatu POS.
 5. The visitor submits a stock-taking quotation request.
 6. The visitor submits a POS demo request.
 7. A lead agent receives and assigns the enquiry.
@@ -864,7 +864,7 @@ We should not invent or hard-code the following:
 - Official phone, WhatsApp and email.
 - Confirmed service areas.
 - Approved stock-taking prices.
-- BRATHAMATU POS subscription pricing.
+- BrathaMatu POS subscription pricing.
 - Any bundled stock-taking benefits.
 - Testimonials and customer logos.
 - Marketing response-time promises.
@@ -899,7 +899,7 @@ Do not instruct the agent to build the entire website in one operation.
 
 16. Final acceptance standard
 The project is complete only when:
-- The public website professionally advertises BRATHAMATU Stocktake and BRATHAMATU POS.
+- The public website professionally advertises BrathaMatu Stocktake and BrathaMatu POS.
 - All stock-taking frequencies are properly explained.
 - Public enquiries are captured and managed.
 - Super-admin can manage the website through the CMS.
@@ -913,11 +913,11 @@ The project is complete only when:
 - Private application routes remain protected.
 - The website is responsive, accessible, secure and monitored.
 - Every phase has passed browser testing and formal acceptance.
-This public website plan must work alongside the main BRATHAMATU Stocktake Master Implementation Plan and Master API Contract.
+This public website plan must work alongside the main BrathaMatu Stocktake Master Implementation Plan and Master API Contract.
 
 My recommended implementation order
 We should prioritise the website foundation, the actual marketing pages, CMS, lead CRM and SEO before moving into Google and Meta integrations.
 
-That gives BRATHAMATU a usable public website and a functioning lead-generation system early, without delaying the business launch while complex third-party integrations are being developed.
+That gives BrathaMatu a usable public website and a functioning lead-generation system early, without delaying the business launch while complex third-party integrations are being developed.
 
 The next concrete step is to give the coding agent the Phase 0 assignment and have it inspect both existing repositories before any implementation begins.

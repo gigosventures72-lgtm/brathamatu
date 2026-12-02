@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { login } from './helpers'
 
 const PUBLIC = process.env.E2E_PUBLIC_BASE_URL ?? 'http://127.0.0.1:8000'
+const APP = process.env.E2E_BASE_URL ?? 'http://127.0.0.1:8080'
 const outputDir = '../docs/evidence/phase-14-hardening/screens'
 const a11yDir = '../docs/evidence/phase-14-hardening/a11y'
 const metricsFile = '../docs/evidence/phase-14-hardening/performance.json'
@@ -55,6 +56,15 @@ test.describe('Phase 14 hardening', () => {
   test.beforeAll(() => {
     fs.mkdirSync(outputDir, { recursive: true })
     fs.mkdirSync(a11yDir, { recursive: true })
+  })
+
+  test('PWA installation is offered in a dismissible banner', async ({ page }) => {
+    await page.goto('/login')
+    const banner = page.getByRole('complementary', { name: 'App installation and updates' })
+    await expect(banner).toBeVisible()
+    await expect(banner.getByText('Install BrathaMatu')).toBeVisible()
+    await banner.getByRole('button', { name: 'Dismiss app install banner' }).click()
+    await expect(banner).toBeHidden()
   })
 
   test('public home and quote form pass automated WCAG A/AA checks', async ({ page }) => {
@@ -123,7 +133,7 @@ test.describe('Phase 14 hardening', () => {
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, nofollow')
     await page.screenshot({ path: `${outputDir}/05-private-spa-noindex.png`, fullPage: true })
 
-    const appHtml = await page.request.get('http://127.0.0.1:5173/app')
+    const appHtml = await page.request.get(new URL('/app', APP).toString())
     expect(await appHtml.text()).toContain('noindex, nofollow')
   })
 })

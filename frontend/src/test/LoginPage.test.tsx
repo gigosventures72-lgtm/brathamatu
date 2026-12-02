@@ -27,6 +27,7 @@ function renderLogin() {
 describe('LoginPage', () => {
   beforeEach(() => {
     localStorage.clear()
+    window.brathamatuDesktop = undefined
     vi.restoreAllMocks()
   })
 
@@ -65,6 +66,66 @@ describe('LoginPage', () => {
     expect(url).toBe('/api/v1/auth/login')
     expect(JSON.parse(String(init?.body))).toMatchObject({ email: 'test@example.co.ke' })
     expect(localStorage.getItem('brathamatu.auth.token')).toBe('1|abc')
+  })
+
+  it('stores Electron login tokens through secure storage and registers the desktop device', async () => {
+    const device = {
+      installation_id: 'fa87a559-2c96-4ff7-a418-ccfe173bb76b',
+      platform: 'windows' as const,
+      architecture: 'x64' as const,
+      app_version: '0.1.0',
+    }
+    const setToken = vi.fn()
+    const getDeviceInfo = vi.fn(() => device)
+    window.brathamatuDesktop = {
+      isDesktop: true,
+      auth: {
+        isAvailable: vi.fn(() => true),
+        getToken: vi.fn(() => null),
+        setToken,
+        clearToken: vi.fn(),
+      },
+      device: { getInfo: getDeviceInfo },
+      notify: vi.fn(async () => ({ supported: true })),
+      print: vi.fn(async () => {}),
+      reportSyncState: vi.fn(),
+      updates: {
+        check: vi.fn(async () => null),
+        install: vi.fn(async () => {}),
+      },
+    }
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          data: {
+            user: {
+              id: '01J9Z000000000000000000000',
+              name: 'Test User',
+              email: 'test@example.co.ke',
+              email_verified_at: null,
+              created_at: '2026-11-11T00:00:00Z',
+            },
+            token: '1|abc',
+          },
+          meta: { request_id: 'req-1', timestamp: '2026-11-11T00:00:00Z' },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    )
+
+    renderLogin()
+    await userEvent.type(screen.getByLabelText('Email'), 'test@example.co.ke')
+    await userEvent.type(screen.getByLabelText('Password'), 'password1')
+    await userEvent.click(screen.getByRole('button', { name: /sign in/i }))
+
+    await waitFor(() => expect(setToken).toHaveBeenCalledWith('1|abc'))
+    expect(getDeviceInfo).toHaveBeenCalledOnce()
+    expect(localStorage.getItem('brathamatu.auth.token')).toBeNull()
+    const [, init] = vi.mocked(fetch).mock.calls[0]
+    expect(JSON.parse(String(init?.body))).toMatchObject({
+      device_name: 'desktop',
+      desktop_device: device,
+    })
   })
 
   it('surfaces API validation errors', async () => {

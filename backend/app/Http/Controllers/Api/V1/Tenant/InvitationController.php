@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Api\V1\Tenant;
 use App\Http\Controllers\Api\V1\Tenant\Concerns\ChecksTenantAccess;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\TenantResource;
-use App\Http\Resources\UserResource;
 use App\Mail\UserInvitationMail;
 use App\Models\Branch;
 use App\Models\Invitation;
@@ -18,9 +17,9 @@ use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\Rules\Password;
 
 final class InvitationController extends Controller
 {
@@ -45,7 +44,12 @@ final class InvitationController extends Controller
 
         $data = $request->validate([
             'email' => ['required', 'email', 'max:255'],
-            'role' => ['required', 'string', Rule::exists('roles', 'slug')->where('scope', 'tenant')],
+            'role' => [
+                'required',
+                'string',
+                Rule::exists('roles', 'slug')->where('scope', 'tenant'),
+                Rule::notIn(['business-owner']),
+            ],
             'branch_id' => ['nullable', 'string'],
         ]);
 
@@ -64,25 +68,30 @@ final class InvitationController extends Controller
         $branch = $this->resolveBranch($tenant, $data['branch_id'] ?? null);
         $role = Role::where('slug', $data['role'])->where('scope', 'tenant')->firstOrFail();
         $token = Str::random(48);
+        $temporaryPassword = User::whereRaw('LOWER(email) = ?', [$email])->exists()
+            ? null
+            : Str::password(24);
 
         $invitation = $tenant->invitations()->create([
             'email' => $email,
             'role_id' => $role->id,
             'branch_id' => $branch?->id,
             'token_hash' => hash('sha256', $token),
+            'initial_password_hash' => $temporaryPassword === null ? null : Hash::make($temporaryPassword),
             'invited_by' => $request->user()->id,
             'status' => 'pending',
             'expires_at' => now()->addDays(7),
         ]);
 
-        $acceptUrl = rtrim((string) config('app.url'), '/').'/invitations/accept?token='.$token;
-        $emails->queue(
+        $acceptUrl = rtrim((string) config('marketing.app_url'), '/').'/invitations/accept?token='.$token;
+        $delivery = $emails->queue(
             new UserInvitationMail(
                 $invitation->email,
                 $tenant->name,
                 $role->name,
                 $acceptUrl,
                 $invitation->expires_at->toIso8601String(),
+                $temporaryPassword,
             ),
             $invitation->email,
             'tenant.invitation',
@@ -92,6 +101,7 @@ final class InvitationController extends Controller
                 'role_name' => $role->name,
                 'accept_url' => $acceptUrl,
                 'expires_at' => $invitation->expires_at->toIso8601String(),
+                'initial_password' => $temporaryPassword,
             ],
             $invitation->expires_at,
         );
@@ -104,8 +114,50 @@ final class InvitationController extends Controller
 
         return ApiResponse::success([
             ...$this->payload($invitation->load(['role', 'branch']), $tenant),
-            'sent' => true,
+            'email_status' => $delivery->status,
         ], 201);
+    }
+
+    public function update(
+        Request $request,
+        Tenant $tenant,
+        Invitation $invitation,
+        AuditLogger $audit,
+    ): JsonResponse {
+        $this->assertCan($request, $tenant, 'tenant.users.manage');
+        $this->assertBelongsToTenant($tenant, $invitation);
+
+        $data = $request->validate([
+            'role' => [
+                'required',
+                'string',
+                Rule::exists('roles', 'slug')->where('scope', 'tenant'),
+                Rule::notIn(['business-owner']),
+            ],
+            'branch_id' => ['present', 'nullable', 'string'],
+        ]);
+
+        abort_unless($invitation->isPending(), 422, 'Only active pending invitations can be edited.');
+
+        $role = Role::where('slug', $data['role'])->where('scope', 'tenant')->firstOrFail();
+        $branch = $this->resolveBranch($tenant, $data['branch_id'] ?? null);
+        $previous = [
+            'role' => $invitation->role?->slug,
+            'branch_id' => $invitation->branch?->uuid,
+        ];
+
+        $invitation->forceFill([
+            'role_id' => $role->id,
+            'branch_id' => $branch?->id,
+        ])->save();
+        $invitation->load(['role', 'branch']);
+
+        $audit->log('invitation.updated', $invitation, null, $previous, [
+            'role' => $role->slug,
+            'branch_id' => $branch?->uuid,
+        ], $tenant->id);
+
+        return ApiResponse::success($this->payload($invitation, $tenant));
     }
 
     public function preview(Request $request, string $token): JsonResponse
@@ -119,6 +171,7 @@ final class InvitationController extends Controller
             'email' => $invitation->email,
             'role' => $invitation->role?->name,
             'branch' => $invitation->branch?->name,
+            'account_setup_required' => $invitation->initial_password_hash !== null,
             'status' => $invitation->status === 'pending' && $invitation->expires_at->isPast()
                 ? 'expired'
                 : $invitation->status,
@@ -186,7 +239,6 @@ final class InvitationController extends Controller
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'min:2', 'max:120'],
-            'password' => ['required', 'string', 'confirmed', Password::min(8)->letters()->numbers()->mixedCase()->symbols()],
         ]);
 
         $result = DB::transaction(function () use ($token, $data): array {
@@ -206,7 +258,12 @@ final class InvitationController extends Controller
             }
 
             if (User::whereRaw('LOWER(email) = ?', [strtolower($invitation->email)])->exists()) {
+                $invitation->forceFill(['initial_password_hash' => null])->save();
+
                 return ['existing_user' => true];
+            }
+            if ($invitation->initial_password_hash === null) {
+                return ['temporary_password_unavailable' => true];
             }
 
             $tenant = $invitation->tenant;
@@ -214,9 +271,9 @@ final class InvitationController extends Controller
             $user->forceFill([
                 'name' => $data['name'],
                 'email' => strtolower($invitation->email),
-                'password' => $data['password'],
+                'password' => $invitation->initial_password_hash,
                 'email_verified_at' => now(),
-                'must_change_password' => false,
+                'must_change_password' => true,
             ]);
             $user->save();
 
@@ -242,9 +299,10 @@ final class InvitationController extends Controller
                 'status' => 'accepted',
                 'accepted_at' => now(),
                 'accepted_by' => $user->id,
+                'initial_password_hash' => null,
             ])->save();
 
-            return ['expired' => false, 'existing_user' => false, 'invitation' => $invitation, 'tenant' => $tenant, 'user' => $user];
+            return ['expired' => false, 'existing_user' => false, 'invitation' => $invitation, 'tenant' => $tenant];
         });
 
         if ($result['expired'] ?? false) {
@@ -253,25 +311,20 @@ final class InvitationController extends Controller
         if ($result['existing_user'] ?? false) {
             abort(409, 'An account already exists for this email. Sign in and reopen the invitation to accept it.');
         }
+        if ($result['temporary_password_unavailable'] ?? false) {
+            abort(409, 'This invitation has no temporary password. Ask the organisation administrator to resend it.');
+        }
 
         /** @var Invitation $invitation */
         $invitation = $result['invitation'];
         /** @var Tenant $tenant */
         $tenant = $result['tenant'];
-        /** @var User $user */
-        $user = $result['user'];
-
         $audit->log('invitation.accepted', $invitation, null, null, [
             'email' => $invitation->email,
             'tenant' => $tenant->name,
         ], $tenant->id);
 
-        $token = $user->createToken('invitation-activation')->plainTextToken;
-
-        return ApiResponse::success([
-            'user' => new UserResource($user),
-            'token' => $token,
-        ]);
+        return ApiResponse::success(['activated' => true, 'email' => $invitation->email]);
     }
 
     public function resend(
@@ -303,15 +356,23 @@ final class InvitationController extends Controller
             'expires_at' => now()->addDays(7),
         ])->save();
 
-        $acceptUrl = rtrim((string) config('app.url'), '/').'/invitations/accept?token='.$token;
+        $temporaryPassword = User::whereRaw('LOWER(email) = ?', [strtolower($invitation->email)])->exists()
+            ? null
+            : Str::password(24);
+        $invitation->forceFill([
+            'initial_password_hash' => $temporaryPassword === null ? null : Hash::make($temporaryPassword),
+        ])->save();
+
+        $acceptUrl = rtrim((string) config('marketing.app_url'), '/').'/invitations/accept?token='.$token;
         $roleName = $invitation->role?->name ?: 'Team member';
-        $emails->queue(
+        $delivery = $emails->queue(
             new UserInvitationMail(
                 $invitation->email,
                 $tenant->name,
                 $roleName,
                 $acceptUrl,
                 $invitation->expires_at->toIso8601String(),
+                $temporaryPassword,
             ),
             $invitation->email,
             'tenant.invitation',
@@ -321,13 +382,14 @@ final class InvitationController extends Controller
                 'role_name' => $roleName,
                 'accept_url' => $acceptUrl,
                 'expires_at' => $invitation->expires_at->toIso8601String(),
+                'initial_password' => $temporaryPassword,
             ],
             $invitation->expires_at,
         );
 
         $audit->log('invitation.resent', $invitation, null, null, ['email' => $invitation->email], $tenant->id);
 
-        return ApiResponse::success(['sent' => true, 'status' => 'pending']);
+        return ApiResponse::success(['email_status' => $delivery->status, 'status' => 'pending']);
     }
 
     public function revoke(Request $request, Tenant $tenant, Invitation $invitation, AuditLogger $audit): JsonResponse
@@ -337,7 +399,11 @@ final class InvitationController extends Controller
 
         abort_unless($invitation->status === 'pending', 422, 'Only pending invitations can be revoked.');
 
-        $invitation->update(['status' => 'revoked', 'revoked_at' => now()]);
+        $invitation->forceFill([
+            'status' => 'revoked',
+            'revoked_at' => now(),
+            'initial_password_hash' => null,
+        ])->save();
         $audit->log('invitation.revoked', $invitation, null, null, ['email' => $invitation->email], $tenant->id);
 
         return ApiResponse::success(['status' => 'revoked']);

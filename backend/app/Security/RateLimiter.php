@@ -3,7 +3,7 @@
 namespace App\Security;
 
 /**
- * Rate limiting configurations and helper for BRATHAMATU platform.
+ * Rate limiting configurations and helper for BrathaMatu platform.
  *
  * Follows the principle that all API endpoints must enforce tenant isolation
  * and rate limiting to prevent abuse and ensure production readiness.

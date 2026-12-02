@@ -2,14 +2,20 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 import { z } from 'zod'
-import { Alert, Button, Field } from '../../components/ui'
+import { Alert, Button, Field, Select } from '../../components/ui'
+import { IndustryActivitySelector } from '../../components/IndustryActivitySelector'
 import { ApiError, api } from '../../lib/api/client'
+import { industryTaxonomySchema } from '../../lib/api/schemas'
 import { AuthLayout } from './LoginPage'
+import { CollapsibleForm } from '../../components/ui'
 
 const detailsSchema = z.object({
   business_name: z.string().trim().min(2, 'Business name must be at least 2 characters.').max(120),
   display_name: z.string().trim().max(120).optional(),
-  industry: z.string().trim().max(100).optional(),
+  primary_activity_slug: z.string().min(1, 'Select your primary business activity.'),
+  additional_activity_slugs: z.array(z.string()),
+  module_selection: z.enum(['pos', 'stocktaking', 'both']),
+  operating_mode: z.enum(['manual', 'external', 'brathamatu_pos']),
   country: z.string().length(2, 'Use a two-letter country code.'),
   county: z.string().trim().max(100).optional(),
   owner_name: z.string().trim().min(2, 'Enter the account owner’s full name.').max(120),
@@ -46,7 +52,10 @@ type RegistrationStep = 'details' | 'domain' | 'verification' | 'complete'
 const initialValues: FormValues = {
   business_name: '',
   display_name: '',
-  industry: '',
+  primary_activity_slug: '',
+  additional_activity_slugs: [],
+  module_selection: 'stocktaking',
+  operating_mode: 'manual',
   country: 'KE',
   county: '',
   owner_name: '',
@@ -59,6 +68,7 @@ const initialValues: FormValues = {
 export function RegisterPage() {
   const [values, setValues] = useState(initialValues)
   const [step, setStep] = useState<RegistrationStep>('details')
+  const [selectedCategorySlug, setSelectedCategorySlug] = useState('')
   const [selectedSlug, setSelectedSlug] = useState('')
   const [acceptedDomain, setAcceptedDomain] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -69,6 +79,22 @@ export function RegisterPage() {
   const [resendAvailableAt, setResendAvailableAt] = useState(0)
   const [now, setNow] = useState(Date.now())
   const [submitting, setSubmitting] = useState(false)
+
+  const taxonomyQuery = useQuery({
+    queryKey: ['industry-taxonomy'],
+    queryFn: async () => industryTaxonomySchema.parse(await api.get('/public/industry-taxonomy')),
+    retry: false,
+  })
+  const categories = taxonomyQuery.data?.categories ?? []
+  const categoryNames = new Map(categories.map((category) => [category.slug, category.name]))
+  const categoryLabels = new Map(
+    categories.map((category) => [
+      category.slug,
+      category.parent_slug
+        ? `${categoryNames.get(category.parent_slug)} / ${category.name}`
+        : category.name,
+    ]),
+  )
 
   const suggestionsQuery = useQuery({
     queryKey: ['public-domain-suggestions', values.business_name, values.county],
@@ -89,7 +115,7 @@ export function RegisterPage() {
   })
 
   const suggestions = suggestionOverride ?? suggestionsQuery.data?.suggestions ?? []
-  const baseDomain = suggestionsQuery.data?.base_domain ?? 'communitygroup.co.ke'
+  const baseDomain = suggestionsQuery.data?.base_domain ?? ''
   const resendSeconds = Math.max(0, Math.ceil((resendAvailableAt - now) / 1000))
   const codeExpired = verificationExpiry !== '' && new Date(verificationExpiry).getTime() <= now
 
@@ -105,7 +131,7 @@ export function RegisterPage() {
     }
   }, [selectedSlug, suggestions])
 
-  function updateValue(key: keyof FormValues) {
+  function updateValue(key: 'business_name' | 'display_name' | 'country' | 'county' | 'owner_name' | 'owner_email' | 'owner_phone' | 'password' | 'password_confirmation') {
     return (event: ChangeEvent<HTMLInputElement>) => {
       setValues((current) => ({ ...current, [key]: event.target.value }))
       setErrors((current) => ({ ...current, [key]: '' }))
@@ -115,6 +141,46 @@ export function RegisterPage() {
         setAcceptedDomain(false)
       }
     }
+  }
+
+  function updateOperatingMode(event: ChangeEvent<HTMLSelectElement>) {
+    const operatingMode = event.target.value
+    if (operatingMode !== 'manual' && operatingMode !== 'external' && operatingMode !== 'brathamatu_pos') {
+      return
+    }
+
+    setValues((current) => ({ ...current, operating_mode: operatingMode }))
+    setErrors((current) => ({ ...current, operating_mode: '' }))
+  }
+
+  function updateModuleSelection(event: ChangeEvent<HTMLSelectElement>) {
+    const selection = event.target.value
+    if (selection !== 'pos' && selection !== 'stocktaking' && selection !== 'both') return
+    setValues((current) => ({ ...current, module_selection: selection }))
+    setErrors((current) => ({ ...current, module_selection: '' }))
+  }
+
+  function updatePrimaryActivity(event: ChangeEvent<HTMLSelectElement>) {
+    const slug = event.target.value
+    setValues((current) => ({
+      ...current,
+      primary_activity_slug: slug,
+      additional_activity_slugs: current.additional_activity_slugs.filter((item) => item !== slug),
+    }))
+    setErrors((current) => ({ ...current, primary_activity_slug: '' }))
+  }
+
+  function updatePrimaryCategory(slug: string) {
+    const hasSubcategories = categories.some((category) => category.parent_slug === slug)
+    setSelectedCategorySlug(slug)
+    setValues((current) => ({
+      ...current,
+      primary_activity_slug: slug && !hasSubcategories ? slug : '',
+      additional_activity_slugs: current.additional_activity_slugs.filter(
+        (item) => item !== (slug && !hasSubcategories ? slug : ''),
+      ),
+    }))
+    setErrors((current) => ({ ...current, business_category: '', primary_activity_slug: '' }))
   }
 
   function applyValidationErrors(error: z.ZodError) {
@@ -157,6 +223,17 @@ export function RegisterPage() {
 
   function continueToDomains(event: FormEvent) {
     event.preventDefault()
+    if (!selectedCategorySlug) {
+      setErrors({ business_category: 'Select your business category first.' })
+      return
+    }
+    if (
+      categories.some((category) => category.parent_slug === selectedCategorySlug)
+      && !values.primary_activity_slug
+    ) {
+      setErrors({ primary_activity_slug: 'Select a subcategory for this business category.' })
+      return
+    }
     const parsed = detailsSchema.safeParse(values)
     if (!parsed.success) {
       applyValidationErrors(parsed.error)
@@ -189,12 +266,18 @@ export function RegisterPage() {
     setSubmitting(true)
     setErrors({})
     try {
+      const { primary_activity_slug, additional_activity_slugs, ...registration } = parsed.data
+      const primaryActivity = taxonomyQuery.data?.categories.find((category) => category.slug === primary_activity_slug)
       const result = await api.postWithHeaders<{
         attempt_uuid: string
         slug?: string
         expires_at?: string | null
         completed?: boolean
-      }>('/public/registration', parsed.data, { 'Idempotency-Key': idempotencyKey })
+      }>('/public/registration', {
+        ...registration,
+        industry: primaryActivity?.name,
+        activity_category_slugs: [primary_activity_slug, ...additional_activity_slugs],
+      }, { 'Idempotency-Key': idempotencyKey })
       setAttemptUuid(result.attempt_uuid)
       setVerificationExpiry(result.expires_at ?? '')
       setResendAvailableAt(Date.now() + 60_000)
@@ -246,6 +329,7 @@ export function RegisterPage() {
   if (step === 'verification') {
     return (
       <AuthLayout title="Verify your email" subtitle="One last step to create your business workspace">
+        <CollapsibleForm>
         <form onSubmit={verifyEmail} className="space-y-4" noValidate>
           {errors.form && <Alert kind="error">{errors.form}</Alert>}
           <p className="text-sm text-gray-600">
@@ -288,19 +372,20 @@ export function RegisterPage() {
             {resendSeconds > 0 ? `Resend code in ${resendSeconds}s` : 'Resend verification code'}
           </Button>
         </form>
+        </CollapsibleForm>
       </AuthLayout>
     )
   }
 
   if (step === 'complete') {
     return (
-      <AuthLayout title="Your workspace is ready" subtitle="Your business address has been allocated">
+      <AuthLayout title="Your workspace is ready" subtitle="Your system-generated workspace address has been allocated">
         <div className="space-y-4">
           <Alert kind="success">
             Email verified and workspace created for {values.display_name || values.business_name}.
           </Alert>
           <div className="rounded-lg border border-gray-200 bg-gray-50 p-4">
-            <p className="text-sm text-gray-600">Your tenant link</p>
+            <p className="text-sm text-gray-600">Your BrathaMatu workspace address</p>
             <p className="mt-1 break-all font-semibold text-gray-900">
               https://{selectedSlug}.{baseDomain}
             </p>
@@ -322,12 +407,13 @@ export function RegisterPage() {
 
   if (step === 'domain') {
     return (
-      <AuthLayout title="Choose your business link" subtitle="Pick a unique address for your workspace">
+      <AuthLayout title="Choose your generated workspace address" subtitle="Use an address under our platform domain">
+        <CollapsibleForm>
         <form onSubmit={submitRegistration} className="space-y-4" noValidate>
           {errors.form && <Alert kind="error">{errors.form}</Alert>}
           <p className="text-sm text-gray-600">
             Suggestions are based on <strong>{values.business_name}</strong>. Your selected address will
-            be reserved when you submit this step.
+            be reserved when you submit this step. Custom business domains are not supported.
           </p>
           {suggestionsQuery.isPending && <p className="text-sm text-gray-500">Checking available names…</p>}
           {suggestionsQuery.isError && (
@@ -340,7 +426,7 @@ export function RegisterPage() {
           {suggestions.length === 0 && !suggestionsQuery.isPending && !suggestionsQuery.isError && (
             <Alert kind="error">No available suggestions were found. Edit your business details and try again.</Alert>
           )}
-          <div className="space-y-2" role="radiogroup" aria-label="Available business addresses">
+          <div className="space-y-2" role="radiogroup" aria-label="Available generated workspace addresses">
             {suggestions.map((suggestion) => (
               <label
                 key={suggestion.slug}
@@ -372,7 +458,7 @@ export function RegisterPage() {
           {selectedSlug && (
             <>
               <div className="rounded-lg bg-gray-50 p-3 text-sm text-gray-700">
-                Selected link: <strong>{selectedSlug}.{baseDomain}</strong>
+                Generated address: <strong>{selectedSlug}.{baseDomain}</strong>
               </div>
               <label className="flex items-start gap-2 text-sm text-gray-700">
                 <input
@@ -381,7 +467,7 @@ export function RegisterPage() {
                   onChange={(event) => setAcceptedDomain(event.target.checked)}
                   className="mt-1"
                 />
-                <span>I accept this business link for my workspace.</span>
+                <span>I accept this generated workspace address.</span>
               </label>
             </>
           )}
@@ -391,7 +477,7 @@ export function RegisterPage() {
             disabled={!selectedSlug || suggestionsQuery.isPending || suggestionsQuery.isError}
             className="w-full"
           >
-            Reserve link and send verification code
+            Reserve generated address and send verification code
           </Button>
           <Button
             type="button"
@@ -405,14 +491,23 @@ export function RegisterPage() {
             Back to business details
           </Button>
         </form>
+        </CollapsibleForm>
       </AuthLayout>
     )
   }
 
   return (
-    <AuthLayout title="Create a business workspace" subtitle="Register your business and get its own BrathaMatu link">
+    <AuthLayout title="Create a business workspace" subtitle="Register your business and receive a generated BrathaMatu workspace address">
+      <CollapsibleForm>
       <form onSubmit={continueToDomains} className="space-y-4" noValidate>
         {errors.form && <Alert kind="error">{errors.form}</Alert>}
+        {taxonomyQuery.isError && (
+          <Alert kind="error">
+            {taxonomyQuery.error instanceof ApiError
+              ? taxonomyQuery.error.message
+              : 'Could not load the industry list. Please try again.'}
+          </Alert>
+        )}
         <Field
           label="Business name"
           name="business_name"
@@ -429,13 +524,62 @@ export function RegisterPage() {
           error={errors.display_name}
           onChange={updateValue('display_name')}
         />
-        <Field
-          label="Industry (optional)"
-          name="industry"
-          value={values.industry}
-          error={errors.industry}
-          onChange={updateValue('industry')}
+        <IndustryActivitySelector
+          categories={categories}
+          categorySlug={selectedCategorySlug}
+          activitySlug={values.primary_activity_slug}
+          categoryError={errors.business_category}
+          activityError={errors.primary_activity_slug}
+          disabled={taxonomyQuery.isPending || taxonomyQuery.isError}
+          onCategoryChange={updatePrimaryCategory}
+          onActivityChange={updatePrimaryActivity}
         />
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium text-gray-700">Additional business activities (optional)</legend>
+          <div className="max-h-40 space-y-2 overflow-y-auto rounded-lg border border-gray-200 p-3">
+            {categories
+              .filter((category) => category.slug !== values.primary_activity_slug)
+              .map((category) => (
+                <label key={category.slug} className="flex items-center gap-2 text-sm text-gray-700">
+                  <input
+                    type="checkbox"
+                    checked={values.additional_activity_slugs.includes(category.slug)}
+                    onChange={(event) => setValues((current) => ({
+                      ...current,
+                      additional_activity_slugs: event.target.checked
+                        ? [...current.additional_activity_slugs, category.slug]
+                        : current.additional_activity_slugs.filter((slug) => slug !== category.slug),
+                    }))}
+                  />
+                  {categoryLabels.get(category.slug)}
+                </label>
+              ))}
+          </div>
+        </fieldset>
+        <Select
+          label="Initial modules"
+          name="module_selection"
+          value={values.module_selection}
+          error={errors.module_selection}
+          hint="This records your initial product request; availability remains subject to your plan."
+          onChange={updateModuleSelection}
+        >
+          <option value="pos">POS</option>
+          <option value="stocktaking">Stocktaking</option>
+          <option value="both">POS and stocktaking</option>
+        </Select>
+        <Select
+          label="Operating mode"
+          name="operating_mode"
+          value={values.operating_mode}
+          error={errors.operating_mode}
+          hint="This describes your current sales/inventory system, not module access."
+          onChange={updateOperatingMode}
+        >
+          <option value="manual">Manual / spreadsheets</option>
+          <option value="external">External POS or ERP</option>
+          <option value="brathamatu_pos">BrathaMatu POS</option>
+        </Select>
         <div className="grid grid-cols-2 gap-3">
           <Field
             label="Country code"
@@ -504,7 +648,14 @@ export function RegisterPage() {
           Continue to business link
         </Button>
       </form>
+      </CollapsibleForm>
       <p className="mt-6 text-center text-sm text-gray-500">
+        Applying as a stock taker?{' '}
+        <Link to="/workforce/register" className="font-medium text-brand-700 hover:underline">
+          Join the workforce
+        </Link>
+      </p>
+      <p className="mt-2 text-center text-sm text-gray-500">
         Already registered?{' '}
         <Link to="/login" className="font-medium text-brand-700 hover:underline">
           Sign in

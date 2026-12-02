@@ -14,12 +14,12 @@ journeys, published legal notices and browser-verified behaviour at 390, 768 and
 
 ### Pages and content
 
-- Fifteen published public pages: home, stock taking, BRATHAMATU POS, how it works, industries, pricing,
+- Fifteen published public pages: home, stock taking, BrathaMatu POS, how it works, industries, pricing,
   resources, about, contact, request quote, book demo, FAQs, privacy, terms and cookies.
-- Homepage additions: “Why businesses choose BRATHAMATU” and a resource-hub teaser.
-- BRATHAMATU POS additions: the demonstration-to-daily-use path and a checklist for what to prepare before
+- Homepage additions: “Why businesses choose BrathaMatu” and a resource-hub teaser.
+- BrathaMatu POS additions: the demonstration-to-daily-use path and a checklist for what to prepare before
   a demo.
-- How it works additions: “Where BRATHAMATU POS fits” with a link to BRATHAMATU POS, plus a “Before your first
+- How it works additions: “Where BrathaMatu POS fits” with a link to BrathaMatu POS, plus a “Before your first
   count” FAQ.
 - Industries, contact and global FAQ content expanded around branches, batches/expiry dates, stock
   locations, confidentiality requests, scheduling and demo preparation.
@@ -52,13 +52,13 @@ journeys, published legal notices and browser-verified behaviour at 390, 768 and
   idempotent.
 - The seeder publishes the legal pages, creates the legal menu and updates page SEO metadata.
 - A one-time `brand.revision` migration renames legacy `panda-pos` pages and POS menu labels to
-  BRATHAMATU, so existing databases converge without manual edits.
+  BrathaMatu, so existing databases converge without manual edits.
 - A regression test confirms a second seeder run creates no duplicate pages, sections or menu items.
 
 ### Brand alignment
 
-- Public copy, SEO titles/descriptions, navigation, settings and the POS hub slug now use BRATHAMATU,
-  BRATHAMATU Stocktake and BRATHAMATU POS throughout; the POS hub is `/brathamatu-pos`.
+- Public copy, SEO titles/descriptions, navigation, settings and the POS hub slug now use BrathaMatu,
+  BrathaMatu Stocktake and BrathaMatu POS throughout; the POS hub is `/brathamatu-pos`.
 - Public feature tests assert the new brand strings and Playwright screenshots were recaptured with the
   renamed site.
 
@@ -120,7 +120,7 @@ Evidence in [`docs/evidence/phase-2-core-pages/`](../evidence/phase-2-core-pages
   route users to the contact page.
 - Direct contact details, prices, service areas and testimonials remain owner decisions (D6) and are
   read from settings.
-- The 20 stock-taking and BRATHAMATU POS landing pages were drafts at the end of Phase 2; Phase 3
+- The 20 stock-taking and BrathaMatu POS landing pages were drafts at the end of Phase 2; Phase 3
   published them (see [phase-03-report.md](phase-03-report.md)).
 
 ## Exit gate
@@ -135,7 +135,7 @@ Evidence in [`docs/evidence/phase-2-core-pages/`](../evidence/phase-2-core-pages
 
 ## Next phase
 
-Phase 3 adds the ten stock-taking and ten BRATHAMATU POS landing pages. Phase 3 was subsequently
+Phase 3 adds the ten stock-taking and ten BrathaMatu POS landing pages. Phase 3 was subsequently
 implemented and verified at the engineering level ([phase-03-report.md](phase-03-report.md)); owner
 sign-off on Phase 2 copy and legal details is still pending. The urgent owner inputs are the legal
 entity/contact details, governing law, retention periods and the cookie/marketing consent policy.

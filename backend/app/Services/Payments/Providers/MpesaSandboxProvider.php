@@ -37,7 +37,7 @@ final class MpesaSandboxProvider implements PaymentProvider
             instructions: [
                 'mode' => 'sandbox',
                 'label' => 'M-Pesa STK Push (sandbox)',
-                'message' => 'A sandbox STK push was sent to '.$this->maskPhone($phone).'. Confirm it in the sandbox simulator; BRATHAMATU only marks this payment paid after the signed provider callback.',
+                'message' => 'A sandbox STK push was sent to '.$this->maskPhone($phone).'. Confirm it in the sandbox simulator; BrathaMatu only marks this payment paid after the signed provider callback.',
                 'checkout_request_id' => $checkoutRequestId,
                 'phone' => $this->maskPhone($phone),
                 'requires_provider_callback' => true,
@@ -51,7 +51,7 @@ final class MpesaSandboxProvider implements PaymentProvider
                 'PhoneNumber' => $phone,
                 'CallBackURL' => config('payments.mpesa.callback_url'),
                 'AccountReference' => $payment->internal_reference,
-                'TransactionDesc' => 'BRATHAMATU stock take '.$payment->purpose,
+                'TransactionDesc' => 'BrathaMatu stock take '.$payment->purpose,
             ],
             response: [
                 'MerchantRequestID' => $merchantRequestId,

@@ -51,7 +51,7 @@ export function TicketThread({ ticket }: { ticket: SupportTicket }) {
 
 function ContactCard() {
   return (
-    <Card title="Contact BRATHAMATU">
+    <Card title="Contact BrathaMatu">
       <dl className="space-y-3 text-sm">
         <div className="flex justify-between gap-4">
           <dt className="text-gray-500">Support email</dt>
@@ -93,7 +93,7 @@ export function SupportPage() {
   if (!tenantId || !canSupport) {
     return (
       <div className="mx-auto max-w-3xl space-y-6">
-        <PageHeader title="Support" description="Reach the BRATHAMATU team for help with your workspace." />
+        <PageHeader title="Support" description="Reach the BrathaMatu team for help with your workspace." />
         <ContactCard />
         <Alert kind="info">
           Ticket creation is available to business team members. Ask your business owner for the support
@@ -156,7 +156,7 @@ export function SupportPage() {
     <div className="space-y-6">
       <PageHeader
         title="Support centre"
-        description="Open tickets, reply to the BRATHAMATU support team, and track SLA response times."
+        description="Open tickets, reply to the BrathaMatu support team, and track SLA response times."
       />
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">

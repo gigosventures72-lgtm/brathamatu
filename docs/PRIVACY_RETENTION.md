@@ -1,7 +1,7 @@
 # Privacy and retention review
 
 Date: 2026-11-15
-Scope: BRATHAMATU Stocktake (Laravel API, React app, MySQL, Redis). This is an engineering review, not
+Scope: BrathaMatu Stocktake (Laravel API, React app, MySQL, Redis). This is an engineering review, not
 legal advice; the owner must obtain Kenyan counsel sign-off (Data Protection Act, 2019) before launch.
 
 ## Data inventory

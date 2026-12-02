@@ -24,7 +24,7 @@ class SopSeeder extends Seeder
                 [
                     'tenant_id' => null,
                     'name' => 'Standard retail stock count SOP',
-                    'description' => 'Baseline procedure for quantity-only retail stock counts performed by BRATHAMATU stock takers.',
+                    'description' => 'Baseline procedure for quantity-only retail stock counts performed by BrathaMatu stock takers.',
                     'category' => 'stocktake',
                     'status' => 'active',
                     'created_by' => $creator,

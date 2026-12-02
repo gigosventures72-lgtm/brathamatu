@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\Auth\LogoutController;
 use App\Http\Controllers\Api\V1\Auth\PasswordController;
 use App\Http\Controllers\Api\V1\Auth\RegisterController;
 use App\Http\Controllers\Api\V1\DashboardController;
+use App\Http\Controllers\Api\V1\Desktop\DesktopDeviceTelemetryController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\Integrations\WebhookController as IntegrationWebhookController;
 use App\Http\Controllers\Api\V1\Payments\PaymentCallbackController;
@@ -15,8 +16,15 @@ use App\Http\Controllers\Api\V1\Platform\AuditLogController;
 use App\Http\Controllers\Api\V1\Platform\CataloguePricingController as PlatformCataloguePricingController;
 use App\Http\Controllers\Api\V1\Platform\DisputeController as PlatformDisputeController;
 use App\Http\Controllers\Api\V1\Platform\DomainManagementController;
+use App\Http\Controllers\Api\V1\Platform\DesktopReleaseController as PlatformDesktopReleaseController;
+use App\Http\Controllers\Api\V1\Platform\DesktopDeviceController as PlatformDesktopDeviceController;
 use App\Http\Controllers\Api\V1\Platform\EmailManagementController;
 use App\Http\Controllers\Api\V1\Platform\FinanceController;
+use App\Http\Controllers\Api\V1\Platform\PlatformCapabilityController;
+use App\Http\Controllers\Api\V1\Platform\PlatformConfigurationController;
+use App\Http\Controllers\Api\V1\Platform\PlatformEntitlementController;
+use App\Http\Controllers\Api\V1\Platform\PlatformFeatureFlagController;
+use App\Http\Controllers\Api\V1\Platform\IndustryTaxonomyManagementController;
 use App\Http\Controllers\Api\V1\Platform\JobOperationsController as PlatformJobOperationsController;
 use App\Http\Controllers\Api\V1\Platform\Marketing\AutomationController;
 use App\Http\Controllers\Api\V1\Platform\Marketing\BlogPostController;
@@ -53,14 +61,21 @@ use App\Http\Controllers\Api\V1\Platform\StocktakePolicyController as PlatformSt
 use App\Http\Controllers\Api\V1\Platform\SupportController as PlatformSupportController;
 use App\Http\Controllers\Api\V1\Platform\WorkforceController as PlatformWorkforceController;
 use App\Http\Controllers\Api\V1\Public\DomainController;
+use App\Http\Controllers\Api\V1\Public\DesktopReleaseController as PublicDesktopReleaseController;
+use App\Http\Controllers\Api\V1\Public\IndustryTaxonomyController;
 use App\Http\Controllers\Api\V1\Public\RegistrationController;
+use App\Http\Controllers\Api\V1\Public\WorkforceSignupController;
 use App\Http\Controllers\Api\V1\PublicAnalyticsController;
 use App\Http\Controllers\Api\V1\PublicArticleController;
 use App\Http\Controllers\Api\V1\PublicFormController;
 use App\Http\Controllers\Api\V1\PublicVitalsController;
+use App\Http\Middleware\EnsureActiveDesktopDevice;
 use App\Http\Controllers\Api\V1\Tenant\BranchController;
 use App\Http\Controllers\Api\V1\Tenant\CatalogueController;
 use App\Http\Controllers\Api\V1\Tenant\CatalogueDeclarationController;
+use App\Http\Controllers\Api\V1\Tenant\AdaptiveStocktakeProfileController;
+use App\Http\Controllers\Api\V1\Tenant\MixedActivityController;
+use App\Http\Controllers\Api\V1\Tenant\CatalogueIntelligenceController;
 use App\Http\Controllers\Api\V1\Tenant\CatalogueImportController;
 use App\Http\Controllers\Api\V1\Tenant\CataloguePricingController;
 use App\Http\Controllers\Api\V1\Tenant\DepartmentController;
@@ -83,11 +98,13 @@ use App\Http\Controllers\Api\V1\Tenant\StocktakeJobController;
 use App\Http\Controllers\Api\V1\Tenant\StockZoneController;
 use App\Http\Controllers\Api\V1\Tenant\SupportTicketController;
 use App\Http\Controllers\Api\V1\Tenant\TenantController;
+use App\Http\Controllers\Api\V1\Tenant\TenantActivityController;
 use App\Http\Controllers\Api\V1\Tenant\TenantCountController;
 use App\Http\Controllers\Api\V1\Tenant\TenantMemberController;
 use App\Http\Controllers\Api\V1\Tenant\TenantOnboardingController;
 use App\Http\Controllers\Api\V1\Tenant\TenantReviewController;
 use App\Http\Controllers\Api\V1\Tenant\TenantRoleController;
+use App\Http\Controllers\Api\V1\Tenant\TenantSettingsController;
 use App\Http\Controllers\Api\V1\Tenant\UnitController;
 use App\Http\Controllers\Api\V1\Tenant\WarehouseController;
 use App\Http\Controllers\Api\V1\Workforce\AssignmentController as WorkforceAssignmentController;
@@ -109,6 +126,12 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/check', [DomainController::class, 'check'])
             ->middleware('throttle:30,1');
     });
+    Route::get('/public/industry-taxonomy', IndustryTaxonomyController::class)
+        ->middleware('throttle:60,1');
+    Route::get('/public/desktop-releases', [PublicDesktopReleaseController::class, 'index'])
+        ->middleware('throttle:60,1');
+    Route::get('/public/tenants/{tenant:uuid}/branding/logo', [TenantSettingsController::class, 'logo'])
+        ->middleware('throttle:60,1');
 
     Route::get('/public/invitations/{token}', [InvitationController::class, 'preview'])
         ->middleware('throttle:30,1');
@@ -120,6 +143,8 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/verify', [RegistrationController::class, 'verify'])->middleware('throttle:10,1');
         Route::post('/resend-code', [RegistrationController::class, 'resend'])->middleware('throttle:5,1');
     });
+    Route::post('/public/workforce/registration', WorkforceSignupController::class)
+        ->middleware('throttle:10,1');
 
     Route::prefix('auth')->group(function (): void {
         Route::post('/register', RegisterController::class)->middleware('throttle:10,1');
@@ -166,10 +191,11 @@ Route::prefix('v1')->group(function (): void {
     Route::get('/platform/marketing/integrations/meta/callback', MetaOAuthCallbackController::class)
         ->middleware('throttle:30,1');
 
-    Route::middleware(['auth:sanctum', 'password.changed', 'throttle:api'])->group(function (): void {
+    Route::middleware(['auth:sanctum', 'password.changed', 'throttle:api', EnsureActiveDesktopDevice::class])->group(function (): void {
         Route::get('/me', fn (Request $request) => ApiResponse::success(
             new UserResource($request->user()),
         ));
+        Route::post('/desktop-devices/telemetry', DesktopDeviceTelemetryController::class);
         Route::post('/auth/change-initial-password', [PasswordController::class, 'changeInitial'])
             ->middleware('throttle:5,1');
 
@@ -191,8 +217,22 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/tenants', [TenantController::class, 'store'])->middleware('throttle:10,1');
         Route::get('/tenants/{tenant:uuid}', [TenantController::class, 'show']);
         Route::patch('/tenants/{tenant:uuid}', [TenantController::class, 'update']);
+        Route::get('/tenants/{tenant:uuid}/settings/branding', [TenantSettingsController::class, 'showBranding']);
+        Route::put('/tenants/{tenant:uuid}/settings/branding', [TenantSettingsController::class, 'updateBranding']);
+        Route::post('/tenants/{tenant:uuid}/settings/branding/logo', [TenantSettingsController::class, 'uploadLogo']);
+        Route::delete('/tenants/{tenant:uuid}/settings/branding/logo', [TenantSettingsController::class, 'deleteLogo']);
+        Route::get('/tenants/{tenant:uuid}/settings/mpesa', [TenantSettingsController::class, 'showMpesa']);
+        Route::put('/tenants/{tenant:uuid}/settings/mpesa', [TenantSettingsController::class, 'updateMpesa']);
+        Route::delete('/tenants/{tenant:uuid}/settings/mpesa', [TenantSettingsController::class, 'deleteMpesa']);
         Route::get('/tenants/{tenant:uuid}/onboarding', [TenantOnboardingController::class, 'show']);
         Route::patch('/tenants/{tenant:uuid}/onboarding/{step}', [TenantOnboardingController::class, 'update']);
+        Route::get('/tenants/{tenant:uuid}/activities', [TenantActivityController::class, 'index']);
+        Route::post('/tenants/{tenant:uuid}/activities', [TenantActivityController::class, 'store']);
+        Route::patch('/tenants/{tenant:uuid}/activities/{activity:uuid}', [TenantActivityController::class, 'update']);
+        Route::get('/tenants/{tenant:uuid}/mixed-activities/summary', [MixedActivityController::class, 'summary']);
+        Route::put('/tenants/{tenant:uuid}/activities/{activity:uuid}/terminals/{terminal}', [MixedActivityController::class, 'assignTerminal']);
+        Route::put('/tenants/{tenant:uuid}/activities/{activity:uuid}/catalogue-policy', [MixedActivityController::class, 'cataloguePolicy']);
+        Route::post('/tenants/{tenant:uuid}/activity-conflicts/{conflict:uuid}/resolve', [MixedActivityController::class, 'resolveConflict']);
         Route::get('/tenants/{tenant:uuid}/members', [TenantMemberController::class, 'index']);
         Route::patch('/tenants/{tenant:uuid}/members/{user:uuid}', [TenantMemberController::class, 'update']);
         Route::delete('/tenants/{tenant:uuid}/members/{user:uuid}', [TenantMemberController::class, 'destroy']);
@@ -226,14 +266,20 @@ Route::prefix('v1')->group(function (): void {
 
         Route::get('/tenants/{tenant:uuid}/invitations', [InvitationController::class, 'index']);
         Route::post('/tenants/{tenant:uuid}/invitations', [InvitationController::class, 'store'])->middleware('throttle:20,1');
+        Route::patch('/tenants/{tenant:uuid}/invitations/{invitation:uuid}', [InvitationController::class, 'update']);
         Route::post('/tenants/{tenant:uuid}/invitations/{invitation:uuid}/resend', [InvitationController::class, 'resend'])
             ->middleware('throttle:10,1');
         Route::post('/tenants/{tenant:uuid}/invitations/{invitation:uuid}/revoke', [InvitationController::class, 'revoke']);
 
         Route::get('/tenants/{tenant:uuid}/catalogue', [CatalogueController::class, 'summary']);
+        Route::get('/tenants/{tenant:uuid}/catalogue/export', [CatalogueController::class, 'export']);
+        Route::get('/tenants/{tenant:uuid}/catalogue/template', [CatalogueImportController::class, 'template']);
         Route::get('/tenants/{tenant:uuid}/catalogues/{catalogue:uuid}/versions', [CatalogueController::class, 'versions']);
         Route::get('/tenants/{tenant:uuid}/catalogues/{catalogue:uuid}/declarations', [CatalogueController::class, 'declarations']);
         Route::post('/tenants/{tenant:uuid}/catalogues/{catalogue:uuid}/declarations', [CatalogueDeclarationController::class, 'store']);
+        Route::get('/stocktake/count-profiles', [AdaptiveStocktakeProfileController::class, 'profiles']);
+        Route::get('/tenants/{tenant:uuid}/stocktake-jobs/{job:uuid}/count-profile', [AdaptiveStocktakeProfileController::class, 'assigned']);
+        Route::put('/tenants/{tenant:uuid}/stocktake-jobs/{job:uuid}/count-profile', [AdaptiveStocktakeProfileController::class, 'assign']);
 
         Route::get('/tenants/{tenant:uuid}/catalogue/imports', [CatalogueImportController::class, 'index']);
         Route::post('/tenants/{tenant:uuid}/catalogue/imports', [CatalogueImportController::class, 'store'])->middleware('throttle:20,1');
@@ -242,9 +288,19 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/tenants/{tenant:uuid}/catalogue/imports/{catalogueImport:uuid}/commit', [CatalogueImportController::class, 'commit']);
         Route::get('/tenants/{tenant:uuid}/catalogue/imports/{catalogueImport:uuid}/errors', [CatalogueImportController::class, 'errors']);
 
+        Route::get('/tenants/{tenant:uuid}/catalogue/attributes', [CatalogueIntelligenceController::class, 'attributes']);
+        Route::post('/tenants/{tenant:uuid}/catalogue/attributes', [CatalogueIntelligenceController::class, 'storeAttribute']);
+        Route::put('/tenants/{tenant:uuid}/catalogue/attributes/{definition}/products/{product}', [CatalogueIntelligenceController::class, 'setAttributeValue']);
+        Route::get('/tenants/{tenant:uuid}/products/{product:uuid}/classification-signals', [CatalogueIntelligenceController::class, 'signals']);
+        Route::post('/tenants/{tenant:uuid}/catalogue/intelligence/analyze', [CatalogueIntelligenceController::class, 'analyze']);
+        Route::get('/tenants/{tenant:uuid}/catalogue/recommendations', [CatalogueIntelligenceController::class, 'recommendations']);
+        Route::post('/tenants/{tenant:uuid}/catalogue/recommendations/{recommendation}/approve', [CatalogueIntelligenceController::class, 'approve']);
+        Route::post('/tenants/{tenant:uuid}/catalogue/recommendations/{recommendation}/reject', [CatalogueIntelligenceController::class, 'reject']);
+
         Route::get('/tenants/{tenant:uuid}/products', [ProductController::class, 'index']);
         Route::post('/tenants/{tenant:uuid}/products', [ProductController::class, 'store']);
         Route::get('/tenants/{tenant:uuid}/products/{product:uuid}', [ProductController::class, 'show']);
+        Route::post('/tenants/{tenant:uuid}/products/{product:uuid}/image', [ProductController::class, 'uploadImage'])->middleware('throttle:20,1');
         Route::patch('/tenants/{tenant:uuid}/products/{product:uuid}', [ProductController::class, 'update']);
         Route::delete('/tenants/{tenant:uuid}/products/{product:uuid}', [ProductController::class, 'destroy']);
         Route::post('/tenants/{tenant:uuid}/products/{product:uuid}/barcodes', [ProductController::class, 'addBarcode']);
@@ -307,6 +363,7 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/tenants/{tenant:uuid}/pos/terminals', [PosController::class, 'terminals']);
         Route::post('/tenants/{tenant:uuid}/pos/terminals', [PosController::class, 'storeTerminal']);
         Route::patch('/tenants/{tenant:uuid}/pos/terminals/{terminal:uuid}', [PosController::class, 'updateTerminal']);
+        Route::get('/tenants/{tenant:uuid}/pos/categories', [PosController::class, 'categories']);
         Route::get('/tenants/{tenant:uuid}/pos/products', [PosController::class, 'products']);
         Route::get('/tenants/{tenant:uuid}/pos/shifts', [PosController::class, 'shifts']);
         Route::post('/tenants/{tenant:uuid}/pos/terminals/{terminal:uuid}/shifts/open', [PosController::class, 'openShift']);
@@ -447,6 +504,91 @@ Route::prefix('v1')->group(function (): void {
         });
 
         Route::prefix('platform')->middleware('platform')->group(function (): void {
+            Route::get('/desktop-devices', [PlatformDesktopDeviceController::class, 'index'])
+                ->middleware('permission:devices.view');
+            Route::post('/desktop-devices/{device:uuid}/revoke', [PlatformDesktopDeviceController::class, 'revoke'])
+                ->middleware('permission:devices.manage');
+            Route::get('/desktop-releases', [PlatformDesktopReleaseController::class, 'index'])
+                ->middleware('permission:releases.view');
+            Route::post('/desktop-releases', [PlatformDesktopReleaseController::class, 'store'])
+                ->middleware('permission:releases.manage');
+            Route::patch('/desktop-releases/{release:uuid}', [PlatformDesktopReleaseController::class, 'update'])
+                ->middleware('permission:releases.manage');
+            Route::post('/desktop-releases/{release:uuid}/artifacts', [PlatformDesktopReleaseController::class, 'storeArtifact'])
+                ->middleware('permission:releases.manage');
+            Route::post('/desktop-releases/{release:uuid}/artifacts/{artifact:uuid}/review-signature', [PlatformDesktopReleaseController::class, 'reviewArtifactSignature'])
+                ->middleware('permission:releases.manage');
+            Route::post('/desktop-releases/{release:uuid}/publish', [PlatformDesktopReleaseController::class, 'publish'])
+                ->middleware('permission:releases.manage');
+            Route::post('/desktop-releases/{release:uuid}/pause', [PlatformDesktopReleaseController::class, 'pause'])
+                ->middleware('permission:releases.manage');
+            Route::post('/desktop-releases/{release:uuid}/resume', [PlatformDesktopReleaseController::class, 'resume'])
+                ->middleware('permission:releases.manage');
+            Route::post('/desktop-releases/{release:uuid}/withdraw', [PlatformDesktopReleaseController::class, 'withdraw'])
+                ->middleware('permission:releases.manage');
+
+            Route::get('/industry-taxonomies', [IndustryTaxonomyManagementController::class, 'index'])
+                ->middleware('permission:industry.taxonomy.manage');
+            Route::post('/industry-taxonomies', [IndustryTaxonomyManagementController::class, 'store'])
+                ->middleware('permission:industry.taxonomy.manage');
+            Route::post('/industry-taxonomies/{taxonomy}/categories', [IndustryTaxonomyManagementController::class, 'storeCategory'])
+                ->middleware('permission:industry.taxonomy.manage');
+            Route::patch('/industry-taxonomies/{taxonomy}/categories/{category}', [IndustryTaxonomyManagementController::class, 'updateCategory'])
+                ->middleware('permission:industry.taxonomy.manage');
+            Route::post('/industry-taxonomies/{taxonomy}/publish', [IndustryTaxonomyManagementController::class, 'publish'])
+                ->middleware('permission:industry.taxonomy.manage');
+            Route::get('/capabilities', [PlatformCapabilityController::class, 'capabilities'])
+                ->middleware('permission:configuration.view');
+            Route::post('/capabilities', [PlatformCapabilityController::class, 'storeCapability'])
+                ->middleware('permission:capability.manage');
+            Route::patch('/capabilities/{capability}', [PlatformCapabilityController::class, 'updateCapability'])
+                ->middleware('permission:capability.manage');
+            Route::get('/configuration-packs', [PlatformCapabilityController::class, 'packs'])
+                ->middleware('permission:configuration.view');
+            Route::post('/configuration-packs', [PlatformCapabilityController::class, 'storePack'])
+                ->middleware('permission:capability.manage');
+            Route::post('/configuration-packs/{pack}/versions', [PlatformCapabilityController::class, 'storePackVersion'])
+                ->middleware('permission:capability.manage');
+            Route::post('/configuration-packs/{pack}/versions/{version}/publish', [PlatformCapabilityController::class, 'publishPackVersion'])
+                ->middleware('permission:capability.manage');
+            Route::post('/tenants/{tenant}/activities/{activity}/configuration-packs/{version}/assign', [PlatformCapabilityController::class, 'assignPack'])
+                ->middleware('permission:configuration.manage');
+            Route::get('/tenants/{tenant}/activities', [PlatformCapabilityController::class, 'activities'])
+                ->middleware('permission:configuration.view');
+            Route::get('/tenants/{tenant}/entitlements', [PlatformEntitlementController::class, 'index'])
+                ->middleware('permission:configuration.view');
+            Route::put('/tenants/{tenant}/entitlements/{capability}', [PlatformEntitlementController::class, 'set'])
+                ->middleware('permission:entitlement.manage');
+            Route::get('/configuration-rules', [PlatformConfigurationController::class, 'rules'])
+                ->middleware('permission:configuration.view');
+            Route::post('/configuration-rules', [PlatformConfigurationController::class, 'storeRule'])
+                ->middleware('permission:configuration.manage');
+            Route::get('/configuration/tenants/{tenant}/effective', [PlatformConfigurationController::class, 'effective'])
+                ->middleware('permission:configuration.view');
+            Route::post('/configuration/changes', [PlatformConfigurationController::class, 'propose'])
+                ->middleware('permission:configuration.manage');
+            Route::get('/configuration/changes', [PlatformConfigurationController::class, 'changes'])
+                ->middleware('permission:configuration.view');
+            Route::post('/configuration/changes/{change}/approve', [PlatformConfigurationController::class, 'approve'])
+                ->middleware('permission:configuration.approve');
+            Route::post('/configuration/changes/{change}/reject', [PlatformConfigurationController::class, 'reject'])
+                ->middleware('permission:configuration.approve');
+            Route::get('/configuration/versions', [PlatformConfigurationController::class, 'versions'])
+                ->middleware('permission:configuration.view');
+            Route::post('/configuration/versions/{version}/rollback', [PlatformConfigurationController::class, 'rollback'])
+                ->middleware('permission:configuration.manage');
+            Route::get('/feature-flags', [PlatformFeatureFlagController::class, 'index'])
+                ->middleware('permission:configuration.view');
+            Route::post('/feature-flags', [PlatformFeatureFlagController::class, 'store'])
+                ->middleware('permission:feature_flag.manage');
+            Route::patch('/feature-flags/{flag}', [PlatformFeatureFlagController::class, 'update'])
+                ->middleware('permission:feature_flag.manage');
+            Route::post('/feature-flags/{flag}/state', [PlatformFeatureFlagController::class, 'setGlobalState'])
+                ->middleware('permission:feature_flag.manage');
+            Route::put('/feature-flags/{flag}/tenants/{tenant}/override', [PlatformFeatureFlagController::class, 'setTenantOverride'])
+                ->middleware('permission:feature_flag.manage');
+            Route::get('/feature-flags/{flag}/evaluate', [PlatformFeatureFlagController::class, 'evaluate'])
+                ->middleware('permission:configuration.view');
             Route::get('/overview', [PlatformTenantController::class, 'overview'])
                 ->middleware('permission:tenant.view');
             Route::get('/tenants', [PlatformTenantController::class, 'index'])

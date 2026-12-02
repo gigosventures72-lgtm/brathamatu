@@ -11,6 +11,7 @@ import {
   PageLoader,
   Select,
 } from '../../components/ui'
+import { ProductImage } from '../../components/ProductImage'
 import { ApiError } from '../../lib/api/client'
 import type { Product } from '../../lib/api/schemas'
 import {
@@ -19,9 +20,11 @@ import {
   useDiscontinueProduct,
   useProduct,
   useRemoveProductBarcode,
+  useUploadProductImage,
   useUpdateProduct,
 } from '../../lib/auth/hooks'
 import { formatDateTime, formatKes } from '../../lib/formatting'
+import { CollapsibleForm } from '../../components/ui'
 
 function describeError(error: unknown): string {
   if (error instanceof ApiError) {
@@ -31,8 +34,84 @@ function describeError(error: unknown): string {
   return 'The change could not be saved. Try again.'
 }
 
+function ProductImageCard({
+  tenantId,
+  product,
+  canUpdate,
+}: {
+  tenantId: string
+  product: Product
+  canUpdate: boolean
+}) {
+  const upload = useUploadProductImage(tenantId)
+  const [file, setFile] = useState<File | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+
+  return (
+    <Card title="Product image">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+        <div className="w-36 shrink-0 space-y-2">
+          <ProductImage
+            imageUrl={product.image_url}
+            name={product.name}
+            className="h-36 w-36 rounded-xl border border-gray-200 object-cover"
+          />
+          <p className="text-xs text-gray-500">
+            {product.image_url
+              ? 'This image appears in the catalogue and POS.'
+              : 'No photo uploaded yet. The catalogue and POS show an illustrated placeholder.'}
+          </p>
+        </div>
+        {canUpdate && (
+          <form
+            className="min-w-0 flex-1 space-y-3"
+            onSubmit={(event) => {
+              event.preventDefault()
+              if (!file) return
+              setError(null)
+              setNotice(null)
+              upload.mutate(
+                { productId: product.id, file },
+                {
+                  onSuccess: () => {
+                    setFile(null)
+                    setNotice('Product image updated.')
+                  },
+                  onError: (uploadError) => setError(describeError(uploadError)),
+                },
+              )
+            }}
+          >
+            {error && <Alert kind="error">{error}</Alert>}
+            {notice && <Alert kind="success">{notice}</Alert>}
+            <label htmlFor="detail_product_image" className="block text-sm font-medium text-gray-700">
+              Upload or replace image
+            </label>
+            <input
+              id="detail_product_image"
+              name="detail_product_image"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+              className="block w-full text-sm text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-gray-100 file:px-3 file:py-2 file:text-sm file:font-medium file:text-gray-700"
+            />
+            <p className="text-xs text-gray-500">JPEG, PNG or WebP; up to 5 MB.</p>
+            <Button type="submit" variant="secondary" loading={upload.isPending} disabled={!file || upload.isPending}>
+              Save image
+            </Button>
+          </form>
+        )}
+      </div>
+    </Card>
+  )
+}
+
 function EditProductForm({ tenantId, product }: { tenantId: string; product: Product }) {
   const update = useUpdateProduct(tenantId)
+  const [posOptions, setPosOptions] = useState(
+    product.pos_options.map((option) => ({ ...option, price: String(option.price) })),
+  )
   const [values, setValues] = useState({
     name: product.name,
     sku: product.sku ?? '',
@@ -69,6 +148,10 @@ function EditProductForm({ tenantId, product }: { tenantId: string; product: Pro
           brand: values.brand || null,
           category: values.category || null,
           description: values.description || null,
+          pos_options: posOptions.map((option) => ({
+            ...option,
+            price: Number(option.price),
+          })),
           base_unit: values.base_unit || null,
           packaging_unit: values.packaging_unit || null,
           packaging_factor: values.packaging_factor ? Number(values.packaging_factor) : null,
@@ -87,6 +170,7 @@ function EditProductForm({ tenantId, product }: { tenantId: string; product: Pro
 
   return (
     <Card title="Edit product">
+      <CollapsibleForm>
       <form onSubmit={submit} className="space-y-4">
         {error && <Alert kind="error">{error}</Alert>}
         {notice && <Alert kind="success">{notice}</Alert>}
@@ -127,10 +211,75 @@ function EditProductForm({ tenantId, product }: { tenantId: string; product: Pro
             onChange={(event) => set('description', event.target.value)}
           />
         </div>
+        <section className="space-y-3 rounded-xl border border-gray-200 p-4" aria-labelledby="product-pos-options-heading">
+          <div>
+            <h3 id="product-pos-options-heading" className="text-sm font-semibold text-gray-900">
+              POS checkout options
+            </h3>
+            <p className="mt-1 text-xs text-gray-500">
+              Add optional modifiers or services with a per-item price. Use 0 for free choices.
+            </p>
+          </div>
+          {posOptions.length === 0 && (
+            <p className="text-sm text-gray-500">No product-specific options configured.</p>
+          )}
+          {posOptions.map((option, index) => (
+            <div key={option.id} className="grid gap-3 sm:grid-cols-[1fr_10rem_auto] sm:items-end">
+              <Field
+                label="Option name"
+                name={`pos_option_label_${index}`}
+                required
+                maxLength={120}
+                value={option.label}
+                onChange={(event) => setPosOptions((current) => current.map((item, row) =>
+                  row === index ? { ...item, label: event.target.value } : item,
+                ))}
+              />
+              <Field
+                label="Price per item (KSh)"
+                name={`pos_option_price_${index}`}
+                type="number"
+                min={0}
+                max={1000000}
+                step="0.01"
+                required
+                value={option.price}
+                onChange={(event) => setPosOptions((current) => current.map((item, row) =>
+                  row === index ? { ...item, price: event.target.value } : item,
+                ))}
+              />
+              <Button
+                type="button"
+                variant="danger"
+                onClick={() => setPosOptions((current) => current.filter((_, row) => row !== index))}
+              >
+                Remove
+              </Button>
+            </div>
+          ))}
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={posOptions.length >= 30}
+            onClick={() => setPosOptions((current) => [
+              ...current,
+              {
+                id: `option-${typeof crypto !== 'undefined' && crypto.randomUUID
+                  ? crypto.randomUUID()
+                  : Date.now().toString(36)}`,
+                label: '',
+                price: '0',
+              },
+            ])}
+          >
+            Add checkout option
+          </Button>
+        </section>
         <Button type="submit" loading={update.isPending}>
           Save changes
         </Button>
       </form>
+      </CollapsibleForm>
     </Card>
   )
 }
@@ -189,6 +338,7 @@ function BarcodesCard({
         )}
 
         {canUpdate && (
+          <CollapsibleForm>
           <form
             className="flex flex-wrap items-end gap-3"
             onSubmit={(event) => {
@@ -214,6 +364,7 @@ function BarcodesCard({
               Add barcode
             </Button>
           </form>
+          </CollapsibleForm>
         )}
       </div>
     </Card>
@@ -274,6 +425,8 @@ export function ProductDetailPage() {
 
       {error && <Alert kind="error">{error}</Alert>}
       {notice && <Alert kind="success">{notice}</Alert>}
+
+      <ProductImageCard tenantId={tenantId} product={item} canUpdate={canUpdate} />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Card title="Status">

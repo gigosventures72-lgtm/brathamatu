@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\CountEntry;
+use App\Models\CountEntryRevision;
 use App\Models\CountSession;
 use App\Models\CountSyncBatch;
 use App\Models\CountSyncConflict;
@@ -143,6 +144,35 @@ class OfflineSyncTest extends TestCase
             ->assertNotFound();
     }
 
+    public function test_job_package_includes_the_active_session_snapshot_for_restart_recovery(): void
+    {
+        ['user' => $worker, 'assignment' => $assignment] = $this->scheduledAssignment();
+        $catalogue = $this->catalogue();
+        $manager = $this->platformUser();
+        $this->checkIn($worker, $assignment, $manager);
+        $session = $this->as($worker)
+            ->postJson("/api/v1/workforce/assignments/{$assignment->uuid}/count/sessions", ['idempotency_key' => 'sess-package'])
+            ->assertCreated()->json('data');
+        $this->as($worker)->postJson("/api/v1/workforce/assignments/{$assignment->uuid}/count/sessions/{$session['id']}/entries", [
+            'idempotency_key' => 'package-entry',
+            'variant_id' => $catalogue['variant']->uuid,
+            'raw_quantity' => 6,
+            'raw_unit_id' => $catalogue['unit']->uuid,
+        ])->assertOk();
+
+        $pkg = $this->as($worker)
+            ->getJson("/api/v1/workforce/assignments/{$assignment->uuid}/count/package")
+            ->assertOk()
+            ->json('data');
+
+        $this->assertSame($session['id'], $pkg['session_id']);
+        $this->assertSame($session['id'], $pkg['session']['id']);
+        $this->assertSame('active', $pkg['session']['status']);
+        $this->assertCount(1, $pkg['session']['entries']);
+        $this->assertSame('6.000000', $pkg['session']['entries'][0]['raw_quantity']);
+        $this->assertStringNotContainsString('expected_quantity', json_encode($pkg['session']));
+    }
+
     public function test_batch_sync_creates_entries_idempotently_and_reports_per_item_status(): void
     {
         ['user' => $worker, 'assignment' => $assignment] = $this->scheduledAssignment();
@@ -213,6 +243,46 @@ class OfflineSyncTest extends TestCase
         $this->assertFalse($second['items'][0]['created']);
         // No duplicate entry created
         $this->assertSame(1, CountEntry::where('idempotency_key', 'offline-entry-1')->count());
+    }
+
+    public function test_offline_revision_sync_is_idempotent_and_preserves_a_revision_snapshot(): void
+    {
+        ['user' => $worker, 'assignment' => $assignment] = $this->scheduledAssignment();
+        $catalogue = $this->catalogue();
+        $manager = $this->platformUser();
+        $this->checkIn($worker, $assignment, $manager);
+        $session = $this->as($worker)
+            ->postJson("/api/v1/workforce/assignments/{$assignment->uuid}/count/sessions", ['idempotency_key' => 'sess-revision'])
+            ->assertCreated()->json('data');
+        $entry = $this->as($worker)
+            ->postJson("/api/v1/workforce/assignments/{$assignment->uuid}/count/sessions/{$session['id']}/entries", [
+                'idempotency_key' => 'entry-before-revision',
+                'variant_id' => $catalogue['variant']->uuid,
+                'raw_quantity' => 10,
+                'raw_unit_id' => $catalogue['unit']->uuid,
+            ])->assertOk()->json('data');
+        $revision = [
+            'idempotency_key' => 'offline-revision-1',
+            'type' => 'revision',
+            'entry_id' => $entry['id'],
+            'raw_quantity' => 15,
+            'raw_unit_id' => $catalogue['unit']->uuid,
+            'reason' => 'Recounted the shelf.',
+        ];
+        $url = "/api/v1/workforce/assignments/{$assignment->uuid}/count/sessions/{$session['id']}/sync";
+
+        $this->as($worker)->postJson($url, ['items' => [$revision]])->assertOk()
+            ->assertJsonPath('data.items.0.status', 'synced');
+        $this->as($worker)->postJson($url, ['items' => [$revision]])->assertOk()
+            ->assertJsonPath('data.items.0.created', false);
+        $changed = $revision;
+        $changed['raw_quantity'] = 16;
+        $this->as($worker)->postJson($url, ['items' => [$changed]])->assertOk()
+            ->assertJsonPath('data.items.0.status', 'conflict');
+
+        $this->assertSame('15.000000', (string) CountEntry::where('uuid', $entry['id'])->value('raw_quantity'));
+        $this->assertSame(1, CountEntryRevision::where('idempotency_key', 'offline-revision-1')->count());
+        $this->assertSame('10.000000', (string) CountEntryRevision::where('idempotency_key', 'offline-revision-1')->value('raw_quantity'));
     }
 
     public function test_conflict_is_raised_when_offline_entry_differs_from_a_submitted_entry(): void

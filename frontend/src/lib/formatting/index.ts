@@ -1,5 +1,5 @@
 export function formatOperatingMode(mode: string): string {
-  if (mode === 'brathamatu_pos') return 'BRATHAMATU POS'
+  if (mode === 'brathamatu_pos') return 'BrathaMatu POS'
   if (mode === 'external') return 'External POS / ERP'
   if (mode === 'manual') return 'Manual / spreadsheets'
   return mode.replaceAll('_', ' ')

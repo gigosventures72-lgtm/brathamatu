@@ -27,8 +27,8 @@ return [
     ],
 
     'bank' => [
-        'name' => env('BANK_NAME', 'BRATHAMATU Sandbox Bank'),
-        'account_name' => env('BANK_ACCOUNT_NAME', 'BRATHAMATU Ltd'),
+        'name' => env('BANK_NAME', 'BrathaMatu Sandbox Bank'),
+        'account_name' => env('BANK_ACCOUNT_NAME', 'BrathaMatu Ltd'),
         'account_number' => env('BANK_ACCOUNT_NUMBER', '0000000000'),
         'branch' => env('BANK_BRANCH', 'Nairobi'),
     ],

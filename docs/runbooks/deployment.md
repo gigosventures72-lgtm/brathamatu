@@ -4,7 +4,8 @@
 
 - Nginx/TLS → PHP-FPM 8.4 (8–16 workers per node) → Laravel `backend/`.
 - MySQL 8 primary (private network, automated snapshots) + Redis 7 (cache, queue, sessions).
-- Static frontend build (`frontend/dist`) served by Nginx or a CDN; API at `/api/v1`.
+- Premium public homepage and staff SPA are served as static frontend files from
+  `public_html`; the Laravel front controller remains `index.php`, with the API at `/api/v1`.
 - Queue workers under Supervisor/systemd; scheduler via cron `* * * * * php artisan schedule:run`.
 
 ## Required environment
@@ -29,25 +30,41 @@ database/Redis reachable only from the app subnet.
 ## cPanel SSH access
 
 Use `scripts/cpanel-ssh.sh` for an interactive cPanel SSH session or to run a
-remote command. It uses the existing `community-production` SSH config alias
-(host, port, and user stay in SSH config), converts the local PuTTY key to a
-temporary OpenSSH key, and removes that temporary file when SSH exits. The
-private key and passphrase file remain outside the repository. Never put a
-passphrase value in a script, environment file, command line, or chat.
+remote command. The production cPanel SSH endpoint uses `174.136.57.185:6543`
+with user `communi6`; port 22 is not available. The script uses a dedicated
+Ed25519 PuTTY PPK identity under `~/.ssh/`, converts it to a temporary
+OpenSSH-format key for the SSH client, and removes that temporary file when the
+connection exits. It reads the key passphrase from an owner-only local file.
+The private key and passphrase file remain outside the repository. Never put
+the passphrase value in a script, environment file, command line, or chat.
 
-On the current machine, the script defaults to the owner-protected local files
-under `~/Videos/ol/communi6 ssh acces/`. Override the locations in another
-workspace or account:
+The public key must first be imported and authorized in cPanel's SSH Access
+interface. The default local key path is `~/.ssh/communi6_deploy_2026.ppk`; if
+the key or passphrase path is different, override it:
 
 ```bash
-CPANEL_PPK="$HOME/path/to/key.ppk" \
-CPANEL_PASSPHRASE_FILE="$HOME/path/to/passphrase-file" \
+CPANEL_PPK="$HOME/.ssh/alternate_cpanel_key.ppk" \
+CPANEL_PASSPHRASE_FILE="$HOME/.ssh/alternate_cpanel_key.passphrase" \
 scripts/cpanel-ssh.sh 'printf "ssh-ok user=%s home=%s\n" "$(id -un)" "$HOME"'
 ```
 
-The SSH host alias must already exist in `~/.ssh/config`; verify the server's
-host key through the account owner's approved process before trusting a new
-host.
+The host, port, and account can also be explicitly overridden with
+`CPANEL_HOST`, `CPANEL_PORT`, and `CPANEL_USER`. Verify the server's host key
+through the account owner's approved process before trusting a new host.
+
+## Communitygroup frontend routing
+
+On `communitygroup.co.ke`, `public_html/index.html` is the premium public
+homepage and `public_html/staff/index.html` is the premium SPA shell used for
+staff, registration, and tenant routes. Versioned frontend assets live under
+`public_html/_premium-assets-v*/assets/`. The root rewrite serves `index.html`;
+`index.php` and `/api/v1/*` remain Laravel-managed. Deploy the static bundle
+without replacing `index.php` or changing the API rewrite behavior. Keep the
+previous root HTML and `.htaccess` in `.deploy-backups/` for rollback.
+
+Build both the public and staff shells with `npm run build:cpanel` in the
+premium frontend repository. It emits `dist/client/index.html`,
+`dist/client/staff/index.html`, and the versioned assets directory.
 
 ## Release steps
 

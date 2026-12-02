@@ -114,4 +114,32 @@ describe('TenantStocktakePage', () => {
     expect(drafts).toHaveTextContent('2')
     expect(fetchMock).toHaveBeenCalled()
   })
+
+  it('shows an access message and skips the stocktake request for users without view permission', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.endsWith('/me')) {
+        return jsonResponse({
+          data: {
+            id: 'u2',
+            name: 'Cashier',
+            email: 'cashier@example.co.ke',
+            email_verified_at: '2026-11-01T00:00:00Z',
+            created_at: '2026-11-01T00:00:00Z',
+            roles: [],
+            permissions: ['pos.sales.create', 'catalogue.view'],
+            tenants: [{ id: 't1', name: 'Acme Retail', status: 'active', operating_mode: 'manual', roles: [] }],
+            current_tenant: { id: 't1', name: 'Acme Retail', operating_mode: 'manual' },
+          },
+        })
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+
+    renderPage()
+
+    expect(await screen.findByText('You do not have permission to view this page.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Return to your dashboard' })).toHaveAttribute('href', '/app')
+    expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/stocktake-jobs'))).toBe(false)
+  })
 })

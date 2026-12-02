@@ -24,14 +24,15 @@ export function AcceptInvitationPage() {
   const currentUser = useCurrentUser()
   const preview = useInvitationPreview(token ?? undefined)
   const [name, setName] = useState('')
-  const [password, setPassword] = useState('')
-  const [passwordConfirmation, setPasswordConfirmation] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [activated, setActivated] = useState(false)
 
   if (!token) {
     return (
       <AuthLayout title="Invitation" subtitle="Accept your invitation to join an organisation">
-        <Alert kind="error">This invitation link is missing its token. Ask an administrator for a new link.</Alert>
+        <Alert kind="error">
+          This invitation link is missing its token. Ask an administrator for a new link.
+        </Alert>
       </AuthLayout>
     )
   }
@@ -68,9 +69,9 @@ export function AcceptInvitationPage() {
     event.preventDefault()
     setError(null)
     activate.mutate(
-      { token: invitationToken, name, password, password_confirmation: passwordConfirmation },
+      { token: invitationToken, name },
       {
-        onSuccess: () => router.navigate({ to: '/app' }),
+        onSuccess: () => setActivated(true),
         onError: (err) =>
           setError(
             err instanceof ApiError
@@ -82,27 +83,38 @@ export function AcceptInvitationPage() {
   }
 
   return (
-    <AuthLayout title="Organisation invitation" subtitle={invitation.organisation ?? 'BRATHAMATU'}>
+    <AuthLayout title="Organisation invitation" subtitle={invitation.organisation ?? 'BrathaMatu'}>
       <div className="space-y-4">
         {error && <Alert kind="error">{error}</Alert>}
+        {activated && (
+          <Alert kind="success">
+            Your account is activated. Sign in with {invitation.email} and the temporary password
+            from your invitation email. You will be required to change it on first sign-in.
+          </Alert>
+        )}
         {currentUser.isError && authed && (
           <Alert kind="error">
-            Your saved sign-in session has expired. Sign in with {invitation.email} to accept this invitation.
+            Your saved sign-in session has expired. Sign in with {invitation.email} to accept this
+            invitation.
           </Alert>
         )}
         {emailMismatch && (
           <Alert kind="error">
-            You are signed in as {currentUser.data?.email}. This invitation was sent to {invitation.email}. Sign
-            in with the invited address to accept it.
+            You are signed in as {currentUser.data?.email}. This invitation was sent to{' '}
+            {invitation.email}. Sign in with the invited address to accept it.
           </Alert>
         )}
         {!authed && (
           <p className="text-sm text-gray-600">
-            Create an account with the invited email address to join this organisation.
+            {invitation.account_setup_required
+              ? 'Activate your account with the invited email address. A temporary password was sent in the invitation email; you will be required to change it on first sign-in.'
+              : 'Sign in with the invited email address to accept this organisation invitation. If you do not have an account yet, ask the organisation administrator to resend the invitation.'}
           </p>
         )}
         {invitation.status !== 'pending' && (
-          <Alert kind="info">This invitation is {invitation.status} and can no longer be accepted.</Alert>
+          <Alert kind="info">
+            This invitation is {invitation.status} and can no longer be accepted.
+          </Alert>
         )}
 
         <dl className="space-y-2 text-sm">
@@ -130,7 +142,7 @@ export function AcceptInvitationPage() {
           </div>
         </dl>
 
-        {invitationIsPending && !authed && (
+        {invitationIsPending && !authed && invitation.account_setup_required && !activated && (
           <form className="space-y-4" onSubmit={submitActivation}>
             <Field
               label="Your name"
@@ -140,31 +152,8 @@ export function AcceptInvitationPage() {
               required
               minLength={2}
             />
-            <Field
-              label="Create password"
-              name="password"
-              type="password"
-              autoComplete="new-password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              required
-              minLength={8}
-            />
-            <Field
-              label="Confirm password"
-              name="password_confirmation"
-              type="password"
-              autoComplete="new-password"
-              value={passwordConfirmation}
-              onChange={(event) => setPasswordConfirmation(event.target.value)}
-              required
-              minLength={8}
-            />
-            <p className="text-xs text-gray-500">
-              Use at least 8 characters with uppercase and lowercase letters, a number, and a symbol.
-            </p>
             <Button className="w-full" type="submit" loading={activate.isPending}>
-              Create account and accept
+              Activate account and accept
             </Button>
           </form>
         )}
@@ -178,7 +167,9 @@ export function AcceptInvitationPage() {
               accept.mutate(invitationToken, {
                 onSuccess: () => router.navigate({ to: '/app' }),
                 onError: (err) =>
-                  setError(err instanceof ApiError ? err.message : 'The invitation could not be accepted.'),
+                  setError(
+                    err instanceof ApiError ? err.message : 'The invitation could not be accepted.',
+                  ),
               })
             }}
           >
@@ -197,8 +188,11 @@ export function AcceptInvitationPage() {
 
         {!authed && (
           <p className="text-center text-sm text-gray-600">
-            Already have an account?{' '}
-            <a className="font-medium text-brand-700 hover:text-brand-800" href={`/login?redirect=${encodeURIComponent(redirect)}`}>
+            {activated ? 'Your account is ready. ' : 'Already have an account? '}
+            <a
+              className="font-medium text-brand-700 hover:text-brand-800"
+              href={`/login?redirect=${encodeURIComponent(redirect)}`}
+            >
               Sign in
             </a>
           </p>

@@ -6,7 +6,7 @@ Account: `owner@demosupermarket.test` (tenant owner)
 
 ## Steps and captured state
 
-1. Opened `/pos/stocktake` (sidebar: BRATHAMATU POS → Stock-taking).
+1. Opened `/pos/stocktake` (sidebar: BrathaMatu POS → Stock-taking).
 2. Readiness panel: **Eligible to commission** — 8 catalogue products (minimum 5, threshold met),
    catalogue ready `Yes`, open commissions `0`, prepaid agreement `Active`.
 3. Entered title `Browser acceptance count`; **Commission stock-take** became enabled.

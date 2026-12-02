@@ -15,14 +15,18 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         if (app()->environment('production')) {
-            $this->command?->warn('Production seeding is limited to RBAC; demo fixtures are not run.');
-            $this->call(RbacSeeder::class);
+            $this->command?->warn('Production seeding is limited to RBAC and control-plane baselines; demo fixtures are not run.');
+            $this->call([
+                RbacSeeder::class,
+                CapabilityConfigurationSeeder::class,
+            ]);
 
             return;
         }
 
         $this->call([
             RbacSeeder::class,
+            CapabilityConfigurationSeeder::class,
             MarketingContentSeeder::class,
             DemoDataSeeder::class,
             PosDemoSeeder::class,

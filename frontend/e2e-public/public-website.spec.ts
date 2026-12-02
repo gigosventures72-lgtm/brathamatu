@@ -20,9 +20,9 @@ const publicPages: PublicPage[] = [
     { url: '/pricing', heading: 'Quotations based on what actually needs counting' },
     { url: '/resources', heading: 'Practical guidance for better stock control' },
     { url: '/about', heading: 'Professional stock-taking, supported by practical software' },
-    { url: '/contact', heading: 'Contact BRATHAMATU' },
+    { url: '/contact', heading: 'Contact BrathaMatu' },
     { url: '/request-quote', heading: 'Request a stock-taking quotation' },
-    { url: '/book-demo', heading: 'Book a BRATHAMATU POS demonstration' },
+    { url: '/book-demo', heading: 'Book a BrathaMatu POS demonstration' },
     { url: '/faqs', heading: 'Frequently asked questions' },
     { url: '/privacy', heading: 'Privacy Notice' },
     { url: '/terms', heading: 'Terms of Service' },
@@ -124,7 +124,7 @@ const publicPages: PublicPage[] = [
     },
     {
         url: '/brathamatu-pos/stocktaking-integration',
-        heading: 'Stock-taking integration inside the BRATHAMATU POS workflow',
+        heading: 'Stock-taking integration inside the BrathaMatu POS workflow',
         cta: '/book-demo',
     },
 ]
@@ -157,7 +157,7 @@ test('every public page renders server-side content without layout overflow', as
         const response = await page.goto(entry.url)
         expect(response?.status(), `${entry.url} status`).toBe(200)
         await expect(page.getByRole('heading', { level: 1, name: entry.heading })).toBeVisible()
-        await expect(page.locator('footer')).toContainText('BRATHAMATU')
+        await expect(page.locator('footer')).toContainText('BrathaMatu')
         await expectNoHorizontalOverflow(page, entry.url)
 
         if (entry.cta) {
@@ -236,11 +236,11 @@ test('content is readable without JavaScript', async ({ browser }) => {
         page.getByRole('heading', { level: 1, name: 'Accurate stock counts, without slowing your business' }),
     ).toBeVisible()
     await expect(page.locator('nav[aria-label="Mobile"]')).toContainText('Stock Taking')
-    await expect(page.locator('footer')).toContainText('BRATHAMATU')
+    await expect(page.locator('footer')).toContainText('BrathaMatu')
 
     await page.goto('/how-it-works')
     await expect(page.getByRole('heading', { level: 1, name: 'A clear process from enquiry to stock-count report' })).toBeVisible()
-    await expect(page.locator('main')).toContainText('Where BRATHAMATU POS fits')
+    await expect(page.locator('main')).toContainText('Where BrathaMatu POS fits')
 
     await page.goto('/privacy')
     await expect(page.getByRole('heading', { level: 1, name: 'Privacy Notice' })).toBeVisible()
@@ -287,9 +287,9 @@ test('primary CTAs complete the quote and demo journeys', async ({ page }, testI
     )
 
     await page.goto('/brathamatu-pos')
-    await page.locator('.hero').getByRole('link', { name: 'Book a BRATHAMATU POS demo' }).click()
+    await page.locator('.hero').getByRole('link', { name: 'Book a BrathaMatu POS demo' }).click()
     await expect(page).toHaveURL(/\/book-demo$/)
-    await expect(page.getByRole('heading', { level: 1, name: 'Book a BRATHAMATU POS demonstration' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Book a BrathaMatu POS demonstration' })).toBeVisible()
     await expect(page.locator('.contact-card').getByRole('link', { name: 'Contact the team' })).toHaveAttribute(
         'href',
         /\/contact$/,
@@ -305,7 +305,7 @@ test('primary CTAs complete the quote and demo journeys', async ({ page }, testI
     await capture(page, testInfo.project.name, 'brathamatu-pos-retail', landingEvidenceDir)
     await page.locator('.hero').getByRole('link', { name: 'Book a retail POS demo' }).click()
     await expect(page).toHaveURL(/\/book-demo$/)
-    await expect(page.getByRole('heading', { level: 1, name: 'Book a BRATHAMATU POS demonstration' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Book a BrathaMatu POS demonstration' })).toBeVisible()
 
     await capture(page, testInfo.project.name, 'book-demo')
 })

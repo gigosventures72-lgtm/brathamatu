@@ -3,7 +3,7 @@
 Status: **engineering complete** (2026-11-17). Consent-gated event collection, server-side conversion
 recording, lead funnel, campaign performance, landing-page attribution, honest search reporting and the
 `/platform/marketing/analytics` workspace are live. Nothing is sent to any third-party analytics
-provider by this phase: events are stored in the BRATHAMATU database and reported from it.
+provider by this phase: events are stored in the BrathaMatu database and reported from it.
 
 ## Objective
 

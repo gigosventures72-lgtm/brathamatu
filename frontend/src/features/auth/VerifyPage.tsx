@@ -7,6 +7,7 @@ import {
   useCurrentUser,
   useSendVerification,
 } from '../../lib/auth/hooks'
+import { CollapsibleForm } from '../../components/ui'
 
 export function VerifyPage() {
   const router = useRouter()
@@ -76,7 +77,9 @@ export function VerifyPage() {
       return
     }
     confirm.mutate(code, {
-      onSuccess: () => router.navigate({ to: '/app' }),
+      onSuccess: (user) => router.navigate({
+        to: user.roles.some((role) => role.scope === 'workforce') ? '/workforce/profile' : '/app',
+      }),
       onError: (err) => {
         setError(err instanceof ApiError ? err.message : 'The code could not be verified.')
       },
@@ -99,6 +102,7 @@ export function VerifyPage() {
       {error && <Alert kind="error">{error}</Alert>}
 
       <Card title="Verification code">
+        <CollapsibleForm>
         <form onSubmit={onConfirm} className="space-y-4">
           <Field
             label="Six-digit code"
@@ -118,6 +122,7 @@ export function VerifyPage() {
             </Button>
           </div>
         </form>
+        </CollapsibleForm>
       </Card>
     </div>
   )

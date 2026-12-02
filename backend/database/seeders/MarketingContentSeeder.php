@@ -58,9 +58,9 @@ final class MarketingContentSeeder extends Seeder
             }
         });
 
-        CmsMenuItem::query()->where('label', 'PANDA POS')->update(['label' => 'BRATHAMATU POS']);
-        CmsMenuItem::query()->where('label', 'PANDA TECH Stocktake')->update(['label' => 'BRATHAMATU Stocktake']);
-        CmsMenuItem::query()->where('label', 'PANDA TECH')->update(['label' => 'BRATHAMATU']);
+        CmsMenuItem::query()->where('label', 'PANDA POS')->update(['label' => 'BrathaMatu POS']);
+        CmsMenuItem::query()->where('label', 'PANDA TECH Stocktake')->update(['label' => 'BrathaMatu Stocktake']);
+        CmsMenuItem::query()->where('label', 'PANDA TECH')->update(['label' => 'BrathaMatu']);
 
         MarketingSetting::updateOrCreate(
             ['key' => 'brand.revision'],
@@ -93,13 +93,13 @@ final class MarketingContentSeeder extends Seeder
     private function settings(): void
     {
         $settings = [
-            ['brand', 'brand.name', 'BRATHAMATU'],
-            ['brand', 'brand.stocktake', 'BRATHAMATU Stocktake'],
-            ['brand', 'brand.pos', 'BRATHAMATU POS'],
+            ['brand', 'brand.name', 'BrathaMatu'],
+            ['brand', 'brand.stocktake', 'BrathaMatu Stocktake'],
+            ['brand', 'brand.pos', 'BrathaMatu POS'],
             ['brand', 'brand.tagline', 'Professional stock-taking and point-of-sale for growing businesses'],
-            ['brand', 'brand.short_description', 'Professional stock-taking services and BRATHAMATU POS for retail, wholesale and warehouse operations.'],
-            ['seo', 'seo.title_suffix', ' | BRATHAMATU'],
-            ['seo', 'seo.default_description', 'Professional stock-taking services and BRATHAMATU POS for businesses in Kenya.'],
+            ['brand', 'brand.short_description', 'Professional stock-taking services and BrathaMatu POS for retail, wholesale and warehouse operations.'],
+            ['seo', 'seo.title_suffix', ' | BrathaMatu'],
+            ['seo', 'seo.default_description', 'Professional stock-taking services and BrathaMatu POS for businesses in Kenya.'],
         ];
 
         foreach (['email', 'phone', 'whatsapp', 'address'] as $field) {
@@ -135,14 +135,14 @@ final class MarketingContentSeeder extends Seeder
             $this->hero(
                 'Stock-taking and retail operations',
                 'Accurate stock counts, without slowing your business',
-                'BRATHAMATU Stocktake provides professional physical counts for retail, wholesale and warehouse operations. BRATHAMATU POS brings sales, inventory and stock-taking together.',
+                'BrathaMatu Stocktake provides professional physical counts for retail, wholesale and warehouse operations. BrathaMatu POS brings sales, inventory and stock-taking together.',
                 [
                     'On-demand, monthly, annual and custom recurring counts',
                     'Independent verification, recounts and cycle counting',
-                    'Works alongside BRATHAMATU POS or your existing systems',
+                    'Works alongside BrathaMatu POS or your existing systems',
                 ],
                 ['label' => 'Request a stock-taking quote', 'url' => '/request-quote'],
-                ['label' => 'Explore BRATHAMATU POS', 'url' => '/brathamatu-pos'],
+                ['label' => 'Explore BrathaMatu POS', 'url' => '/brathamatu-pos'],
                 'Stock-taking options',
                 ['On-demand counts', 'Monthly stock taking', 'Annual stock taking', 'Custom recurring schedules'],
             ),
@@ -157,13 +157,13 @@ final class MarketingContentSeeder extends Seeder
                 ],
             ),
             $this->richText('Two connected products, one operating rhythm', [
-                'BRATHAMATU Stocktake is a professional stock-taking service. Our teams count physical stock, verify results and help you understand the difference between recorded and actual quantities.',
-                'BRATHAMATU POS is a point-of-sale platform for sales, products, inventory workflows, branches and stock-taking service requests. Used together, sales, stock movements and physical counts share one view of inventory.',
-                'You do not have to use BRATHAMATU POS to book a stock take, and you do not have to book a stock take to use BRATHAMATU POS.',
+                'BrathaMatu Stocktake is a professional stock-taking service. Our teams count physical stock, verify results and help you understand the difference between recorded and actual quantities.',
+                'BrathaMatu POS is a point-of-sale platform for sales, products, inventory workflows, branches and stock-taking service requests. Used together, sales, stock movements and physical counts share one view of inventory.',
+                'You do not have to use BrathaMatu POS to book a stock take, and you do not have to book a stock take to use BrathaMatu POS.',
             ]),
             $this->posFeatures(
-                'BRATHAMATU POS for day-to-day operations',
-                'Sell, receive stock and keep branches aligned. BRATHAMATU POS is built for businesses that need practical inventory control.',
+                'BrathaMatu POS for day-to-day operations',
+                'Sell, receive stock and keep branches aligned. BrathaMatu POS is built for businesses that need practical inventory control.',
                 [
                     ['Sales and receipts', 'Process sales, take payments and issue receipts from the terminal.'],
                     ['Product catalogue and barcodes', 'Organise products, variants and barcodes so selling and counting use the same records.'],
@@ -186,13 +186,13 @@ final class MarketingContentSeeder extends Seeder
                 ],
             ),
             $this->serviceGrid(
-                'Why businesses choose BRATHAMATU',
+                'Why businesses choose BrathaMatu',
                 'The service is designed around the realities of counting physical stock, not only the software around it.',
                 [
                     ['Scope matched to your catalogue', 'Counts are planned against your products, units and locations rather than a fixed template.'],
                     ['Independent checks where needed', 'Verification and recounts provide a separate check when accuracy or audit requirements demand it.'],
                     ['Flexible frequency', 'Choose a single count, a recurring schedule or a combination of both as your stock changes.'],
-                    ['Connected records', 'Use BRATHAMATU POS or keep your existing systems; counts can work alongside either.'],
+                    ['Connected records', 'Use BrathaMatu POS or keep your existing systems; counts can work alongside either.'],
                 ],
             ),
             $this->process(
@@ -209,7 +209,7 @@ final class MarketingContentSeeder extends Seeder
             $this->faq('Questions businesses ask', [
                 ['What types of stock-taking do you provide?', 'We provide on-demand, monthly, annual and custom recurring stock-taking, along with full counts, cycle counting, branch and warehouse counts, independent verification and recounts.'],
                 ['Can a recurring customer request an extra count?', 'Yes. Booking a recurring schedule does not prevent you from requesting additional on-demand stock-taking when you need it.'],
-                ['Do we need to use BRATHAMATU POS?', 'No. Stock-taking services are available to businesses using BRATHAMATU POS and to businesses using other systems or manual records.'],
+                ['Do we need to use BrathaMatu POS?', 'No. Stock-taking services are available to businesses using BrathaMatu POS and to businesses using other systems or manual records.'],
                 ['What information should we prepare?', 'Business name, the locations to be counted, an approximate product catalogue size, the systems you use and your preferred dates.'],
                 ['How do we request a quotation?', 'Use the quote request page to describe your requirements. We will review the scope and prepare a quotation.'],
             ]),
@@ -218,9 +218,9 @@ final class MarketingContentSeeder extends Seeder
                 'Guides are being prepared. Until they are published, the team can answer questions about your current process and the right starting point.',
             ], [], ['label' => 'Visit the resource hub', 'url' => '/resources']),
             $this->contactSection(
-                'Talk to BRATHAMATU',
+                'Talk to BrathaMatu',
                 'Share your stock-taking or POS requirements and the team will take it from there.',
-                ['Stock-taking quotations', 'BRATHAMATU POS demonstrations', 'Recurring schedule enquiries'],
+                ['Stock-taking quotations', 'BrathaMatu POS demonstrations', 'Recurring schedule enquiries'],
             ),
             $this->cta(
                 'Planning a count? Start with your scope.',
@@ -229,8 +229,8 @@ final class MarketingContentSeeder extends Seeder
                 ['label' => 'Book a POS demo', 'url' => '/book-demo'],
             ),
         ], [
-            'title' => 'BRATHAMATU | Professional stock-taking and BRATHAMATU POS',
-            'description' => 'Professional stock-taking services and BRATHAMATU POS for retail, wholesale and warehouse businesses in Kenya. Request an on-demand, monthly, annual or recurring count.',
+            'title' => 'BrathaMatu | Professional stock-taking and BrathaMatu POS',
+            'description' => 'Professional stock-taking services and BrathaMatu POS for retail, wholesale and warehouse businesses in Kenya. Request an on-demand, monthly, annual or recurring count.',
             'priority' => 1.0,
             'change_frequency' => 'weekly',
         ], isHome: true);
@@ -239,7 +239,7 @@ final class MarketingContentSeeder extends Seeder
             $this->hero(
                 'Stock taking',
                 'Stock-taking services for every frequency and scope',
-                'From a single on-demand count to a recurring schedule across branches, BRATHAMATU Stocktake adapts the service to how your business operates.',
+                'From a single on-demand count to a recurring schedule across branches, BrathaMatu Stocktake adapts the service to how your business operates.',
                 [],
                 ['label' => 'Request a stock-taking quote', 'url' => '/request-quote'],
                 ['label' => 'See how it works', 'url' => '/how-it-works'],
@@ -287,18 +287,18 @@ final class MarketingContentSeeder extends Seeder
             'priority' => 0.9,
         ]);
 
-        $this->publishPage('brathamatu-pos', 'BRATHAMATU POS', [
+        $this->publishPage('brathamatu-pos', 'BrathaMatu POS', [
             $this->hero(
-                'BRATHAMATU POS',
+                'BrathaMatu POS',
                 'Sales, stock and branches in one place',
-                'BRATHAMATU POS supports sales, products, inventory workflows, branches and stock-taking service requests for growing businesses.',
+                'BrathaMatu POS supports sales, products, inventory workflows, branches and stock-taking service requests for growing businesses.',
                 [],
-                ['label' => 'Book a BRATHAMATU POS demo', 'url' => '/book-demo'],
+                ['label' => 'Book a BrathaMatu POS demo', 'url' => '/book-demo'],
                 ['label' => 'Explore stock taking', 'url' => '/stock-taking'],
                 'Designed for',
                 ['Retail and supermarkets', 'Pharmacies', 'Wholesale and distribution', 'Hardware', 'Restaurants', 'Multi-branch operations'],
             ),
-            $this->posFeatures('What BRATHAMATU POS covers', 'The operational features a growing business needs.', [
+            $this->posFeatures('What BrathaMatu POS covers', 'The operational features a growing business needs.', [
                 ['Sales and receipts', 'Process sales, take payments and issue receipts from the terminal.'],
                 ['Product catalogue and barcodes', 'Organise products, variants, units and barcodes.', '/brathamatu-pos/barcode-catalogue'],
                 ['Inventory workflows', 'Record stock movements and keep branch stock aligned.', '/brathamatu-pos/inventory-management'],
@@ -306,7 +306,7 @@ final class MarketingContentSeeder extends Seeder
                 ['Purchases and suppliers', 'Record incoming stock and manage supplier records.'],
                 ['Stock-taking integration', 'Request and authorise stock-taking services from the POS workflow.', '/brathamatu-pos/stocktaking-integration'],
             ]),
-            $this->industriesSection('BRATHAMATU POS by industry', 'The same platform, adapted to how each business sells and counts.', [
+            $this->industriesSection('BrathaMatu POS by industry', 'The same platform, adapted to how each business sells and counts.', [
                 ['Retail', 'Everyday sales, barcodes and product management.', '/brathamatu-pos/retail'],
                 ['Supermarkets', 'High-volume selling with stock workflows.', '/brathamatu-pos/supermarket'],
                 ['Pharmacies', 'Product catalogue support for regulated inventory.', '/brathamatu-pos/pharmacy'],
@@ -316,12 +316,12 @@ final class MarketingContentSeeder extends Seeder
                 ['Multi-branch', 'Terminals and stock across locations.', '/brathamatu-pos/multi-branch'],
             ]),
             $this->richText('POS and stock-taking together', [
-                'When BRATHAMATU POS is used alongside BRATHAMATU Stocktake, physical counts can be matched against the inventory records maintained through day-to-day sales and stock movements.',
-                'Stock-taking services can also be requested without BRATHAMATU POS, and BRATHAMATU POS can be used without booking a stock take.',
+                'When BrathaMatu POS is used alongside BrathaMatu Stocktake, physical counts can be matched against the inventory records maintained through day-to-day sales and stock movements.',
+                'Stock-taking services can also be requested without BrathaMatu POS, and BrathaMatu POS can be used without booking a stock take.',
             ]),
             $this->process('From demonstration to daily use', 'A practical onboarding path for the workflows you need.', [
                 ['See the workflows', 'A demonstration focuses on the sales, stock and branch workflows relevant to your business.'],
-                ['Confirm fit', 'Review how BRATHAMATU POS would fit your catalogue, terminals and operating model.'],
+                ['Confirm fit', 'Review how BrathaMatu POS would fit your catalogue, terminals and operating model.'],
                 ['Prepare your data', 'Agree the product catalogue, barcodes, users and branch structure needed for setup.'],
                 ['Go live', 'Begin using the configured workflows and request stock-taking services from the POS when needed.'],
             ]),
@@ -333,21 +333,21 @@ final class MarketingContentSeeder extends Seeder
                 'Whether barcodes are already in use',
                 'The sales, purchasing and stock workflows you want to review',
             ]),
-            $this->faq('BRATHAMATU POS questions', [
-                ['Is BRATHAMATU POS only for supermarkets?', 'No. The platform supports retail, supermarket, pharmacy, wholesale, hardware, restaurant and multi-branch operations.'],
-                ['Can we request a stock take from BRATHAMATU POS?', 'Yes. Stock-taking services can be requested and authorised from the POS workflow.'],
-                ['Does BRATHAMATU POS require BRATHAMATU Stocktake?', 'No. The products work independently, but they are designed to work well together.'],
+            $this->faq('BrathaMatu POS questions', [
+                ['Is BrathaMatu POS only for supermarkets?', 'No. The platform supports retail, supermarket, pharmacy, wholesale, hardware, restaurant and multi-branch operations.'],
+                ['Can we request a stock take from BrathaMatu POS?', 'Yes. Stock-taking services can be requested and authorised from the POS workflow.'],
+                ['Does BrathaMatu POS require BrathaMatu Stocktake?', 'No. The products work independently, but they are designed to work well together.'],
                 ['How do we see a demonstration?', 'Use the demo request page to share your business type and requirements.'],
             ]),
             $this->cta(
-                'See BRATHAMATU POS with your own products.',
+                'See BrathaMatu POS with your own products.',
                 'Request a demonstration and we will walk through the workflows that matter to your business.',
-                ['label' => 'Book a BRATHAMATU POS demo', 'url' => '/book-demo'],
+                ['label' => 'Book a BrathaMatu POS demo', 'url' => '/book-demo'],
                 ['label' => 'Request a stock-taking quote', 'url' => '/request-quote'],
             ),
         ], [
-            'title' => 'BRATHAMATU POS | Point of sale and inventory management',
-            'description' => 'BRATHAMATU POS supports sales, products, inventory, branches and stock-taking service requests for retail, wholesale and multi-branch businesses.',
+            'title' => 'BrathaMatu POS | Point of sale and inventory management',
+            'description' => 'BrathaMatu POS supports sales, products, inventory, branches and stock-taking service requests for retail, wholesale and multi-branch businesses.',
             'priority' => 0.9,
         ]);
 
@@ -372,10 +372,10 @@ final class MarketingContentSeeder extends Seeder
                 'The counting team works to the agreed scope and records quantities against the product catalogue. Exceptions, unknown products and count discrepancies are captured for review.',
                 'Where independent verification or a recount is included, a separate check is performed so that reported quantities can be confirmed.'],
             ),
-            $this->richText('Where BRATHAMATU POS fits', [
-                'A stock take does not require BRATHAMATU POS, and a BRATHAMATU POS demonstration does not commit you to a count. The two are separate services that can be used together.',
-                'Where BRATHAMATU POS is in use, the stock records maintained through sales, purchases and stock movements can be compared with the physical quantities recorded during the count. That gives the count a clearer starting point and helps identify where records and shelves differ.',
-            ], [], ['label' => 'Explore BRATHAMATU POS', 'url' => '/brathamatu-pos']),
+            $this->richText('Where BrathaMatu POS fits', [
+                'A stock take does not require BrathaMatu POS, and a BrathaMatu POS demonstration does not commit you to a count. The two are separate services that can be used together.',
+                'Where BrathaMatu POS is in use, the stock records maintained through sales, purchases and stock movements can be compared with the physical quantities recorded during the count. That gives the count a clearer starting point and helps identify where records and shelves differ.',
+            ], [], ['label' => 'Explore BrathaMatu POS', 'url' => '/brathamatu-pos']),
             $this->faq('Before your first count', [
                 ['What should we prepare?', 'Have the locations, approximate catalogue size, systems in use and preferred dates ready. Product records and barcodes help, but a first count can be scoped without a perfect data set.'],
                 ['How long does a count take?', 'The time depends on the catalogue, locations and count method. The expected duration is part of the scope and scheduling discussion.'],
@@ -390,7 +390,7 @@ final class MarketingContentSeeder extends Seeder
             ),
         ], [
             'title' => 'How stock taking works',
-            'description' => 'Understand the BRATHAMATU stock-taking process: scope review, quotation, scheduling, physical counting, verification and results review.',
+            'description' => 'Understand the BrathaMatu stock-taking process: scope review, quotation, scheduling, physical counting, verification and results review.',
             'priority' => 0.7,
         ]);
 
@@ -424,7 +424,7 @@ final class MarketingContentSeeder extends Seeder
                 ['Can a count cover several branches?', 'Yes. Multi-branch counts can be scoped across locations when access and timing are agreed in advance.'],
                 ['Do you count items by batch or expiry date?', 'Where batches or expiry dates matter, they can be included in the counting scope and recording method.'],
                 ['What if our stock is stored in more than one area?', 'Shelf, back-room, warehouse and other stock locations can be included so the count covers all agreed areas.'],
-                ['Does BRATHAMATU POS work for a single shop?', 'Yes. BRATHAMATU POS supports single-location businesses as well as multi-branch operations.'],
+                ['Does BrathaMatu POS work for a single shop?', 'Yes. BrathaMatu POS supports single-location businesses as well as multi-branch operations.'],
             ]),
             $this->cta(
                 'Not sure which service fits your industry?',
@@ -434,7 +434,7 @@ final class MarketingContentSeeder extends Seeder
             ),
         ], [
             'title' => 'Stock-taking and POS by industry',
-            'description' => 'Stock-taking and BRATHAMATU POS for retail, supermarkets, pharmacies, wholesale, hardware, restaurants and multi-branch operations.',
+            'description' => 'Stock-taking and BrathaMatu POS for retail, supermarkets, pharmacies, wholesale, hardware, restaurants and multi-branch operations.',
             'priority' => 0.7,
         ]);
 
@@ -489,22 +489,22 @@ final class MarketingContentSeeder extends Seeder
             ),
         ], [
             'title' => 'Stock-taking resources and guides',
-            'description' => 'Guides and resources on stock-taking preparation, cycle counting and inventory accuracy from BRATHAMATU.',
+            'description' => 'Guides and resources on stock-taking preparation, cycle counting and inventory accuracy from BrathaMatu.',
             'priority' => 0.5,
         ]);
 
         $this->publishPage('about', 'About Us', [
             $this->hero(
-                'About BRATHAMATU',
+                'About BrathaMatu',
                 'Professional stock-taking, supported by practical software',
-                'BRATHAMATU provides stock-taking services and BRATHAMATU POS for businesses that need reliable physical inventory counts and day-to-day operational control.',
+                'BrathaMatu provides stock-taking services and BrathaMatu POS for businesses that need reliable physical inventory counts and day-to-day operational control.',
                 [],
                 ['label' => 'Request a stock-taking quote', 'url' => '/request-quote'],
                 ['label' => 'Contact us', 'url' => '/contact'],
             ),
             $this->richText('What we focus on', [
                 'Our work centres on accurate physical counts, independent verification and clear reporting. Stock taking is a process, not only a number: the scope, method and follow-up all matter.',
-                'BRATHAMATU POS extends that operating discipline into sales, products, inventory workflows and branches, so businesses can keep records and physical stock aligned between counts.',
+                'BrathaMatu POS extends that operating discipline into sales, products, inventory workflows and branches, so businesses can keep records and physical stock aligned between counts.',
             ]),
             $this->serviceGrid('How we work', 'Four principles shape every engagement.', [
                 ['Accuracy', 'Counts are recorded against the agreed catalogue and exceptions are captured.'],
@@ -513,22 +513,22 @@ final class MarketingContentSeeder extends Seeder
                 ['Clear reporting', 'Results and discrepancies are presented in a form the business can act on.'],
             ]),
             $this->cta(
-                'Work with BRATHAMATU.',
-                'Start with your stock-taking scope or a BRATHAMATU POS demonstration.',
+                'Work with BrathaMatu.',
+                'Start with your stock-taking scope or a BrathaMatu POS demonstration.',
                 ['label' => 'Request a stock-taking quote', 'url' => '/request-quote'],
                 ['label' => 'Book a POS demo', 'url' => '/book-demo'],
             ),
         ], [
-            'title' => 'About BRATHAMATU',
-            'description' => 'BRATHAMATU provides professional stock-taking services and BRATHAMATU POS for retail, wholesale and warehouse businesses.',
+            'title' => 'About BrathaMatu',
+            'description' => 'BrathaMatu provides professional stock-taking services and BrathaMatu POS for retail, wholesale and warehouse businesses.',
             'priority' => 0.5,
         ]);
 
         $this->publishPage('contact', 'Contact', [
             $this->hero(
                 'Contact',
-                'Contact BRATHAMATU',
-                'Share your stock-taking or BRATHAMATU POS requirements and the team will take it from there.',
+                'Contact BrathaMatu',
+                'Share your stock-taking or BrathaMatu POS requirements and the team will take it from there.',
                 [],
                 ['label' => 'Request a quotation', 'url' => '/request-quote'],
                 ['label' => 'Book a demo', 'url' => '/book-demo'],
@@ -536,10 +536,10 @@ final class MarketingContentSeeder extends Seeder
             $this->contactSection(
                 'Get in touch',
                 'Direct contact details are shown here once confirmed. You can also use the quote request page to describe your requirements.',
-                ['Stock-taking quotations', 'BRATHAMATU POS demonstrations', 'Partnership and general enquiries'],
+                ['Stock-taking quotations', 'BrathaMatu POS demonstrations', 'Partnership and general enquiries'],
             ),
             $this->richText('What to include in your message', [
-                'For stock-taking enquiries, include your business name, locations, approximate catalogue size and preferred dates. For BRATHAMATU POS, include your business type, number of branches and the workflows you want to see.',
+                'For stock-taking enquiries, include your business name, locations, approximate catalogue size and preferred dates. For BrathaMatu POS, include your business type, number of branches and the workflows you want to see.',
             ], ['Business name and contact person', 'Locations to be covered', 'Approximate product catalogue size', 'Preferred dates or frequency']),
             $this->formSectionPresets()['contact'],
             $this->formSectionPresets()['callback'],
@@ -548,17 +548,17 @@ final class MarketingContentSeeder extends Seeder
                 ['Will you sign a confidentiality agreement?', 'Confidentiality requirements can be raised with your enquiry and reviewed as part of the engagement terms before work begins.'],
                 ['Can we start with a single branch?', 'Yes. A stock take can be scoped to one location, with additional branches added later when the scope is agreed.'],
                 ['How soon can a count be scheduled?', 'Scheduling depends on the scope, location and team availability. Share your preferred dates and the team will confirm what is possible.'],
-                ['What should a BRATHAMATU POS enquiry include?', 'Your business type, number of branches or terminals, and the sales, stock or reporting workflows you want to review.'],
+                ['What should a BrathaMatu POS enquiry include?', 'Your business type, number of branches or terminals, and the sales, stock or reporting workflows you want to review.'],
             ]),
             $this->cta(
                 'Ready to start?',
-                'Request a quotation or a BRATHAMATU POS demonstration.',
+                'Request a quotation or a BrathaMatu POS demonstration.',
                 ['label' => 'Request a stock-taking quote', 'url' => '/request-quote'],
                 ['label' => 'Book a POS demo', 'url' => '/book-demo'],
             ),
         ], [
-            'title' => 'Contact BRATHAMATU',
-            'description' => 'Contact BRATHAMATU for stock-taking quotations, BRATHAMATU POS demonstrations and general business enquiries.',
+            'title' => 'Contact BrathaMatu',
+            'description' => 'Contact BrathaMatu for stock-taking quotations, BrathaMatu POS demonstrations and general business enquiries.',
             'priority' => 0.6,
         ]);
 
@@ -590,14 +590,14 @@ final class MarketingContentSeeder extends Seeder
             $this->formSectionPresets()['quote'],
         ], [
             'title' => 'Request a stock-taking quote',
-            'description' => 'Request a stock-taking quotation from BRATHAMATU. Share your locations, catalogue size, preferred frequency and dates.',
+            'description' => 'Request a stock-taking quotation from BrathaMatu. Share your locations, catalogue size, preferred frequency and dates.',
             'priority' => 0.7,
         ], type: 'landing');
 
         $this->publishPage('book-demo', 'Book a Demo', [
             $this->hero(
-                'BRATHAMATU POS demo',
-                'Book a BRATHAMATU POS demonstration',
+                'BrathaMatu POS demo',
+                'Book a BrathaMatu POS demonstration',
                 'See how sales, products, inventory, branches and stock-taking requests work together.',
                 [],
                 ['label' => 'Request a stock-taking quote', 'url' => '/request-quote'],
@@ -614,13 +614,13 @@ final class MarketingContentSeeder extends Seeder
             $this->process('How the demo works', 'A short, focused walkthrough.', [
                 ['Share your context', 'Business type, branches and the workflows you want to see.'],
                 ['Choose a time', 'We confirm a suitable demonstration time.'],
-                ['Walkthrough', 'The relevant BRATHAMATU POS workflows are demonstrated.'],
+                ['Walkthrough', 'The relevant BrathaMatu POS workflows are demonstrated.'],
                 ['Questions', 'Discuss fit, setup and next steps.'],
             ]),
             $this->formSectionPresets()['pos_demo'],
         ], [
-            'title' => 'Book a BRATHAMATU POS demo',
-            'description' => 'Book a BRATHAMATU POS demonstration covering sales, products, inventory, branches and stock-taking service requests.',
+            'title' => 'Book a BrathaMatu POS demo',
+            'description' => 'Book a BrathaMatu POS demonstration covering sales, products, inventory, branches and stock-taking service requests.',
             'priority' => 0.7,
         ], type: 'landing');
 
@@ -628,23 +628,23 @@ final class MarketingContentSeeder extends Seeder
             $this->hero(
                 'FAQs',
                 'Frequently asked questions',
-                'Answers about stock-taking services, BRATHAMATU POS and how to get started.',
+                'Answers about stock-taking services, BrathaMatu POS and how to get started.',
                 [],
                 ['label' => 'Request a quote', 'url' => '/request-quote'],
                 ['label' => 'Contact us', 'url' => '/contact'],
             ),
-            $this->faq('Stock-taking and BRATHAMATU POS', [
-                ['What is BRATHAMATU Stocktake?', 'A professional stock-taking service covering physical counts, independent verification, cycle counting and recounts.'],
+            $this->faq('Stock-taking and BrathaMatu POS', [
+                ['What is BrathaMatu Stocktake?', 'A professional stock-taking service covering physical counts, independent verification, cycle counting and recounts.'],
                 ['What stock-taking frequencies are available?', 'On-demand, monthly, annual and custom recurring schedules.'],
                 ['Can recurring customers request extra counts?', 'Yes. A recurring schedule does not prevent additional on-demand counts.'],
-                ['Do we need BRATHAMATU POS to book a stock take?', 'No. The stock-taking service works with BRATHAMATU POS and with other systems or manual records.'],
-                ['What is BRATHAMATU POS?', 'A point-of-sale platform supporting sales, products, inventory workflows, branches and stock-taking service requests.'],
+                ['Do we need BrathaMatu POS to book a stock take?', 'No. The stock-taking service works with BrathaMatu POS and with other systems or manual records.'],
+                ['What is BrathaMatu POS?', 'A point-of-sale platform supporting sales, products, inventory workflows, branches and stock-taking service requests.'],
                 ['How do we choose a count frequency?', 'It depends on how quickly stock changes, how many locations you operate and what your reporting requires. The quote request page lets you describe your situation so the right frequency can be recommended.'],
                 ['Can a count cover one branch?', 'Yes. A count can be scoped to a single location or across several branches, depending on what needs to be verified.'],
                 ['Can counts be arranged outside trading hours?', 'Scheduling is agreed per business so access and disruption are planned in advance.'],
                 ['How are confidentiality requirements handled?', 'Raise confidentiality or agreement requirements with your enquiry so they can be reviewed as part of the engagement terms.'],
-                ['What should we prepare for a BRATHAMATU POS demonstration?', 'Your business type, number of branches or terminals and the workflows you want to see. A complete product data set is not required for a demonstration.'],
-                ['How do we request a quotation or demo?', 'Use the quote request page for stock-taking or the demo page for BRATHAMATU POS.'],
+                ['What should we prepare for a BrathaMatu POS demonstration?', 'Your business type, number of branches or terminals and the workflows you want to see. A complete product data set is not required for a demonstration.'],
+                ['How do we request a quotation or demo?', 'Use the quote request page for stock-taking or the demo page for BrathaMatu POS.'],
             ]),
             $this->cta(
                 'Still have a question?',
@@ -654,15 +654,15 @@ final class MarketingContentSeeder extends Seeder
             ),
         ], [
             'title' => 'Frequently asked questions',
-            'description' => 'Answers about BRATHAMATU stock-taking services, frequencies, independent verification and BRATHAMATU POS.',
+            'description' => 'Answers about BrathaMatu stock-taking services, frequencies, independent verification and BrathaMatu POS.',
             'priority' => 0.6,
         ]);
 
         $this->publishPage('privacy', 'Privacy Notice', [
             $this->legalDocument('Privacy Notice', [
                 ['heading' => 'Who we are', 'paragraphs' => [
-                    'BRATHAMATU provides stock-taking services and BRATHAMATU POS. This notice explains how personal information is handled when you use this website, request a quotation, ask about a demonstration or contact the team.',
-                    'The legal entity name, registered address and data-protection contact for BRATHAMATU are being confirmed. They will be published here before this notice is treated as final. Until then, use the contact page for privacy questions.',
+                    'BrathaMatu provides stock-taking services and BrathaMatu POS. This notice explains how personal information is handled when you use this website, request a quotation, ask about a demonstration or contact the team.',
+                    'The legal entity name, registered address and data-protection contact for BrathaMatu are being confirmed. They will be published here before this notice is treated as final. Until then, use the contact page for privacy questions.',
                 ]],
                 ['heading' => 'Information we collect', 'paragraphs' => [
                     'We ask only for information that is relevant to the enquiry. Please do not send sensitive personal information or third-party data unless it is necessary and you are authorised to share it.',
@@ -713,12 +713,12 @@ final class MarketingContentSeeder extends Seeder
                     'This notice may be updated as the website, services or legal requirements change. The last updated date at the top shows when the current version was published.',
                 ]],
             ], [
-                'This notice explains how BRATHAMATU handles personal information when you use this website, request a stock-taking quotation or ask about BRATHAMATU POS.',
+                'This notice explains how BrathaMatu handles personal information when you use this website, request a stock-taking quotation or ask about BrathaMatu POS.',
                 'It is a working notice prepared for review. The legal entity name, registered address, data-protection contact and retention periods are being confirmed and will be added before launch.',
             ]),
         ], [
             'title' => 'Privacy Notice',
-            'description' => 'How BRATHAMATU handles personal information submitted through website enquiries, quotation requests and BRATHAMATU POS demonstration requests.',
+            'description' => 'How BrathaMatu handles personal information submitted through website enquiries, quotation requests and BrathaMatu POS demonstration requests.',
             'priority' => 0.1,
             'noindex' => true,
         ], type: 'legal');
@@ -726,7 +726,7 @@ final class MarketingContentSeeder extends Seeder
         $this->publishPage('terms', 'Terms of Service', [
             $this->legalDocument('Terms of Service', [
                 ['heading' => 'Use of this website', 'paragraphs' => [
-                    'You may use this website for lawful business enquiries and to learn about BRATHAMATU services and BRATHAMATU POS. You must not attempt to disrupt the site, gain unauthorised access, introduce malicious code, scrape content at scale, or use the site in a way that infringes the rights of others.',
+                    'You may use this website for lawful business enquiries and to learn about BrathaMatu services and BrathaMatu POS. You must not attempt to disrupt the site, gain unauthorised access, introduce malicious code, scrape content at scale, or use the site in a way that infringes the rights of others.',
                     'You are responsible for the accuracy of information you submit and for having authority to share it.',
                 ]],
                 ['heading' => 'Information on this website', 'paragraphs' => [
@@ -738,8 +738,8 @@ final class MarketingContentSeeder extends Seeder
                     'Dates and site arrangements are confirmed before a count. Stock-taking work is delivered under the quotation and any separate engagement terms agreed for the job.',
                     'Where independent verification or a recount is included, the scope of that check is stated in the quotation or engagement terms.',
                 ]],
-                ['heading' => 'BRATHAMATU POS', 'paragraphs' => [
-                    'Information about BRATHAMATU POS on this website and in a demonstration is for evaluation. Access to and use of BRATHAMATU POS is governed by the separate agreement that applies to the customer account.',
+                ['heading' => 'BrathaMatu POS', 'paragraphs' => [
+                    'Information about BrathaMatu POS on this website and in a demonstration is for evaluation. Access to and use of BrathaMatu POS is governed by the separate agreement that applies to the customer account.',
                     'Features, integrations and workflows described may be updated. A demonstration does not create a right to a particular feature or configuration.',
                 ]],
                 ['heading' => 'Stock-taking results', 'paragraphs' => [
@@ -747,15 +747,15 @@ final class MarketingContentSeeder extends Seeder
                     'Count outcomes are not a guarantee of future stock levels, sales or business performance. Discrepancies are recorded and can be investigated through a recount or agreed follow-up.',
                 ]],
                 ['heading' => 'Intellectual property', 'paragraphs' => [
-                    'The BRATHAMATU and BRATHAMATU POS names, branding, website content and materials are protected by intellectual property law. You may view and share links to the site, but you may not copy, republish or commercially exploit content without written permission.',
+                    'The BrathaMatu and BrathaMatu POS names, branding, website content and materials are protected by intellectual property law. You may view and share links to the site, but you may not copy, republish or commercially exploit content without written permission.',
                     'Information and records you provide remain yours. We may use them as needed to deliver the agreed services.',
                 ]],
                 ['heading' => 'Third-party links', 'paragraphs' => [
-                    'This website may link to third-party sites. Those sites are not controlled by BRATHAMATU and their terms and privacy practices apply.',
+                    'This website may link to third-party sites. Those sites are not controlled by BrathaMatu and their terms and privacy practices apply.',
                 ]],
                 ['heading' => 'Liability', 'paragraphs' => [
                     'Nothing in these terms excludes liability that cannot be excluded by law, including liability for fraud or for death or personal injury caused by negligence.',
-                    'To the extent permitted by law, BRATHAMATU is not liable for indirect or consequential loss arising from use of this website. Liability for paid services is set out in the applicable engagement terms.',
+                    'To the extent permitted by law, BrathaMatu is not liable for indirect or consequential loss arising from use of this website. Liability for paid services is set out in the applicable engagement terms.',
                 ]],
                 ['heading' => 'Privacy and cookies', 'paragraphs' => [
                     'How personal information is handled is described in the Privacy Notice. The Cookie and Tracking Notice explains cookies and similar technologies.',
@@ -767,12 +767,12 @@ final class MarketingContentSeeder extends Seeder
                     'Questions about these terms can be sent through the contact page. The legal entity name, registered address and governing law are being confirmed and will be published here before launch.',
                 ]],
             ], [
-                'These terms govern use of the BRATHAMATU website and enquiries made through it.',
+                'These terms govern use of the BrathaMatu website and enquiries made through it.',
                 'They are a working draft prepared for review. The legal entity, governing law and dispute process are being confirmed and will be added before launch.',
             ]),
         ], [
             'title' => 'Terms of Service',
-            'description' => 'Terms for using the BRATHAMATU website and making stock-taking or BRATHAMATU POS enquiries. Legal entity and governing law details are pending confirmation.',
+            'description' => 'Terms for using the BrathaMatu website and making stock-taking or BrathaMatu POS enquiries. Legal entity and governing law details are pending confirmation.',
             'priority' => 0.1,
             'noindex' => true,
         ], type: 'legal');
@@ -803,12 +803,12 @@ final class MarketingContentSeeder extends Seeder
                     'This notice may be updated when technologies or providers change. The last updated date shows the current version.',
                 ]],
             ], [
-                'This notice explains how cookies and similar technologies are used on the BRATHAMATU website.',
+                'This notice explains how cookies and similar technologies are used on the BrathaMatu website.',
                 'It is a working notice prepared for review and will be updated when optional analytics, marketing tags or a preference centre are enabled.',
             ]),
         ], [
             'title' => 'Cookie and Tracking Notice',
-            'description' => 'How the BRATHAMATU website uses cookies and similar technologies, including essential cookies and the approach to optional analytics and marketing.',
+            'description' => 'How the BrathaMatu website uses cookies and similar technologies, including essential cookies and the approach to optional analytics and marketing.',
             'priority' => 0.1,
             'noindex' => true,
         ], type: 'legal');
@@ -840,7 +840,7 @@ final class MarketingContentSeeder extends Seeder
             $this->richText('When an on-demand count fits', [
                 'On-demand stock taking is a single engagement. You choose when the count happens, and the scope is agreed for that count rather than a fixed annual calendar.',
                 'It can cover the whole catalogue or focus on the products, categories or locations where accuracy matters most. If a recurring schedule is not appropriate yet, a one-off count gives you a verified starting point.',
-                'The service works with BRATHAMATU POS, other POS or ERP systems, and manual stock records. The count does not require a particular system.',
+                'The service works with BrathaMatu POS, other POS or ERP systems, and manual stock records. The count does not require a particular system.',
             ], [
                 'You need a verified quantity for a specific decision',
                 'You want to test a count scope before committing to a schedule',
@@ -916,7 +916,7 @@ final class MarketingContentSeeder extends Seeder
                 ['Does every product have to be counted every month?', 'Not necessarily. The monthly scope can cover the full catalogue or focus on selected products, categories and locations. The choice is agreed before the schedule starts.'],
                 ['Can the scope change after the first month?', 'Yes, when the change is agreed in advance so the schedule and quotation can be updated.'],
                 ['Can we book an extra count between monthly visits?', 'Yes. Monthly customers can request an additional on-demand count when a specific issue needs attention.'],
-                ['Do we need BRATHAMATU POS for monthly counting?', 'No. The service can work with BRATHAMATU POS, another system or manual records.'],
+                ['Do we need BrathaMatu POS for monthly counting?', 'No. The service can work with BrathaMatu POS, another system or manual records.'],
             ]),
             $this->cta(
                 'Build a monthly counting rhythm.',
@@ -967,7 +967,7 @@ final class MarketingContentSeeder extends Seeder
                 ['Count, verify and report', 'Count the agreed stock, review differences and provide the outcome.'],
             ]),
             $this->faq('Annual stock-taking questions', [
-                ['Is an annual stock take the same as an audit?', 'No. BRATHAMATU provides a physical stock-taking service. The count can support audit preparation, but it is not a statutory audit or an audit opinion.'],
+                ['Is an annual stock take the same as an audit?', 'No. BrathaMatu provides a physical stock-taking service. The count can support audit preparation, but it is not a statutory audit or an audit opinion.'],
                 ['When should the annual count take place?', 'The timing depends on your reporting year, operational calendar and access. The date is agreed as part of the scope.'],
                 ['Can the annual count cover multiple branches?', 'Yes. Multi-branch coverage can be included, with access and timing agreed for each location.'],
                 ['Can we combine annual and monthly counting?', 'Yes. A monthly rhythm can run through the year, with a broader annual count providing the full year-end reference.'],
@@ -1367,7 +1367,7 @@ final class MarketingContentSeeder extends Seeder
     {
         $this->publishPage('brathamatu-pos/retail', 'Retail POS', [
             $this->hero(
-                'BRATHAMATU POS',
+                'BrathaMatu POS',
                 'Retail POS for sales, stock and everyday control',
                 'Sell at the counter, keep product records organised and see the stock movements that sit between one physical count and the next.',
                 [
@@ -1376,20 +1376,20 @@ final class MarketingContentSeeder extends Seeder
                     'Stock movements, purchases and stock-count requests',
                 ],
                 ['label' => 'Book a retail POS demo', 'url' => '/book-demo'],
-                ['label' => 'Explore BRATHAMATU POS', 'url' => '/brathamatu-pos'],
+                ['label' => 'Explore BrathaMatu POS', 'url' => '/brathamatu-pos'],
                 'Retail workflows',
                 ['Counter sales', 'Product and barcode setup', 'Purchases and suppliers', 'Returns and stock movements'],
             ),
             $this->richText('Where retail POS fits', [
-                'A retail operation needs sales and stock records to reflect the same products. BRATHAMATU POS brings terminal sales, product setup and inventory workflows into one operating system.',
+                'A retail operation needs sales and stock records to reflect the same products. BrathaMatu POS brings terminal sales, product setup and inventory workflows into one operating system.',
                 'The catalogue can represent the way products are actually sold, including variants and units. Sales, receipts, purchases and returns then contribute to the stock position used between counts.',
-                'Retailers can use the POS on its own or combine it with BRATHAMATU Stocktake. Booking a stock take is optional, and a stock take can still be arranged without the POS.',
+                'Retailers can use the POS on its own or combine it with BrathaMatu Stocktake. Booking a stock take is optional, and a stock take can still be arranged without the POS.',
             ], [
                 'You sell through a counter or terminal',
                 'Products need a consistent catalogue and barcode setup',
                 'Sales and stock records need to stay connected',
             ]),
-            $this->posFeatures('Retail workflows in BRATHAMATU POS', 'The core controls for a retail operation.', [
+            $this->posFeatures('Retail workflows in BrathaMatu POS', 'The core controls for a retail operation.', [
                 ['Sales and receipts', 'Process sales and issue receipts from the terminal.'],
                 ['Product catalogue', 'Organise products, variants, units and barcodes for selling and counting.'],
                 ['Inventory movements', 'Record sales, purchases, returns and transfers against stock.'],
@@ -1404,7 +1404,7 @@ final class MarketingContentSeeder extends Seeder
                 ['Count and reconcile', 'Use stock movement records alongside physical counts when accuracy needs checking.'],
             ]),
             $this->faq('Retail POS questions', [
-                ['Is BRATHAMATU POS suitable for a single shop?', 'Yes. It supports single-location retailers as well as businesses operating several branches.'],
+                ['Is BrathaMatu POS suitable for a single shop?', 'Yes. It supports single-location retailers as well as businesses operating several branches.'],
                 ['Do we need to book a stock take to use the POS?', 'No. The POS can be used without a stock-taking engagement, and a stock take can be arranged separately.'],
                 ['Does the POS support returns?', 'Yes. Returns are part of the sales and stock movement workflow.'],
                 ['Can we see the POS before deciding?', 'Yes. Request a demonstration focused on your retail catalogue, terminals and workflows.'],
@@ -1412,18 +1412,18 @@ final class MarketingContentSeeder extends Seeder
             $this->cta(
                 'See retail POS with your own products.',
                 'Request a demonstration of the sales, catalogue and stock workflows that matter to your shop.',
-                ['label' => 'Book a BRATHAMATU POS demo', 'url' => '/book-demo'],
+                ['label' => 'Book a BrathaMatu POS demo', 'url' => '/book-demo'],
                 ['label' => 'Request a stock-taking quote', 'url' => '/request-quote'],
             ),
         ], [
             'title' => 'Retail POS software',
-            'description' => 'BRATHAMATU POS for retail sales, receipts, product catalogues, barcodes, purchases, returns and stock movements, with optional stock-taking integration.',
+            'description' => 'BrathaMatu POS for retail sales, receipts, product catalogues, barcodes, purchases, returns and stock movements, with optional stock-taking integration.',
             'priority' => 0.7,
         ], type: 'landing');
 
         $this->publishPage('brathamatu-pos/supermarket', 'Supermarket POS', [
             $this->hero(
-                'BRATHAMATU POS',
+                'BrathaMatu POS',
                 'Supermarket POS for high-volume selling and stock visibility',
                 'Run busy checkout sales while keeping the product catalogue and stock movements connected to the wider inventory operation.',
                 [
@@ -1432,13 +1432,13 @@ final class MarketingContentSeeder extends Seeder
                     'Branch stock and stock-taking service requests',
                 ],
                 ['label' => 'Book a supermarket POS demo', 'url' => '/book-demo'],
-                ['label' => 'Explore BRATHAMATU POS', 'url' => '/brathamatu-pos'],
+                ['label' => 'Explore BrathaMatu POS', 'url' => '/brathamatu-pos'],
                 'Supermarket focus',
                 ['High-volume sales', 'Barcoded products', 'Supplier and purchase records', 'Stock counts by category'],
             ),
             $this->richText('Built for a busy selling floor', [
                 'Supermarket operations combine a large catalogue, frequent sales and a stock position that changes throughout the day. The POS needs to keep checkout work moving while preserving the product and stock records behind it.',
-                'BRATHAMATU POS supports barcode-based selling, receipts, product setup, purchases and inventory movements across the business. That gives the team a consistent catalogue to sell from and count against.',
+                'BrathaMatu POS supports barcode-based selling, receipts, product setup, purchases and inventory movements across the business. That gives the team a consistent catalogue to sell from and count against.',
                 'Where physical stock needs checking, a stock-taking service can be requested from the POS workflow or arranged separately. The POS does not require a stock-taking schedule.',
             ], [
                 'A large catalogue is sold through barcodes',
@@ -1468,18 +1468,18 @@ final class MarketingContentSeeder extends Seeder
             $this->cta(
                 'Review supermarket POS fit.',
                 'Request a demonstration shaped around your catalogue, terminals and stock operation.',
-                ['label' => 'Book a BRATHAMATU POS demo', 'url' => '/book-demo'],
+                ['label' => 'Book a BrathaMatu POS demo', 'url' => '/book-demo'],
                 ['label' => 'Request a stock-taking quote', 'url' => '/request-quote'],
             ),
         ], [
             'title' => 'Supermarket POS software',
-            'description' => 'BRATHAMATU POS for supermarket checkout sales, barcoded catalogues, receipts, purchases, branch stock and optional physical stock-count requests.',
+            'description' => 'BrathaMatu POS for supermarket checkout sales, barcoded catalogues, receipts, purchases, branch stock and optional physical stock-count requests.',
             'priority' => 0.7,
         ], type: 'landing');
 
         $this->publishPage('brathamatu-pos/pharmacy', 'Pharmacy POS', [
             $this->hero(
-                'BRATHAMATU POS',
+                'BrathaMatu POS',
                 'Pharmacy POS for product and inventory control',
                 'Sell and track pharmacy products with a catalogue that supports batch and expiry details, connected to inventory movements and physical counts.',
                 [
@@ -1488,13 +1488,13 @@ final class MarketingContentSeeder extends Seeder
                     'Stock-taking requests for regulated inventory',
                 ],
                 ['label' => 'Book a pharmacy POS demo', 'url' => '/book-demo'],
-                ['label' => 'Explore BRATHAMATU POS', 'url' => '/brathamatu-pos'],
+                ['label' => 'Explore BrathaMatu POS', 'url' => '/brathamatu-pos'],
                 'Pharmacy workflows',
                 ['Batch-tracked products', 'Expiry-sensitive stock', 'Purchases and suppliers', 'Physical stock verification'],
             ),
             $this->richText('Where pharmacy POS fits', [
                 'Pharmacy stock needs more than a product name and quantity. Batches and expiry dates can change what is available to sell and what needs attention during a physical count.',
-                'BRATHAMATU POS supports batch and expiry tracking in the product and inventory model. Sales, purchases, returns and adjustments contribute to the stock position, while physical counts can check what is actually on the shelf.',
+                'BrathaMatu POS supports batch and expiry tracking in the product and inventory model. Sales, purchases, returns and adjustments contribute to the stock position, while physical counts can check what is actually on the shelf.',
                 'The stock-taking service can include batch or expiry detail in the count scope. The exact recording method is agreed before the count begins.',
             ], [
                 'Products are tracked by batch or expiry date',
@@ -1516,7 +1516,7 @@ final class MarketingContentSeeder extends Seeder
                 ['Plan the setup', 'Confirm catalogue, branch, user and terminal requirements before rollout.'],
             ]),
             $this->faq('Pharmacy POS questions', [
-                ['Does BRATHAMATU POS track batches and expiry dates?', 'Yes. Batch and expiry tracking are part of the inventory model and can be used for products that require them.'],
+                ['Does BrathaMatu POS track batches and expiry dates?', 'Yes. Batch and expiry tracking are part of the inventory model and can be used for products that require them.'],
                 ['Can a stock take include batch or expiry detail?', 'Yes. The count scope can include batch or expiry information when that detail matters to the business.'],
                 ['Can the POS be used without a stock take?', 'Yes. The POS and the stock-taking service are separate and can be used independently.'],
                 ['Is the POS a regulatory compliance system?', 'The POS supports sales and inventory operations. Regulatory obligations remain with the business and its professional advisers.'],
@@ -1524,18 +1524,18 @@ final class MarketingContentSeeder extends Seeder
             $this->cta(
                 'Review pharmacy POS workflows.',
                 'Request a demonstration covering batches, expiry dates, sales and stock control.',
-                ['label' => 'Book a BRATHAMATU POS demo', 'url' => '/book-demo'],
+                ['label' => 'Book a BrathaMatu POS demo', 'url' => '/book-demo'],
                 ['label' => 'Request a stock-taking quote', 'url' => '/request-quote'],
             ),
         ], [
             'title' => 'Pharmacy POS software',
-            'description' => 'BRATHAMATU POS for pharmacy sales, receipts, batch and expiry tracking, inventory movements and stock-taking requests for regulated products.',
+            'description' => 'BrathaMatu POS for pharmacy sales, receipts, batch and expiry tracking, inventory movements and stock-taking requests for regulated products.',
             'priority' => 0.7,
         ], type: 'landing');
 
         $this->publishPage('brathamatu-pos/wholesale', 'Wholesale POS', [
             $this->hero(
-                'BRATHAMATU POS',
+                'BrathaMatu POS',
                 'Wholesale POS for bulk sales and distribution workflows',
                 'Manage trade sales, product records and incoming stock while keeping the movement of goods across storage and branches visible.',
                 [
@@ -1544,13 +1544,13 @@ final class MarketingContentSeeder extends Seeder
                     'Stock locations, transfers and physical counts',
                 ],
                 ['label' => 'Book a wholesale POS demo', 'url' => '/book-demo'],
-                ['label' => 'Explore BRATHAMATU POS', 'url' => '/brathamatu-pos'],
+                ['label' => 'Explore BrathaMatu POS', 'url' => '/brathamatu-pos'],
                 'Wholesale focus',
                 ['Trade customer sales', 'Bulk quantities', 'Receiving and dispatch', 'Stock transfers'],
             ),
             $this->richText('Where wholesale POS fits', [
                 'Wholesale operations sell in larger quantities and move stock between suppliers, storage areas and customers. The records need to follow those movements rather than only record the final sale.',
-                'BRATHAMATU POS supports sales, receipts, customer and supplier records, purchases, stock transfers and inventory movements across branches or storage locations.',
+                'BrathaMatu POS supports sales, receipts, customer and supplier records, purchases, stock transfers and inventory movements across branches or storage locations.',
                 'Physical counts can be arranged when the recorded position needs checking. The count scope can focus on bulk storage, selected product groups or the full warehouse operation.',
             ], [
                 'Sales are made in bulk or trade quantities',
@@ -1575,23 +1575,23 @@ final class MarketingContentSeeder extends Seeder
                 ['Can the POS handle bulk quantities?', 'Yes. Sales and stock records use the units and quantities configured for your products.'],
                 ['Can stock be transferred between locations?', 'Yes. Stock transfers are part of the inventory movement workflow.'],
                 ['Can we count one warehouse at a time?', 'Yes. A stock take can be scoped to selected locations or product groups.'],
-                ['Do we need to use BRATHAMATU Stocktake?', 'No. The POS works independently, and stock-taking services can be added when physical verification is needed.'],
+                ['Do we need to use BrathaMatu Stocktake?', 'No. The POS works independently, and stock-taking services can be added when physical verification is needed.'],
             ]),
             $this->cta(
                 'See wholesale workflows in action.',
                 'Request a demonstration covering bulk sales, purchases, transfers and stock control.',
-                ['label' => 'Book a BRATHAMATU POS demo', 'url' => '/book-demo'],
+                ['label' => 'Book a BrathaMatu POS demo', 'url' => '/book-demo'],
                 ['label' => 'Request a stock-taking quote', 'url' => '/request-quote'],
             ),
         ], [
             'title' => 'Wholesale POS software',
-            'description' => 'BRATHAMATU POS for wholesale sales, customer and supplier records, bulk stock, transfers and physical stock counts across warehouse locations.',
+            'description' => 'BrathaMatu POS for wholesale sales, customer and supplier records, bulk stock, transfers and physical stock counts across warehouse locations.',
             'priority' => 0.7,
         ], type: 'landing');
 
         $this->publishPage('brathamatu-pos/hardware', 'Hardware POS', [
             $this->hero(
-                'BRATHAMATU POS',
+                'BrathaMatu POS',
                 'Hardware POS for mixed units, bulk items and stock control',
                 'Sell products that come in different units and quantities while keeping the catalogue and stock movements aligned.',
                 [
@@ -1600,13 +1600,13 @@ final class MarketingContentSeeder extends Seeder
                     'Purchases, stock movements and physical counts',
                 ],
                 ['label' => 'Book a hardware POS demo', 'url' => '/book-demo'],
-                ['label' => 'Explore BRATHAMATU POS', 'url' => '/brathamatu-pos'],
+                ['label' => 'Explore BrathaMatu POS', 'url' => '/brathamatu-pos'],
                 'Hardware stock',
                 ['Products sold by unit', 'Bulk and loose quantities', 'Variants and pack sizes', 'Supplier and purchase records'],
             ),
             $this->richText('Where hardware POS fits', [
                 'Hardware stock often mixes items sold singly, in packs or in bulk quantities. The product model has to reflect those differences so sales and physical counts use the same units.',
-                'BRATHAMATU POS supports products, variants, units and barcodes, along with purchases, sales and inventory movements. That gives the business a consistent catalogue for the counter and the stock room.',
+                'BrathaMatu POS supports products, variants, units and barcodes, along with purchases, sales and inventory movements. That gives the business a consistent catalogue for the counter and the stock room.',
                 'When stock needs checking, a physical count can be scoped around the product groups and storage areas that matter. The count can be arranged independently of the POS rollout.',
             ], [
                 'Products are sold in different units or pack sizes',
@@ -1636,18 +1636,18 @@ final class MarketingContentSeeder extends Seeder
             $this->cta(
                 'Review hardware POS fit.',
                 'Request a demonstration focused on units, variants, purchases and stock control.',
-                ['label' => 'Book a BRATHAMATU POS demo', 'url' => '/book-demo'],
+                ['label' => 'Book a BrathaMatu POS demo', 'url' => '/book-demo'],
                 ['label' => 'Request a stock-taking quote', 'url' => '/request-quote'],
             ),
         ], [
             'title' => 'Hardware POS software',
-            'description' => 'BRATHAMATU POS for hardware retail with product variants, mixed units, bulk stock, barcode sales, purchases and physical stock-count requests.',
+            'description' => 'BrathaMatu POS for hardware retail with product variants, mixed units, bulk stock, barcode sales, purchases and physical stock-count requests.',
             'priority' => 0.7,
         ], type: 'landing');
 
         $this->publishPage('brathamatu-pos/restaurant', 'Restaurant POS', [
             $this->hero(
-                'BRATHAMATU POS',
+                'BrathaMatu POS',
                 'Restaurant POS for fast sales and consumable stock',
                 'Keep service moving at the counter while recording the sales and stock movements behind food, beverage and consumable inventory.',
                 [
@@ -1656,13 +1656,13 @@ final class MarketingContentSeeder extends Seeder
                     'Purchases, stock movements and physical counts',
                 ],
                 ['label' => 'Book a restaurant POS demo', 'url' => '/book-demo'],
-                ['label' => 'Explore BRATHAMATU POS', 'url' => '/brathamatu-pos'],
+                ['label' => 'Explore BrathaMatu POS', 'url' => '/brathamatu-pos'],
                 'Restaurant workflows',
                 ['Counter and service sales', 'Menu product setup', 'Supplier purchases', 'Consumable stock checks'],
             ),
             $this->richText('Where restaurant POS fits', [
                 'Restaurant operations depend on fast service and a clear record of what was sold. The stock side is equally practical: food, beverage and consumable items need purchases and usage recorded consistently.',
-                'BRATHAMATU POS supports sales, receipts, a product catalogue, purchases, suppliers and inventory movements. Products and consumables can be set up in the structure that matches the operation.',
+                'BrathaMatu POS supports sales, receipts, a product catalogue, purchases, suppliers and inventory movements. Products and consumables can be set up in the structure that matches the operation.',
                 'Physical counts can check the stock you actually hold. The scope can focus on beverages, dry goods, consumables or the full stock area, depending on what needs verification.',
             ], [
                 'Service speed matters at the counter',
@@ -1692,18 +1692,18 @@ final class MarketingContentSeeder extends Seeder
             $this->cta(
                 'See restaurant POS workflows.',
                 'Request a demonstration covering service sales, purchases and stock checks.',
-                ['label' => 'Book a BRATHAMATU POS demo', 'url' => '/book-demo'],
+                ['label' => 'Book a BrathaMatu POS demo', 'url' => '/book-demo'],
                 ['label' => 'Request a stock-taking quote', 'url' => '/request-quote'],
             ),
         ], [
             'title' => 'Restaurant POS software',
-            'description' => 'BRATHAMATU POS for restaurant sales, receipts, menu and consumable product setup, supplier purchases, stock movements and physical stock counts.',
+            'description' => 'BrathaMatu POS for restaurant sales, receipts, menu and consumable product setup, supplier purchases, stock movements and physical stock counts.',
             'priority' => 0.7,
         ], type: 'landing');
 
         $this->publishPage('brathamatu-pos/multi-branch', 'Multi-Branch POS', [
             $this->hero(
-                'BRATHAMATU POS',
+                'BrathaMatu POS',
                 'Multi-branch POS with one operational view',
                 'Run terminals and stock workflows across branches while keeping product records, transfers and reporting connected.',
                 [
@@ -1712,13 +1712,13 @@ final class MarketingContentSeeder extends Seeder
                     'One catalogue across the operation',
                 ],
                 ['label' => 'Book a multi-branch POS demo', 'url' => '/book-demo'],
-                ['label' => 'Explore BRATHAMATU POS', 'url' => '/brathamatu-pos'],
+                ['label' => 'Explore BrathaMatu POS', 'url' => '/brathamatu-pos'],
                 'Multi-branch controls',
                 ['Branch setup', 'Terminal workflows', 'Stock transfers', 'Cross-branch reporting'],
             ),
             $this->richText('Managing more than one location', [
                 'Multiple branches create two needs at once: each location must operate its own sales and stock workflow, while the business needs a consistent product and inventory view across the operation.',
-                'BRATHAMATU POS supports branch structure, terminals, shared product catalogues and stock transfers between locations. That keeps the operating model consistent without treating every branch as a separate business.',
+                'BrathaMatu POS supports branch structure, terminals, shared product catalogues and stock transfers between locations. That keeps the operating model consistent without treating every branch as a separate business.',
                 'Physical counts can follow the same structure. A count can cover one branch, selected locations or the full branch network, with results reviewed per location or across the scope.',
             ], [
                 'Each branch needs its own sales and stock workflow',
@@ -1748,18 +1748,18 @@ final class MarketingContentSeeder extends Seeder
             $this->cta(
                 'See how multi-branch control works.',
                 'Request a demonstration covering branch setup, transfers and stock requests.',
-                ['label' => 'Book a BRATHAMATU POS demo', 'url' => '/book-demo'],
+                ['label' => 'Book a BrathaMatu POS demo', 'url' => '/book-demo'],
                 ['label' => 'Request a stock-taking quote', 'url' => '/request-quote'],
             ),
         ], [
             'title' => 'Multi-branch POS software',
-            'description' => 'BRATHAMATU POS for multiple branches with shared catalogues, terminals, stock transfers, location-level inventory and physical count requests.',
+            'description' => 'BrathaMatu POS for multiple branches with shared catalogues, terminals, stock transfers, location-level inventory and physical count requests.',
             'priority' => 0.7,
         ], type: 'landing');
 
         $this->publishPage('brathamatu-pos/inventory-management', 'Inventory Management', [
             $this->hero(
-                'BRATHAMATU POS',
+                'BrathaMatu POS',
                 'Inventory management connected to sales and stock counts',
                 'Keep stock movements, locations and physical counting connected so the records behind the business can be followed and checked.',
                 [
@@ -1768,13 +1768,13 @@ final class MarketingContentSeeder extends Seeder
                     'Physical stock-count requests from the POS',
                 ],
                 ['label' => 'Book an inventory demo', 'url' => '/book-demo'],
-                ['label' => 'Explore BRATHAMATU POS', 'url' => '/brathamatu-pos'],
+                ['label' => 'Explore BrathaMatu POS', 'url' => '/brathamatu-pos'],
                 'Inventory controls',
                 ['Stock locations', 'Purchases and transfers', 'Adjustments and returns', 'Cycle or full counts'],
             ),
             $this->richText('The inventory record behind the sale', [
                 'Inventory management is the discipline of keeping the recorded stock position connected to what actually happens: purchases arrive, goods are sold, returns come back, stock moves between locations and adjustments are made.',
-                'BRATHAMATU POS records those movements against the product catalogue and stock locations. Depending on the product, tracking can include batches, serials or expiry dates.',
+                'BrathaMatu POS records those movements against the product catalogue and stock locations. Depending on the product, tracking can include batches, serials or expiry dates.',
                 'Physical counts provide the reality check. A count can compare the physical position with the records and identify where the movement history and the shelf no longer agree.',
             ], [
                 'Stock records need to follow purchases, sales and transfers',
@@ -1796,7 +1796,7 @@ final class MarketingContentSeeder extends Seeder
                 ['Verify physically', 'Use counts to compare the recorded position with actual stock.'],
             ]),
             $this->faq('Inventory management questions', [
-                ['Does inventory management require the POS to be used for sales?', 'The inventory workflow is part of BRATHAMATU POS and is designed to work with its sales and purchasing records. Fit for an external sales system can be discussed separately.'],
+                ['Does inventory management require the POS to be used for sales?', 'The inventory workflow is part of BrathaMatu POS and is designed to work with its sales and purchasing records. Fit for an external sales system can be discussed separately.'],
                 ['What tracking modes are supported?', 'Products can use quantity, batch, serial or expiry-related tracking depending on what the item needs.'],
                 ['Can stock be managed across locations?', 'Yes. Branches and stock locations are part of the inventory structure.'],
                 ['Can we count stock without a full stock take?', 'Yes. Selected products, categories or locations can be counted through a cycle-counting or on-demand scope.'],
@@ -1804,18 +1804,18 @@ final class MarketingContentSeeder extends Seeder
             $this->cta(
                 'Review inventory management fit.',
                 'Request a demonstration focused on movements, locations and physical counts.',
-                ['label' => 'Book a BRATHAMATU POS demo', 'url' => '/book-demo'],
+                ['label' => 'Book a BrathaMatu POS demo', 'url' => '/book-demo'],
                 ['label' => 'Request a stock-taking quote', 'url' => '/request-quote'],
             ),
         ], [
             'title' => 'Inventory management software',
-            'description' => 'BRATHAMATU POS inventory management with stock movements, locations, batch, serial and expiry tracking, transfers and physical count requests.',
+            'description' => 'BrathaMatu POS inventory management with stock movements, locations, batch, serial and expiry tracking, transfers and physical count requests.',
             'priority' => 0.7,
         ], type: 'landing');
 
         $this->publishPage('brathamatu-pos/barcode-catalogue', 'Barcode and Product Catalogue', [
             $this->hero(
-                'BRATHAMATU POS',
+                'BrathaMatu POS',
                 'Barcode and product catalogue management for POS',
                 'Build a product structure that supports selling, purchasing and physical counting from the same records.',
                 [
@@ -1824,13 +1824,13 @@ final class MarketingContentSeeder extends Seeder
                     'A common reference for sales and stock counts',
                 ],
                 ['label' => 'Book a catalogue demo', 'url' => '/book-demo'],
-                ['label' => 'Explore BRATHAMATU POS', 'url' => '/brathamatu-pos'],
+                ['label' => 'Explore BrathaMatu POS', 'url' => '/brathamatu-pos'],
                 'Catalogue foundations',
                 ['Product records', 'Variants and units', 'Barcode assignment', 'Stock tracking mode'],
             ),
             $this->richText('Why the catalogue comes first', [
                 'Sales, purchases and stock counts all depend on the product catalogue. If the same item is described differently in each workflow, the records cannot be compared reliably.',
-                'BRATHAMATU POS provides a structured catalogue for products, variants, units and barcodes. The catalogue can be built for the way the business sells and stocked, including the tracking method each product needs.',
+                'BrathaMatu POS provides a structured catalogue for products, variants, units and barcodes. The catalogue can be built for the way the business sells and stocked, including the tracking method each product needs.',
                 'Catalogue setup and import workflows help bring existing product data into the platform. The data can then be used by terminals, purchases, inventory movements and physical counts.',
             ], [
                 'Product data needs one consistent structure',
@@ -1860,19 +1860,19 @@ final class MarketingContentSeeder extends Seeder
             $this->cta(
                 'Get the product catalogue right first.',
                 'Request a demonstration covering products, variants, barcodes and import workflows.',
-                ['label' => 'Book a BRATHAMATU POS demo', 'url' => '/book-demo'],
+                ['label' => 'Book a BrathaMatu POS demo', 'url' => '/book-demo'],
                 ['label' => 'Request a stock-taking quote', 'url' => '/request-quote'],
             ),
         ], [
             'title' => 'Barcode and catalogue management',
-            'description' => 'BRATHAMATU POS product catalogue management with variants, units, barcodes, import workflows and tracking options shared by sales and stock counts.',
+            'description' => 'BrathaMatu POS product catalogue management with variants, units, barcodes, import workflows and tracking options shared by sales and stock counts.',
             'priority' => 0.7,
         ], type: 'landing');
 
         $this->publishPage('brathamatu-pos/stocktaking-integration', 'POS and Stock-Taking Integration', [
             $this->hero(
-                'BRATHAMATU POS',
-                'Stock-taking integration inside the BRATHAMATU POS workflow',
+                'BrathaMatu POS',
+                'Stock-taking integration inside the BrathaMatu POS workflow',
                 'Request and authorise a physical stock count from the same platform that holds the sales, product and inventory records.',
                 [
                     'Stock-count requests from the POS workflow',
@@ -1886,7 +1886,7 @@ final class MarketingContentSeeder extends Seeder
             ),
             $this->richText('One workflow for records and physical counts', [
                 'A physical stock take and a POS are useful on their own, but they are stronger when they share the same product and stock context. The count can then be scoped against the records the business already uses.',
-                'With BRATHAMATU POS, a stock-taking service can be requested through the POS workflow and authorised by the appropriate users. The service scope uses the catalogue and branch structure already maintained in the platform.',
+                'With BrathaMatu POS, a stock-taking service can be requested through the POS workflow and authorised by the appropriate users. The service scope uses the catalogue and branch structure already maintained in the platform.',
                 'The integration does not force the two products to be used together. Stock-taking can be booked without the POS, and the POS can be used without booking a count.',
             ], [
                 'Count requests should not live in a separate product list',
@@ -1908,7 +1908,7 @@ final class MarketingContentSeeder extends Seeder
                 ['Review the result', 'The outcome is discussed alongside the records that prompted the count.'],
             ]),
             $this->faq('POS and stock-taking integration questions', [
-                ['Do we need BRATHAMATU POS to book a stock take?', 'No. A stock take can be requested without the POS. The integration is for businesses that want the request and records connected.'],
+                ['Do we need BrathaMatu POS to book a stock take?', 'No. A stock take can be requested without the POS. The integration is for businesses that want the request and records connected.'],
                 ['Can a count be requested from the POS?', 'Yes. Stock-taking services can be requested and authorised from the POS workflow.'],
                 ['Who authorises a stock-taking request?', 'Authorisation uses the user permissions configured for the organisation. The roles and controls are reviewed during setup.'],
                 ['Can the count cover multiple branches?', 'Yes. The stock-taking scope can include selected branches or locations when access and timing are agreed.'],
@@ -1916,12 +1916,12 @@ final class MarketingContentSeeder extends Seeder
             $this->cta(
                 'Connect physical counts to the POS.',
                 'Request a demonstration of the request, authorisation and results workflow.',
-                ['label' => 'Book a BRATHAMATU POS demo', 'url' => '/book-demo'],
+                ['label' => 'Book a BrathaMatu POS demo', 'url' => '/book-demo'],
                 ['label' => 'Request a stock-taking quote', 'url' => '/request-quote'],
             ),
         ], [
             'title' => 'POS and stock-taking integration',
-            'description' => 'Connect BRATHAMATU POS with professional stock taking: request and authorise physical counts, scope them against the catalogue and review results together.',
+            'description' => 'Connect BrathaMatu POS with professional stock taking: request and authorise physical counts, scope them against the catalogue and review results together.',
             'priority' => 0.7,
         ], type: 'landing');
     }
@@ -2071,7 +2071,7 @@ MD,
                     'body' => $article['body'],
                     'format' => 'markdown',
                     'status' => 'published',
-                    'author_name' => 'BRATHAMATU Editorial',
+                    'author_name' => 'BrathaMatu Editorial',
                     'category_id' => $article['category']->id,
                     'seo_title' => $article['title'],
                     'seo_description' => $article['seo_description'],
@@ -2097,7 +2097,7 @@ MD,
         $posts[2]->relatedPosts()->sync([$posts[0]->id => ['sort_order' => 0], $posts[1]->id => ['sort_order' => 1]]);
 
         $checklist = <<<'TXT'
-BRATHAMATU — Stock count preparation checklist
+BrathaMatu — Stock count preparation checklist
 
 1. Confirm the scope: locations, branches and item groups included.
 2. Agree a movement cut-off or a way to record movement during the count.
@@ -2170,7 +2170,7 @@ TXT;
             $items = [
                 ['Home', 'home'],
                 ['Stock Taking', 'stock-taking'],
-                ['BRATHAMATU POS', 'brathamatu-pos'],
+                ['BrathaMatu POS', 'brathamatu-pos'],
                 ['How It Works', 'how-it-works'],
                 ['Industries', 'industries'],
                 ['Pricing', 'pricing'],
@@ -2191,7 +2191,7 @@ TXT;
         if ($footer->items()->doesntExist()) {
             $items = [
                 ['Stock Taking', 'stock-taking'],
-                ['BRATHAMATU POS', 'brathamatu-pos'],
+                ['BrathaMatu POS', 'brathamatu-pos'],
                 ['How It Works', 'how-it-works'],
                 ['Industries', 'industries'],
                 ['Pricing', 'pricing'],
@@ -2502,7 +2502,7 @@ TXT;
             'quote' => $this->formSection('quote', 'Send your request', 'Share the scope, locations and preferred dates. The team will review the details and prepare a quotation.', [
                 'Stock-taking quotations', 'Recurring schedules', 'Independent verification and recounts',
             ], 'Send request'),
-            'pos_demo' => $this->formSection('pos_demo', 'Request a demonstration', 'Tell us about your business and the workflows you want to see in BRATHAMATU POS.', [
+            'pos_demo' => $this->formSection('pos_demo', 'Request a demonstration', 'Tell us about your business and the workflows you want to see in BrathaMatu POS.', [
                 'Retail and supermarket', 'Pharmacy and wholesale', 'Hardware, restaurant and multi-branch',
             ], 'Request a demo'),
             'contact' => $this->formSection('contact', 'Send an enquiry', 'Use this form for general enquiries. For stock-taking and POS requests, the dedicated forms collect the details needed for a quotation or demonstration.', [], 'Send message'),

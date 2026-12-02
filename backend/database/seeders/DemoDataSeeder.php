@@ -75,6 +75,9 @@ class DemoDataSeeder extends Seeder
                 'timezone' => 'Africa/Nairobi',
                 'created_by' => User::where('email', 'superadmin@brathamatu.test')->value('id'),
             ]);
+            if ($tenant->operating_mode !== $data['operating_mode']) {
+                $tenant->update(['operating_mode' => $data['operating_mode']]);
+            }
             $tenantModels[$tenant->name] = $tenant;
 
             foreach ($branches as [$name, $code, $address]) {
@@ -453,7 +456,7 @@ class DemoDataSeeder extends Seeder
             ]],
             ['type' => 'notify_external', 'config' => [
                 'channel' => 'email',
-                'title' => 'Next step with BRATHAMATU',
+                'title' => 'Next step with BrathaMatu',
                 'body' => 'Hello {contact_name}, thank you for your request {reference}.',
             ]],
         ];

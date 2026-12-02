@@ -13,6 +13,11 @@ class Tenant extends Model
 
     protected $guarded = [];
 
+    protected function casts(): array
+    {
+        return ['requested_modules' => 'array'];
+    }
+
     public function members(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'tenant_memberships')
@@ -60,6 +65,11 @@ class Tenant extends Model
     public function branches(): HasMany
     {
         return $this->hasMany(Branch::class);
+    }
+
+    public function activities(): HasMany
+    {
+        return $this->hasMany(TenantActivity::class);
     }
 
     public function departments(): HasMany

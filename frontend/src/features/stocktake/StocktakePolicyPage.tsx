@@ -4,6 +4,7 @@ import { Alert, Button, Card, Field, PageHeader, PageLoader, Select } from '../.
 import { formatMoney } from '../../lib/formatting'
 import { useStocktakePolicy, useUpdateStocktakePolicy } from '../../lib/stocktake/hooks'
 import { describeError } from './shared'
+import { CollapsibleForm } from '../../components/ui'
 
 interface PolicyForm {
   currency: string
@@ -125,6 +126,7 @@ export function StocktakePolicyPage() {
       {error && <Alert kind="error">{error}</Alert>}
       {notice && <Alert kind="success">{notice}</Alert>}
 
+      <CollapsibleForm>
       <form onSubmit={submit} className="space-y-4">
         <Card title="Estimate charges">
           <div className="grid gap-4 sm:grid-cols-3">
@@ -207,6 +209,7 @@ export function StocktakePolicyPage() {
           Save policy
         </Button>
       </form>
+      </CollapsibleForm>
     </div>
   )
 }

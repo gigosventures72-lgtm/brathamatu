@@ -8,7 +8,7 @@ namespace App\Services\Stocktake;
  */
 final class SystemActor
 {
-    public function __construct(public readonly string $name = 'BRATHAMATU system') {}
+    public function __construct(public readonly string $name = 'BrathaMatu system') {}
 
     public function getKey(): ?int
     {

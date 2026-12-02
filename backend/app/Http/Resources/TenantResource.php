@@ -28,6 +28,17 @@ final class TenantResource extends JsonResource
             'timezone' => $this->timezone,
             'status' => $this->status,
             'operating_mode' => $this->operating_mode,
+            'requested_modules' => $this->requested_modules ?: ['stocktaking'],
+            'activities' => $this->whenLoaded('activities', fn () => $this->activities->map(fn ($activity): array => [
+                'id' => $activity->uuid,
+                'name' => $activity->name,
+                'status' => $activity->status,
+                'is_primary' => (bool) $activity->is_primary,
+                'category' => $activity->category ? [
+                    'slug' => $activity->category->slug,
+                    'name' => $activity->category->name,
+                ] : null,
+            ])->values()),
             'members_count' => $this->whenCounted('members'),
             'branches_count' => $this->whenCounted('branches'),
             'created_at' => $this->created_at?->toIso8601String(),

@@ -21,6 +21,7 @@ import {
   useWorkerOperations,
 } from '../../lib/operations/hooks'
 import { describeError, ProgressBar, StageBadge, stageLabel } from './shared'
+import { CollapsibleForm } from '../../components/ui'
 
 function ReadinessChecklist({ readiness }: { readiness: Readiness }) {
   const rows = [
@@ -285,6 +286,7 @@ function CheckInCard({ assignmentId, data }: { assignmentId: string; data: Worke
       title="Site check-in"
       actions={<Badge tone={canCheckIn ? 'green' : 'amber'}>{canCheckIn ? 'Ready to check in' : prerequisitesComplete ? 'Awaiting job schedule' : 'Prerequisites pending'}</Badge>}
     >
+      <CollapsibleForm>
       <form className="space-y-3" onSubmit={submitCheckIn}>
         {!canCheckIn && (
           <Alert kind="info">
@@ -321,6 +323,7 @@ function CheckInCard({ assignmentId, data }: { assignmentId: string; data: Worke
           <p className="text-xs text-gray-500">Still outstanding: {data.readiness.blockers.join(' ')}</p>
         )}
       </form>
+      </CollapsibleForm>
     </Card>
   )
 }
@@ -433,7 +436,7 @@ export function WorkerAssignmentOperationsPage() {
       >
         {!data.procedure ? (
           <p className="text-sm text-gray-500">
-            BRATHAMATU has not assigned a procedure yet. You cannot check in until the SOP is available.
+            BrathaMatu has not assigned a procedure yet. You cannot check in until the SOP is available.
           </p>
         ) : (
           <div className="space-y-4">

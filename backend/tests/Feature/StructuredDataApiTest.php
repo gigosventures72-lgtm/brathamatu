@@ -22,7 +22,7 @@ class StructuredDataApiTest extends TestCase
     public function test_structured_data_endpoint_returns_a_valid_graph_matching_the_page(): void
     {
         $author = $this->platformUser('content-manager');
-        $page = $this->createPage($author, 'about-brathamatu', 'About BRATHAMATU');
+        $page = $this->createPage($author, 'about-brathamatu', 'About BrathaMatu');
 
         $response = $this->as($author)
             ->getJson("/api/v1/platform/marketing/pages/{$page['id']}/structured-data")
@@ -34,9 +34,9 @@ class StructuredDataApiTest extends TestCase
         $graph = collect($response->json('data.structured_data.@graph'))->keyBy('@type');
 
         $this->assertSame(['Organization', 'WebSite', 'WebPage', 'BreadcrumbList'], $graph->keys()->all());
-        $this->assertSame('About BRATHAMATU', $graph['WebPage']['name']);
+        $this->assertSame('About BrathaMatu', $graph['WebPage']['name']);
         $this->assertSame('A test page.', $graph['WebPage']['description']);
-        $this->assertSame('About BRATHAMATU', collect($graph['BreadcrumbList']['itemListElement'])->last()['name']);
+        $this->assertSame('About BrathaMatu', collect($graph['BreadcrumbList']['itemListElement'])->last()['name']);
 
         $json = json_encode($graph->all());
         foreach (['aggregateRating', 'ratingValue', 'offers', 'price', 'review'] as $forbidden) {

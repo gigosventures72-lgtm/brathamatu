@@ -1,7 +1,7 @@
 # Phase verification audit and remediation task list
 
 Date: 2026-11-15
-Scope: Phases 0–21 of `BRATHAMATU_STOCKTAKE_MASTER_IMPLEMENTATION.md`, checked against code, test suites and a running browser.
+Scope: Phases 0–21 of `BrathaMatu_STOCKTAKE_MASTER_IMPLEMENTATION.md`, checked against code, test suites and a running browser.
 
 ## 1. Method
 

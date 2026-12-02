@@ -38,7 +38,7 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(MessageSending::class, TrackEmailProcessing::class);
         Event::listen(MessageSent::class, TrackEmailAcceptance::class);
 
-        View::composer(['public.layout', 'errors.404', 'errors.410', 'errors::404', 'errors::410'], function ($view): void {
+        View::composer(['public.layout', 'public.downloads', 'errors.404', 'errors.410', 'errors::404', 'errors::410'], function ($view): void {
             $view->with('chrome', app(PublicChrome::class)->toArray());
         });
         Gate::before(function (User $user, string $ability): ?bool {

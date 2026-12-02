@@ -2,14 +2,23 @@
 
 namespace Tests\Feature;
 
+use App\Models\Branch;
+use App\Models\IndustryCategory;
 use App\Models\InventoryBalance;
+use App\Models\InventoryMovement;
+use App\Models\PosReceipt;
+use App\Models\PosSale;
+use App\Models\Product;
 use App\Models\ProductBarcode;
+use App\Models\ProductCategory;
 use App\Models\ProductVariant;
 use App\Models\StockLocation;
 use App\Models\Tenant;
 use App\Models\User;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class PosTest extends TestCase
@@ -45,7 +54,7 @@ class PosTest extends TestCase
     }
 
     /**
-     * @return array{tenant: Tenant, owner: User, variant: string}
+     * @return array{tenant: Tenant, owner: User, variant: string, product: string}
      */
     private function tenantWithProduct(): array
     {
@@ -74,7 +83,7 @@ class PosTest extends TestCase
             'is_primary' => true,
         ]);
 
-        return ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variantId];
+        return ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variantId, 'product' => $product['id']];
     }
 
     public function test_product_index_can_include_variants_for_pos_pickers(): void
@@ -88,10 +97,69 @@ class PosTest extends TestCase
             ->assertJsonPath('data.0.variants.0.id', fn ($value) => is_string($value) && $value !== '');
     }
 
+    public function test_pos_category_directory_returns_active_categories_and_parent_filters_include_subcategories(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner, 'product' => $productId] = $this->tenantWithProduct();
+        $parent = ProductCategory::create([
+            'tenant_id' => $tenant->id,
+            'name' => 'Food',
+            'status' => 'active',
+        ]);
+        $subcategory = ProductCategory::create([
+            'tenant_id' => $tenant->id,
+            'parent_id' => $parent->id,
+            'name' => 'Beef',
+            'status' => 'active',
+        ]);
+        Product::where('uuid', $productId)->update(['category_id' => $subcategory->id]);
+        ProductCategory::create([
+            'tenant_id' => $tenant->id,
+            'name' => 'Inactive',
+            'status' => 'inactive',
+        ]);
+
+        $terminal = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals", ['name' => 'Till 1'])
+            ->assertCreated()
+            ->json('data');
+
+        $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/categories")
+            ->assertOk()
+            ->assertJsonCount(3, 'data')
+            ->assertJsonFragment([
+                'id' => $parent->uuid,
+                'parent_id' => null,
+                'name' => 'Food',
+            ])
+            ->assertJsonFragment([
+                'id' => $subcategory->uuid,
+                'parent_id' => $parent->uuid,
+                'name' => 'Beef',
+            ]);
+
+        $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/products?terminal_id={$terminal['id']}&category={$parent->uuid}")
+            ->assertOk()
+            ->assertJsonPath('data.products.0.id', $productId);
+    }
+
     public function test_pos_product_search_filters_and_paginates_with_tenant_and_terminal_scope(): void
     {
-        ['tenant' => $tenant, 'owner' => $owner] = $this->tenantWithProduct();
-        $branch = \App\Models\Branch::create([
+        Storage::fake('public');
+        ['tenant' => $tenant, 'owner' => $owner, 'product' => $productId] = $this->tenantWithProduct();
+        $uploaded = $this->as($owner, $tenant)
+            ->post("/api/v1/tenants/{$tenant->uuid}/products/{$productId}/image", [
+                'image' => UploadedFile::fake()->image('sugar.png'),
+            ], ['Accept' => 'application/json'])
+            ->assertOk()
+            ->assertJsonPath('data.name', 'Sugar 1kg')
+            ->json('data');
+        $imagePath = Product::where('uuid', $productId)->value('image_path');
+        Storage::disk('public')->assertExists($imagePath);
+        $this->assertSame(Storage::disk('public')->url($imagePath), $uploaded['image_url']);
+
+        $branch = Branch::create([
             'tenant_id' => $tenant->id,
             'name' => 'Westlands',
             'status' => 'active',
@@ -112,7 +180,7 @@ class PosTest extends TestCase
                 'base_unit' => 'piece',
             ])
             ->assertCreated();
-        $otherBranch = \App\Models\Branch::create([
+        $otherBranch = Branch::create([
             'tenant_id' => $tenant->id,
             'name' => 'Eastlands',
             'status' => 'active',
@@ -148,6 +216,7 @@ class PosTest extends TestCase
             ->assertJsonPath('data.pagination.total', 2)
             ->assertJsonPath('data.pagination.last_page', 2)
             ->assertJsonPath('data.products.0.name', 'Sugar 1kg')
+            ->assertJsonPath('data.products.0.image_url', $uploaded['image_url'])
             ->assertJsonPath('data.terminal_id', $terminal['id'])
             ->assertJsonPath('data.branch_id', $branch->uuid);
 
@@ -157,6 +226,11 @@ class PosTest extends TestCase
             ->assertJsonCount(1, 'data.products')
             ->assertJsonPath('data.products.0.variants.0.selling_price', 120)
             ->assertJsonPath('data.products.0.variants.0.barcodes.0.barcode', '6001234500011');
+
+        $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/products?terminal_id={$terminal['id']}&letter=S")
+            ->assertOk()
+            ->assertJsonFragment(['name' => 'Sugar 1kg']);
 
         $otherTenant = Tenant::create(['name' => 'Other Retail', 'status' => 'active']);
         $otherOwner = $this->memberOf($otherTenant);
@@ -238,7 +312,7 @@ class PosTest extends TestCase
             ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals/{$terminal['id']}/shifts/open", [])
             ->assertCreated();
 
-        $this->as($owner, $tenant)
+        $sale = $this->as($owner, $tenant)
             ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
                 'terminal_id' => $terminal['id'],
                 'items' => [['variant_id' => $variantId, 'quantity' => 1]],
@@ -248,6 +322,80 @@ class PosTest extends TestCase
                 'error.details.items.0',
                 'No selling price is configured for Sugar 1kg. Add a retail_price, selling_price, unit_price or price to the catalogue variant before selling.',
             );
+    }
+
+    public function test_product_checkout_options_are_tenant_configured_priced_and_persisted(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variantId, 'product' => $productId] = $this->tenantWithProduct();
+        $terminal = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals", ['name' => 'Till 1'])
+            ->assertCreated()
+            ->json('data');
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals/{$terminal['id']}/shifts/open", [])
+            ->assertCreated();
+
+        $this->as($owner, $tenant)
+            ->patchJson("/api/v1/tenants/{$tenant->uuid}/products/{$productId}", [
+                'description' => 'Freshly baked bread served warm.',
+                'pos_options' => [
+                    ['id' => 'extra-cheese', 'label' => 'Extra cheese', 'price' => 50],
+                    ['id' => 'no-charge', 'label' => 'Cutlery', 'price' => 0],
+                ],
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.description', 'Freshly baked bread served warm.')
+            ->assertJsonPath('data.pos_options.0.label', 'Extra cheese');
+
+        $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/products?terminal_id={$terminal['id']}")
+            ->assertOk()
+            ->assertJsonPath('data.products.0.description', 'Freshly baked bread served warm.')
+            ->assertJsonPath('data.products.0.pos_options.0.id', 'extra-cheese');
+
+        $sale = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                'terminal_id' => $terminal['id'],
+                'payment_method' => 'cash',
+                'cash_tendered' => 400,
+                'items' => [[
+                    'variant_id' => $variantId,
+                    'quantity' => 2,
+                    'options' => ['extra-cheese', 'no-charge'],
+                ]],
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.items.0.unit_price', 120)
+            ->assertJsonPath('data.items.0.line_total', 340)
+            ->assertJsonPath('data.items.0.options.0.label', 'Extra cheese')
+            ->assertJsonPath('data.items.0.options.0.price', 50)
+            ->assertJsonPath('data.subtotal', 340)
+            ->assertJsonPath('data.total_amount', 340)
+            ->assertJsonPath('data.cash_change', 60)
+            ->json('data');
+
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/returns", [
+                'sale_id' => $sale['id'],
+                'refund_method' => 'cash',
+                'items' => [['sale_item_id' => $sale['items'][0]['id'], 'quantity' => 1]],
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.items.0.unit_price', 170)
+            ->assertJsonPath('data.items.0.line_total', 170)
+            ->assertJsonPath('data.total_amount', 170);
+
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                'terminal_id' => $terminal['id'],
+                'items' => [[
+                    'variant_id' => $variantId,
+                    'quantity' => 1,
+                    'options' => ['not-configured'],
+                ]],
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('error.details.items.0', 'The selected checkout option is unavailable for Sugar 1kg.');
     }
 
     public function test_terminals_can_be_created_and_listed(): void
@@ -269,6 +417,66 @@ class PosTest extends TestCase
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.name', 'Till 1');
+    }
+
+    public function test_phase_four_terminal_profile_and_sale_idempotency_are_enforced(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variant] = $this->tenantWithProduct();
+
+        $terminal = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals", [
+                'name' => 'Restaurant Till',
+                'profile_key' => 'restaurant',
+                'cart_mode' => 'table',
+                'profile_settings' => ['table_required' => true],
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.profile_key', 'restaurant')
+            ->assertJsonPath('data.cart_mode', 'table')
+            ->assertJsonPath('data.profile_settings.table_required', true)
+            ->json('data');
+
+        $this->as($owner, $tenant)
+            ->withHeader('Idempotency-Key', 'phase-four-open-shift')
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals/{$terminal['id']}/shifts/open", [
+                'opening_float' => 100,
+            ])
+            ->assertCreated();
+        $this->as($owner, $tenant)
+            ->withHeader('Idempotency-Key', 'phase-four-open-shift')
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals/{$terminal['id']}/shifts/open", [
+                'opening_float' => 100,
+            ])
+            ->assertCreated();
+
+        $payload = [
+            'terminal_id' => $terminal['id'],
+            'profile_context' => ['table_reference' => 'Table 1'],
+            'items' => [['variant_id' => $variant, 'quantity' => 2]],
+        ];
+        $first = $this->as($owner, $tenant)
+            ->withHeader('Idempotency-Key', 'phase-four-sale-1')
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", $payload)
+            ->assertCreated()
+            ->json('data');
+        $second = $this->as($owner, $tenant)
+            ->withHeader('Idempotency-Key', 'phase-four-sale-1')
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", $payload)
+            ->assertCreated()
+            ->json('data');
+
+        $this->assertSame($first['id'], $second['id']);
+        $this->assertDatabaseCount('pos_sales', 1);
+
+        $this->as($owner, $tenant)
+            ->withHeader('Idempotency-Key', 'phase-four-sale-1')
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                'terminal_id' => $terminal['id'],
+                'profile_context' => ['table_reference' => 'Table 1'],
+                'items' => [['variant_id' => $variant, 'quantity' => 3]],
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('error.details.Idempotency-Key.0', 'This idempotency key was already used for different POS sale details.');
     }
 
     public function test_shift_sale_receipt_close_and_reconcile_flow(): void
@@ -309,7 +517,7 @@ class PosTest extends TestCase
             ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
                 'terminal_id' => $terminal['id'],
                 'payment_method' => 'cash',
-                'cash_tendered' => 200,
+                'cash_tendered' => 300,
                 'items' => [[
                     'variant_id' => $variant,
                     'quantity' => 2,
@@ -319,7 +527,8 @@ class PosTest extends TestCase
             ->assertCreated()
             ->assertJsonPath('data.subtotal', 240)
             ->assertJsonPath('data.total_amount', 240)
-            ->assertJsonPath('data.cash_change', 0)
+            ->assertJsonPath('data.cash_change', 60)
+            ->assertJsonPath('data.receipt.printed', true)
             ->assertJsonPath('data.status', 'completed')
             ->json('data');
 
@@ -369,11 +578,105 @@ class PosTest extends TestCase
             ->assertJsonPath('data.status', 'reconciled');
     }
 
+    public function test_checkout_rejects_underpayment_and_records_split_tenders_and_receipt_atomically(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variant] = $this->tenantWithProduct();
+        $terminal = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals", ['name' => 'Split Till'])
+            ->assertCreated()
+            ->json('data');
+        StockLocation::create(['tenant_id' => $tenant->id, 'name' => 'Shop floor']);
+        $shift = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals/{$terminal['id']}/shifts/open", [
+                'opening_float' => 50,
+            ])
+            ->assertCreated()
+            ->json('data');
+
+        $underpaid = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                'terminal_id' => $terminal['id'],
+                'payment_method' => 'cash',
+                'cash_tendered' => 239.99,
+                'items' => [['variant_id' => $variant, 'quantity' => 2]],
+            ])
+            ->assertStatus(422);
+        $this->assertArrayHasKey('cash_tendered', $underpaid->json('error.details'));
+        $this->assertDatabaseCount('pos_sales', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->assertDatabaseCount('pos_receipts', 0);
+
+        $sale = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                'terminal_id' => $terminal['id'],
+                'payment_method' => 'mixed',
+                'cash_tendered' => 120,
+                'payments' => [
+                    ['method' => 'cash', 'amount' => 100],
+                    ['method' => 'mpesa', 'amount' => 140, 'reference' => 'MPESA-123'],
+                ],
+                'items' => [['variant_id' => $variant, 'quantity' => 2]],
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.payment_method', 'mixed')
+            ->assertJsonPath('data.cash_tendered', 120)
+            ->assertJsonPath('data.cash_change', 20)
+            ->assertJsonPath('data.receipt.printed', true)
+            ->assertJsonPath('data.payments.0.method', 'cash')
+            ->assertJsonPath('data.payments.0.amount', 100)
+            ->assertJsonPath('data.payments.1.method', 'mpesa')
+            ->assertJsonPath('data.payments.1.reference', 'MPESA-123')
+            ->json('data');
+
+        $this->assertDatabaseCount('pos_sale_payments', 2);
+        $receipt = PosReceipt::where('sale_id', PosSale::where('uuid', $sale['id'])->value('id'))->firstOrFail();
+        $receiptContent = json_decode($receipt->content, true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame('MPESA-123', $receiptContent['payments'][1]['reference']);
+        $this->assertEquals(20, $receiptContent['cash_change']);
+
+        $reconciliation = $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/shifts/{$shift['id']}/reconciliation")
+            ->assertOk()
+            ->assertJsonPath('data.cash_sales', 100)
+            ->assertJsonPath('data.mpesa_sales', 140)
+            ->assertJsonPath('data.card_sales', 0);
+
+        $this->assertEquals(150, $reconciliation->json('data.expected_cash'));
+    }
+
+    public function test_mixed_payment_must_use_distinct_methods_and_match_the_total(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variant] = $this->tenantWithProduct();
+        $terminal = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals", ['name' => 'Invalid Split Till'])
+            ->assertCreated()
+            ->json('data');
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals/{$terminal['id']}/shifts/open", [])
+            ->assertCreated();
+
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                'terminal_id' => $terminal['id'],
+                'payment_method' => 'mixed',
+                'payments' => [
+                    ['method' => 'cash', 'amount' => 100],
+                    ['method' => 'cash', 'amount' => 140],
+                ],
+                'items' => [['variant_id' => $variant, 'quantity' => 2]],
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('error.details.payments.0', 'A mixed payment must use at least two different payment methods.');
+
+        $this->assertDatabaseCount('pos_sales', 0);
+        $this->assertDatabaseCount('pos_sale_payments', 0);
+    }
+
     public function test_supplier_and_purchase_recording(): void
     {
         ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variant] = $this->tenantWithProduct();
 
-        $branch = \App\Models\Branch::create([
+        $branch = Branch::create([
             'tenant_id' => $tenant->id,
             'name' => 'Westlands Branch',
             'status' => 'active',
@@ -418,7 +721,7 @@ class PosTest extends TestCase
             'reference' => $purchase['reference'],
         ]);
 
-        $movement = \App\Models\InventoryMovement::withoutGlobalScopes()
+        $movement = InventoryMovement::withoutGlobalScopes()
             ->where('tenant_id', $tenant->id)
             ->where('reference', $purchase['reference'])
             ->firstOrFail();
@@ -508,7 +811,7 @@ class PosTest extends TestCase
             'reference' => $return['reference'],
         ]);
 
-        $this->assertSame('partially_returned', \App\Models\PosSale::where('uuid', $sale['id'])->value('status'));
+        $this->assertSame('partially_returned', PosSale::where('uuid', $sale['id'])->value('status'));
         $this->assertSame(-1.0, (float) InventoryBalance::where('tenant_id', $tenant->id)->first()->quantity);
 
         $closed = $this->as($owner, $tenant)
@@ -529,8 +832,8 @@ class PosTest extends TestCase
     {
         ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variant] = $this->tenantWithProduct();
 
-        $branchA = \App\Models\Branch::create(['tenant_id' => $tenant->id, 'name' => 'Main', 'code' => 'BR-A']);
-        $branchB = \App\Models\Branch::create(['tenant_id' => $tenant->id, 'name' => 'Westlands', 'code' => 'BR-B']);
+        $branchA = Branch::create(['tenant_id' => $tenant->id, 'name' => 'Main', 'code' => 'BR-A']);
+        $branchB = Branch::create(['tenant_id' => $tenant->id, 'name' => 'Westlands', 'code' => 'BR-B']);
         StockLocation::create(['tenant_id' => $tenant->id, 'branch_id' => $branchA->id, 'name' => 'Main store']);
         StockLocation::create(['tenant_id' => $tenant->id, 'branch_id' => $branchB->id, 'name' => 'Westlands store']);
 
@@ -577,6 +880,148 @@ class PosTest extends TestCase
         $balances = InventoryBalance::where('tenant_id', $tenant->id)->pluck('quantity', 'branch_id');
         $this->assertSame(6.0, (float) $balances[$branchA->id]);
         $this->assertSame(4.0, (float) $balances[$branchB->id]);
+    }
+
+    public function test_phase_five_industry_profiles_validate_profile_specific_context(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variant] = $this->tenantWithProduct();
+
+        $profiles = [
+            ['profile_key' => 'retail', 'cart_mode' => 'retail', 'context' => []],
+            ['profile_key' => 'restaurant', 'cart_mode' => 'table', 'context' => ['table_reference' => 'Table 12']],
+            ['profile_key' => 'wholesale', 'cart_mode' => 'sales_invoice', 'context' => ['customer_reference' => 'Buyer 42', 'delivery_mode' => 'delivery']],
+            ['profile_key' => 'salon', 'cart_mode' => 'appointment', 'context' => ['customer_reference' => 'Client 7', 'service_type' => 'haircut']],
+            ['profile_key' => 'hardware', 'cart_mode' => 'retail', 'context' => ['measurement_unit' => 'metres']],
+        ];
+
+        foreach ($profiles as $index => $profile) {
+            $terminal = $this->as($owner, $tenant)
+                ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals", [
+                    'name' => "Phase 5 terminal {$index}",
+                    'profile_key' => $profile['profile_key'],
+                    'cart_mode' => $profile['cart_mode'],
+                ])
+                ->assertCreated()
+                ->assertJsonPath('data.profile_key', $profile['profile_key'])
+                ->assertJsonPath('data.cart_mode', $profile['cart_mode'])
+                ->json('data');
+
+            $this->as($owner, $tenant)
+                ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals/{$terminal['id']}/shifts/open", [])
+                ->assertCreated();
+
+            $sale = $this->as($owner, $tenant)
+                ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                    'terminal_id' => $terminal['id'],
+                    'profile_context' => $profile['context'],
+                    'items' => [['variant_id' => $variant, 'quantity' => 1]],
+                ])
+                ->assertCreated()
+                ->assertJsonPath('data.profile_context.profile_key', $profile['profile_key'])
+                ->json('data');
+            $this->assertNotNull($sale['id']);
+        }
+
+        $restaurant = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals", [
+                'name' => 'Restaurant missing context',
+                'profile_key' => 'restaurant',
+                'cart_mode' => 'table',
+            ])
+            ->assertCreated()
+            ->json('data');
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals/{$restaurant['id']}/shifts/open", [])
+            ->assertCreated();
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                'terminal_id' => $restaurant['id'],
+                'profile_context' => [],
+                'items' => [['variant_id' => $variant, 'quantity' => 1]],
+            ])
+            ->assertStatus(422)
+            ->assertJsonStructure(['error' => ['details' => ['profile_context']]]);
+
+        $takeaway = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals", [
+                'name' => 'Takeaway terminal',
+                'profile_key' => 'restaurant',
+                'cart_mode' => 'table',
+            ])
+            ->assertCreated()
+            ->json('data');
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals/{$takeaway['id']}/shifts/open", [])
+            ->assertCreated();
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                'terminal_id' => $takeaway['id'],
+                'profile_context' => ['order_type' => 'Takeaway'],
+                'items' => [['variant_id' => $variant, 'quantity' => 1]],
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.profile_context.values.order_type', 'Takeaway');
+    }
+
+    public function test_terminal_category_selects_a_server_resolved_pos_profile_and_feature_pack(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner] = $this->tenantWithProduct();
+        $category = IndustryCategory::query()
+            ->where('slug', 'restaurants-food-service-full-service-restaurants')
+            ->firstOrFail();
+
+        $terminal = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals", [
+                'name' => 'Food Service Till',
+                'industry_category_slug' => $category->slug,
+                'profile_key' => 'retail',
+                'cart_mode' => 'retail',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.profile_key', 'restaurant')
+            ->assertJsonPath('data.cart_mode', 'table')
+            ->assertJsonPath('data.profile_settings.industry_category_slug', $category->slug)
+            ->assertJsonPath('data.profile_settings.industry_category_name', $category->name)
+            ->assertJsonPath('data.profile_settings.suggested_capabilities', $category->suggested_capabilities)
+            ->json('data');
+
+        $this->assertNotEmpty($terminal['profile_settings']['configuration_pack_refs']);
+    }
+
+    public function test_terminal_rejects_an_industry_category_outside_the_active_directory(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner] = $this->tenantWithProduct();
+
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals", [
+                'name' => 'Invalid Category Till',
+                'industry_category_slug' => 'not-in-the-directory',
+            ])
+            ->assertStatus(422)
+            ->assertJsonStructure(['error' => ['details' => ['industry_category_slug']]]);
+    }
+
+    public function test_terminal_category_metadata_cannot_be_set_through_untrusted_profile_settings(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner] = $this->tenantWithProduct();
+
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals", [
+                'name' => 'Uncategorized Till',
+                'profile_key' => 'retail',
+                'profile_settings' => [
+                    'industry_category_slug' => 'restaurants-food-service-full-service-restaurants',
+                    'industry_category_name' => 'Forged category',
+                    'suggested_capabilities' => ['forged.capability'],
+                    'configuration_pack_refs' => ['forged-pack'],
+                    'receipt_layout' => 'compact',
+                ],
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.profile_key', 'retail')
+            ->assertJsonPath('data.profile_settings.receipt_layout', 'compact')
+            ->assertJsonMissingPath('data.profile_settings.industry_category_slug')
+            ->assertJsonMissingPath('data.profile_settings.suggested_capabilities');
     }
 
     public function test_pos_sales_are_isolated_per_tenant(): void

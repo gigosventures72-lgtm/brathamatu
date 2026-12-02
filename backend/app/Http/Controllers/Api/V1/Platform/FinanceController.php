@@ -11,6 +11,7 @@ use App\Models\StocktakeJob;
 use App\Services\Audit\AuditLogger;
 use App\Services\Finance\LedgerService;
 use App\Services\Finance\ReconciliationService;
+use App\Services\Finance\SettlementLifecycleService;
 use App\Services\Finance\RefundService;
 use App\Services\Payments\PaymentProviderManager;
 use App\Services\Payments\PaymentService;
@@ -21,7 +22,11 @@ use Illuminate\Validation\Rule;
 
 final class FinanceController extends Controller
 {
-    public function overview(LedgerService $ledger, PaymentService $payments): JsonResponse
+    public function overview(
+        LedgerService $ledger,
+        PaymentService $payments,
+        SettlementLifecycleService $settlements,
+    ): JsonResponse
     {
         $today = now()->toDateString();
         $monthStart = now()->startOfMonth()->toDateString();
@@ -78,6 +83,7 @@ final class FinanceController extends Controller
                     'period_end' => $reconciliation->period_end?->toDateString(),
                     'difference' => (float) $reconciliation->difference,
                 ])->values()->all(),
+            'settlement_timeline' => $settlements->timeline(null, null, 25),
         ]);
     }
 

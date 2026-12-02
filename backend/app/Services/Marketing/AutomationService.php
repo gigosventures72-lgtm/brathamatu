@@ -582,7 +582,7 @@ final class AutomationService
             'message' => self::PROVIDER_MESSAGE,
             'sent' => false,
             'preview' => [
-                'title' => $this->render($step->config['title'] ?? 'Next step with BRATHAMATU', $workflow, $lead),
+                'title' => $this->render($step->config['title'] ?? 'Next step with BrathaMatu', $workflow, $lead),
                 'body' => $this->render($step->config['body'] ?? '', $workflow, $lead),
             ],
         ];

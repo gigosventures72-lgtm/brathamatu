@@ -296,7 +296,7 @@ export function MetaIntegrationsPage() {
               <div>
                 <p className="font-medium text-gray-900">Ad spend changes</p>
                 <p className="text-gray-500">
-                  Campaigns, budgets and spend are imported for comparison only. BRATHAMATU never creates or changes
+                  Campaigns, budgets and spend are imported for comparison only. BrathaMatu never creates or changes
                   Meta ad spend from this admin.
                 </p>
               </div>

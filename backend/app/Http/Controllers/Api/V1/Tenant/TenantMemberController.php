@@ -20,7 +20,7 @@ final class TenantMemberController extends Controller
 
     public function index(Request $request, Tenant $tenant): JsonResponse
     {
-        $this->authorize('view', $tenant);
+        $this->assertCan($request, $tenant, 'tenant.users.manage');
 
         $branches = Branch::where('tenant_id', $tenant->id)->get(['id', 'uuid', 'name'])->keyBy('id');
         $manageable = $request->user()->hasPermission('tenant.users.manage', $tenant->id);
@@ -76,6 +76,16 @@ final class TenantMemberController extends Controller
         if (array_key_exists('roles', $data)) {
             $roles = Role::whereIn('slug', $data['roles'])->where('scope', 'tenant')->get();
             abort_if($roles->count() !== count(array_unique($data['roles'])), 422, 'One or more roles are not assignable to tenant users.');
+
+            $actorIsOwner = $request->user()->roles()
+                ->wherePivot('tenant_id', $tenant->id)
+                ->where('slug', 'business-owner')
+                ->exists();
+            abort_if(
+                $roles->contains('slug', 'business-owner') && ! $actorIsOwner,
+                403,
+                'Only a Business Owner can grant the Business Owner role.',
+            );
 
             $currentlyOwner = $user->roles()->wherePivot('tenant_id', $tenant->id)->where('slug', 'business-owner')->exists();
             $stillOwner = $roles->contains('slug', 'business-owner');

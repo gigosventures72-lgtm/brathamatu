@@ -23,9 +23,10 @@ final class AuditLogger
         ?array $after = null,
         ?int $tenantId = null,
         ?int $actorId = null,
+        bool $useContextTenant = true,
     ): AuditLog {
         return AuditLog::create([
-            'tenant_id' => $tenantId ?? $this->tenantContext->id(),
+            'tenant_id' => $useContextTenant ? ($tenantId ?? $this->tenantContext->id()) : $tenantId,
             'user_id' => $actorId ?? Auth::id(),
             'action' => $action,
             'subject_type' => $subject ? $subject::class : null,

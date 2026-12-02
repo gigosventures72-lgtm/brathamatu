@@ -44,6 +44,7 @@ export interface UnknownProduct {
   id: string
   barcode: string | null
   name_guess: string | null
+  description?: string
   status: string
 }
 
@@ -65,8 +66,28 @@ export interface CountWorkspace {
   job: { id: string; reference: string; title: string; status: string; scope_label: string | null }
   readiness: Record<string, unknown>
   mode: 'blind' | 'guided'
+  count_profile: {
+    id: string | null
+    key: string
+    name: string
+    version: number
+    configuration: Record<string, unknown>
+    cutoff_at: string | null
+  } | null
   scope: ScopeVariant[]
   session: CountSession | null
+}
+
+export interface OfflineJobPackage {
+  job: CountWorkspace['job']
+  assignment: { id: string; role: string; status: string }
+  mode: CountWorkspace['mode']
+  scope: ScopeVariant[]
+  session_id: string | null
+  session: CountSession | null
+  expires_at: string
+  downloaded_at: string
+  offline_note: string
 }
 
 export interface CountSummary {
@@ -87,6 +108,12 @@ export interface JobCounts {
 
 export function fetchCountWorkspace(assignmentId: string): Promise<CountWorkspace> {
   return api.get<CountWorkspace>(`/workforce/assignments/${assignmentId}/count`)
+}
+
+export function fetchOfflineJobPackage(assignmentId: string): Promise<OfflineJobPackage> {
+  return api.get<OfflineJobPackage>(
+    `/workforce/assignments/${assignmentId}/count/package?platform=${encodeURIComponent(navigator.userAgent.substring(0, 100))}`,
+  )
 }
 
 export function startCountSession(

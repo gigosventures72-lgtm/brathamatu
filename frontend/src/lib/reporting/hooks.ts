@@ -219,10 +219,11 @@ export function useUpdatePlatformSupportTicket() {
   })
 }
 
-export function useNotifications(filter?: string) {
+export function useNotifications(filter?: string, enabled = true) {
   return useQuery({
     queryKey: ['me', 'notifications', filter ?? 'all'],
     queryFn: () => fetchNotifications(filter),
+    enabled,
     retry: false,
   })
 }

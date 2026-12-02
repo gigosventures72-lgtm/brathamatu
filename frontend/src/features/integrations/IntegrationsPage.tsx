@@ -72,7 +72,7 @@ export function IntegrationsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Integrations"
-        description="Connect BRATHAMATU to external POS, ERP and accounting systems. Imports create auditable inventory movements and catalogue versions."
+        description="Connect BrathaMatu to external POS, ERP and accounting systems. Imports create auditable inventory movements and catalogue versions."
       />
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">

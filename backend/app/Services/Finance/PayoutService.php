@@ -11,6 +11,7 @@ use App\Models\StocktakeJob;
 use App\Models\StockTakerProfile;
 use App\Models\User;
 use App\Services\Stocktake\StocktakeWorkflow;
+use App\Services\Finance\SettlementLifecycleService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -25,7 +26,10 @@ use Illuminate\Validation\ValidationException;
  */
 final class PayoutService
 {
-    public function __construct(private readonly StocktakeWorkflow $workflow) {}
+    public function __construct(
+        private readonly StocktakeWorkflow $workflow,
+        private readonly SettlementLifecycleService $settlementLifecycle,
+    ) {}
 
     /**
      * Queue a payout for a completed job. Can be called per-job or per-batch.
@@ -85,6 +89,7 @@ final class PayoutService
             if ($job->status === 'completion_confirmed') {
                 $this->workflow->transition($job, 'payout_pending_authorisation', $preparer, 'Payout batch '.$ref.' prepared.');
             }
+            $this->settlementLifecycle->recordPayout($batch, 'pending_approval', $preparer);
 
             return $this->batchPayload($batch->fresh()->loadMissing('payouts'));
         });
@@ -120,6 +125,7 @@ final class PayoutService
                 'approved_at' => now(),
                 'notes' => $notes,
             ]);
+            $this->settlementLifecycle->recordPayout($batch->fresh(), 'approved', $approver);
 
             return $this->batchPayload($batch->fresh()->loadMissing('payouts'));
         });
@@ -140,6 +146,7 @@ final class PayoutService
 
         return DB::transaction(function () use ($batch, $processor): array {
             $batch->update(['status' => 'processing', 'processed_at' => now()]);
+            $this->settlementLifecycle->recordPayout($batch->fresh(), 'processing', $processor);
 
             // Process each payout through the sandbox adapter
             $allCompleted = true;
@@ -152,6 +159,7 @@ final class PayoutService
 
             if ($allCompleted) {
                 $batch->update(['status' => 'completed', 'completed_at' => now()]);
+                $this->settlementLifecycle->recordPayout($batch->fresh(), 'completed', $processor);
 
                 // Mark all earnings as paid
                 StockTakerEarning::query()

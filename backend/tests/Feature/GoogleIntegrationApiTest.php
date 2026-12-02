@@ -187,7 +187,7 @@ class GoogleIntegrationApiTest extends TestCase
             'analyticsadmin.googleapis.com/v1beta/accountSummaries*' => Http::response([
                 'accountSummaries' => [
                     [
-                        'displayName' => 'BRATHAMATU',
+                        'displayName' => 'BrathaMatu',
                         'propertySummaries' => [
                             ['property' => 'properties/123456', 'displayName' => 'Website'],
                         ],
@@ -232,14 +232,14 @@ class GoogleIntegrationApiTest extends TestCase
         Http::fake([
             'mybusinessaccountmanagement.googleapis.com/v1/accounts*' => Http::response([
                 'accounts' => [
-                    ['name' => 'accounts/777', 'accountName' => 'BRATHAMATU', 'type' => 'PERSONAL', 'role' => 'OWNER'],
+                    ['name' => 'accounts/777', 'accountName' => 'BrathaMatu', 'type' => 'PERSONAL', 'role' => 'OWNER'],
                 ],
             ]),
             'mybusinessbusinessinformation.googleapis.com/v1/accounts/777/locations*' => Http::response([
                 'locations' => [
                     [
                         'name' => 'locations/555',
-                        'title' => 'BRATHAMATU Showroom',
+                        'title' => 'BrathaMatu Showroom',
                         'storefrontAddress' => ['addressLines' => ['1 Example Road']],
                         'phoneNumbers' => ['primaryPhone' => '+254700000000'],
                     ],
@@ -331,14 +331,14 @@ class GoogleIntegrationApiTest extends TestCase
         $account = GoogleBusinessAccount::create([
             'connection_id' => $connection->id,
             'external_id' => 'accounts/777',
-            'name' => 'BRATHAMATU',
+            'name' => 'BrathaMatu',
             'synced_at' => now(),
         ]);
         GoogleBusinessLocation::create([
             'connection_id' => $connection->id,
             'account_id' => $account->id,
             'external_id' => 'locations/555',
-            'name' => 'BRATHAMATU Showroom',
+            'name' => 'BrathaMatu Showroom',
             'synced_at' => now(),
         ]);
         Ga4Property::create([

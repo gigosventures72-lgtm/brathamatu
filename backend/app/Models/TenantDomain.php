@@ -13,6 +13,8 @@ class TenantDomain extends Model
 
     protected $guarded = [];
 
+    protected $hidden = ['custom_domain'];
+
     protected static function booted(): void
     {
         static::creating(function (TenantDomain $domain): void {

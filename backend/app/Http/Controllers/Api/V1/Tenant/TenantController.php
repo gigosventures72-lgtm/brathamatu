@@ -10,10 +10,12 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Tenancy\DefaultHeadOfficeProvisioner;
+use App\Services\Tenancy\TenantBusinessProfileService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 final class TenantController extends Controller
 {
@@ -37,19 +39,33 @@ final class TenantController extends Controller
         StoreTenantRequest $request,
         AuditLogger $audit,
         DefaultHeadOfficeProvisioner $headOffice,
+        TenantBusinessProfileService $profiles,
     ): JsonResponse {
         /** @var User $user */
         $user = $request->user();
 
-        $tenant = DB::transaction(function () use ($request, $user, $headOffice): Tenant {
+        $tenant = DB::transaction(function () use ($request, $user, $headOffice, $profiles): Tenant {
+            $data = $request->validated();
+            $moduleSelection = $data['module_selection'] ?? null;
+            $activityCategorySlugs = $data['activity_category_slugs'] ?? [];
+            unset($data['module_selection'], $data['activity_category_slugs']);
+
             $tenant = Tenant::create([
-                ...$request->validated(),
+                ...$data,
+                'requested_modules' => $profiles->normalizeModuleSelection($moduleSelection),
                 'created_by' => $user->id,
                 'status' => 'active',
                 'timezone' => $request->input('timezone', 'Africa/Nairobi'),
             ]);
 
-            $headOffice->provision($tenant);
+            $activities = $profiles->createInitialActivities(
+                $tenant,
+                $activityCategorySlugs,
+                $data['industry'] ?? null,
+                $user->id,
+            );
+            $provisioned = $headOffice->provision($tenant);
+            $profiles->syncBranchActivities($provisioned['branch'], $tenant, $activities->pluck('uuid')->all());
 
             $tenant->memberships()->create([
                 'user_id' => $user->id,
@@ -64,27 +80,50 @@ final class TenantController extends Controller
 
         $audit->log('tenant.created', $tenant, null, null, ['name' => $tenant->name], $tenant->id);
 
-        return ApiResponse::success(new TenantResource($tenant->loadCount('members')), 201);
+        return ApiResponse::success(new TenantResource($tenant->loadCount('members')->load('activities.category')), 201);
     }
 
     public function show(Request $request, Tenant $tenant): JsonResponse
     {
         $this->authorize('view', $tenant);
 
-        return ApiResponse::success(new TenantResource($tenant->loadCount(['members', 'branches'])));
+        return ApiResponse::success(new TenantResource($tenant->loadCount(['members', 'branches'])->load('activities.category')));
     }
 
-    public function update(UpdateTenantRequest $request, Tenant $tenant, AuditLogger $audit): JsonResponse
+    public function update(
+        UpdateTenantRequest $request,
+        Tenant $tenant,
+        AuditLogger $audit,
+        TenantBusinessProfileService $profiles,
+    ): JsonResponse
     {
         $this->authorize('update', $tenant);
 
-        $before = $tenant->only(array_keys($request->validated()));
-        $tenant->update($request->validated());
-
-        if ($tenant->wasChanged()) {
-            $audit->log('tenant.updated', $tenant, null, $before, $tenant->only(array_keys($request->validated())), $tenant->id);
+        $data = $request->validated();
+        if (array_key_exists('module_selection', $data)) {
+            $data['requested_modules'] = $profiles->normalizeModuleSelection($data['module_selection']);
+            unset($data['module_selection']);
+        }
+        $modeOrder = ['manual' => 0, 'external' => 1, 'brathamatu_pos' => 2];
+        if (
+            isset($data['operating_mode'])
+            && $data['operating_mode'] !== $tenant->operating_mode
+            && $modeOrder[$data['operating_mode']] <= ($modeOrder[$tenant->operating_mode] ?? PHP_INT_MAX)
+        ) {
+            throw ValidationException::withMessages([
+                'operating_mode' => [
+                    'Operating mode can only be upgraded from Manual / spreadsheets to External POS / ERP or BrathaMatu POS. After upgrading, it cannot be switched to a lower mode.',
+                ],
+            ]);
         }
 
-        return ApiResponse::success(new TenantResource($tenant));
+        $before = $tenant->only(array_keys($data));
+        $tenant->update($data);
+
+        if ($tenant->wasChanged()) {
+            $audit->log('tenant.updated', $tenant, null, $before, $tenant->only(array_keys($data)), $tenant->id);
+        }
+
+        return ApiResponse::success(new TenantResource($tenant->load('activities.category')));
     }
 }

@@ -66,7 +66,7 @@ class MetaIntegrationApiTest extends TestCase
             ]),
             'graph.facebook.com/*/me*' => Http::response([
                 'id' => '1001',
-                'name' => 'BRATHAMATU Page Admin',
+                'name' => 'BrathaMatu Page Admin',
                 'email' => 'owner@brathamatu.test',
             ]),
         ]);
@@ -88,7 +88,7 @@ class MetaIntegrationApiTest extends TestCase
 
         $connection = OAuthConnection::query()->where('provider', 'meta')->firstOrFail();
         $this->assertSame('connected', $connection->status);
-        $this->assertSame('BRATHAMATU Page Admin', $connection->account_label);
+        $this->assertSame('BrathaMatu Page Admin', $connection->account_label);
         $this->assertSame($this->admin->id, $connection->connected_by);
         $this->assertTrue($connection->isConnected());
 
@@ -131,19 +131,19 @@ class MetaIntegrationApiTest extends TestCase
 
         Http::fake([
             'graph.facebook.com/*/me/businesses*' => Http::response(['data' => [
-                ['id' => 'b1', 'name' => 'BRATHAMATU Ltd'],
+                ['id' => 'b1', 'name' => 'BrathaMatu Ltd'],
             ]]),
             'graph.facebook.com/*/me/accounts*' => Http::response(['data' => [
                 [
                     'id' => 'page-1',
-                    'name' => 'BRATHAMATU',
+                    'name' => 'BrathaMatu',
                     'category' => 'Business service',
                     'access_token' => 'page-access-token',
                     'instagram_business_account' => ['id' => 'ig-1', 'username' => 'brathamatu'],
                 ],
             ]]),
             'graph.facebook.com/*/me/adaccounts*' => Http::response(['data' => [
-                ['id' => 'act_1', 'name' => 'BRATHAMATU Ads', 'currency' => 'GBP', 'account_status' => '1', 'spend_cap' => '50000'],
+                ['id' => 'act_1', 'name' => 'BrathaMatu Ads', 'currency' => 'GBP', 'account_status' => '1', 'spend_cap' => '50000'],
             ]]),
         ]);
 
@@ -157,7 +157,7 @@ class MetaIntegrationApiTest extends TestCase
         $this->assertSame(1, $run->counts['businesses']);
 
         $page = MetaPage::query()->where('external_id', 'page-1')->firstOrFail();
-        $this->assertSame('BRATHAMATU', $page->name);
+        $this->assertSame('BrathaMatu', $page->name);
         $this->assertSame('page-access-token', $page->page_token);
 
         $raw = (string) DB::table('meta_pages')->where('id', $page->id)->value('page_token');
@@ -175,7 +175,7 @@ class MetaIntegrationApiTest extends TestCase
         MetaAdAccount::create([
             'connection_id' => $connection->id,
             'external_id' => 'act_1',
-            'name' => 'BRATHAMATU Ads',
+            'name' => 'BrathaMatu Ads',
             'currency' => 'GBP',
             'status' => '1',
         ]);
@@ -212,7 +212,7 @@ class MetaIntegrationApiTest extends TestCase
         MetaPage::create([
             'connection_id' => $connection->id,
             'external_id' => 'page-1',
-            'name' => 'BRATHAMATU',
+            'name' => 'BrathaMatu',
             'page_token' => 'page-access-token',
             'status' => 'active',
         ]);
@@ -260,7 +260,7 @@ class MetaIntegrationApiTest extends TestCase
         $page = MetaPage::create([
             'connection_id' => $connection->id,
             'external_id' => 'page-1',
-            'name' => 'BRATHAMATU',
+            'name' => 'BrathaMatu',
             'page_token' => 'page-access-token',
             'status' => 'active',
         ]);
@@ -296,7 +296,7 @@ class MetaIntegrationApiTest extends TestCase
     {
         return OAuthConnection::create([
             'provider' => 'meta',
-            'account_label' => 'BRATHAMATU Page Admin',
+            'account_label' => 'BrathaMatu Page Admin',
             'credentials' => [
                 'access_token' => 'long-lived-token',
                 'expires_at' => now()->addDays(50)->toIso8601String(),

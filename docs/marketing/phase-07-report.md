@@ -27,7 +27,7 @@ page (live snapshot, working snapshot for validation, or signed preview):
 - `FAQPage` — only when visible FAQ or FAQ-library items exist; questions and answers copied verbatim;
 - `Service` — stock-taking landing pages with a description and a service/process section; optional
   `serviceType` override;
-- `SoftwareApplication` — BRATHAMATU POS pages with a visible feature section; optional
+- `SoftwareApplication` — BrathaMatu POS pages with a visible feature section; optional
   `applicationCategory` override (default `BusinessApplication`).
 
 `Article`/`BlogPosting` is not emitted until Phase 8 supplies post records. `LocalBusiness` is not

@@ -65,7 +65,7 @@ test.describe('structured data journey', () => {
     })
     await addSection(page, 2, 'faq', {
       heading: 'Questions',
-      items: [{ question: 'Who performs the count?', answer: 'Trained BRATHAMATU stocktaking teams.' }],
+      items: [{ question: 'Who performs the count?', answer: 'Trained BrathaMatu stocktaking teams.' }],
     })
     await page.getByRole('button', { name: 'Save sections' }).click()
     await expect(page.getByText('Sections saved.')).toBeVisible()

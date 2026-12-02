@@ -41,7 +41,7 @@ ERD, OpenAPI baseline and threat model.
 - Frontend boots on `:5173` and renders the login shell.
 - Backend and frontend test harnesses run.
 - No pre-existing functionality was overwritten without review; the repository was built as the
-  BRATHAMATU platform from this baseline.
+  BrathaMatu platform from this baseline.
 
 ## Result
 

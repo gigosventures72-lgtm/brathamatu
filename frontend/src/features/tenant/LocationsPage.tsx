@@ -12,7 +12,7 @@ import {
   Table,
 } from '../../components/ui'
 import { ApiError } from '../../lib/api/client'
-import type { Branch, Department, StockLocation, StockZone, Warehouse } from '../../lib/api/schemas'
+import type { Branch, Department, StockLocation, StockZone, TenantActivity, Warehouse } from '../../lib/api/schemas'
 import {
   useBranches,
   useCreateBranch,
@@ -30,12 +30,15 @@ import {
   useStockBins,
   useStockLocations,
   useStockZones,
+  useTenantActivities,
+  useMixedActivitySummary,
   useUpdateBranch,
   useUpdateDepartment,
   useUpdateStockLocation,
   useUpdateWarehouse,
   useWarehouses,
 } from '../../lib/auth/hooks'
+import { CollapsibleForm } from '../../components/ui'
 
 function describeError(error: unknown): string {
   return error instanceof ApiError ? error.message : 'The change could not be saved. Try again.'
@@ -47,17 +50,58 @@ function StatusBadge({ status }: { status: string }) {
 
 const emptyBranch = { name: '', code: '', address: '', city: '', phone: '', email: '', timezone: '' }
 
+function ActivityPicker({
+  activities,
+  selectedIds,
+  onChange,
+}: {
+  activities: TenantActivity[]
+  selectedIds: string[]
+  onChange: (selectedIds: string[]) => void
+}) {
+  const activeActivities = activities.filter((activity) => activity.status === 'active')
+
+  return (
+    <fieldset className="space-y-2 sm:col-span-2 lg:col-span-3">
+      <legend className="text-sm font-medium text-gray-700">Business activities</legend>
+      {activeActivities.length === 0 ? (
+        <p className="text-sm text-gray-500">Add an activity in organisation settings first.</p>
+      ) : (
+        <div className="flex flex-wrap gap-3">
+          {activeActivities.map((activity) => (
+            <label key={activity.id} className="flex items-center gap-2 text-sm text-gray-700">
+              <input
+                type="checkbox"
+                checked={selectedIds.includes(activity.id)}
+                onChange={(event) => onChange(
+                  event.target.checked
+                    ? [...selectedIds, activity.id]
+                    : selectedIds.filter((id) => id !== activity.id),
+                )}
+              />
+              {activity.name}
+              {activity.is_primary ? <span className="text-xs text-gray-500">(primary)</span> : null}
+            </label>
+          ))}
+        </div>
+      )}
+    </fieldset>
+  )
+}
+
 function BranchForm({
   initial,
+  activities,
   submitting,
   submitLabel,
   onSubmit,
   onCancel,
 }: {
   initial?: Partial<Branch>
+  activities: TenantActivity[]
   submitting: boolean
   submitLabel: string
-  onSubmit: (input: typeof emptyBranch) => void
+  onSubmit: (input: typeof emptyBranch & { activity_ids: string[] }) => void
   onCancel?: () => void
 }) {
   const [values, setValues] = useState({
@@ -68,6 +112,7 @@ function BranchForm({
     phone: initial?.phone ?? '',
     email: initial?.email ?? '',
     timezone: initial?.timezone ?? '',
+    activity_ids: initial?.activity_ids ?? activities.filter((activity) => activity.is_primary).map((activity) => activity.id),
   })
 
   function set(key: keyof typeof values, value: string) {
@@ -80,6 +125,7 @@ function BranchForm({
   }
 
   return (
+    <CollapsibleForm>
     <form onSubmit={submit} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Field label="Branch name" name="name" required value={values.name} onChange={(e) => set('name', e.target.value)} />
@@ -89,6 +135,11 @@ function BranchForm({
         <Field label="Phone" name="phone" value={values.phone} onChange={(e) => set('phone', e.target.value)} />
         <Field label="Email" name="email" type="email" value={values.email} onChange={(e) => set('email', e.target.value)} />
         <Field label="Timezone" name="timezone" value={values.timezone} onChange={(e) => set('timezone', e.target.value)} hint="Defaults to the organisation timezone." />
+        <ActivityPicker
+          activities={activities}
+          selectedIds={values.activity_ids}
+          onChange={(activity_ids) => setValues((current) => ({ ...current, activity_ids }))}
+        />
       </div>
       <div className="flex gap-2">
         <Button type="submit" loading={submitting}>
@@ -101,17 +152,20 @@ function BranchForm({
         )}
       </div>
     </form>
+    </CollapsibleForm>
   )
 }
 
 function BranchesSection({
   tenantId,
   branches,
+  activities,
   canCreate,
   canUpdate,
 }: {
   tenantId: string
   branches: Branch[]
+  activities: TenantActivity[]
   canCreate: boolean
   canUpdate: boolean
 }) {
@@ -131,7 +185,7 @@ function BranchesSection({
         {branches.length === 0 ? (
           <EmptyState title="No branches yet" description="Add your first branch to start mapping stock locations." />
         ) : (
-          <Table headers={['Branch', 'City', 'Departments', 'Warehouses', 'Locations', 'Status', '']}>
+          <Table headers={['Branch', 'City', 'Activities', 'Departments', 'Warehouses', 'Locations', 'Status', '']}>
             {branches.map((branch) => (
               <tr key={branch.id} className="hover:bg-gray-50">
                 <td className="px-4 py-3">
@@ -144,6 +198,9 @@ function BranchesSection({
                   <p className="text-xs text-gray-500">{branch.code ?? 'No code'}</p>
                 </td>
                 <td className="px-4 py-3 text-gray-600">{branch.city ?? '—'}</td>
+                <td className="px-4 py-3 text-gray-600">
+                  {activities.filter((activity) => branch.activity_ids.includes(activity.id)).map((activity) => activity.name).join(', ') || '—'}
+                </td>
                 <td className="px-4 py-3 text-gray-600">{branch.departments_count}</td>
                 <td className="px-4 py-3 text-gray-600">{branch.warehouses_count}</td>
                 <td className="px-4 py-3 text-gray-600">{branch.locations_count}</td>
@@ -206,6 +263,7 @@ function BranchesSection({
             <BranchForm
               key={editing.id}
               initial={editing}
+              activities={activities}
               submitting={update.isPending}
               submitLabel="Save branch"
               onCancel={() => setEditing(null)}
@@ -231,6 +289,7 @@ function BranchesSection({
             <h3 className="mb-3 text-sm font-semibold text-gray-900">Add a branch</h3>
             <BranchForm
               key={`branch-form-${branches.length}`}
+              activities={activities}
               submitting={create.isPending}
               submitLabel="Add branch"
               onSubmit={(values) => {
@@ -256,14 +315,16 @@ function BranchesSection({
 function DepartmentEditor({
   department,
   branches,
+  activities,
   submitting,
   onSave,
   onCancel,
 }: {
   department: Department
   branches: Branch[]
+  activities: TenantActivity[]
   submitting: boolean
-  onSave: (input: { name: string; code: string | null; branch_id: string | null; status: string }) => void
+  onSave: (input: { name: string; code: string | null; branch_id: string | null; status: string; activity_ids: string[] }) => void
   onCancel: () => void
 }) {
   const [values, setValues] = useState({
@@ -271,9 +332,11 @@ function DepartmentEditor({
     code: department.code ?? '',
     branch_id: department.branch_id ?? '',
     status: department.status,
+    activity_ids: department.activity_ids,
   })
 
   return (
+    <CollapsibleForm>
     <form
       className="grid gap-3 rounded-lg border border-gray-200 bg-gray-50 p-4 sm:grid-cols-2 lg:grid-cols-5 lg:items-end"
       onSubmit={(event) => {
@@ -283,6 +346,9 @@ function DepartmentEditor({
           code: values.code || null,
           branch_id: values.branch_id || null,
           status: values.status,
+          activity_ids: values.activity_ids.length
+            ? values.activity_ids
+            : activities.filter((activity) => activity.is_primary).map((activity) => activity.id),
         })
       }}
     >
@@ -296,11 +362,17 @@ function DepartmentEditor({
         <option value="active">Active</option>
         <option value="inactive">Inactive</option>
       </Select>
+      <ActivityPicker
+        activities={activities}
+        selectedIds={values.activity_ids}
+        onChange={(activity_ids) => setValues((current) => ({ ...current, activity_ids }))}
+      />
       <div className="flex gap-2">
         <Button type="submit" loading={submitting}>Save</Button>
         <Button type="button" variant="secondary" onClick={onCancel}>Cancel</Button>
       </div>
     </form>
+    </CollapsibleForm>
   )
 }
 
@@ -308,19 +380,21 @@ function DepartmentsSection({
   tenantId,
   departments,
   branches,
+  activities,
   canCreate,
   canUpdate,
 }: {
   tenantId: string
   departments: Department[]
   branches: Branch[]
+  activities: TenantActivity[]
   canCreate: boolean
   canUpdate: boolean
 }) {
   const create = useCreateDepartment(tenantId)
   const update = useUpdateDepartment(tenantId)
   const deactivate = useDeactivateDepartment(tenantId)
-  const [values, setValues] = useState({ name: '', code: '', branch_id: '' })
+  const [values, setValues] = useState({ name: '', code: '', branch_id: '', activity_ids: [] as string[] })
   const [editing, setEditing] = useState<Department | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -332,12 +406,15 @@ function DepartmentsSection({
         {departments.length === 0 ? (
           <EmptyState title="No departments" description="Group stock-count scopes by department or warehouse team." />
         ) : (
-          <Table headers={['Department', 'Code', 'Branch', 'Status', '']}>
+          <Table headers={['Department', 'Code', 'Branch', 'Activities', 'Status', '']}>
             {departments.map((department) => (
               <tr key={department.id} className="hover:bg-gray-50">
                 <td className="px-4 py-3 font-medium text-gray-900">{department.name}</td>
                 <td className="px-4 py-3 text-gray-600">{department.code ?? '—'}</td>
                 <td className="px-4 py-3 text-gray-600">{department.branch_name ?? 'All branches'}</td>
+                <td className="px-4 py-3 text-gray-600">
+                  {activities.filter((activity) => department.activity_ids.includes(activity.id)).map((activity) => activity.name).join(', ') || '—'}
+                </td>
                 <td className="px-4 py-3">
                   <StatusBadge status={department.status} />
                 </td>
@@ -372,6 +449,7 @@ function DepartmentsSection({
             key={editing.id}
             department={editing}
             branches={branches}
+            activities={activities}
             submitting={update.isPending}
             onCancel={() => setEditing(null)}
             onSave={(input) => {
@@ -388,6 +466,7 @@ function DepartmentsSection({
         )}
 
         {canCreate && (
+          <CollapsibleForm>
           <form
             className="grid gap-3 rounded-lg border border-dashed border-gray-300 p-4 sm:grid-cols-[1fr_160px_200px_auto] sm:items-end"
             onSubmit={(event) => {
@@ -398,9 +477,12 @@ function DepartmentsSection({
                   name: values.name,
                   code: values.code || null,
                   branch_id: values.branch_id || null,
+                  activity_ids: values.activity_ids.length
+                    ? values.activity_ids
+                    : activities.filter((activity) => activity.is_primary).map((activity) => activity.id),
                 },
                 {
-                  onSuccess: () => setValues({ name: '', code: '', branch_id: '' }),
+                  onSuccess: () => setValues({ name: '', code: '', branch_id: '', activity_ids: [] }),
                   onError: (err) => setError(describeError(err)),
                 },
               )
@@ -416,10 +498,18 @@ function DepartmentsSection({
                 </option>
               ))}
             </Select>
+            <ActivityPicker
+              activities={activities}
+              selectedIds={values.activity_ids.length
+                ? values.activity_ids
+                : activities.filter((activity) => activity.is_primary).map((activity) => activity.id)}
+              onChange={(activity_ids) => setValues((current) => ({ ...current, activity_ids }))}
+            />
             <Button type="submit" loading={create.isPending}>
               Add department
             </Button>
           </form>
+          </CollapsibleForm>
         )}
       </div>
     </Card>
@@ -454,6 +544,7 @@ function WarehouseEditor({
   })
 
   return (
+    <CollapsibleForm>
     <form
       className="grid gap-3 rounded-lg border border-gray-200 bg-gray-50 p-4 sm:grid-cols-2 lg:grid-cols-6 lg:items-end"
       onSubmit={(event) => {
@@ -483,6 +574,7 @@ function WarehouseEditor({
         <Button type="button" variant="secondary" onClick={onCancel}>Cancel</Button>
       </div>
     </form>
+    </CollapsibleForm>
   )
 }
 
@@ -571,6 +663,7 @@ function WarehousesSection({
         )}
 
         {canCreate && (
+          <CollapsibleForm>
           <form
             className="grid gap-3 rounded-lg border border-dashed border-gray-300 p-4 sm:grid-cols-[1fr_140px_200px_auto] sm:items-end"
             onSubmit={(event) => {
@@ -604,6 +697,7 @@ function WarehousesSection({
               Add warehouse
             </Button>
           </form>
+          </CollapsibleForm>
         )}
       </div>
     </Card>
@@ -657,6 +751,7 @@ function ZonesAndBins({
         )}
 
         {canUpdate && (
+          <CollapsibleForm>
           <form
             className="flex flex-wrap items-end gap-3"
             onSubmit={(event) => {
@@ -676,6 +771,7 @@ function ZonesAndBins({
               Add zone
             </Button>
           </form>
+          </CollapsibleForm>
         )}
 
         {selectedZone && (
@@ -694,6 +790,7 @@ function ZonesAndBins({
               </ul>
             )}
             {canUpdate && (
+              <CollapsibleForm>
               <form
                 className="flex flex-wrap items-end gap-3"
                 onSubmit={(event) => {
@@ -713,6 +810,7 @@ function ZonesAndBins({
                   Add bin
                 </Button>
               </form>
+              </CollapsibleForm>
             )}
           </div>
         )}
@@ -811,6 +909,7 @@ function LocationsSection({
           )}
 
           {canCreate && (
+            <CollapsibleForm>
             <form
               className="grid gap-3 rounded-lg border border-dashed border-gray-300 p-4 sm:grid-cols-2 lg:grid-cols-[1fr_130px_140px_200px_auto] lg:items-end"
               onSubmit={(event) => {
@@ -860,6 +959,7 @@ function LocationsSection({
                 Add location
               </Button>
             </form>
+            </CollapsibleForm>
           )}
         </div>
       </Card>
@@ -874,8 +974,10 @@ export function LocationsPage() {
   const tenantId = user?.current_tenant?.id
   const branches = useBranches(tenantId)
   const departments = useDepartments(tenantId)
+  const activities = useTenantActivities(tenantId)
   const warehouses = useWarehouses(tenantId)
   const locations = useStockLocations(tenantId)
+  const mixed = useMixedActivitySummary(tenantId)
 
   if (isLoading) return <PageLoader />
   if (!tenantId) return <Alert kind="error">Select a business before managing locations.</Alert>
@@ -893,12 +995,60 @@ export function LocationsPage() {
 
       {branches.isError && <Alert kind="error">Could not load branches.</Alert>}
       {departments.isError && <Alert kind="error">Could not load departments.</Alert>}
+      {activities.isError && <Alert kind="error">Could not load business activities.</Alert>}
       {warehouses.isError && <Alert kind="error">Could not load warehouses.</Alert>}
       {locations.isError && <Alert kind="error">Could not load stock locations.</Alert>}
+      {mixed.isError && <Alert kind="error">Could not load mixed-business activity summary.</Alert>}
+
+      {mixed.data && (
+        <Card title="Mixed-business activity summary">
+          <div className="grid gap-4 lg:grid-cols-[1fr_1fr]">
+            <div className="space-y-2">
+              {(mixed.data.activities ?? []).map((activity) => (
+                <div key={activity.id} className="rounded-lg border border-gray-200 p-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-medium text-gray-900">{activity.name}</p>
+                    {activity.is_primary && <Badge tone="green">primary</Badge>}
+                    <Badge tone={activity.catalogue_scope === 'shared' ? 'gray' : 'amber'}>
+                      {activity.catalogue_scope} catalogue
+                    </Badge>
+                  </div>
+                  <p className="mt-1 text-xs text-gray-500">
+                    {activity.category?.name ?? 'No industry category'} · {activity.branch_ids.length} branches · {activity.department_ids.length} departments
+                  </p>
+                  {activity.terminals.length > 0 && (
+                    <p className="mt-2 text-xs text-gray-600">
+                      Terminals: {activity.terminals.map((terminal) => terminal.name ?? terminal.id).join(', ')}
+                    </p>
+                  )}
+                </div>
+              ))}
+              {(mixed.data.activities ?? []).length === 0 && (
+                <p className="text-sm text-gray-500">No active business activities are configured.</p>
+              )}
+            </div>
+            <div>
+              <p className="mb-2 text-sm font-medium text-gray-700">Open configuration conflicts</p>
+              {(mixed.data.open_conflicts ?? []).length === 0 ? (
+                <Alert kind="success">No open mixed-business conflicts.</Alert>
+              ) : (
+                <div className="space-y-2">
+                  {mixed.data.open_conflicts.map((conflict) => (
+                    <Alert key={conflict.id} kind={conflict.severity === 'high' ? 'error' : 'warning'}>
+                      {conflict.description}
+                    </Alert>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </Card>
+      )}
 
       <BranchesSection
         tenantId={tenantId}
         branches={branches.data ?? []}
+        activities={activities.data ?? []}
         canCreate={canCreate}
         canUpdate={canUpdate}
       />
@@ -907,6 +1057,7 @@ export function LocationsPage() {
         tenantId={tenantId}
         departments={departments.data ?? []}
         branches={branches.data ?? []}
+        activities={activities.data ?? []}
         canCreate={canCreate}
         canUpdate={canUpdate}
       />

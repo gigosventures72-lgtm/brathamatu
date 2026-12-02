@@ -29,7 +29,7 @@ class MetaSocialPostApiTest extends TestCase
 
         $connection = OAuthConnection::create([
             'provider' => 'meta',
-            'account_label' => 'BRATHAMATU Page Admin',
+            'account_label' => 'BrathaMatu Page Admin',
             'credentials' => [
                 'access_token' => 'long-lived-token',
                 'expires_at' => now()->addDays(50)->toIso8601String(),
@@ -42,7 +42,7 @@ class MetaSocialPostApiTest extends TestCase
         $this->page = MetaPage::create([
             'connection_id' => $connection->id,
             'external_id' => 'page-1',
-            'name' => 'BRATHAMATU',
+            'name' => 'BrathaMatu',
             'page_token' => 'page-access-token',
             'status' => 'active',
         ]);
@@ -237,7 +237,7 @@ class MetaSocialPostApiTest extends TestCase
             ->assertOk()
             ->assertJsonCount(2, 'data.posts')
             ->assertJsonPath('data.counts.draft', 2)
-            ->assertJsonPath('data.options.pages.0.name', 'BRATHAMATU');
+            ->assertJsonPath('data.options.pages.0.name', 'BrathaMatu');
     }
 
     private function createPost(array $overrides = []): string

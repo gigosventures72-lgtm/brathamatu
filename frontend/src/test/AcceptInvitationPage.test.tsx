@@ -31,34 +31,12 @@ describe('AcceptInvitationPage', () => {
     vi.restoreAllMocks()
   })
 
-  it('creates an account through public invitation activation', async () => {
+  it('activates the invited account and instructs the member to change the emailed temporary password', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
       if (init?.method === 'POST') {
         return new Response(
           JSON.stringify({
-            data: {
-              user: {
-                id: '01J9Z000000000000000000000',
-                name: 'New Member',
-                email: 'new.member@example.test',
-                email_verified_at: '2026-11-18T00:00:00Z',
-                must_change_password: false,
-                created_at: '2026-11-18T00:00:00Z',
-                roles: [],
-                permissions: [],
-                tenants: [
-                  {
-                    id: 'tenant-1',
-                    name: 'Acme Retail',
-                    status: 'active',
-                    operating_mode: 'standard',
-                    roles: [],
-                  },
-                ],
-                current_tenant: null,
-              },
-              token: '1|activation-token',
-            },
+            data: { activated: true, email: 'new.member@example.test' },
             meta: { request_id: 'req-1', timestamp: '2026-11-18T00:00:00Z' },
           }),
           { status: 200, headers: { 'Content-Type': 'application/json' } },
@@ -73,6 +51,7 @@ describe('AcceptInvitationPage', () => {
             email: 'new.member@example.test',
             role: 'Staff',
             branch: null,
+            account_setup_required: true,
             status: 'pending',
             expires_at: '2026-11-25T00:00:00Z',
           },
@@ -85,21 +64,17 @@ describe('AcceptInvitationPage', () => {
     renderInvitationPage()
 
     await userEvent.type(await screen.findByLabelText('Your name'), 'New Member')
-    await userEvent.type(screen.getByLabelText('Create password'), 'StrongPass1!')
-    await userEvent.type(screen.getByLabelText('Confirm password'), 'StrongPass1!')
-    await userEvent.click(screen.getByRole('button', { name: 'Create account and accept' }))
+    expect(screen.queryByLabelText('Create password')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Activate account and accept' }))
 
-    await waitFor(() => expect(localStorage.getItem('brathamatu.auth.token')).toBe('1|activation-token'))
+    expect(await screen.findByRole('status')).toHaveTextContent(/required to change it on first sign-in/i)
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
     const activationCall = fetchMock.mock.calls.find(
       ([url, init]) =>
         String(url) === '/api/v1/public/invitations/invite-token/activate' && init?.method === 'POST',
     )
     expect(fetchMock.mock.calls.some(([url]) => String(url) === '/api/v1/public/invitations/invite-token')).toBe(true)
     expect(activationCall?.[0]).toBe('/api/v1/public/invitations/invite-token/activate')
-    expect(JSON.parse(String(activationCall?.[1]?.body))).toEqual({
-      name: 'New Member',
-      password: 'StrongPass1!',
-      password_confirmation: 'StrongPass1!',
-    })
+    expect(JSON.parse(String(activationCall?.[1]?.body))).toEqual({ name: 'New Member' })
   })
 })

@@ -14,6 +14,7 @@ import {
   useUploadMedia,
   type MediaAsset,
 } from '../../lib/marketing/hooks'
+import { CollapsibleForm } from '../../components/ui'
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
@@ -166,6 +167,7 @@ export function MediaLibraryPage() {
               )}
             </div>
 
+            <CollapsibleForm>
             <form onSubmit={submitFolder} className="mt-4 space-y-2 border-t border-gray-100 pt-4">
               <Field label="New folder" name="folder-name" value={folderName} onChange={(event) => setFolderName(event.target.value)} />
               <Select label="Parent folder" name="folder-parent" value={folderParent} onChange={(event) => setFolderParent(event.target.value)}>
@@ -180,9 +182,11 @@ export function MediaLibraryPage() {
                 Create folder
               </Button>
             </form>
+            </CollapsibleForm>
           </Card>
 
           <Card title="Upload">
+            <CollapsibleForm>
             <form onSubmit={submitUpload} className="space-y-3">
               <label className="space-y-1 text-sm text-gray-700">
                 <span className="font-medium">File</span>
@@ -201,6 +205,7 @@ export function MediaLibraryPage() {
                 Upload to {folder ? 'selected folder' : 'library'}
               </Button>
             </form>
+            </CollapsibleForm>
           </Card>
         </div>
 

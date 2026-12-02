@@ -28,7 +28,7 @@ Exit gate: responsive browser tests at 390, 768 and 1440 px; keyboard and access
 test; Lighthouse SEO/accessibility/best-practices baseline recorded. A manual screen-reader pass
 remains recommended before launch.
 
-Dependencies: ADR 0002 approved; BRATHAMATU public brand applied. Logo, domain topology and contact
+Dependencies: ADR 0002 approved; BrathaMatu public brand applied. Logo, domain topology and contact
 details remain owner decisions and are settings-driven.
 
 ## Phase 2 — Core marketing pages (L)
@@ -36,7 +36,7 @@ details remain owner decisions and are settings-driven.
 Status: **engineering complete** (2026-11-16); owner content/legal sign-off pending. Report:
 [phase-02-report.md](phase-02-report.md). Evidence: `docs/evidence/phase-2-core-pages/`.
 
-Build: homepage, about, stock-taking hub, BRATHAMATU POS hub, how it works, industries hub, pricing,
+Build: homepage, about, stock-taking hub, BrathaMatu POS hub, how it works, industries hub, pricing,
 contact, FAQ and legal pages. Approved copy seeded as CMS content.
 
 Rules: every CTA routes to quote/demo forms; no invented prices, testimonials, response times or

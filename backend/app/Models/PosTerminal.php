@@ -18,6 +18,7 @@ class PosTerminal extends Model
     {
         return [
             'active' => 'boolean',
+            'profile_settings' => 'array',
         ];
     }
 

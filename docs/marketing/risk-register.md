@@ -5,7 +5,7 @@ Scale: likelihood and impact are Low / Medium / High.
 
 | ID | Risk | Likelihood | Impact | Mitigation | Owner | Phase |
 | --- | --- | --- | --- | --- | --- | --- |
-| R1 | Brand mismatch between public copy, routes and internal identifiers | Low | Medium | **Resolved 2026-11-16:** BRATHAMATU applied across stock-taking, POS, public content and slugs; the seeder migrates legacy `panda-pos` pages and menu labels | Owner/engineering | 0–1 |
+| R1 | Brand mismatch between public copy, routes and internal identifiers | Low | Medium | **Resolved 2026-11-16:** BrathaMatu applied across stock-taking, POS, public content and slugs; the seeder migrates legacy `panda-pos` pages and menu labels | Owner/engineering | 0–1 |
 | R2 | SSR approach rejected or changed after build starts | Medium | High | ADR 0002 approval is a Phase 1 gate; keep CMS read model rendering-agnostic | Engineering + owner | 1 |
 | R3 | Google Business Profile API allowlist delays Phase 9 | High | Medium | Apply immediately; feature-flag unavailable capabilities; show honest empty states | Owner/ops | 9 |
 | R4 | Meta app review delays publishing/spend | High | Medium | Start review early; build behind flags; in-app flows usable without external publishing | Owner/ops | 10–11 |

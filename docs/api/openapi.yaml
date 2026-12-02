@@ -1,9 +1,9 @@
 openapi: 3.0.3
 info:
-  title: BRATHAMATU Stocktake API
+  title: BrathaMatu Stocktake API
   version: 1.0.0
   description: |
-    Versioned REST API for the BRATHAMATU Stocktake platform.
+    Versioned REST API for the BrathaMatu Stocktake platform.
     Baseline contract — Phase 1 (foundation + auth), Phase 2 (identity, tenancy, platform operations),
     Phase 3 (organisation structure, invitations, branch access scopes), Phase 4 (catalogue,
     queued imports, declarations, catalogue invoices and pricing policy), Phase 5 (inventory
@@ -86,6 +86,13 @@ paths:
         '409': { description: Requested slug unavailable; includes refreshed suggestions }
         '422': { $ref: '#/components/responses/ValidationFailed' }
         '429': { $ref: '#/components/responses/RateLimited' }
+  /public/industry-taxonomy:
+    get:
+      summary: Get the active version of the industry taxonomy
+      security: []
+      responses:
+        '200': { description: Versioned industry categories and onboarding metadata }
+        '429': { $ref: '#/components/responses/RateLimited' }
   /public/invitations/{token}:
     get:
       summary: Preview a single-use user invitation
@@ -143,6 +150,9 @@ paths:
                 business_name: { type: string, minLength: 2, maxLength: 120 }
                 display_name: { type: string, maxLength: 120 }
                 industry: { type: string, maxLength: 100 }
+                activity_category_slugs: { type: array, minItems: 1, maxItems: 25, items: { type: string } }
+                module_selection: { type: string, enum: [pos, stocktaking, both], default: stocktaking }
+                operating_mode: { type: string, enum: [manual, external, brathamatu_pos] }
                 country: { type: string, minLength: 2, maxLength: 2 }
                 county: { type: string, maxLength: 100 }
                 owner_name: { type: string, minLength: 2, maxLength: 120 }
@@ -189,6 +199,25 @@ paths:
                 attempt_uuid: { type: string, minLength: 26, maxLength: 26 }
       responses:
         '200': { description: Code queued; response does not contain the code }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /public/workforce/registration:
+    post:
+      summary: Register a workforce applicant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password, password_confirmation]
+              properties:
+                name: { type: string, minLength: 2, maxLength: 120 }
+                email: { type: string, format: email, maxLength: 255 }
+                password: { type: string, minLength: 8, description: Must contain letters and numbers }
+                password_confirmation: { type: string }
+                device_name: { type: string, maxLength: 255 }
+      responses:
+        '201': { description: Applicant created, verification initiated, and API token returned }
         '422': { $ref: '#/components/responses/ValidationFailed' }
         '429': { $ref: '#/components/responses/RateLimited' }
   /auth/forgot-password:
@@ -278,7 +307,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
   /platform/domains/settings:
     post:
-      summary: Update tenant domain naming and reservation settings
+      summary: Update generated tenant subdomain reservation settings
       responses:
         '200': { description: Updated settings }
         '401': { $ref: '#/components/responses/Unauthenticated' }
@@ -286,7 +315,7 @@ paths:
         '422': { $ref: '#/components/responses/ValidationFailed' }
   /platform/domains/allocate:
     post:
-      summary: Manually allocate a tenant subdomain
+      summary: Allocate a system-generated tenant subdomain
       responses:
         '200': { description: Allocated tenant slug and subdomain }
         '401': { $ref: '#/components/responses/Unauthenticated' }
@@ -544,6 +573,10 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
     patch:
       summary: Update a tenant (requires tenant.update)
+      description: >-
+        Operating mode transitions are one-way upgrades: manual may upgrade to
+        external or brathamatu_pos, and external may upgrade to brathamatu_pos.
+        Downgrades are rejected; repeating the current mode is allowed.
       requestBody:
         required: true
         content:
@@ -561,6 +594,7 @@ paths:
                     properties:
                       data: { $ref: '#/components/schemas/Tenant' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
   /tenants/{tenant}/onboarding:
     parameters:
       - name: tenant
@@ -581,7 +615,7 @@ paths:
                     properties:
                       data:
                         type: object
-                        required: [steps, completion_percent, current_step, recommended_step, finished_at]
+                        required: [steps, completion_percent, readiness_status, readiness_blockers, current_step, recommended_step, finished_at]
                         properties:
                           steps:
                             type: array
@@ -595,6 +629,8 @@ paths:
                                 href: { type: string }
                                 status: { type: string, enum: [pending, completed, skipped] }
                           completion_percent: { type: integer, minimum: 0, maximum: 100 }
+                          readiness_status: { type: string, enum: [not_started, in_progress, ready] }
+                          readiness_blockers: { type: array, items: { type: string } }
                           current_step: { type: string }
                           recommended_step:
                             type: object
@@ -657,6 +693,339 @@ paths:
                   - type: object
                     properties:
                       data: { $ref: '#/components/schemas/PlatformOverview' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /platform/industry-taxonomies:
+    get:
+      summary: List versioned industry taxonomies (industry.taxonomy.manage)
+      responses:
+        '200': { description: Draft, active and archived taxonomy versions }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      summary: Create a draft taxonomy version by copying the active version
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              properties:
+                version: { type: string, maxLength: 40 }
+      responses:
+        '201': { description: Draft taxonomy created }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /platform/industry-taxonomies/{taxonomy}/categories:
+    parameters:
+      - { name: taxonomy, in: path, required: true, schema: { type: integer } }
+    post:
+      summary: Add a category to a draft taxonomy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [stable_key, slug, name]
+              properties:
+                stable_key: { type: string, maxLength: 120 }
+                slug: { type: string, maxLength: 120 }
+                parent_slug: { type: string, nullable: true }
+                name: { type: string, minLength: 2, maxLength: 120 }
+                description: { type: string, maxLength: 2000, nullable: true }
+                status: { type: string, enum: [active, inactive, deprecated] }
+                icon: { type: string, nullable: true }
+                risk_classification: { type: string, enum: [low, medium, high, regulated] }
+                sort_order: { type: integer, minimum: 0 }
+      responses:
+        '201': { description: Category created }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /platform/industry-taxonomies/{taxonomy}/categories/{category}:
+    parameters:
+      - { name: taxonomy, in: path, required: true, schema: { type: integer } }
+      - { name: category, in: path, required: true, schema: { type: integer } }
+    patch:
+      summary: Update, reorder or deactivate a category in a draft taxonomy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                stable_key: { type: string, maxLength: 120 }
+                slug: { type: string, maxLength: 120 }
+                parent_slug: { type: string, nullable: true }
+                name: { type: string, minLength: 2, maxLength: 120 }
+                description: { type: string, maxLength: 2000, nullable: true }
+                status: { type: string, enum: [active, inactive, deprecated] }
+                icon: { type: string, nullable: true }
+                risk_classification: { type: string, enum: [low, medium, high, regulated] }
+                sort_order: { type: integer, minimum: 0 }
+      responses:
+        '200': { description: Draft category updated }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /platform/industry-taxonomies/{taxonomy}/publish:
+    parameters:
+      - { name: taxonomy, in: path, required: true, schema: { type: integer } }
+    post:
+      summary: Publish a draft taxonomy and archive the previous active version
+      responses:
+        '200': { description: Taxonomy published }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /platform/capabilities:
+    get:
+      summary: List capability registry entries (configuration.view)
+      responses:
+        '200': { description: Capability definitions, entitlement keys and dependency/conflict relationships }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      summary: Register a capability and its separate entitlement key (capability.manage)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [slug, name]
+              properties:
+                slug: { type: string, pattern: '^[a-z0-9]+(?:[.-][a-z0-9]+)*$' }
+                name: { type: string, maxLength: 160 }
+                description: { type: string, nullable: true }
+                status: { type: string, enum: [active, inactive] }
+                risk_level: { type: string, enum: [low, medium, high, critical] }
+                relations:
+                  type: array
+                  items:
+                    type: object
+                    required: [slug, relationship]
+                    properties:
+                      slug: { type: string }
+                      relationship: { type: string, enum: [requires, conflicts] }
+      responses:
+        '201': { description: Capability registered; no tenant access is granted }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /platform/capabilities/{capability}:
+    parameters:
+      - { name: capability, in: path, required: true, schema: { type: string, format: ulid } }
+    patch:
+      summary: Update capability metadata or relationships (capability.manage)
+      responses:
+        '200': { description: Capability updated and audited }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /platform/configuration-packs:
+    get:
+      summary: List configuration packs and immutable versions (configuration.view)
+      responses:
+        '200': { description: Packs, version status, configuration and capability requirements }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      summary: Create a configuration pack (capability.manage)
+      responses:
+        '201': { description: Draft pack created }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /platform/configuration-packs/{pack}/versions:
+    parameters:
+      - { name: pack, in: path, required: true, schema: { type: string, format: ulid } }
+    post:
+      summary: Create an immutable draft pack version (capability.manage)
+      responses:
+        '201': { description: Draft version created }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /platform/configuration-packs/{pack}/versions/{version}/publish:
+    parameters:
+      - { name: pack, in: path, required: true, schema: { type: string, format: ulid } }
+      - { name: version, in: path, required: true, schema: { type: string, format: ulid } }
+    post:
+      summary: Validate dependencies, conflicts and configuration before publishing (capability.manage)
+      responses:
+        '200': { description: Published pack version; version is now immutable }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /platform/tenants/{tenant}/activities:
+    parameters:
+      - { name: tenant, in: path, required: true, schema: { type: string, format: ulid } }
+    get:
+      summary: List tenant activities for platform pack assignment (configuration.view)
+      responses:
+        '200': { description: Tenant activity identifiers and industry categories }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /platform/tenants/{tenant}/activities/{activity}/configuration-packs/{version}/assign:
+    parameters:
+      - { name: tenant, in: path, required: true, schema: { type: string, format: ulid } }
+      - { name: activity, in: path, required: true, schema: { type: string, format: ulid } }
+      - { name: version, in: path, required: true, schema: { type: string, format: ulid } }
+    post:
+      summary: Assign a published pack to a tenant activity (configuration.manage)
+      responses:
+        '200': { description: Pack assigned; safe defaults applied }
+        '202': { description: Sensitive pack settings await independent approval }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /platform/tenants/{tenant}/entitlements:
+    parameters:
+      - { name: tenant, in: path, required: true, schema: { type: string, format: ulid } }
+    get:
+      summary: List explicit tenant capability entitlements (configuration.view)
+      responses:
+        '200': { description: Entitlements, limits and grant status; permissions are not included or modified }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /platform/tenants/{tenant}/entitlements/{capability}:
+    parameters:
+      - { name: tenant, in: path, required: true, schema: { type: string, format: ulid } }
+      - { name: capability, in: path, required: true, schema: { type: string, format: ulid } }
+    put:
+      summary: Grant or suspend one tenant capability entitlement (entitlement.manage)
+      responses:
+        '200': { description: Entitlement updated and audited }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /platform/configuration-rules:
+    get:
+      summary: List registered setting types, scopes, risk classifications and constraints (configuration.view)
+      responses:
+        '200': { description: Configuration rule registry }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      summary: Register an immutable configuration rule (configuration.manage)
+      responses:
+        '201': { description: Rule created with its declared dependencies and validation }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /platform/configuration/tenants/{tenant}/effective:
+    parameters:
+      - { name: tenant, in: path, required: true, schema: { type: string, format: ulid } }
+    get:
+      summary: Resolve effective configuration by scope precedence (configuration.view)
+      parameters:
+        - { name: activity, in: query, schema: { type: string, format: ulid } }
+        - { name: branch, in: query, schema: { type: string, format: ulid } }
+        - { name: department, in: query, schema: { type: string, format: ulid } }
+        - { name: terminal, in: query, schema: { type: string, format: ulid } }
+      responses:
+        '200': { description: Effective values, source per key and applied precedence }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /platform/configuration/changes:
+    get:
+      summary: List audited configuration, pack and feature-flag changes (configuration.view)
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [pending, applied, approved, rejected] } }
+        - { name: tenant_id, in: query, schema: { type: string, format: ulid } }
+      responses:
+        '200': { description: Change history, before/after values and approval status }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      summary: Propose a scoped configuration change (configuration.manage)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scope_type, scope_id, values, reason]
+              properties:
+                tenant_id: { type: string, format: ulid, nullable: true }
+                scope_type: { type: string, enum: [platform, industry, tenant, activity, branch, department, terminal] }
+                scope_id: { type: string }
+                values: { type: object, additionalProperties: true }
+                reason: { type: string, minLength: 3 }
+      responses:
+        '200': { description: Safe reversible change applied as a new configuration version }
+        '202': { description: Sensitive or non-auto-applied change awaits approval }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /platform/configuration/changes/{change}/approve:
+    parameters:
+      - { name: change, in: path, required: true, schema: { type: string, format: ulid } }
+    post:
+      summary: Independently approve and apply a pending change (configuration.approve)
+      responses:
+        '200': { description: Change approved and applied as a new version }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /platform/configuration/changes/{change}/reject:
+    parameters:
+      - { name: change, in: path, required: true, schema: { type: string, format: ulid } }
+    post:
+      summary: Reject a pending change without applying it (configuration.approve)
+      responses:
+        '200': { description: Change rejected and audited }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /platform/configuration/versions:
+    get:
+      summary: List immutable scoped configuration versions (configuration.view)
+      responses:
+        '200': { description: Version snapshots, reasons and rollback ancestry }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /platform/configuration/versions/{version}/rollback:
+    parameters:
+      - { name: version, in: path, required: true, schema: { type: string, format: ulid } }
+    post:
+      summary: Propose a rollback that creates a new version (configuration.manage)
+      responses:
+        '200': { description: Safe rollback applied as a new version }
+        '202': { description: Sensitive rollback awaits independent approval }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /platform/feature-flags:
+    get:
+      summary: List controlled feature flags and tenant override counts (configuration.view)
+      responses:
+        '200': { description: Flag definitions and rollout state }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      summary: Register a disabled feature flag (feature_flag.manage)
+      responses:
+        '201': { description: Flag created with global enablement off }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /platform/feature-flags/{flag}:
+    parameters:
+      - { name: flag, in: path, required: true, schema: { type: string, format: ulid } }
+    patch:
+      summary: Update feature-flag descriptive metadata (feature_flag.manage)
+      responses:
+        '200': { description: Flag metadata updated and audited }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /platform/feature-flags/{flag}/state:
+    parameters:
+      - { name: flag, in: path, required: true, schema: { type: string, format: ulid } }
+    post:
+      summary: Change global enablement or rollout (feature_flag.manage)
+      responses:
+        '200': { description: Safe state update applied }
+        '202': { description: High-risk enablement or rollout awaits independent approval }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /platform/feature-flags/{flag}/tenants/{tenant}/override:
+    parameters:
+      - { name: flag, in: path, required: true, schema: { type: string, format: ulid } }
+      - { name: tenant, in: path, required: true, schema: { type: string, format: ulid } }
+    put:
+      summary: Set a tenant feature-flag override (feature_flag.manage)
+      responses:
+        '200': { description: Override saved and audited }
+        '202': { description: High-risk enablement awaits independent approval }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /platform/feature-flags/{flag}/evaluate:
+    parameters:
+      - { name: flag, in: path, required: true, schema: { type: string, format: ulid } }
+      - { name: tenant_id, in: query, schema: { type: string, format: ulid, nullable: true } }
+    get:
+      summary: Evaluate a feature flag for a tenant (configuration.view)
+      responses:
+        '200': { description: Flag evaluation result }
         '403': { $ref: '#/components/responses/Forbidden' }
   /platform/tenants:
     get:
@@ -759,6 +1128,7 @@ paths:
   /tenants/{tenant}/roles:
     get:
       summary: List assignable tenant-scope roles
+      description: Returns each role's human-readable description and complete permission slug list. The Business Owner role is returned only to an existing Business Owner.
       parameters:
         - { name: tenant, in: path, required: true, schema: { type: string } }
       responses:
@@ -775,6 +1145,53 @@ paths:
                         type: array
                         items: { $ref: '#/components/schemas/TenantRole' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /tenants/{tenant}/activities:
+    parameters:
+      - { name: tenant, in: path, required: true, schema: { type: string } }
+    get:
+      summary: List activities for a tenant
+      responses:
+        '200': { description: Tenant activities with category and branch/department associations }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      summary: Add a tenant business activity (tenant.update)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, minLength: 2, maxLength: 120 }
+                category_slug: { type: string, nullable: true }
+                is_primary: { type: boolean }
+      responses:
+        '201': { description: Activity created }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /tenants/{tenant}/activities/{activity}:
+    parameters:
+      - { name: tenant, in: path, required: true, schema: { type: string } }
+      - { name: activity, in: path, required: true, schema: { type: string } }
+    patch:
+      summary: Update or deactivate a tenant activity (tenant.update)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, minLength: 2, maxLength: 120 }
+                category_slug: { type: string, nullable: true }
+                status: { type: string, enum: [active, inactive] }
+                is_primary: { type: boolean }
+      responses:
+        '200': { description: Activity updated }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
   /tenants/{tenant}/branches:
     parameters:
       - { name: tenant, in: path, required: true, schema: { type: string } }
@@ -1088,6 +1505,37 @@ paths:
                               accept_url: { type: string }
         '422': { $ref: '#/components/responses/ValidationFailed' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /tenants/{tenant}/invitations/{invitation}:
+    parameters:
+      - { name: tenant, in: path, required: true, schema: { type: string, minLength: 26, maxLength: 26 } }
+      - { name: invitation, in: path, required: true, schema: { type: string, minLength: 26, maxLength: 26 } }
+    patch:
+      summary: Update a pending invitation's role and branch access
+      description: Requires tenant.users.manage. Only unexpired pending invitations can be edited; updates are audited.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role, branch_id]
+              properties:
+                role: { type: string, description: Tenant role slug }
+                branch_id: { type: string, nullable: true, description: Branch ULID }
+      responses:
+        '200':
+          description: Invitation access updated
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/Invitation' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
   /tenants/{tenant}/invitations/{invitation}/revoke:
     parameters:
       - { name: tenant, in: path, required: true, schema: { type: string } }
@@ -1138,7 +1586,7 @@ paths:
     parameters:
       - { name: tenant, in: path, required: true, schema: { type: string } }
     get:
-      summary: Catalogue summary (current version, counts, declarations, invoice, readiness)
+      summary: Catalogue summary (current version, counts, historical declarations, invoice and readiness)
       responses:
         '200':
           description: Catalogue summary
@@ -1150,6 +1598,32 @@ paths:
                   - type: object
                     properties:
                       data: { type: object }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /tenants/{tenant}/catalogue/template:
+    parameters:
+      - { name: tenant, in: path, required: true, schema: { type: string } }
+    get:
+      summary: Download the catalogue import Excel template
+      description: Requires catalogue.import; returns an XLSX workbook with the supported import columns.
+      responses:
+        '200':
+          description: XLSX import template
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /tenants/{tenant}/catalogue/export:
+    parameters:
+      - { name: tenant, in: path, required: true, schema: { type: string } }
+    get:
+      summary: Export the tenant catalogue as Excel
+      description: Requires catalogue.view; cost price is included only for users who can update the catalogue.
+      responses:
+        '200':
+          description: Tenant-scoped XLSX catalogue export
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
         '403': { $ref: '#/components/responses/Forbidden' }
   /tenants/{tenant}/catalogues/{catalogue}/versions:
     parameters:
@@ -1310,7 +1784,7 @@ paths:
     parameters:
       - { name: tenant, in: path, required: true, schema: { type: string } }
     get:
-      summary: List products with optional search, status and category filters
+      summary: List products with optional search, status and category filters; each product includes nullable image_url
       parameters:
         - { name: search, in: query, schema: { type: string } }
         - { name: status, in: query, schema: { type: string, enum: [active, inactive, discontinued] } }
@@ -1345,9 +1819,10 @@ paths:
                 status: { type: string, enum: [active, inactive, discontinued] }
                 supplier_ref: { type: string, nullable: true }
                 cost_price: { type: number, nullable: true }
+                selling_price: { type: number, exclusiveMinimum: 0, nullable: true, description: Authoritative POS unit selling price; stored as the variant retail_price. }
                 attributes: { type: object, nullable: true }
       responses:
-        '201': { description: Product created; catalogue version published }
+        '201': { description: Product created; catalogue version published; image_url is null until an image is uploaded }
         '422': { $ref: '#/components/responses/ValidationFailed' }
         '403': { $ref: '#/components/responses/Forbidden' }
   /tenants/{tenant}/products/{product}:
@@ -1355,7 +1830,7 @@ paths:
       - { name: tenant, in: path, required: true, schema: { type: string } }
       - { name: product, in: path, required: true, schema: { type: string } }
     get:
-      summary: Product detail (variants, barcodes, units; cost only with pricing permission)
+      summary: Product detail (variants, barcodes, units and nullable image_url; cost only with pricing permission)
       responses:
         '200': { description: Product }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -1391,6 +1866,26 @@ paths:
       responses:
         '200': { description: Product discontinued }
         '404': { $ref: '#/components/responses/NotFound' }
+  /tenants/{tenant}/products/{product}/image:
+    parameters:
+      - { name: tenant, in: path, required: true, schema: { type: string } }
+      - { name: product, in: path, required: true, schema: { type: string } }
+    post:
+      summary: Upload or replace a catalogue product image (catalogue.update)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image]
+              properties:
+                image: { type: string, format: binary, description: JPEG, PNG or WebP; maximum 5 MiB. }
+      responses:
+        '200': { description: Updated product including its public image_url }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
   /tenants/{tenant}/products/{product}/barcodes:
     parameters:
       - { name: tenant, in: path, required: true, schema: { type: string } }
@@ -2568,7 +3063,7 @@ paths:
               required: [payment_id, amount, reason]
               properties:
                 payment_id: { type: string, description: Payment ULID }
-                amount: { type: number, exclusiveMinimum: 0 }
+                amount: { type: number, minimum: 0.01 }
                 reason: { type: string, minLength: 5, maxLength: 500 }
       responses:
         '201': { description: Refund recorded as requested (no ledger impact until completed) }
@@ -5310,6 +5805,36 @@ paths:
         '422': { description: Validation failed }
         '401': { description: Authentication required }
         '403': { description: Not permitted }
+  /tenants/{tenant}/pos/categories:
+    get:
+      tags: [POS]
+      summary: List tenant POS product categories
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: tenant, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Tenant-scoped categories available to the POS terminal }
+        '401': { description: Authentication required }
+        '403': { description: Not permitted }
+  /tenants/{tenant}/pos/products:
+    get:
+      tags: [POS]
+      summary: Search tenant POS catalogue products
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: tenant, in: path, required: true, schema: { type: string } }
+        - { name: terminal_id, in: query, required: true, schema: { type: string } }
+        - { name: search, in: query, required: false, schema: { type: string, maxLength: 120 } }
+        - { name: brand, in: query, required: false, schema: { type: string, maxLength: 120 } }
+        - { name: category, in: query, required: false, schema: { type: string, maxLength: 120 } }
+        - { name: letter, in: query, required: false, schema: { type: string, minLength: 1, maxLength: 1 } }
+        - { name: page, in: query, required: false, schema: { type: integer, minimum: 1 } }
+        - { name: per_page, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 50 } }
+      responses:
+        '200': { description: Paginated tenant-scoped POS catalogue products, including nullable image_url values }
+        '422': { description: Terminal or filter validation failed }
+        '401': { description: Authentication required }
+        '403': { description: Not permitted }
   /tenants/{tenant}/pos/sales:
     get:
       tags: [POS]
@@ -5327,9 +5852,50 @@ paths:
       security: [{ bearerAuth: [] }]
       parameters:
         - { name: tenant, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [terminal_id, items]
+              properties:
+                terminal_id: { type: string }
+                customer_id: { type: string }
+                payment_method:
+                  type: string
+                  enum: [cash, mpesa, card, mixed]
+                  default: cash
+                cash_tendered: { type: number, minimum: 0 }
+                payments:
+                  type: array
+                  minItems: 2
+                  description: Required for mixed payments; allocations must equal the sale total and use at least two methods.
+                  items:
+                    type: object
+                    required: [method, amount]
+                    properties:
+                      method: { type: string, enum: [cash, mpesa, card] }
+                      amount: { type: number, exclusiveMinimum: 0 }
+                      reference: { type: string, maxLength: 100 }
+                items:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [variant_id, quantity]
+                    properties:
+                      variant_id: { type: string }
+                      batch_id: { type: string }
+                      barcode: { type: string, maxLength: 100 }
+                      quantity: { type: number, minimum: 0.001 }
+                      tax_amount: { type: number, minimum: 0 }
+                      discount_amount: { type: number, minimum: 0 }
       responses:
-        '200': { description: OK }
-        '422': { description: Validation failed }
+        '201':
+          description: Sale, tender records and receipt were generated successfully.
+        '422':
+          description: Validation failed, including underpayment or split allocations that do not exactly match the sale total.
         '401': { description: Authentication required }
         '403': { description: Not permitted }
   /tenants/{tenant}/pos/sales/{sale}:
@@ -6067,6 +6633,401 @@ paths:
         '422': { description: Validation failed }
         '401': { description: Authentication required }
         '403': { description: Not permitted }
+  /public/desktop-releases:
+    get:
+      tags: [Desktop releases]
+      summary: List published desktop releases
+      security: []
+      responses:
+        '200': { description: OK }
+  /public/tenants/{tenant}/branding/logo:
+    parameters:
+      - { name: tenant, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [Tenant settings]
+      summary: Get the public tenant branding logo
+      security: []
+      responses:
+        '200': { description: OK }
+        '404': { description: Not found }
+  /desktop-devices/telemetry:
+    post:
+      tags: [Desktop devices]
+      summary: Submit allowlisted desktop device telemetry
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: OK }
+        '422': { description: Validation failed }
+        '401': { description: Authentication required }
+        '403': { description: Not permitted }
+  /tenants/{tenant}/settings/branding:
+    parameters:
+      - { name: tenant, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [Tenant settings]
+      summary: Get tenant branding settings
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: OK }
+        '401': { description: Authentication required }
+        '403': { description: Not permitted }
+    put:
+      tags: [Tenant settings]
+      summary: Update tenant branding settings
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: OK }
+        '422': { description: Validation failed }
+        '401': { description: Authentication required }
+        '403': { description: Not permitted }
+  /tenants/{tenant}/settings/branding/logo:
+    parameters:
+      - { name: tenant, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [Tenant settings]
+      summary: Upload a tenant branding logo
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: OK }
+        '422': { description: Validation failed }
+        '401': { description: Authentication required }
+        '403': { description: Not permitted }
+    delete:
+      tags: [Tenant settings]
+      summary: Delete a tenant branding logo
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: OK }
+        '401': { description: Authentication required }
+        '403': { description: Not permitted }
+  /tenants/{tenant}/settings/mpesa:
+    parameters:
+      - { name: tenant, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [Tenant settings]
+      summary: Get tenant M-Pesa settings
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: OK }
+        '401': { description: Authentication required }
+        '403': { description: Not permitted }
+    put:
+      tags: [Tenant settings]
+      summary: Update tenant M-Pesa settings
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: OK }
+        '422': { description: Validation failed }
+        '401': { description: Authentication required }
+        '403': { description: Not permitted }
+    delete:
+      tags: [Tenant settings]
+      summary: Delete tenant M-Pesa settings
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: OK }
+        '401': { description: Authentication required }
+        '403': { description: Not permitted }
+  /tenants/{tenant}/mixed-activities/summary:
+    parameters:
+      - { name: tenant, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [Tenant activities]
+      summary: Get the tenant mixed-activity summary
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: OK }
+        '401': { description: Authentication required }
+        '403': { description: Not permitted }
+  /tenants/{tenant}/activities/{activity}/terminals/{terminal}:
+    parameters:
+      - { name: tenant, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: activity, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: terminal, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [Tenant activities]
+      summary: Assign a terminal to a tenant activity
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: OK }
+        '422': { description: Validation failed }
+        '401': { description: Authentication required }
+        '403': { description: Not permitted }
+  /tenants/{tenant}/activities/{activity}/catalogue-policy:
+    parameters:
+      - { name: tenant, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: activity, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [Tenant activities]
+      summary: Update a tenant activity catalogue policy
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: OK }
+        '422': { description: Validation failed }
+        '401': { description: Authentication required }
+        '403': { description: Not permitted }
+  /tenants/{tenant}/activity-conflicts/{conflict}/resolve:
+    parameters:
+      - { name: tenant, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: conflict, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [Tenant activities]
+      summary: Resolve a tenant activity conflict
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: OK }
+        '422': { description: Validation failed }
+        '401': { description: Authentication required }
+        '403': { description: Not permitted }
+  /stocktake/count-profiles:
+    get:
+      tags: [Stocktaking]
+      summary: List adaptive stocktake count profiles
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: OK }
+        '401': { description: Authentication required }
+        '403': { description: Not permitted }
+  /tenants/{tenant}/stocktake-jobs/{job}/count-profile:
+    parameters:
+      - { name: tenant, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: job, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [Stocktaking]
+      summary: Get the count profile assigned to a stocktake job
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: OK }
+        '401': { description: Authentication required }
+        '403': { description: Not permitted }
+    put:
+      tags: [Stocktaking]
+      summary: Assign a count profile to a stocktake job
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: OK }
+        '422': { description: Validation failed }
+        '401': { description: Authentication required }
+        '403': { description: Not permitted }
+  /tenants/{tenant}/catalogue/attributes:
+    parameters:
+      - { name: tenant, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [Catalogue]
+      summary: List tenant catalogue attributes
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: OK }
+        '401': { description: Authentication required }
+        '403': { description: Not permitted }
+    post:
+      tags: [Catalogue]
+      summary: Create a tenant catalogue attribute
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201': { description: Created }
+        '422': { description: Validation failed }
+        '401': { description: Authentication required }
+        '403': { description: Not permitted }
+  /tenants/{tenant}/catalogue/attributes/{definition}/products/{product}:
+    parameters:
+      - { name: tenant, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: definition, in: path, required: true, schema: { type: string } }
+      - { name: product, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [Catalogue]
+      summary: Set a catalogue attribute value for a product
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: OK }
+        '422': { description: Validation failed }
+        '401': { description: Authentication required }
+        '403': { description: Not permitted }
+  /tenants/{tenant}/products/{product}/classification-signals:
+    parameters:
+      - { name: tenant, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: product, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [Catalogue]
+      summary: Get product classification signals
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: OK }
+        '401': { description: Authentication required }
+        '403': { description: Not permitted }
+  /tenants/{tenant}/catalogue/intelligence/analyze:
+    parameters:
+      - { name: tenant, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [Catalogue]
+      summary: Analyze tenant catalogue intelligence
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: OK }
+        '422': { description: Validation failed }
+        '401': { description: Authentication required }
+        '403': { description: Not permitted }
+  /tenants/{tenant}/catalogue/recommendations:
+    parameters:
+      - { name: tenant, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [Catalogue]
+      summary: List tenant catalogue recommendations
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: OK }
+        '401': { description: Authentication required }
+        '403': { description: Not permitted }
+  /tenants/{tenant}/catalogue/recommendations/{recommendation}/approve:
+    parameters:
+      - { name: tenant, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: recommendation, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [Catalogue]
+      summary: Approve a catalogue recommendation
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: OK }
+        '422': { description: Validation failed }
+        '401': { description: Authentication required }
+        '403': { description: Not permitted }
+  /tenants/{tenant}/catalogue/recommendations/{recommendation}/reject:
+    parameters:
+      - { name: tenant, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: recommendation, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [Catalogue]
+      summary: Reject a catalogue recommendation
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: OK }
+        '422': { description: Validation failed }
+        '401': { description: Authentication required }
+        '403': { description: Not permitted }
+  /platform/desktop-devices:
+    get:
+      tags: [Desktop devices]
+      summary: List registered desktop devices
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: OK }
+        '401': { description: Authentication required }
+        '403': { description: Not permitted }
+  /platform/desktop-devices/{device}/revoke:
+    parameters:
+      - { name: device, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [Desktop devices]
+      summary: Revoke a registered desktop device
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: OK }
+        '422': { description: Validation failed }
+        '401': { description: Authentication required }
+        '403': { description: Not permitted }
+  /platform/desktop-releases:
+    get:
+      tags: [Desktop releases]
+      summary: List desktop releases
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: OK }
+        '401': { description: Authentication required }
+        '403': { description: Not permitted }
+    post:
+      tags: [Desktop releases]
+      summary: Create a desktop release
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201': { description: Created }
+        '422': { description: Validation failed }
+        '401': { description: Authentication required }
+        '403': { description: Not permitted }
+  /platform/desktop-releases/{release}:
+    parameters:
+      - { name: release, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      tags: [Desktop releases]
+      summary: Update a desktop release
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: OK }
+        '422': { description: Validation failed }
+        '401': { description: Authentication required }
+        '403': { description: Not permitted }
+  /platform/desktop-releases/{release}/artifacts:
+    parameters:
+      - { name: release, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [Desktop releases]
+      summary: Upload an artifact for a desktop release
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201': { description: Created }
+        '422': { description: Validation failed }
+        '401': { description: Authentication required }
+        '403': { description: Not permitted }
+  /platform/desktop-releases/{release}/artifacts/{artifact}/review-signature:
+    parameters:
+      - { name: release, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: artifact, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [Desktop releases]
+      summary: Review a desktop release artifact signature
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: OK }
+        '422': { description: Validation failed }
+        '401': { description: Authentication required }
+        '403': { description: Not permitted }
+  /platform/desktop-releases/{release}/publish:
+    parameters:
+      - { name: release, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [Desktop releases]
+      summary: Publish a desktop release
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: OK }
+        '422': { description: Validation failed }
+        '401': { description: Authentication required }
+        '403': { description: Not permitted }
+  /platform/desktop-releases/{release}/pause:
+    parameters:
+      - { name: release, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [Desktop releases]
+      summary: Pause a desktop release rollout
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: OK }
+        '422': { description: Validation failed }
+        '401': { description: Authentication required }
+        '403': { description: Not permitted }
+  /platform/desktop-releases/{release}/resume:
+    parameters:
+      - { name: release, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [Desktop releases]
+      summary: Resume a desktop release rollout
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: OK }
+        '422': { description: Validation failed }
+        '401': { description: Authentication required }
+        '403': { description: Not permitted }
+  /platform/desktop-releases/{release}/withdraw:
+    parameters:
+      - { name: release, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [Desktop releases]
+      summary: Withdraw a desktop release
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: OK }
+        '422': { description: Validation failed }
+        '401': { description: Authentication required }
+        '403': { description: Not permitted }
 components:
   securitySchemes:
     bearerAuth:
@@ -6138,6 +7099,9 @@ components:
         name: { type: string }
         status: { type: string, enum: [pending, active, suspended] }
         operating_mode: { type: string, enum: [brathamatu_pos, external, manual] }
+        requested_modules:
+          type: array
+          items: { type: string, enum: [pos, stocktaking] }
         industry: { type: string, nullable: true }
         roles:
           type: array
@@ -6169,6 +7133,8 @@ components:
         address: { type: string, nullable: true, maxLength: 255 }
         timezone: { type: string, example: Africa/Nairobi }
         operating_mode: { type: string, enum: [brathamatu_pos, external, manual] }
+        module_selection: { type: string, enum: [pos, stocktaking, both] }
+        activity_category_slugs: { type: array, minItems: 1, maxItems: 25, items: { type: string } }
         status: { type: string, enum: [pending, active, suspended] }
     Dashboard:
       type: object
@@ -6257,6 +7223,10 @@ components:
         slug: { type: string }
         name: { type: string }
         description: { type: string, nullable: true }
+        permissions:
+          type: array
+          description: Permission slugs granted by the role.
+          items: { type: string }
     Branch:
       type: object
       properties:
@@ -6269,6 +7239,10 @@ components:
         email: { type: string, nullable: true }
         timezone: { type: string }
         status: { type: string, enum: [active, inactive] }
+        activity_ids:
+          type: array
+          minItems: 1
+          items: { type: string, description: Tenant activity ULID }
         departments_count: { type: integer }
         warehouses_count: { type: integer }
         locations_count: { type: integer }

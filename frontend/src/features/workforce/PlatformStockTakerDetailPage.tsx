@@ -11,6 +11,7 @@ import {
   useUpdateStockTaker,
   useVerifyStockTaker,
 } from '../../lib/workforce/hooks'
+import { CollapsibleForm } from '../../components/ui'
 
 const LEVELS = ['applicant', 'trainee', 'verified', 'professional', 'expert', 'senior_supervisor']
 const CHECK_TYPES = ['identity', 'phone', 'background', 'reference', 'training']
@@ -216,6 +217,7 @@ function ManageProfileCard({ profileId, profile }: { profileId: string; profile:
 
   return (
     <Card title="Progression and access">
+      <CollapsibleForm>
       <form className="space-y-3" onSubmit={submit}>
         {update.isError && <Alert kind="error">{errorMessage(update.error)}</Alert>}
         {notice && <Alert kind="success">{notice}</Alert>}
@@ -246,6 +248,7 @@ function ManageProfileCard({ profileId, profile }: { profileId: string; profile:
           Save progression
         </Button>
       </form>
+      </CollapsibleForm>
     </Card>
   )
 }
@@ -287,6 +290,7 @@ function VerificationCard({ profileId, profile }: { profileId: string; profile: 
         </Badge>
       }
     >
+      <CollapsibleForm>
       <form className="space-y-3" onSubmit={submit}>
         {verify.isError && <Alert kind="error">{errorMessage(verify.error)}</Alert>}
         {notice && <Alert kind="success">{notice}</Alert>}
@@ -333,6 +337,7 @@ function VerificationCard({ profileId, profile }: { profileId: string; profile: 
           Save verification
         </Button>
       </form>
+      </CollapsibleForm>
     </Card>
   )
 }
@@ -353,6 +358,7 @@ function TrainingCard({ profileId }: { profileId: string }) {
 
   return (
     <Card title="Training completion">
+      <CollapsibleForm>
       <form className="space-y-3" onSubmit={submit}>
         {record.isError && <Alert kind="error">{errorMessage(record.error)}</Alert>}
         {notice && <Alert kind="success">{notice}</Alert>}
@@ -377,6 +383,7 @@ function TrainingCard({ profileId }: { profileId: string }) {
           Completing core_induction with verification moves a trainee to verified and makes them assignment-eligible.
         </p>
       </form>
+      </CollapsibleForm>
     </Card>
   )
 }
@@ -405,6 +412,7 @@ function SkillsCard({ profileId, profile }: { profileId: string; profile: Profil
 
   return (
     <Card title="Skills">
+      <CollapsibleForm>
       <form className="space-y-3" onSubmit={submit}>
         {replace.isError && <Alert kind="error">{errorMessage(replace.error)}</Alert>}
         {notice && <Alert kind="success">{notice}</Alert>}
@@ -458,6 +466,7 @@ function SkillsCard({ profileId, profile }: { profileId: string; profile: Profil
           </Button>
         </div>
       </form>
+      </CollapsibleForm>
     </Card>
   )
 }

@@ -24,7 +24,7 @@ return new class extends Migration
             $table->timestamp('accepted_at');
             $table->timestamps();
             $table->unique(['job_id', 'revision']);
-            $table->index(['tenant_id', 'job_id', 'accepted_at']);
+            $table->index(['tenant_id', 'job_id', 'accepted_at'], 'stocktake_decl_tenant_job_accepted_index');
         });
     }
 

@@ -211,7 +211,7 @@ test.describe('technical SEO operations journey', () => {
     await login(page, tenant)
     await page.goto('/platform/marketing/seo')
     await expect(
-      page.getByText('Platform administration is only available to BRATHAMATU platform roles.'),
+      page.getByText('Platform administration is only available to BrathaMatu platform roles.'),
     ).toBeVisible()
   })
 })

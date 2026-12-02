@@ -8,6 +8,7 @@ import {
   useCreateVerificationTask, useQaReview, useRecordFinding,
   useStartQaReview,
 } from '../../lib/qa/hooks'
+import { CollapsibleForm } from '../../components/ui'
 
 function FindingForm({ jobId, entry, onClose }: { jobId: string; entry?: ReviewEntry; onClose: () => void }) {
   const [type, setType] = useState('excess')
@@ -33,6 +34,7 @@ function FindingForm({ jobId, entry, onClose }: { jobId: string; entry?: ReviewE
   }
 
   return (
+    <CollapsibleForm>
     <form onSubmit={submit} className="space-y-3">
       <h4 className="font-semibold text-gray-900">Record finding</h4>
       {error && <Alert kind="error">{error}</Alert>}
@@ -86,6 +88,7 @@ function FindingForm({ jobId, entry, onClose }: { jobId: string; entry?: ReviewE
         <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
       </div>
     </form>
+    </CollapsibleForm>
   )
 }
 
@@ -111,6 +114,7 @@ function CompleteReviewForm({ jobId, onClose }: { jobId: string; onClose: () => 
   }
 
   return (
+    <CollapsibleForm>
     <form onSubmit={submit} className="space-y-3">
       <h4 className="font-semibold text-gray-900">Complete QA review</h4>
       {error && <Alert kind="error">{error}</Alert>}
@@ -149,6 +153,7 @@ function CompleteReviewForm({ jobId, onClose }: { jobId: string; onClose: () => 
         <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
       </div>
     </form>
+    </CollapsibleForm>
   )
 }
 

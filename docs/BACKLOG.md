@@ -1,6 +1,6 @@
 # Implementation Backlog — mapped to master specification phases
 
-Source of truth: `BRATHAMATU_STOCKTAKE_MASTER_IMPLEMENTATION.md` (v1.0, 2026-11-11).
+Source of truth: `BrathaMatu_STOCKTAKE_MASTER_IMPLEMENTATION.md` (v1.0, 2026-11-11).
 Status legend: [ ] not started · [~] in progress · [x] passed (evidence in docs/evidence/)
 
 ## Phase 0 — Repository discovery and technical baseline [x]
@@ -82,7 +82,7 @@ Status legend: [ ] not started · [~] in progress · [x] passed (evidence in doc
 - [x] Occurrence generation (no duplicates), reschedule/skip/pause/resume
 - [ ] Notifications, demand forecast, month-end/leap-year tests
 
-## Phase 16 — BRATHAMATU POS core
+## Phase 16 — BrathaMatu POS core
 - [x] Terminals, shifts, sales, barcode, payments, receipts
 - [x] Inventory movement integration; cash reconciliation (shift close + reconcile)
 - [x] Purchases, suppliers, customers, returns, transfers (back office screen + APIs)
@@ -152,8 +152,9 @@ Progress:
   `tenant_settings`; completion is derived from real tenant records, optional steps can be skipped
   and resumed, and required steps cannot be skipped or bypassed at final review. This is a checklist
   integration, not yet the full profile/settings wizard.
-- [ ] Relocate catalogue declaration acceptance to each stocktaking request without deleting
-  historical declarations.
+- [x] Relocate catalogue declaration acceptance to each stocktaking request without deleting
+  historical declarations. New requests capture the declaration at submission; the catalogue
+  workflow no longer requires or displays a declaration.
 - [x] New and existing tenants receive one idempotent default Head Office branch and a default
   stock location. Default status is explicitly managed in the schema and APIs; tenant owners can
   change defaults safely, and defaults cannot be deactivated before replacement.

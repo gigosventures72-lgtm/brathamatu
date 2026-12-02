@@ -7,6 +7,7 @@ use App\Models\DomainReservation;
 use App\Models\ReservedDomainName;
 use App\Models\Tenant;
 use App\Models\TenantDomain;
+use App\Services\Tenancy\DomainEngine;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -38,7 +39,7 @@ final class DomainManagementController extends Controller
     public function settings(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'base_domain' => ['nullable', 'string', 'max:255'],
+            'base_domain' => ['prohibited'],
             'reservation_minutes' => ['nullable', 'integer', 'between:5,1440'],
             'verification_minutes' => ['nullable', 'integer', 'between:5,1440'],
             'invitation_days' => ['nullable', 'integer', 'between:1,30'],
@@ -63,6 +64,12 @@ final class DomainManagementController extends Controller
 
         $tenant = Tenant::where('uuid', $data['tenant_uuid'])->first();
         abort_if($tenant === null, 404, 'Tenant not found.');
+
+        if (! app(DomainEngine::class)->isGeneratedSlug($data['slug'], $tenant->name)) {
+            throw ValidationException::withMessages([
+                'slug' => ['Choose an address generated from the tenant name.'],
+            ]);
+        }
 
         if (ReservedDomainName::where('slug', $data['slug'])->where('blocked', true)->exists()) {
             throw ValidationException::withMessages(['slug' => ['This domain name is reserved or prohibited.']]);

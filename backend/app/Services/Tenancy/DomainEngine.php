@@ -23,6 +23,31 @@ final class DomainEngine
 
     public function suggestions(string $businessName, ?string $location = null): array
     {
+        $ranked = [];
+        foreach ($this->generatedSlugs($businessName, $location) as $candidate) {
+            $ranked[] = [
+                'slug' => $candidate,
+                'subdomain' => $candidate.'.'.config('tenancy.base_domain', 'communitygroup.co.ke'),
+                'available' => $this->isAvailable($candidate),
+            ];
+        }
+
+        return array_values(array_filter($ranked, fn (array $item) => $item['available']));
+    }
+
+    public function isGeneratedSlug(string $slug, string $businessName, ?string $location = null): bool
+    {
+        $slug = strtolower(trim($slug));
+
+        return ! $this->normalizer->isReserved($slug)
+            && in_array($slug, $this->generatedSlugs($businessName, $location), true);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function generatedSlugs(string $businessName, ?string $location = null): array
+    {
         $words = preg_split('/[^a-z0-9]+/i', Str::ascii(mb_strtolower(trim($businessName), 'UTF-8'))) ?: [];
         $stopWords = ['the', 'a', 'an', 'of', 'and', 'co', 'company', 'limited', 'ltd', 'inc', 'international'];
         $meaningful = array_values(array_filter($words, fn (string $word) => $word !== '' && ! in_array($word, $stopWords, true)));
@@ -66,21 +91,16 @@ final class DomainEngine
             $candidates[] = $base.$number;
         }
 
-        $ranked = [];
+        $generated = [];
         foreach (array_unique($candidates) as $candidate) {
             $candidate = substr(preg_replace('/[^a-z0-9]/', '', strtolower($candidate)) ?: '', 0, $this->normalizer->maximumLength());
             if (strlen($candidate) < $this->normalizer->minimumLength()) {
                 continue;
             }
-
-            $ranked[] = [
-                'slug' => $candidate,
-                'subdomain' => $candidate.'.'.config('tenancy.base_domain', 'communitygroup.co.ke'),
-                'available' => $this->isAvailable($candidate),
-            ];
+            $generated[] = $candidate;
         }
 
-        return array_values(array_filter($ranked, fn (array $item) => $item['available']));
+        return $generated;
     }
 
     public function isAvailable(string $slug): bool

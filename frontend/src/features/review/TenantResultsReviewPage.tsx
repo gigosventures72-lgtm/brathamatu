@@ -9,6 +9,7 @@ import {
 } from '../../lib/review/hooks'
 import { useCurrentUser } from '../../lib/auth/hooks'
 import { formatDateTime } from '../../lib/formatting'
+import { CollapsibleForm } from '../../components/ui'
 
 const statusTone = (s: string) =>
   s === 'accepted' ? 'green' : s === 'flagged' || s === 'disputed' ? 'red' : s === 'in_progress' ? 'amber' : 'gray'
@@ -31,6 +32,7 @@ function DisputeForm({ tenantId, jobId, onClose }: { tenantId: string; jobId: st
   }
 
   return (
+    <CollapsibleForm>
     <form onSubmit={submit} className="space-y-3">
       <h4 className="font-semibold text-gray-900">Raise dispute</h4>
       {error && <Alert kind="error">{error}</Alert>}
@@ -68,6 +70,7 @@ function DisputeForm({ tenantId, jobId, onClose }: { tenantId: string; jobId: st
         <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
       </div>
     </form>
+    </CollapsibleForm>
   )
 }
 
@@ -83,6 +86,7 @@ function CorrectionForm({ tenantId, jobId, onClose }: { tenantId: string; jobId:
   }
 
   return (
+    <CollapsibleForm>
     <form onSubmit={submit} className="space-y-3">
       <h4 className="font-semibold">Request correction</h4>
       {error && <Alert kind="error">{error}</Alert>}
@@ -95,6 +99,7 @@ function CorrectionForm({ tenantId, jobId, onClose }: { tenantId: string; jobId:
         <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
       </div>
     </form>
+    </CollapsibleForm>
   )
 }
 
@@ -110,6 +115,7 @@ function RecountForm({ tenantId, jobId, onClose }: { tenantId: string; jobId: st
   }
 
   return (
+    <CollapsibleForm>
     <form onSubmit={submit} className="space-y-3">
       <h4 className="font-semibold">Request recount</h4>
       {error && <Alert kind="error">{error}</Alert>}
@@ -122,6 +128,7 @@ function RecountForm({ tenantId, jobId, onClose }: { tenantId: string; jobId: st
         <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
       </div>
     </form>
+    </CollapsibleForm>
   )
 }
 

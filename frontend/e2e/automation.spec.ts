@@ -108,7 +108,7 @@ test.describe('marketing automation', () => {
     await form.getByLabel('Email').fill(`automation.browser.${runId}@phase13.test`)
     await form.getByLabel('Branches or stock locations (optional)').fill('3')
     await form.getByLabel('Message (optional)').fill(`Phase 13 browser journey ${runId}`)
-    await form.getByLabel(/I agree that BRATHAMATU may contact me/).check()
+    await form.getByLabel(/I agree that BrathaMatu may contact me/).check()
     await form.getByLabel(/Send me occasional stock-taking/).check()
     await page.waitForTimeout(2400)
     await form.getByRole('button', { name: 'Send request' }).click()
@@ -178,7 +178,7 @@ test.describe('marketing automation', () => {
     await login(page, tenant)
     await page.goto('/platform/marketing/automation')
     await expect(
-      page.getByText('Platform administration is only available to BRATHAMATU platform roles.'),
+      page.getByText('Platform administration is only available to BrathaMatu platform roles.'),
     ).toBeVisible()
     await page.screenshot({ path: `${outputDir}/07-tenant-denied.png`, fullPage: true })
   })

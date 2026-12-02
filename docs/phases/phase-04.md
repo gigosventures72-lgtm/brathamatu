@@ -1,4 +1,4 @@
-# Phase 4 — Catalogue onboarding, declaration and pricing
+# Phase 4 — Catalogue onboarding, legacy declaration and pricing
 
 Status: **passed** (backend tests, frontend tests, browser acceptance)
 Date: 2026-11-11
@@ -7,9 +7,9 @@ Date: 2026-11-11
 
 Give a tenant one trustworthy catalogue for stock-taking: products, variants, barcodes,
 categories and units that can be managed by hand or imported from CSV/XLSX with validation,
-column mapping, preview and row-level errors. The tenant then declares the catalogue accurate,
-which issues a catalogue fee invoice under a platform-configurable pricing policy. Request
-creation stays blocked until the catalogue is ready.
+column mapping, preview and row-level errors. The historical catalogue declaration and invoice
+API remain available for existing records, but a catalogue declaration is no longer required to
+request a stock take. Each request captures its own scope-specific declaration at submission.
 
 ## Delivered — backend
 
@@ -28,8 +28,8 @@ creation stays blocked until the catalogue is ready.
   - SKU uniqueness per tenant; category resolution by existing ULID or new name; base/packaging
     unit resolution through the unit service; packaging factor creates a conversion row.
   - Products are discontinued (status + inactive variants), never deleted; history is preserved.
-  - Mutations publish a new catalogue version and reset `confirmed_at`, so a declaration never
-    silently covers later edits.
+  - Mutations publish a new catalogue version and reset `confirmed_at`; historical declarations
+    remain associated with the version they originally covered.
 - **Queued CSV/XLSX import** (`ProcessCatalogueImport` job on Redis):
   - 16 canonical fields (name, variant, SKU, barcode/type, brand, category/subcategory,
     description, unit, packaging unit/factor, tracking mode, status, supplier ref, cost price) with
@@ -46,7 +46,8 @@ creation stays blocked until the catalogue is ready.
 - **Declaration and invoice**:
   - `POST /catalogues/{catalogue}/declarations` requires the accuracy confirmation, a statement
     (min length), optional exceptions and a declaration version; records actor, IP and version.
-  - Readiness requires a catalogue, a current version, products and a declaration for that version.
+  - Request readiness requires a catalogue, a current version and active products; request
+    declarations are captured separately when a stock-taking request is submitted.
   - Declaring issues exactly one `catalogue_invoices` row per catalogue version (idempotent by
     version), storing the pricing version used. Declaring the same version twice returns
     `ALREADY_DECLARED` (422).
@@ -80,15 +81,16 @@ creation stays blocked until the catalogue is ready.
     counts, import detail with column-mapping editor, preview table, error-report download,
     duplicate strategy and commit.
   - **Units**: unit directory, conversions and add forms.
-  - **Declaration**: readiness checklist, live fee estimate, declaration form with authorisation
-    checkbox, signed declaration and invoice summary.
+  - Catalogue declarations are no longer part of the tenant catalogue workflow; existing
+    declaration and invoice records remain available through their historical API.
   - Stat cards: active products/categories, barcodes, current version, declaration status.
 - **`/business/catalogue/products/{productId}`** — product detail: summary cards, variant and
   barcode management, edit form, discontinue action.
 - **`/platform/catalogue-pricing`** — policy form (model, basis, charges, tax), live sample
   estimates at 100/500/1,000/3,000/6,000/10,000 products, and version history.
 - **Dashboard** — catalogue product count, branch count, and readiness items for branches and
-  “Catalogue confirmed” driven by the real readiness payload.
+  active catalogue products. New tenants also receive a numbered setup guide for profile,
+  branches, stock locations, catalogue and their first request.
 - **Navigation** — “Catalogue” in the business sidebar and “Catalogue pricing” in platform nav.
 - Cost price is only rendered when the backend includes it; workers never receive tenant charge
   or margin data.

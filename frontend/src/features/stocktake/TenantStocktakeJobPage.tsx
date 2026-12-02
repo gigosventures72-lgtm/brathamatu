@@ -28,6 +28,7 @@ import { TenantOperationsCard } from '../operations/TenantOperationsCard'
 import { JobCountsPanel } from '../count/JobCountsPanel'
 import { useTenantJobCounts } from '../../lib/count/hooks'
 import { describeError, fromDateInput, PriorityBadge, StatusBadge, SummaryRow, Timeline } from './shared'
+import { CollapsibleForm } from '../../components/ui'
 
 type PaymentMethod = 'mpesa' | 'card' | 'bank' | 'manual'
 
@@ -56,6 +57,7 @@ function PaymentForm({
   const [attemptKey, setAttemptKey] = useState(() => crypto.randomUUID())
 
   return (
+    <CollapsibleForm>
     <form
       className="space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-4"
       onSubmit={(event) => {
@@ -79,8 +81,8 @@ function PaymentForm({
               setAttemptKey(crypto.randomUUID())
               onNotice(
                 payment.status === 'processing'
-                  ? 'Payment initiated. BRATHAMATU only marks it paid after the signed provider callback — use the sandbox simulator below.'
-                  : 'Payment submitted. BRATHAMATU finance will verify the funds before it is applied.',
+                  ? 'Payment initiated. BrathaMatu only marks it paid after the signed provider callback — use the sandbox simulator below.'
+                  : 'Payment submitted. BrathaMatu finance will verify the funds before it is applied.',
               )
             },
             onError: (err) => onError(describeError(err)),
@@ -131,6 +133,7 @@ function PaymentForm({
         mark this payment paid.
       </p>
     </form>
+    </CollapsibleForm>
   )
 }
 
@@ -287,7 +290,7 @@ export function TenantStocktakeJobPage() {
           setAmendTeamSize('')
           setAmendDeadline('')
           setAmendInstructions('')
-          setNotice('Amendment requested. BRATHAMATU will review it before reissuing the quote.')
+          setNotice('Amendment requested. BrathaMatu will review it before reissuing the quote.')
         },
         onError: (err) => setError(describeError(err)),
       },
@@ -318,7 +321,7 @@ export function TenantStocktakeJobPage() {
 
       {data.status === 'needs_tenant_information' && (
         <Alert kind="info">
-          <p className="font-medium">BRATHAMATU needs more information.</p>
+          <p className="font-medium">BrathaMatu needs more information.</p>
           {latestInfoRequest?.reason && <p className="mt-1">{latestInfoRequest.reason}</p>}
           <Link
             to="/business/stocktaking/$jobId/edit"
@@ -364,6 +367,7 @@ export function TenantStocktakeJobPage() {
                       </Button>
                     </div>
                     {showDecline && (
+                      <CollapsibleForm>
                       <form
                         className="space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-3"
                         onSubmit={(event) => {
@@ -373,7 +377,7 @@ export function TenantStocktakeJobPage() {
                             onSuccess: () => {
                               setShowDecline(false)
                               setDeclineReason('')
-                              setNotice('Revision requested. BRATHAMATU will issue an updated quote.')
+                              setNotice('Revision requested. BrathaMatu will issue an updated quote.')
                             },
                             onError: (err) => setError(describeError(err)),
                           })
@@ -392,6 +396,7 @@ export function TenantStocktakeJobPage() {
                           Send revision request
                         </Button>
                       </form>
+                      </CollapsibleForm>
                     )}
                   </div>
                 )}
@@ -417,7 +422,7 @@ export function TenantStocktakeJobPage() {
                   <span>{formatMoney(provisional.total ?? data.deposit_amount, currency)}</span>
                 </div>
                 <p className="text-xs text-gray-500">
-                  BRATHAMATU reviews the request and issues a formal quote. The final charge may differ from this estimate.
+                  BrathaMatu reviews the request and issues a formal quote. The final charge may differ from this estimate.
                 </p>
               </div>
             ) : (
@@ -557,6 +562,7 @@ export function TenantStocktakeJobPage() {
           >
             <div className="space-y-4">
               {showAmend && permissions.can_amend && (
+                <CollapsibleForm>
                 <form onSubmit={submitAmendment} className="space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-4">
                   <label className="block text-sm font-medium text-gray-700">Reason for the change</label>
                   <textarea
@@ -594,6 +600,7 @@ export function TenantStocktakeJobPage() {
                     Submit amendment
                   </Button>
                 </form>
+                </CollapsibleForm>
               )}
 
               {data.amendments.length === 0 ? (
@@ -705,7 +712,7 @@ export function TenantStocktakeJobPage() {
                   <p className="mt-0.5 text-sm text-brand-700">
                     {data.status === 'awaiting_tenant_review' ? 'Review the counted quantities, flag discrepancies, or accept the results.' :
                      data.status === 'completion_confirmed' ? 'The count results have been confirmed and the job is complete.' :
-                     data.status === 'disputed' ? 'A dispute has been raised and is being reviewed by BRATHAMATU.' :
+                     data.status === 'disputed' ? 'A dispute has been raised and is being reviewed by BrathaMatu.' :
                      'Your correction request has been submitted.'}
                   </p>
                 </div>
@@ -735,6 +742,7 @@ export function TenantStocktakeJobPage() {
           {permissions.can_cancel && (
             <Card title="Cancel request">
               {showCancel ? (
+                <CollapsibleForm>
                 <form
                   className="space-y-3"
                   onSubmit={(event) => {
@@ -772,9 +780,10 @@ export function TenantStocktakeJobPage() {
                     </Button>
                   </div>
                   <p className="text-xs text-gray-500">
-                    Cancellation fees can apply once a quote has been accepted. Refunds are processed by BRATHAMATU finance.
+                    Cancellation fees can apply once a quote has been accepted. Refunds are processed by BrathaMatu finance.
                   </p>
                 </form>
+                </CollapsibleForm>
               ) : (
                 <Button variant="danger" onClick={() => setShowCancel(true)}>
                   Cancel request

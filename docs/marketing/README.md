@@ -1,10 +1,10 @@
-# BRATHAMATU public website and marketing platform — Phase 0 pack
+# BrathaMatu public website and marketing platform — Phase 0 pack
 
 Status: **Phases 1–14 engineering complete; Phase 15 readiness complete** (2026-11-17). Owner
 Google/Meta credentials, Meta app review, campaign approver confirmation, outbound message provider
 approval, offsite backup storage, hosting/domain/TLS, contact details and content/legal sign-off remain
 pending before the live cut-over
-Source plan: [BRATHAMATU_PUBLIC_WEBSITE_MASTER_PLAN.md](../BRATHAMATU_PUBLIC_WEBSITE_MASTER_PLAN.md)
+Source plan: [BrathaMatu_PUBLIC_WEBSITE_MASTER_PLAN.md](../BrathaMatu_PUBLIC_WEBSITE_MASTER_PLAN.md)
 
 This folder contains the Phase 0 deliverables plus the Phase 1–14 public website, CMS, lead CRM,
 technical SEO, structured-data, blog, Google integration, Meta/social publishing, campaign management,
@@ -61,7 +61,7 @@ stock-taking platform (Phases 0–21) is unchanged.
    for the granular marketing permission model.
 4. The frontend is client-only and production has **no Node runtime**. True server rendering requires a
    decision, not just a framework choice.
-5. The public brand is BRATHAMATU (BRATHAMATU Stocktake, BRATHAMATU POS), aligned with the repository
+5. The public brand is BrathaMatu (BrathaMatu Stocktake, BrathaMatu POS), aligned with the repository
    and applied across the public site, app surfaces, routes and content.
 
 ## Decisions required before Phase 1
@@ -69,7 +69,7 @@ stock-taking platform (Phases 0–21) is unchanged.
 | # | Decision | Recommendation | Blocks |
 | --- | --- | --- | --- |
 | D1 | Rendering approach | Accept ADR 0002: Blade public site, React admin/app | Phase 1 |
-| D2 | Brand and product naming | Confirmed: BRATHAMATU / BRATHAMATU Stocktake / BRATHAMATU POS | Content, logo, legal pages |
+| D2 | Brand and product naming | Confirmed: BrathaMatu / BrathaMatu Stocktake / BrathaMatu POS | Content, logo, legal pages |
 | D3 | Domain topology | Public site on the primary domain; app on `app.` or `/app`; API on `api.` or `/api` | Routing, OAuth redirects, cookies |
 | D4 | API namespace | Keep `/api/v1/platform/marketing/*` instead of adding `/admin/*` | API contract, permissions |
 | D5 | Permission model | Replace unused `content.manage` with granular marketing permissions and roles — **applied in Phase 4** | Phase 11 |
@@ -85,7 +85,7 @@ stock-taking platform (Phases 0–21) is unchanged.
 - Browser tests at 390, 768 and 1440 px; keyboard and accessibility-tree smoke checks; Lighthouse
   baseline recorded (100/100/100 for accessibility, SEO and best practices on mobile and desktop).
 
-D1 (Blade public site with TanStack app/admin) and D2 (BRATHAMATU public brand) are applied in code and
+D1 (Blade public site with TanStack app/admin) and D2 (BrathaMatu public brand) are applied in code and
 confirmed by the owner. D5 (permission model) is applied in Phase 4: granular `cms.*` and
 `media.manage` permissions replace the unused `content.manage` on the content roles. D3 (domain
 topology) and D6 (contact details, service areas, prices, providers) remain open; the implementation
@@ -100,7 +100,7 @@ to later phases.
   `noindex` until legal details are confirmed. They are excluded from the sitemap.
 - Quote and demo contact cards now route to `/contact`; primary CTAs were exercised in the browser.
 - Seeded content revision 4 is idempotent; a second seeder run creates no duplicates.
-- Branding is BRATHAMATU / BRATHAMATU Stocktake / BRATHAMATU POS across public content, settings,
+- Branding is BrathaMatu / BrathaMatu Stocktake / BrathaMatu POS across public content, settings,
   navigation and the `/brathamatu-pos` slug; legacy `panda-pos` rows migrate on seed.
 - Verification: 167 backend tests, 32 public browser tests (1 skipped), no-JS checks, internal link
   crawl, no horizontal overflow and 100 accessibility/best-practices/SEO Lighthouse scores.
@@ -109,7 +109,7 @@ to later phases.
 
 ## Phase 3 — delivered (2026-11-16)
 
-- Twenty landing pages published: ten stock-taking services and ten BRATHAMATU POS products, each with
+- Twenty landing pages published: ten stock-taking services and ten BrathaMatu POS products, each with
   a hero, scope, linked service grid, process, FAQs and a closing CTA.
 - Unique SEO titles and descriptions across all 20 pages; 474–541 words of content per page; no thin
   keyword permutations.

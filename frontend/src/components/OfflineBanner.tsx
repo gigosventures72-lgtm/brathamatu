@@ -7,7 +7,13 @@ interface Props {
 }
 
 export function OfflineBanner({ online, syncState, onSync }: Props) {
-  if (online && syncState.pending === 0 && syncState.failedCount === 0 && syncState.conflictCount === 0) {
+  if (
+    online &&
+    syncState.pending === 0 &&
+    syncState.failedCount === 0 &&
+    syncState.conflictCount === 0 &&
+    !syncState.errorMessage
+  ) {
     return null
   }
 
@@ -29,7 +35,34 @@ export function OfflineBanner({ online, syncState, onSync }: Props) {
               {syncState.pending} pending
             </span>
           )}
+          {syncState.failedCount > 0 && (
+            <span className="ml-2 rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700">
+              {syncState.failedCount} failed
+            </span>
+          )}
+          {syncState.conflictCount > 0 && (
+            <span className="ml-2 rounded-full bg-amber-200 px-2 py-0.5 text-xs font-semibold">
+              {syncState.conflictCount} conflicts
+            </span>
+          )}
         </div>
+        {syncState.errorMessage && <p className="mt-2 text-red-700">{syncState.errorMessage}</p>}
+        {syncState.failedDetails.length > 0 && (
+          <ul className="mt-2 space-y-1 text-xs text-red-700">
+            {syncState.failedDetails.map((failure) => (
+              <li key={failure.idempotency_key}>{failure.error ?? 'This item could not be synchronized.'}</li>
+            ))}
+          </ul>
+        )}
+        {syncState.conflictDetails.length > 0 && (
+          <ul className="mt-2 space-y-1 text-xs text-amber-800">
+            {syncState.conflictDetails.map((conflict) => (
+              <li key={conflict.idempotency_key}>
+                {conflict.error ?? 'Conflicting local update was not applied.'}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     )
   }
@@ -43,39 +76,51 @@ export function OfflineBanner({ online, syncState, onSync }: Props) {
     >
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          {syncState.syncing ? (
-            <>
-              <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-blue-500" aria-hidden="true" />
+          {syncState.syncing && (
+            <span className="text-blue-700">
               Syncing {syncState.pending} item{syncState.pending !== 1 ? 's' : ''}…
-            </>
-          ) : syncState.failedCount > 0 ? (
-            <>
-              <span className="inline-block h-2 w-2 rounded-full bg-red-500" aria-hidden="true" />
-              <span className="text-red-700">
-                {syncState.failedCount} item{syncState.failedCount !== 1 ? 's' : ''} failed to sync.
-              </span>
-            </>
-          ) : syncState.conflictCount > 0 ? (
-            <>
-              <span className="inline-block h-2 w-2 rounded-full bg-amber-500" aria-hidden="true" />
-              <span className="text-amber-700">
-                {syncState.conflictCount} conflict{syncState.conflictCount !== 1 ? 's' : ''} — server value preserved.
-              </span>
-            </>
-          ) : (
-            <>
-              <span className="inline-block h-2 w-2 rounded-full bg-blue-500" aria-hidden="true" />
-              {syncState.pending} item{syncState.pending !== 1 ? 's' : ''} waiting to sync.
-            </>
+            </span>
+          )}
+          {syncState.pending > 0 && !syncState.syncing && (
+            <span>{syncState.pending} item{syncState.pending !== 1 ? 's' : ''} waiting to sync.</span>
+          )}
+          {syncState.failedCount > 0 && (
+            <span className="text-red-700">
+              {syncState.failedCount} item{syncState.failedCount !== 1 ? 's' : ''} failed to sync.
+            </span>
+          )}
+          {syncState.conflictCount > 0 && (
+            <span className="text-amber-700">
+              {syncState.conflictCount} conflict{syncState.conflictCount !== 1 ? 's' : ''} — server value preserved.
+            </span>
           )}
         </div>
-        {!syncState.syncing && syncState.pending > 0 && (
+        {!syncState.syncing && (syncState.pending > 0 || syncState.failedCount > 0) && (
           <button
             onClick={onSync}
             className="rounded-md bg-blue-100 px-2.5 py-1 text-xs font-semibold text-blue-800 hover:bg-blue-200 focus:outline-none focus:ring-2 focus:ring-blue-400"
           >
-            Sync now
+            {syncState.failedCount > 0 ? 'Retry sync' : 'Sync now'}
           </button>
+        )}
+        {syncState.errorMessage && (
+          <p className="mt-2 text-red-700" role="alert">{syncState.errorMessage}</p>
+        )}
+        {syncState.failedDetails.length > 0 && (
+          <ul className="mt-2 space-y-1 text-xs text-red-700">
+            {syncState.failedDetails.map((failure) => (
+              <li key={failure.idempotency_key}>{failure.error ?? 'This item could not be synchronized.'}</li>
+            ))}
+          </ul>
+        )}
+        {syncState.conflictDetails.length > 0 && (
+          <ul className="mt-2 space-y-1 text-xs text-amber-800">
+            {syncState.conflictDetails.map((conflict) => (
+              <li key={conflict.idempotency_key}>
+                {conflict.error ?? 'Conflicting local update was not applied.'}
+              </li>
+            ))}
+          </ul>
         )}
         {syncState.lastSyncAt && syncState.pending === 0 && syncState.failedCount === 0 && (
           <span className="text-xs text-blue-600">

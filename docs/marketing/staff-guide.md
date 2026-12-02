@@ -1,4 +1,4 @@
-# Staff guide — BRATHAMATU website and marketing workspace
+# Staff guide — BrathaMatu website and marketing workspace
 
 This guide covers the public website tools in the staff app. Sign in at `/login`; the sidebar shows
 **Website** sections only for roles that hold the matching permission. The **View public website** link

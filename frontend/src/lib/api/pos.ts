@@ -3,12 +3,25 @@ import { api } from './client'
 
 const nullableString = z.string().nullable().optional()
 
+export const posProductOptionSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  price: z.number(),
+})
+export type PosProductOption = z.infer<typeof posProductOptionSchema>
+
 export const posTerminalSchema = z.object({
   id: z.string(),
   name: z.string(),
   branch_id: nullableString,
   device_id: nullableString,
   status: z.enum(['active', 'inactive', 'maintenance']),
+  profile_key: z.string().optional(),
+  profile_settings: z.union([
+    z.record(z.string(), z.unknown()),
+    z.array(z.unknown()),
+  ]).nullable().optional(),
+  cart_mode: z.string().optional(),
   current_shift: z
     .object({
       id: z.string(),
@@ -52,8 +65,17 @@ export const posSaleItemSchema = z.object({
   line_total: z.number(),
   tax_amount: z.number(),
   discount_amount: z.number(),
+  options: z.array(posProductOptionSchema).default([]),
 })
 export type PosSaleItem = z.infer<typeof posSaleItemSchema>
+
+export const posSalePaymentSchema = z.object({
+  id: z.string(),
+  method: z.enum(['cash', 'mpesa', 'card']),
+  amount: z.number(),
+  reference: nullableString,
+})
+export type PosSalePayment = z.infer<typeof posSalePaymentSchema>
 
 export const posSaleSchema = z.object({
   id: z.string(),
@@ -73,7 +95,9 @@ export const posSaleSchema = z.object({
   payment_method: nullableString,
   cash_tendered: z.number().nullable(),
   cash_change: z.number().nullable(),
+  payments: z.array(posSalePaymentSchema).default([]),
   notes: nullableString,
+  profile_context: z.record(z.string(), z.unknown()).nullable().optional(),
   created_at: nullableString,
   items: z.array(posSaleItemSchema).default([]),
   receipt: z
@@ -111,8 +135,11 @@ export type PosProductVariant = z.infer<typeof posProductVariantSchema>
 export const posProductSchema = z.object({
   id: z.string(),
   name: z.string(),
+  image_url: nullableString,
   brand: nullableString,
   category: z.object({ id: z.string(), name: z.string() }).nullable(),
+  description: nullableString,
+  pos_options: z.array(posProductOptionSchema).default([]),
   status: z.string(),
   sku: nullableString,
   barcode: nullableString,
@@ -135,6 +162,14 @@ export const posProductSearchSchema = z.object({
 })
 export type PosProductSearch = z.infer<typeof posProductSearchSchema>
 
+export const posCategorySchema = z.object({
+  id: z.string(),
+  parent_id: nullableString,
+  name: z.string(),
+  products_count: z.number(),
+})
+export type PosCategory = z.infer<typeof posCategorySchema>
+
 export const posSupplierSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -154,6 +189,10 @@ export const createTerminalInputSchema = z.object({
   name: z.string().min(1, 'Terminal name is required').max(200),
   branch_id: z.string().min(1).optional(),
   device_id: z.string().max(100).optional(),
+  profile_key: z.enum(['general','retail','restaurant','wholesale','salon','hardware','pharmacy','hotel','fuel']).optional(),
+  profile_settings: z.record(z.string(), z.unknown()).optional(),
+  industry_category_slug: z.string().max(120).optional(),
+  cart_mode: z.enum(['retail','table','order','sales_invoice','appointment']).optional(),
   status: z.enum(['active', 'inactive', 'maintenance']).optional(),
 })
 export type CreateTerminalInput = z.infer<typeof createTerminalInputSchema>
@@ -161,6 +200,7 @@ export type CreateTerminalInput = z.infer<typeof createTerminalInputSchema>
 export const openShiftInputSchema = z.object({
   opening_float: z.number().min(0).optional(),
   notes: z.string().max(1000).optional(),
+  idempotency_key: z.string().max(200).optional(),
 })
 export type OpenShiftInput = z.infer<typeof openShiftInputSchema>
 
@@ -175,6 +215,7 @@ export const createSaleItemInputSchema = z.object({
   batch_id: z.string().min(1).optional(),
   barcode: z.string().max(100).optional(),
   quantity: z.number().positive('Quantity must be greater than zero'),
+  options: z.array(z.string().max(80)).max(30).optional(),
   tax_amount: z.number().min(0).optional(),
   discount_amount: z.number().min(0).optional(),
 })
@@ -182,9 +223,16 @@ export type CreateSaleItemInput = z.infer<typeof createSaleItemInputSchema>
 
 export const createSaleInputSchema = z.object({
   terminal_id: z.string().min(1),
+  idempotency_key: z.string().max(200).optional(),
+  profile_context: z.record(z.string(), z.unknown()).optional(),
   customer_id: z.string().min(1).optional(),
   payment_method: z.enum(['cash', 'mpesa', 'card', 'mixed']).optional(),
   cash_tendered: z.number().min(0).optional(),
+  payments: z.array(z.object({
+    method: z.enum(['cash', 'mpesa', 'card']),
+    amount: z.number().positive(),
+    reference: z.string().max(100).optional(),
+  })).min(2).optional(),
   currency: z.string().length(3).optional(),
   notes: z.string().max(1000).optional(),
   items: z.array(createSaleItemInputSchema).min(1, 'At least one item is required'),
@@ -400,11 +448,20 @@ export async function openPosShift(
   input: OpenShiftInput,
 ): Promise<PosShift> {
   openShiftInputSchema.parse(input)
+  const idempotencyKey = input.idempotency_key
+  const payload = { ...input }
+  delete payload.idempotency_key
   return posShiftSchema.parse(
-    await api.post<unknown>(
-      `/tenants/${tenantId}/pos/terminals/${terminalId}/shifts/open`,
-      input,
-    ),
+    idempotencyKey
+      ? await api.postWithHeaders<unknown>(
+          `/tenants/${tenantId}/pos/terminals/${terminalId}/shifts/open`,
+          payload,
+          { 'Idempotency-Key': idempotencyKey },
+        )
+      : await api.post<unknown>(
+          `/tenants/${tenantId}/pos/terminals/${terminalId}/shifts/open`,
+          payload,
+        ),
   )
 }
 
@@ -464,6 +521,7 @@ export async function fetchPosProducts(tenantId: string, filters: {
   search?: string
   brand?: string
   category?: string
+  letter?: string
   page?: number
   perPage?: number
 }): Promise<PosProductSearch> {
@@ -471,6 +529,7 @@ export async function fetchPosProducts(tenantId: string, filters: {
   if (filters.search) params.set('search', filters.search)
   if (filters.brand) params.set('brand', filters.brand)
   if (filters.category) params.set('category', filters.category)
+  if (filters.letter) params.set('letter', filters.letter)
   if (filters.page) params.set('page', String(filters.page))
   if (filters.perPage) params.set('per_page', String(filters.perPage))
 
@@ -479,13 +538,28 @@ export async function fetchPosProducts(tenantId: string, filters: {
   )
 }
 
+export async function fetchPosCategories(tenantId: string): Promise<PosCategory[]> {
+  return z.array(posCategorySchema).parse(
+    await api.get<unknown>(`/tenants/${tenantId}/pos/categories`),
+  )
+}
+
 export async function createPosSale(
   tenantId: string,
   input: CreateSaleInput,
 ): Promise<PosSale> {
   createSaleInputSchema.parse(input)
+  const idempotencyKey = input.idempotency_key
+  const payload = { ...input }
+  delete payload.idempotency_key
   return posSaleSchema.parse(
-    await api.post<unknown>(`/tenants/${tenantId}/pos/sales`, input),
+    idempotencyKey
+      ? await api.postWithHeaders<unknown>(
+          `/tenants/${tenantId}/pos/sales`,
+          payload,
+          { 'Idempotency-Key': idempotencyKey },
+        )
+      : await api.post<unknown>(`/tenants/${tenantId}/pos/sales`, payload),
   )
 }
 

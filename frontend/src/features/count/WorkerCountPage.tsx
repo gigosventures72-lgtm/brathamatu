@@ -14,8 +14,9 @@ import {
   useUpsertCountEntry,
 } from '../../lib/count/hooks'
 import { useJobPackageDownload, useOfflineSync } from '../../lib/offline/hooks'
-import type { QueuedEntry } from '../../lib/offline/db'
+import type { QueueItem, QueuedEntry, QueuedException, QueuedRevision, QueuedUnknownProduct } from '../../lib/offline/db'
 import { formatDateTime } from '../../lib/formatting'
+import { CollapsibleForm } from '../../components/ui'
 
 const OBSERVATIONS = ['good', 'damaged', 'expired', 'quarantined', 'missing_label', 'inaccessible', 'unknown']
 
@@ -32,13 +33,15 @@ function EntryForm({
   existingEntry,
   online,
   onClose,
+  onQueue,
 }: {
   assignmentId: string
   sessionId: string
   scope: ScopeVariant[]
   existingEntry?: CountEntry
   online: boolean
-  onClose: (queuedItem?: QueuedEntry) => void
+  onClose: () => void
+  onQueue: (item: QueueItem) => Promise<void>
 }) {
   const [variantId, setVariantId] = useState(existingEntry?.variant_id ?? '')
   const [qty, setQty] = useState(existingEntry ? String(parseFloat(existingEntry.raw_quantity)) : '')
@@ -66,7 +69,7 @@ function EntryForm({
   const toggleObs = (obs: string) =>
     setObs((prev) => (prev.includes(obs) ? prev.filter((o) => o !== obs) : [...prev, obs]))
 
-  const idKey = existingEntry?.idempotency_key ?? `entry-${variantId}-${Date.now()}`
+  const [idKey] = useState(() => `entry-${crypto.randomUUID()}`)
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
@@ -79,9 +82,28 @@ function EntryForm({
     try {
       if (isRevision && existingEntry) {
         if (!reason.trim()) { setError('Enter a reason for the revision.'); return }
-        await revise.mutateAsync({ entryId: existingEntry.id, raw_quantity: qtyNum, raw_unit_id: unitId, observations, notes: notes || null, reason })
+        const revisionItem: QueuedRevision = {
+          idempotency_key: `revision-${crypto.randomUUID()}`,
+          type: 'revision',
+          entry_id: existingEntry.id,
+          raw_quantity: qtyNum,
+          raw_unit_id: unitId,
+          observations: observations.length > 0 ? observations : undefined,
+          notes: notes || null,
+          reason: reason.trim(),
+        }
+        if (!online) {
+          await onQueue(revisionItem)
+          onClose()
+          return
+        }
+        try {
+          await revise.mutateAsync({ entryId: existingEntry.id, raw_quantity: qtyNum, raw_unit_id: unitId, observations, notes: notes || null, reason })
+        } catch (err) {
+          if (!(err instanceof ApiError) || err.status !== 0) throw err
+          await onQueue(revisionItem)
+        }
       } else if (!online) {
-        // Queue for offline sync
         const queueItem: QueuedEntry = {
           idempotency_key: idKey,
           type: 'entry',
@@ -92,19 +114,26 @@ function EntryForm({
           notes: notes || null,
           captured_at: new Date().toISOString(),
         }
-        // addToQueue is called via props below — for offline we notify parent
-        onClose(queueItem)
+        await onQueue(queueItem)
+        onClose()
         return
       } else {
-        await upsert.mutateAsync({
+        const entryItem: QueuedEntry = {
           idempotency_key: idKey,
+          type: 'entry',
           variant_id: variantId,
           raw_quantity: qtyNum,
           raw_unit_id: unitId,
           observations,
           notes: notes || null,
           captured_at: new Date().toISOString(),
-        })
+        }
+        try {
+          await upsert.mutateAsync(entryItem)
+        } catch (err) {
+          if (!(err instanceof ApiError) || err.status !== 0) throw err
+          await onQueue(entryItem)
+        }
       }
       onClose()
     } catch (err) {
@@ -160,6 +189,7 @@ function EntryForm({
         </div>
       )}
 
+      <CollapsibleForm>
       <form onSubmit={handleSubmit} className="space-y-3">
         <div className="flex gap-3">
           <div className="flex-1">
@@ -241,6 +271,7 @@ function EntryForm({
           <Button type="button" variant="secondary" onClick={() => onClose()}>Cancel</Button>
         </div>
       </form>
+      </CollapsibleForm>
     </div>
   )
 }
@@ -249,11 +280,15 @@ function EntryForm({
 function ExceptionForm({
   assignmentId,
   sessionId,
+  online,
   onClose,
+  onQueue,
 }: {
   assignmentId: string
   sessionId: string
+  online: boolean
   onClose: () => void
+  onQueue: (item: QueueItem) => Promise<void>
 }) {
   const [type, setType] = useState('')
   const [desc, setDesc] = useState('')
@@ -267,8 +302,27 @@ function ExceptionForm({
     setError(null)
     if (!type) { setError('Select exception type.'); return }
     if (!desc.trim()) { setError('Enter a description.'); return }
+    const queued: QueuedException = {
+      idempotency_key: `exception-${crypto.randomUUID()}`,
+      type: 'exception',
+      exception_type: type,
+      type_detail: type,
+      description: desc.trim(),
+      barcode: barcode || null,
+      location: location || null,
+    }
     try {
-      await report.mutateAsync({ type, description: desc, barcode: barcode || null, location: location || null })
+      if (!online) {
+        await onQueue(queued)
+        onClose()
+        return
+      }
+      try {
+        await report.mutateAsync({ type, description: desc, barcode: barcode || null, location: location || null })
+      } catch (err) {
+        if (!(err instanceof ApiError) || err.status !== 0) throw err
+        await onQueue(queued)
+      }
       onClose()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Failed to report exception.')
@@ -276,6 +330,7 @@ function ExceptionForm({
   }
 
   return (
+    <CollapsibleForm>
     <form onSubmit={handleSubmit} className="space-y-3">
       <h3 className="font-semibold text-gray-900">Report catalogue exception</h3>
       {error && <Alert kind="error">{error}</Alert>}
@@ -311,6 +366,7 @@ function ExceptionForm({
         <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
       </div>
     </form>
+    </CollapsibleForm>
   )
 }
 
@@ -318,11 +374,15 @@ function ExceptionForm({
 function UnknownProductForm({
   assignmentId,
   sessionId,
+  online,
   onClose,
+  onQueue,
 }: {
   assignmentId: string
   sessionId: string
+  online: boolean
   onClose: () => void
+  onQueue: (item: QueueItem) => Promise<void>
 }) {
   const [desc, setDesc] = useState('')
   const [barcode, setBarcode] = useState('')
@@ -335,8 +395,26 @@ function UnknownProductForm({
     e.preventDefault()
     setError(null)
     if (!desc.trim()) { setError('Enter a description.'); return }
+    const queued: QueuedUnknownProduct = {
+      idempotency_key: `unknown-${crypto.randomUUID()}`,
+      type: 'unknown_product',
+      description: desc.trim(),
+      barcode: barcode || null,
+      name_guess: nameGuess || null,
+      location: location || null,
+    }
     try {
-      await report.mutateAsync({ description: desc, barcode: barcode || null, name_guess: nameGuess || null, location: location || null })
+      if (!online) {
+        await onQueue(queued)
+        onClose()
+        return
+      }
+      try {
+        await report.mutateAsync({ description: desc, barcode: barcode || null, name_guess: nameGuess || null, location: location || null })
+      } catch (err) {
+        if (!(err instanceof ApiError) || err.status !== 0) throw err
+        await onQueue(queued)
+      }
       onClose()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Failed to report unknown product.')
@@ -344,6 +422,7 @@ function UnknownProductForm({
   }
 
   return (
+    <CollapsibleForm>
     <form onSubmit={handleSubmit} className="space-y-3">
       <h3 className="font-semibold text-gray-900">Report unknown product</h3>
       {error && <Alert kind="error">{error}</Alert>}
@@ -368,6 +447,7 @@ function UnknownProductForm({
         <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
       </div>
     </form>
+    </CollapsibleForm>
   )
 }
 
@@ -377,11 +457,13 @@ function EntryList({
   session,
   scope,
   online,
+  onQueue,
 }: {
   assignmentId: string
   session: CountSession
   scope: ScopeVariant[]
   online: boolean
+  onQueue: (item: QueueItem) => Promise<void>
 }) {
   const [editing, setEditing] = useState<string | null>(null)
 
@@ -403,6 +485,7 @@ function EntryList({
                 scope={scope}
                 existingEntry={entry}
                 online={online}
+                onQueue={onQueue}
                 onClose={() => setEditing(null)}
               />
             ) : (
@@ -455,6 +538,7 @@ export function WorkerCountPage() {
 
   const session = data?.session
   const { state: syncState, online, addToQueue, triggerSync } = useOfflineSync(assignmentId, session?.id)
+  const queueOfflineItem = async (item: QueueItem) => addToQueue(item)
   const { download, downloading, downloaded, error: pkgError } = useJobPackageDownload(assignmentId)
 
   const submit = useSubmitCountSession(
@@ -463,7 +547,7 @@ export function WorkerCountPage() {
   )
 
   if (isLoading) return <PageLoader label="Loading count workspace…" />
-  if (error) return <Alert kind="error">{error instanceof ApiError ? error.message : 'Failed to load count workspace.'}</Alert>
+  if (error) return <Alert kind="error">{error instanceof Error ? error.message : 'Failed to load count workspace.'}</Alert>
   if (!data) return null
 
   const readiness = data.readiness as Record<string, unknown>
@@ -526,6 +610,11 @@ export function WorkerCountPage() {
         <Badge tone={data.mode === 'blind' ? 'gray' : 'green'}>
           {data.mode === 'blind' ? 'Blind count' : 'Guided count'}
         </Badge>
+        {data.count_profile && (
+          <Badge tone="gray">
+            {data.count_profile.name} · v{data.count_profile.version}
+          </Badge>
+        )}
         <span className="text-sm text-gray-500">
           {data.mode === 'blind' ? 'You will not see expected stock quantities.' : 'Expected quantities are visible.'}
         </span>
@@ -588,25 +677,23 @@ export function WorkerCountPage() {
                   sessionId={session.id}
                   scope={data.scope}
                   online={online}
-                  onClose={(queuedItem) => {
-                    if (queuedItem) void addToQueue(queuedItem)
-                    setPanel(null)
-                  }}
+                  onQueue={queueOfflineItem}
+                  onClose={() => setPanel(null)}
                 />
               </div>
             )}
             {panel === 'exception' && (
               <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-4">
-                <ExceptionForm assignmentId={assignmentId} sessionId={session.id} onClose={() => setPanel(null)} />
+                <ExceptionForm assignmentId={assignmentId} sessionId={session.id} online={online} onQueue={queueOfflineItem} onClose={() => setPanel(null)} />
               </div>
             )}
             {panel === 'unknown' && (
               <div className="mb-4 rounded-lg border border-gray-200 bg-gray-50 p-4">
-                <UnknownProductForm assignmentId={assignmentId} sessionId={session.id} onClose={() => setPanel(null)} />
+                <UnknownProductForm assignmentId={assignmentId} sessionId={session.id} online={online} onQueue={queueOfflineItem} onClose={() => setPanel(null)} />
               </div>
             )}
 
-            <EntryList assignmentId={assignmentId} session={session} scope={data.scope} online={online} />
+            <EntryList assignmentId={assignmentId} session={session} scope={data.scope} online={online} onQueue={queueOfflineItem} />
           </Card>
 
           {/* Exceptions summary */}
@@ -643,6 +730,11 @@ export function WorkerCountPage() {
               <p className="mb-4 text-sm text-gray-600">
                 Submitting locks all entries. This action cannot be undone. Make sure you have recorded all products.
               </p>
+              {(!online || syncState.pending > 0 || syncState.failedCount > 0 || syncState.conflictCount > 0 || syncState.errorMessage) && (
+                <p className="mb-4 text-sm text-amber-700">
+                  Reconnect and resolve all pending sync items before submitting this count.
+                </p>
+              )}
               {submit.isError && (
                 <Alert kind="error">
                   {submit.error instanceof ApiError ? submit.error.message : 'Failed to submit.'}
@@ -650,6 +742,7 @@ export function WorkerCountPage() {
               )}
               <Button
                 loading={submit.isPending}
+                disabled={!online || syncState.pending > 0 || syncState.failedCount > 0 || syncState.conflictCount > 0 || Boolean(syncState.errorMessage)}
                 onClick={() => submit.mutate()}
               >
                 Submit count
@@ -660,7 +753,7 @@ export function WorkerCountPage() {
           {session.status === 'submitted' && (
             <Alert kind="success">
               Count submitted on {session.submitted_at ? formatDateTime(session.submitted_at) : '—'}.
-              Your entries are locked and will be reviewed by the BRATHAMATU quality team.
+              Your entries are locked and will be reviewed by the BrathaMatu quality team.
             </Alert>
           )}
         </>

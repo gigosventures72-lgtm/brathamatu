@@ -16,7 +16,7 @@ use Exception;
 class EncryptionHelper
 {
     /**
-     * Generate a secure password meeting BRATHAMATU requirements.
+     * Generate a secure password meeting BrathaMatu requirements.
      *
      * @param int $length  Password length (default: 16)
      * @return \Illuminate\Validation\Rules\Password

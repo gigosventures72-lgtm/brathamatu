@@ -8,6 +8,7 @@ use App\Models\Branch;
 use App\Models\Tenant;
 use App\Services\Audit\AuditLogger;
 use App\Services\Tenancy\DefaultHeadOfficeProvisioner;
+use App\Services\Tenancy\TenantBusinessProfileService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -25,6 +26,7 @@ final class BranchController extends Controller
 
         $query = Branch::query()
             ->where('tenant_id', $tenant->id)
+            ->with('activities:id,uuid')
             ->withCount(['departments', 'warehouses', 'stockLocations'])
             ->orderBy('name');
 
@@ -40,6 +42,7 @@ final class BranchController extends Controller
         Tenant $tenant,
         AuditLogger $audit,
         DefaultHeadOfficeProvisioner $headOffice,
+        TenantBusinessProfileService $profiles,
     ): JsonResponse {
         $this->assertCan($request, $tenant, 'branch.create');
 
@@ -53,9 +56,13 @@ final class BranchController extends Controller
             'timezone' => ['nullable', 'timezone'],
             'status' => ['nullable', Rule::in(['active', 'inactive'])],
             'is_default' => ['sometimes', 'boolean'],
+            'activity_ids' => ['sometimes', 'array', 'min:1', 'max:100'],
+            'activity_ids.*' => ['required', 'string', 'distinct'],
         ]);
 
-        $branch = DB::transaction(function () use ($data, $request, $tenant, $headOffice): Branch {
+        $branch = DB::transaction(function () use ($data, $request, $tenant, $headOffice, $profiles): Branch {
+            $activityUuids = $data['activity_ids'] ?? null;
+            unset($data['activity_ids']);
             $branch = Branch::create([
                 ...$data,
                 'tenant_id' => $tenant->id,
@@ -69,7 +76,10 @@ final class BranchController extends Controller
                 $headOffice->setDefaultBranch($tenant, $branch);
             }
 
-            return $branch->fresh();
+            $branch = $branch->fresh();
+            $profiles->syncBranchActivities($branch, $tenant, $activityUuids);
+
+            return $branch->load('activities:id,uuid');
         });
 
         $audit->log('branch.created', $branch, null, null, $branch->only(['name', 'code', 'status', 'is_default']), $tenant->id);
@@ -83,6 +93,7 @@ final class BranchController extends Controller
         Branch $branch,
         AuditLogger $audit,
         DefaultHeadOfficeProvisioner $headOffice,
+        TenantBusinessProfileService $profiles,
     ): JsonResponse {
         $this->assertCan($request, $tenant, 'branch.update');
         $this->assertBelongsToTenant($tenant, $branch);
@@ -97,6 +108,8 @@ final class BranchController extends Controller
             'timezone' => ['nullable', 'timezone'],
             'status' => ['nullable', Rule::in(['active', 'inactive'])],
             'is_default' => ['sometimes', 'boolean'],
+            'activity_ids' => ['sometimes', 'array', 'min:1', 'max:100'],
+            'activity_ids.*' => ['required', 'string', 'distinct'],
         ]);
 
         if (($data['is_default'] ?? null) === false && $branch->is_default) {
@@ -112,8 +125,12 @@ final class BranchController extends Controller
         }
 
         $wasDefault = (bool) $branch->is_default;
+        $beforeActivities = $branch->activities()->pluck('tenant_activities.uuid')->all();
+        $activityUuids = $data['activity_ids'] ?? null;
+        $hasActivityIds = array_key_exists('activity_ids', $data);
+        unset($data['activity_ids']);
         $before = $branch->only(array_keys($data));
-        DB::transaction(function () use ($branch, $data, $tenant, $headOffice): void {
+        DB::transaction(function () use ($branch, $data, $tenant, $headOffice, $profiles, $activityUuids, $hasActivityIds): void {
             $makeDefault = (bool) ($data['is_default'] ?? false);
             unset($data['is_default']);
             $branch->update($data);
@@ -121,11 +138,19 @@ final class BranchController extends Controller
             if ($makeDefault) {
                 $headOffice->setDefaultBranch($tenant, $branch->fresh());
             }
-        });
-        $branch->refresh();
 
-        if ($branch->wasChanged() || $wasDefault !== (bool) $branch->is_default) {
-            $audit->log('branch.updated', $branch, null, $before, $branch->only(array_keys($data)), $tenant->id);
+            if ($hasActivityIds) {
+                $profiles->syncBranchActivities($branch, $tenant, $activityUuids);
+            }
+        });
+        $branch->refresh()->load('activities:id,uuid');
+
+        $afterActivities = $branch->activities->pluck('uuid')->all();
+        if ($branch->wasChanged() || $wasDefault !== (bool) $branch->is_default || $beforeActivities !== $afterActivities) {
+            $audit->log('branch.updated', $branch, null, $before, [
+                ...$branch->only(array_keys($data)),
+                'activity_ids' => $afterActivities,
+            ], $tenant->id);
         }
 
         return ApiResponse::success($this->payload($branch->loadCount(['departments', 'warehouses', 'stockLocations'])));
@@ -161,6 +186,7 @@ final class BranchController extends Controller
             'timezone' => $branch->timezone,
             'status' => $branch->status,
             'is_default' => (bool) $branch->is_default,
+            'activity_ids' => $branch->activities->pluck('uuid')->values(),
             'departments_count' => $branch->departments_count ?? 0,
             'warehouses_count' => $branch->warehouses_count ?? 0,
             'locations_count' => $branch->stock_locations_count ?? 0,

@@ -2,7 +2,7 @@
 
 Status: **engineering complete** (2026-11-17). Campaign planning, approval workflow, activation,
 creative, tracking links and results are live. Provider-side ad spend is not changed by this
-platform: activating a BRATHAMATU campaign requires an approved campaign plus the `campaigns.spend`
+platform: activating a BrathaMatu campaign requires an approved campaign plus the `campaigns.spend`
 permission, and spend recorded against a campaign is reported input, not a provider action.
 
 ## Objective
@@ -141,7 +141,7 @@ hitting the platform gate.
 
 - Owner must confirm who holds `campaigns.approve` and `campaigns.spend` in production and set budget
   thresholds per approver.
-- Provider-side budget caps for Meta/Google ads remain configured in those platforms; BRATHAMATU does
+- Provider-side budget caps for Meta/Google ads remain configured in those platforms; BrathaMatu does
   not push budgets to providers in this phase.
 - Results are entered/reported figures. Automated attribution from analytics arrives in Phase 12.
 

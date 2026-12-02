@@ -69,7 +69,7 @@ final class ReconciliationService
                         'amount' => $line['amount'],
                         'status' => 'unmatched',
                         'payment_id' => null,
-                        'note' => 'Statement line has no matching payment in BRATHAMATU.',
+                        'note' => 'Statement line has no matching payment in BrathaMatu.',
                     ];
 
                     continue;

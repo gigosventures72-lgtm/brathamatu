@@ -48,7 +48,7 @@ export function PlatformStocktakeJobsPage() {
       />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-6">
-        <StatCard label="New requests" value={buckets?.new_requests ?? 0} hint="Submitted to BRATHAMATU" />
+        <StatCard label="New requests" value={buckets?.new_requests ?? 0} hint="Submitted to BrathaMatu" />
         <StatCard label="Awaiting deposit" value={buckets?.awaiting_deposit ?? 0} />
         <StatCard label="Under review" value={buckets?.under_review ?? 0} />
         <StatCard label="Quotes pending" value={buckets?.quotes_pending ?? 0} />

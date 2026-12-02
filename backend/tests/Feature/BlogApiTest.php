@@ -41,7 +41,7 @@ class BlogApiTest extends TestCase
         $graph = collect($show->json('data.structured_data.@graph'))->keyBy('@type');
         $this->assertArrayHasKey('Article', $graph);
         $this->assertSame('Count preparation guide', $graph['Article']['headline']);
-        $this->assertSame('BRATHAMATU Editorial', $graph['Article']['author']['name']);
+        $this->assertSame('BrathaMatu Editorial', $graph['Article']['author']['name']);
         $this->assertSame('Stock count planning', $graph['Article']['articleSection']);
         $this->assertStringContainsString('Stock Count', $graph['Article']['keywords']);
 
@@ -260,7 +260,7 @@ class BlogApiTest extends TestCase
             'body' => "# {$title}\n\n## Before the count\n\nPrepare locations and records.\n\n- Checklist item one\n- Checklist item two\n",
             'format' => 'markdown',
             'category_id' => $categoryId,
-            'author_name' => 'BRATHAMATU Editorial',
+            'author_name' => 'BrathaMatu Editorial',
             'tags' => $tags,
             'seo_description' => 'A practical guide for planning a physical stock count.',
         ])->assertCreated()->json('data.post');

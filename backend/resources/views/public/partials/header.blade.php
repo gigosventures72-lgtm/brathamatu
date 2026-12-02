@@ -33,6 +33,9 @@
                         @endif
                     </li>
                 @endforeach
+                <li class="nav-item">
+                    <a href="{{ route('downloads.index') }}" @if (request()->routeIs('downloads.index')) aria-current="page" @endif>Downloads</a>
+                </li>
             </ul>
         </nav>
 
@@ -57,6 +60,7 @@
                             @endif
                         </li>
                     @endforeach
+                    <li><a href="{{ route('downloads.index') }}" @if (request()->routeIs('downloads.index')) aria-current="page" @endif>Downloads</a></li>
                 </ul>
                 <div class="nav-mobile-actions">
                     <a class="button button--primary" href="{{ url('/request-quote') }}">Request a quote</a>

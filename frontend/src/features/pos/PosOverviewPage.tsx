@@ -9,14 +9,14 @@ export function PosOverviewPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <PageHeader
-        title="BRATHAMATU POS"
-        description="Point-of-sale workspace for businesses operating with BRATHAMATU POS."
+        title="BrathaMatu POS"
+        description="Point-of-sale workspace for businesses operating with BrathaMatu POS."
       />
 
       {tenant?.operating_mode !== 'brathamatu_pos' ? (
         <Alert kind="info">
           {tenant ? `${tenant.name} is configured for ${tenant.operating_mode.replace('_', ' ')} inventory.` : 'Select a business first.'}{' '}
-          Change the operating mode in organisation settings to enable BRATHAMATU POS.
+          Change the operating mode in organisation settings to enable BrathaMatu POS.
         </Alert>
       ) : (
         <Alert kind="info">

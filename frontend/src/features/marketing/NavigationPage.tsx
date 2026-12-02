@@ -13,6 +13,7 @@ import {
   type MenuItem,
   type MenuItemInput,
 } from '../../lib/marketing/hooks'
+import { CollapsibleForm } from '../../components/ui'
 
 interface ItemForm {
   label: string
@@ -171,6 +172,7 @@ export function NavigationPage() {
             )}
 
             {canEdit && (
+              <CollapsibleForm>
               <form onSubmit={submitMenu} className="mt-4 space-y-2 border-t border-gray-100 pt-4">
                 <Field label="Menu key" name="menu-key" value={menuKey} onChange={(event) => setMenuKey(event.target.value)} placeholder="primary" />
                 <Field label="Menu name" name="menu-name" value={menuName} onChange={(event) => setMenuName(event.target.value)} placeholder="Primary navigation" />
@@ -178,6 +180,7 @@ export function NavigationPage() {
                   Create menu
                 </Button>
               </form>
+              </CollapsibleForm>
             )}
           </Card>
 
@@ -192,6 +195,7 @@ export function NavigationPage() {
                 ) : undefined
               }
             >
+              <CollapsibleForm>
               <form onSubmit={submitItem} className="space-y-3">
                 <Field label="Label" name="item-label" value={form.label} onChange={(event) => setForm({ ...form, label: event.target.value })} />
                 <Select
@@ -263,6 +267,7 @@ export function NavigationPage() {
                   {editingId ? 'Save item' : 'Add item'}
                 </Button>
               </form>
+              </CollapsibleForm>
             </Card>
           )}
         </div>

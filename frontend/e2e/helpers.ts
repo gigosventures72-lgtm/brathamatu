@@ -5,8 +5,9 @@ export interface Account {
   password: string
 }
 
-export const ACCOUNTS: Record<'owner' | 'platform' | 'worker', Account> = {
+export const ACCOUNTS: Record<'owner' | 'pharmacy' | 'platform' | 'worker', Account> = {
   owner: { email: 'owner@demosupermarket.test', password: 'Password1!' },
+  pharmacy: { email: 'owner@demopharmacy.test', password: 'Password1!' },
   platform: { email: 'superadmin@brathamatu.test', password: 'Password1!' },
   worker: { email: 'worker@brathamatu.test', password: 'Password1!' },
 }
@@ -14,10 +15,14 @@ export const ACCOUNTS: Record<'owner' | 'platform' | 'worker', Account> = {
 export async function login(page: Page, account: Account): Promise<void> {
   await page.goto('/login')
   await page.getByLabel('Email').fill(account.email)
-  await page.getByLabel('Password').fill(account.password)
+  await page.getByRole('textbox', { name: 'Password' }).fill(account.password)
   await page.getByRole('button', { name: 'Sign in' }).click()
   await page.waitForURL('**/app')
   await expect(page.getByRole('heading', { level: 1, name: /Welcome, / })).toBeVisible()
+  const dismissInstallBanner = page
+    .getByRole('complementary', { name: 'App installation and updates' })
+    .getByRole('button', { name: 'Dismiss app install banner' })
+  if (await dismissInstallBanner.isVisible()) await dismissInstallBanner.click()
 }
 
 export async function expectNoCrash(page: Page): Promise<void> {

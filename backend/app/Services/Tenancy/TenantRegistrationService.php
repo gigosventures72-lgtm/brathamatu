@@ -11,6 +11,7 @@ use App\Models\Tenant;
 use App\Models\TenantDomain;
 use App\Models\User;
 use App\Services\Email\TransactionalEmailService;
+use App\Services\Tenancy\TenantBusinessProfileService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -52,6 +53,12 @@ final class TenantRegistrationService
                 }
             }
 
+            if (! $this->domains->isGeneratedSlug($data['slug'], $data['business_name'], $data['county'] ?? null)) {
+                throw ValidationException::withMessages([
+                    'slug' => ['Choose one of the workspace addresses generated for your business.'],
+                ]);
+            }
+
             if (
                 User::whereRaw('LOWER(email) = ?', [$email])->exists()
                 || RegistrationAttempt::where('active_owner_email', $email)->exists()
@@ -78,6 +85,9 @@ final class TenantRegistrationService
                 'business_name' => $data['business_name'],
                 'display_name' => $data['display_name'] ?? null,
                 'industry' => $data['industry'] ?? null,
+                'operating_mode' => $data['operating_mode'] ?? 'manual',
+                'requested_modules' => $data['requested_modules'] ?? ['stocktaking'],
+                'activity_category_slugs' => $data['activity_category_slugs'] ?? [],
                 'country' => $data['country'] ?? null,
                 'county' => $data['county'] ?? null,
                 'owner_name' => $data['owner_name'],
@@ -289,12 +299,26 @@ final class TenantRegistrationService
                 'phone' => $attempt->owner_phone,
                 'country' => $attempt->country,
                 'county' => $attempt->county,
+                'operating_mode' => $attempt->operating_mode,
+                'requested_modules' => $attempt->requested_modules ?: ['stocktaking'],
                 'timezone' => 'Africa/Nairobi',
                 'status' => 'active',
                 'created_by' => $user->id,
             ]);
 
-            app(DefaultHeadOfficeProvisioner::class)->provision($tenant);
+            $profiles = app(TenantBusinessProfileService::class);
+            $activities = $profiles->createInitialActivities(
+                $tenant,
+                $attempt->activity_category_slugs ?? [],
+                $attempt->industry,
+                $user->id,
+            );
+            $provisioned = app(DefaultHeadOfficeProvisioner::class)->provision($tenant);
+            $profiles->syncBranchActivities(
+                $provisioned['branch'],
+                $tenant,
+                $activities->pluck('uuid')->all(),
+            );
 
             Role::firstOrCreate(
                 ['slug' => 'business-owner'],

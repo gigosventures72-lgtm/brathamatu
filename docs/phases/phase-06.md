@@ -6,7 +6,7 @@ Date: 2026-11-11
 ## Objective
 
 Deliver the complete request-to-quote flow: a tenant defines scope, schedule and site
-requirements; BRATHAMATU reviews the request; the tenant pays a configurable deposit; BRATHAMATU
+requirements; BrathaMatu reviews the request; the tenant pays a configurable deposit; BrathaMatu
 issues a quote that separates the tenant charge from confidential worker compensation; and the
 tenant accepts or declines the quote. Tenant-visible figures and internal platform economics must
 never cross.
@@ -17,7 +17,8 @@ never cross.
   `stocktake_jobs`, `stocktake_job_quotes`, `stocktake_deposits`, `stocktake_deposit_payments`,
   `stocktake_job_amendments`, `stocktake_job_status_history` and `stocktake_policies`.
 - **Request service** (`StocktakeRequestService`):
-  - Catalogue-readiness gate (confirmed catalogue version, products, SKUs, locations).
+  - Catalogue-readiness gate (current catalogue version, active products, SKUs and locations);
+    the request-specific declaration is confirmed against the final scope at submission.
   - Provisional estimate from the active policy: base, per-SKU, per-location, per-branch and
     priority multiplier, plus tax and the derived deposit.
   - Scope by branch, stock location, product scope/category, team size and count method.
@@ -73,7 +74,7 @@ never cross.
 ## Delivered — frontend
 
 - **`/business/stocktaking`** — request list with five buckets (drafts, awaiting deposit, with
-  BRATHAMATU, active, closed), search, status/priority filters, quoted or provisional value,
+  BrathaMatu, active, closed), search, status/priority filters, quoted or provisional value,
   deposit progress and pagination.
 - **`/business/stocktaking/new` and `/{jobId}/edit`** — three-step wizard:
   1. Request details, job type, priority, schedule and branch/location scope.
@@ -82,7 +83,7 @@ never cross.
   3. Summary, catalogue readiness and live provisional estimate with deposit.
   - Save draft or submit; submission is disabled until the catalogue is ready.
 - **`/business/stocktaking/{jobId}`** — tenant detail:
-  - Clarification banner with edit/resubmit when BRATHAMATU requests information.
+  - Clarification banner with edit/resubmit when BrathaMatu requests information.
   - Quote breakdown with accept/decline (accept disabled while the deposit is outstanding).
   - Deposit panel with payment form and payment history.
   - Amendments list and request form; draft edit link; cancellation with refund notice.
@@ -109,7 +110,7 @@ never cross.
 - Frontend: `npm run test` — **14 passed** (3 files); `npm run build` passes (TypeScript + Vite,
   chunk-size warning only).
 - Browser acceptance (`http://127.0.0.1:5173`, in-app browser, Demo Supermarket):
-  1. `owner@demosupermarket.test` list showed 4 requests: 1 draft, 3 with BRATHAMATU, quoted and
+  1. `owner@demosupermarket.test` list showed 4 requests: 1 draft, 3 with BrathaMatu, quoted and
      provisional values, deposit progress.
   2. Wizard steps 1–3 rendered scope, count plan and estimate; catalogue ready; critical priority
      produced a **Ksh 6,007.50** provisional total and **Ksh 1,802.25** deposit.

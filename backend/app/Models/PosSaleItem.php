@@ -20,6 +20,7 @@ class PosSaleItem extends Model
             'line_total' => 'decimal:2',
             'tax_amount' => 'decimal:2',
             'discount_amount' => 'decimal:2',
+            'options' => 'array',
         ];
     }
 

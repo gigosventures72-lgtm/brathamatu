@@ -72,6 +72,20 @@ class AuthTest extends TestCase
             ->assertJsonStructure(['data' => ['user', 'token']]);
     }
 
+    public function test_user_can_login_with_email_case_used_during_registration(): void
+    {
+        $user = User::factory()->create([
+            'email' => 'owner@example.test',
+            'password' => 'StrongPass1!',
+        ]);
+
+        $this->postJson('/api/v1/auth/login', [
+            'email' => 'Owner@Example.Test',
+            'password' => 'StrongPass1!',
+        ])->assertOk()
+            ->assertJsonPath('data.user.id', $user->uuid);
+    }
+
     public function test_login_fails_with_wrong_password(): void
     {
         $user = User::factory()->create(['password' => 'stocktake1']);

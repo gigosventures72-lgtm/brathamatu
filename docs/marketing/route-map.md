@@ -58,7 +58,7 @@ master plan), so this map is host-agnostic.
 | `/about` | Company, method, credentials | CMS page | AboutPage, Organization, BreadcrumbList |
 | `/contact` | Contact details and form | CMS page + global settings | ContactPage, Organization, BreadcrumbList |
 | `/request-quote` | Stock-taking quote form | CMS form page | WebPage, BreadcrumbList |
-| `/book-demo` | BRATHAMATU POS demo form | CMS form page | WebPage, BreadcrumbList |
+| `/book-demo` | BrathaMatu POS demo form | CMS form page | WebPage, BreadcrumbList |
 | `/faqs` | Global FAQ | Approved FAQ records | FAQPage, BreadcrumbList |
 | `/privacy` | Privacy notice | Legal page | WebPage |
 | `/terms` | Terms of service | Legal page | WebPage |
@@ -90,7 +90,7 @@ master plan), so this map is host-agnostic.
 
 ## Marketing admin routes (new, inside the existing SPA)
 
-Add a **BRATHAMATU — Marketing** sidebar section, visible only with marketing permissions:
+Add a **BrathaMatu — Marketing** sidebar section, visible only with marketing permissions:
 
 | Route | Screen |
 | --- | --- |

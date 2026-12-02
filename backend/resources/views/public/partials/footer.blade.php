@@ -18,7 +18,15 @@
                     @foreach ($chrome['footer_menu'] as $item)
                         <li><a href="{{ $item['url'] }}">{{ $item['label'] }}</a></li>
                     @endforeach
+                    <li><a href="{{ route('downloads.index') }}">Desktop downloads</a></li>
                 </ul>
+        @else
+            <nav class="footer-column" aria-label="Footer">
+                <h2 class="footer-heading">Explore</h2>
+                <ul>
+                    <li><a href="{{ route('downloads.index') }}">Desktop downloads</a></li>
+                </ul>
+            </nav>
             </nav>
         @endif
 

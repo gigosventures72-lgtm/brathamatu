@@ -149,7 +149,7 @@ class FinanceTest extends TestCase
             [
                 'CONTENT_TYPE' => 'application/json',
                 'HTTP_ACCEPT' => 'application/json',
-                'HTTP_X_BRATHAMATU_SIGNATURE' => $signature,
+                'HTTP_X_BrathaMatu_SIGNATURE' => $signature,
             ],
             $raw,
         );
@@ -245,7 +245,7 @@ class FinanceTest extends TestCase
         $this->call('POST', '/api/v1/payments/card/callback', [], [], [], [
             'CONTENT_TYPE' => 'application/json',
             'HTTP_ACCEPT' => 'application/json',
-            'HTTP_X_BRATHAMATU_SIGNATURE' => $signature,
+            'HTTP_X_BrathaMatu_SIGNATURE' => $signature,
         ], $raw)->assertStatus(202)->assertJsonPath('data.status', 'rejected');
 
         $this->as($owner, $tenant)

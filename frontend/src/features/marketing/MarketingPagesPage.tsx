@@ -10,6 +10,7 @@ import {
   useMarketingPages,
   type PageStatus,
 } from '../../lib/marketing/hooks'
+import { CollapsibleForm } from '../../components/ui'
 
 const statusTone: Record<PageStatus, 'gray' | 'green' | 'red' | 'amber'> = {
   draft: 'gray',
@@ -68,6 +69,7 @@ export function MarketingPagesPage() {
       {error && <Alert kind="error">{error}</Alert>}
 
       {showCreate && (
+        <CollapsibleForm>
         <form onSubmit={submit} className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Field label="Title" name="page-title" value={title} onChange={(event) => setTitle(event.target.value)} required />
@@ -91,6 +93,7 @@ export function MarketingPagesPage() {
             </div>
           </div>
         </form>
+        </CollapsibleForm>
       )}
 
       <div className="flex flex-wrap items-end gap-3">

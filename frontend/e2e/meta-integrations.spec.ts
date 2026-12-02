@@ -114,7 +114,7 @@ test.describe('Meta integrations and social publishing', () => {
     await login(page, tenant)
     await page.goto('/platform/marketing/integrations/meta')
     await expect(
-      page.getByText('Platform administration is only available to BRATHAMATU platform roles.'),
+      page.getByText('Platform administration is only available to BrathaMatu platform roles.'),
     ).toBeVisible()
     await page.screenshot({ path: `${outputDir}/04-tenant-denied.png`, fullPage: true })
   })

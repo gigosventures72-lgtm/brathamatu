@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Tenant;
+use App\Models\TenantActivity;
 use App\Models\User;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -33,9 +34,13 @@ class TenantOnboardingTest extends TestCase
         $this->getJson("/api/v1/tenants/{$tenant->uuid}/onboarding")
             ->assertOk()
             ->assertJsonPath('data.steps.0.status', 'completed')
-            ->assertJsonPath('data.steps.1.status', 'pending')
-            ->assertJsonPath('data.steps.10.required', true)
-            ->assertJsonPath('data.steps.10.title', 'First stock-taking request');
+            ->assertJsonPath('data.steps.1.id', 'business-profile')
+            ->assertJsonPath('data.steps.2.status', 'pending')
+            ->assertJsonPath('data.steps.2.id', 'activities')
+            ->assertJsonPath('data.steps.3.id', 'branches')
+            ->assertJsonPath('data.steps.6.required', true)
+            ->assertJsonPath('data.steps.6.title', 'First stock-taking request')
+            ->assertJsonPath('data.readiness_status', 'in_progress');
 
         $this->patchJson("/api/v1/tenants/{$tenant->uuid}/onboarding/locations", [
             'action' => 'continue',
@@ -45,16 +50,16 @@ class TenantOnboardingTest extends TestCase
         $this->patchJson("/api/v1/tenants/{$tenant->uuid}/onboarding/departments", [
             'action' => 'skip',
         ])->assertOk()
-            ->assertJsonPath('data.steps.3.status', 'skipped');
+            ->assertJsonPath('data.steps.7.status', 'skipped');
 
         $this->getJson("/api/v1/tenants/{$tenant->uuid}/onboarding")
             ->assertOk()
-            ->assertJsonPath('data.steps.3.status', 'skipped');
+            ->assertJsonPath('data.steps.7.status', 'skipped');
 
         $this->patchJson("/api/v1/tenants/{$tenant->uuid}/onboarding/departments", [
             'action' => 'resume',
         ])->assertOk()
-            ->assertJsonPath('data.steps.3.status', 'pending');
+            ->assertJsonPath('data.steps.7.status', 'pending');
 
         $this->patchJson("/api/v1/tenants/{$tenant->uuid}/onboarding/business-profile", [
             'action' => 'skip',
@@ -65,6 +70,12 @@ class TenantOnboardingTest extends TestCase
     {
         $tenant = Tenant::create(['name' => 'Green Valley', 'status' => 'active']);
         $otherTenant = Tenant::create(['name' => 'Other Shop', 'status' => 'active']);
+        TenantActivity::create([
+            'tenant_id' => $tenant->id,
+            'name' => 'Primary activity',
+            'status' => 'active',
+            'is_primary' => true,
+        ]);
         $owner = User::factory()->create();
         $tenant->memberships()->create([
             'user_id' => $owner->id,
@@ -79,6 +90,6 @@ class TenantOnboardingTest extends TestCase
         $this->patchJson("/api/v1/tenants/{$tenant->uuid}/onboarding/final-review", [
             'action' => 'finish',
         ])->assertUnprocessable()
-            ->assertJsonPath('error.message', 'Complete the required Business locations step before finishing setup.');
+            ->assertJsonPath('error.message', 'Complete the required Branches step before finishing setup.');
     }
 }

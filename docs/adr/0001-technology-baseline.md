@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-11-11
 - Phase: 0
-- Authority: BRATHAMATU_STOCKTAKE_MASTER_IMPLEMENTATION.md (single source of truth)
+- Authority: BrathaMatu_STOCKTAKE_MASTER_IMPLEMENTATION.md (single source of truth)
 
 ## Context
 

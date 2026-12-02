@@ -65,6 +65,46 @@ class DomainEngineTest extends TestCase
             ->assertJsonStructure(['error' => ['details' => ['slug']]]);
     }
 
+    public function test_domain_check_rejects_addresses_not_generated_for_the_business(): void
+    {
+        $this->postJson('/api/v1/public/domains/check', [
+            'business_name' => 'Green Valley Supermarket',
+            'slug' => 'myrealbusinessdomain',
+        ])->assertUnprocessable()
+            ->assertJsonPath('error.details.slug.0', 'Choose one of the workspace addresses generated for your business.');
+    }
+
+    public function test_platform_cannot_override_the_configured_platform_domain(): void
+    {
+        $this->seed(\Database\Seeders\RbacSeeder::class);
+        $admin = User::factory()->create();
+        $admin->assignRole('super-admin');
+
+        $this->withToken($admin->createToken('test')->plainTextToken)
+            ->postJson('/api/v1/platform/domains/settings', ['base_domain' => 'customer-owned.example'])
+            ->assertUnprocessable()
+            ->assertJsonStructure(['error' => ['details' => ['base_domain']]]);
+
+        $this->assertDatabaseCount('domain_settings', 0);
+    }
+
+    public function test_platform_allocation_rejects_addresses_not_generated_for_the_tenant(): void
+    {
+        $this->seed(\Database\Seeders\RbacSeeder::class);
+        $admin = User::factory()->create();
+        $admin->assignRole('super-admin');
+        $tenant = Tenant::create(['name' => 'Green Valley', 'status' => 'active']);
+
+        $this->withToken($admin->createToken('test')->plainTextToken)
+            ->postJson('/api/v1/platform/domains/allocate', [
+                'tenant_uuid' => $tenant->uuid,
+                'slug' => 'myrealbusinessdomain',
+            ])->assertUnprocessable()
+            ->assertJsonPath('error.details.slug.0', 'Choose an address generated from the tenant name.');
+
+        $this->assertDatabaseCount('tenant_domains', 0);
+    }
+
     public function test_expired_reservation_can_be_reused(): void
     {
         $domains = app(DomainEngine::class);

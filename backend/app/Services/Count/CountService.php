@@ -26,6 +26,7 @@ final class CountService
         private readonly JobOperationsService $operations,
         private readonly StocktakeWorkflow $workflow,
         private readonly WorkforceProfileService $profiles,
+        private readonly AdaptiveCountProfileService $countProfiles,
     ) {}
 
     /**
@@ -51,6 +52,7 @@ final class CountService
             'job' => $this->jobSummary($job),
             'readiness' => $readiness,
             'mode' => $this->modeFor($job),
+            'count_profile' => $this->countProfilePayload($job),
             'scope' => $this->scopePayload($job),
             'session' => $session ? $this->sessionPayload($session, $job) : null,
         ];
@@ -83,6 +85,10 @@ final class CountService
                 'mode' => $this->modeFor($job),
                 'status' => 'active',
                 'scope' => $this->frozenScope($job),
+                'profile_id' => $this->countProfiles->forJob($job)?->profile_id,
+                'profile_version_id' => $this->countProfiles->forJob($job)?->profile_version_id,
+                'cutoff_at' => $this->countProfiles->forJob($job)?->cutoff_at,
+                'profile_snapshot' => json_encode($this->countProfiles->forJob($job)?->snapshot ?? []),
                 'device' => $data['device'] ?? null,
                 'idempotency_key' => $data['idempotency_key'] ?? null,
                 'started_by' => $worker->id,
@@ -461,6 +467,17 @@ final class CountService
 
     private function modeFor(StocktakeJob $job): string
     {
+        $profile = $this->countProfiles->forJob($job);
+        if ($profile !== null) {
+            $configuredMode = $profile->snapshot['configuration']['mode'] ?? null;
+            if ((bool) ($profile->snapshot['configuration']['require_blind'] ?? false)) {
+                return 'blind';
+            }
+            if (in_array($configuredMode, ['blind', 'guided'], true)) {
+                return $configuredMode;
+            }
+        }
+
         $configured = $job->scope['count_mode'] ?? null;
 
         return $configured === 'guided' ? 'guided' : 'blind';
@@ -525,6 +542,26 @@ final class CountService
         ];
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function countProfilePayload(StocktakeJob $job): ?array
+    {
+        $assignment = $this->countProfiles->forJob($job);
+        if ($assignment === null) {
+            return null;
+        }
+
+        return [
+            'id' => $assignment->profile?->uuid,
+            'key' => $assignment->snapshot['profile_key'] ?? $assignment->profile?->key,
+            'name' => $assignment->snapshot['profile_name'] ?? $assignment->profile?->name,
+            'version' => $assignment->snapshot['profile_version'] ?? null,
+            'configuration' => $assignment->snapshot['configuration'] ?? [],
+            'cutoff_at' => $assignment->cutoff_at?->toIso8601String(),
+        ];
+    }
+
     private function variantInScope(CountSession $session, string $variantUuid): ProductVariant
     {
         $variant = ProductVariant::withoutGlobalScope('tenant')
@@ -569,7 +606,7 @@ final class CountService
     /** @return array<string, mixed> */
     private function sessionPayload(CountSession $session, StocktakeJob $job): array
     {
-        $session->loadMissing(['entries', 'exceptions', 'unknownProducts', 'lock']);
+        $session->loadMissing(['entries.revisions', 'exceptions', 'unknownProducts', 'lock']);
 
         return [
             'id' => $session->uuid,

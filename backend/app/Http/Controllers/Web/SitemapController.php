@@ -79,6 +79,14 @@ final class SitemapController extends Controller
             ])->all();
 
         $urls = array_merge($urls, $articles, $categories, $downloads);
+        if (config('marketing.indexable')) {
+            $urls[] = [
+                'loc' => PublicUrls::path('download'),
+                'lastmod' => null,
+                'changefreq' => 'monthly',
+                'priority' => '0.6',
+            ];
+        }
 
         return response()
             ->view('public.sitemap', ['urls' => $urls])

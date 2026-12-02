@@ -9,7 +9,7 @@ export default defineConfig({
   retries: 0,
   reporter: [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]],
   use: {
-    baseURL: process.env.E2E_BASE_URL ?? 'http://127.0.0.1:5173',
+    baseURL: process.env.E2E_BASE_URL ?? 'http://127.0.0.1:8080',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: 'off',
@@ -27,7 +27,7 @@ export default defineConfig({
     },
     {
       command: 'npm run dev',
-      url: 'http://127.0.0.1:5173',
+      url: 'http://127.0.0.1:8080',
       reuseExistingServer: true,
       timeout: 90_000,
     },

@@ -16,6 +16,7 @@ import { createTenantJob, submitTenantJob, updateTenantJob, type StocktakeJobInp
 import { formatMoney } from '../../lib/formatting'
 import { useStocktakeEstimate, useTenantStocktakeJob } from '../../lib/stocktake/hooks'
 import { describeError, fromDateInput, splitList, toDateInput } from './shared'
+import { CollapsibleForm } from '../../components/ui'
 
 interface WizardValues {
   title: string
@@ -176,6 +177,9 @@ export function StocktakeRequestPage({ mode }: { mode: 'create' | 'edit' }) {
   const [step, setStep] = useState(0)
   const [form, setForm] = useState<WizardValues | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [showStartDialog, setShowStartDialog] = useState(mode === 'create')
+  const [startAuthorized, setStartAuthorized] = useState(false)
+  const [showDeclarationDialog, setShowDeclarationDialog] = useState(false)
 
   useEffect(() => {
     if (form !== null) return
@@ -326,7 +330,7 @@ export function StocktakeRequestPage({ mode }: { mode: 'create' | 'edit' }) {
       </div>
       <PageHeader
         title={mode === 'edit' ? `Update ${job.data?.reference ?? 'request'}` : 'New stock-taking request'}
-        description="Define the scope, schedule and requirements. BRATHAMATU reviews every request and issues a quote."
+        description="Define the scope, schedule and requirements. BrathaMatu reviews every request and issues a quote."
       />
 
       <div className="flex flex-wrap gap-5 rounded-xl border border-gray-200 bg-white px-5 py-3 shadow-sm">
@@ -338,6 +342,7 @@ export function StocktakeRequestPage({ mode }: { mode: 'create' | 'edit' }) {
       {error && <Alert kind="error">{error}</Alert>}
 
       <div className="grid gap-6 lg:grid-cols-[1.7fr_1fr]">
+        <CollapsibleForm>
         <form onSubmit={nextStep} className="space-y-4">
           {step === 0 && (
             <>
@@ -439,7 +444,7 @@ export function StocktakeRequestPage({ mode }: { mode: 'create' | 'edit' }) {
                     max={500}
                     value={form.required_team_size}
                     onChange={(event) => set('required_team_size', event.target.value)}
-                    hint="Stock takers BRATHAMATU should allocate."
+                    hint="Stock takers BrathaMatu should allocate."
                   />
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -545,25 +550,10 @@ export function StocktakeRequestPage({ mode }: { mode: 'create' | 'edit' }) {
                 {form.description && <p className="rounded-lg bg-gray-50 p-3 text-sm text-gray-600">{form.description}</p>}
               </Section>
 
-              <Section title="Request-specific declaration">
+              <Section title="Request declaration">
                 <p className="text-sm text-gray-700">
-                  I confirm that this request’s scope, selected locations, catalogue version, product selection and stock movement cut-off are accurate and authorized as at submission.
+                  Before submission, confirm the final request scope and record any known exclusions. The declaration is saved against this request and its catalogue version.
                 </p>
-                <Textarea
-                  label="Exceptions or exclusions"
-                  value={form.request_declaration_exceptions}
-                  onChange={(value) => set('request_declaration_exceptions', value)}
-                  hint="Record any known gaps, excluded products, or scope exceptions for this request."
-                />
-                <label className="flex items-start gap-2 text-sm text-gray-700">
-                  <input
-                    type="checkbox"
-                    className="mt-0.5 h-4 w-4 rounded border-gray-300"
-                    checked={form.request_declaration_confirmed}
-                    onChange={(event) => set('request_declaration_confirmed', event.target.checked)}
-                  />
-                  <span>I am authorized to declare this specific stock-taking request accurate on behalf of this business.</span>
-                </label>
               </Section>
 
               <div className="flex flex-wrap gap-3">
@@ -571,7 +561,7 @@ export function StocktakeRequestPage({ mode }: { mode: 'create' | 'edit' }) {
                   type="button"
                   variant="secondary"
                   loading={save.isPending && save.variables === false}
-                  disabled={!ready || !form.request_declaration_confirmed || save.isPending}
+                  disabled={!ready || save.isPending}
                   onClick={() => {
                     setError(null)
                     save.mutate(false)
@@ -581,18 +571,17 @@ export function StocktakeRequestPage({ mode }: { mode: 'create' | 'edit' }) {
                 </Button>
                 <Button
                   type="button"
-                  loading={save.isPending && save.variables === true}
-                  disabled={!ready || save.isPending}
                   onClick={() => {
                     setError(null)
-                    save.mutate(true)
+                    setShowDeclarationDialog(true)
                   }}
+                  disabled={!ready || save.isPending}
                 >
-                  Submit request
+                  Review declaration
                 </Button>
               </div>
               <p className="text-xs text-gray-500">
-                Submitting locks the request for review. BRATHAMATU may ask for clarification and will issue a quote.
+                Submitting locks the request for review. BrathaMatu may ask for clarification and will issue a quote.
               </p>
             </>
           )}
@@ -610,6 +599,7 @@ export function StocktakeRequestPage({ mode }: { mode: 'create' | 'edit' }) {
             )}
           </div>
         </form>
+        </CollapsibleForm>
 
         <div className="space-y-4">
           <Card title="Catalogue readiness">
@@ -643,13 +633,103 @@ export function StocktakeRequestPage({ mode }: { mode: 'create' | 'edit' }) {
                   <p className="mt-1 text-xs">{estimate.data.deposit.summary}</p>
                 </div>
                 <p className="text-xs text-gray-500">
-                  This is a provisional estimate. BRATHAMATU confirms the final charge in a formal quote after review.
+                  This is a provisional estimate. BrathaMatu confirms the final charge in a formal quote after review.
                 </p>
               </div>
             )}
           </Card>
         </div>
       </div>
+
+      {showStartDialog && mode === 'create' && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-950/50 p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="request-start-title"
+            aria-describedby="request-start-description"
+            className="w-full max-w-lg rounded-xl bg-white p-6 shadow-xl"
+          >
+            <h2 id="request-start-title" className="text-lg font-semibold text-gray-900">
+              Request-specific declaration
+            </h2>
+            <p id="request-start-description" className="mt-3 text-sm text-gray-600">
+              This request will have its own declaration. After you select branches, locations and product scope, you will confirm the final details and exclusions before submission. The declaration is recorded against that exact request and catalogue version.
+            </p>
+            <label className="mt-4 flex items-start gap-2 text-sm text-gray-700">
+              <input
+                type="checkbox"
+                className="mt-0.5 h-4 w-4 rounded border-gray-300"
+                checked={startAuthorized}
+                onChange={(event) => setStartAuthorized(event.target.checked)}
+              />
+              <span>I am authorized to create a stock-taking request for this business.</span>
+            </label>
+            <div className="mt-5 flex justify-end">
+              <Button disabled={!startAuthorized} onClick={() => setShowStartDialog(false)}>
+                Start request
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showDeclarationDialog && form && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-950/50 p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="request-declaration-title"
+            className="w-full max-w-lg space-y-4 rounded-xl bg-white p-6 shadow-xl"
+          >
+            <div>
+              <h2 id="request-declaration-title" className="text-lg font-semibold text-gray-900">
+                Confirm this stock-taking request
+              </h2>
+              <p className="mt-2 text-sm text-gray-700">
+                I confirm that this request’s scope, selected locations, catalogue version, product selection and stock movement cut-off are accurate and authorized as at submission.
+              </p>
+            </div>
+            {error && <Alert kind="error">{error}</Alert>}
+            <Textarea
+              label="Exceptions or exclusions"
+              value={form.request_declaration_exceptions}
+              onChange={(value) => set('request_declaration_exceptions', value)}
+              hint="Record known gaps, excluded products, or scope exceptions for this request."
+            />
+            <label className="flex items-start gap-2 text-sm text-gray-700">
+              <input
+                type="checkbox"
+                className="mt-0.5 h-4 w-4 rounded border-gray-300"
+                checked={form.request_declaration_confirmed}
+                onChange={(event) => set('request_declaration_confirmed', event.target.checked)}
+              />
+              <span>I am authorized to declare this specific stock-taking request accurate on behalf of this business.</span>
+            </label>
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={save.isPending}
+                onClick={() => setShowDeclarationDialog(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                loading={save.isPending && save.variables === true}
+                disabled={!form.request_declaration_confirmed || save.isPending}
+                onClick={() => {
+                  setError(null)
+                  save.mutate(true)
+                }}
+              >
+                Submit request
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

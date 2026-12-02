@@ -47,6 +47,7 @@ import {
   useStockLocations,
 } from '../../lib/auth/hooks'
 import { formatDateTime, formatKes } from '../../lib/formatting'
+import { CollapsibleForm } from '../../components/ui'
 
 type Tab = 'overview' | 'balances' | 'movements' | 'snapshots' | 'tracking'
 
@@ -559,6 +560,7 @@ function MovementsPanel({
       {canCreate && (
         <div className="grid gap-4 xl:grid-cols-[1.6fr_1fr]">
           <Card title="Post a movement">
+            <CollapsibleForm>
             <form onSubmit={submitMovement} className="space-y-4">
               <div className="grid gap-3 sm:grid-cols-2">
                 <Select
@@ -639,9 +641,11 @@ function MovementsPanel({
               </div>
               <Field label="Notes" name="movement_notes" value={movement.notes} onChange={(event) => setMovement((current) => ({ ...current, notes: event.target.value }))} />
             </form>
+            </CollapsibleForm>
           </Card>
 
           <Card title="Import external movements">
+            <CollapsibleForm>
             <form onSubmit={submitImport} className="space-y-4">
               <Field
                 key={file?.name ?? 'empty-movement-file'}
@@ -675,6 +679,7 @@ function MovementsPanel({
                 </div>
               )}
             </form>
+            </CollapsibleForm>
           </Card>
         </div>
       )}
@@ -712,7 +717,7 @@ function MovementsPanel({
               <option value="manual">Manual</option>
               <option value="import">Import</option>
               <option value="external">External</option>
-              <option value="brathamatu_pos">BRATHAMATU POS</option>
+              <option value="brathamatu_pos">BrathaMatu POS</option>
             </Select>
             <LocationSelect
               label="Location"
@@ -895,6 +900,7 @@ function CutoffsPanel({ tenantId, canSnapshot }: { tenantId: string; canSnapshot
       <div className="grid gap-4 lg:grid-cols-[1fr_1.5fr]">
         {canSnapshot && (
           <Card title="Open a cut-off">
+            <CollapsibleForm>
             <form onSubmit={submit} className="space-y-3">
               <LocationSelect
                 label="Stock location"
@@ -916,6 +922,7 @@ function CutoffsPanel({ tenantId, canSnapshot }: { tenantId: string; canSnapshot
                 Open cut-off
               </Button>
             </form>
+            </CollapsibleForm>
           </Card>
         )}
 
@@ -1052,6 +1059,7 @@ function SnapshotsPanel({
 
       {canSnapshot && (
         <Card title="Freeze a stock snapshot">
+          <CollapsibleForm>
           <form onSubmit={submit} className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <Select
@@ -1098,6 +1106,7 @@ function SnapshotsPanel({
               Snapshots use the movement ledger up to the cut-off. Repeating the same scope, catalogue version and cut-off returns the existing frozen snapshot.
             </p>
           </form>
+          </CollapsibleForm>
         </Card>
       )}
 

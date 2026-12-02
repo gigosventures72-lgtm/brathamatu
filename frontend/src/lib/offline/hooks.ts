@@ -3,13 +3,17 @@
  */
 
 import { useCallback, useEffect, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import {
   enqueue,
+  getOfflineJobPackage,
   getQueueForSession,
+  saveOfflineJobPackage,
   type OfflineQueueRecord,
   type QueueItem,
   type SyncStatus,
 } from './db'
+import { getStoredUserId } from '../api/client'
 import {
   addSyncListener,
   downloadJobPackage,
@@ -17,6 +21,8 @@ import {
   sendHeartbeat,
   syncSession,
 } from './syncEngine'
+import type { CountWorkspace } from '../api/count'
+import { mergeOfflineQueue } from './workspace'
 
 /** Returns live online/offline status with event-driven updates. */
 export function useOnlineStatus(): boolean {
@@ -38,7 +44,10 @@ export interface SyncState {
   syncing: boolean
   lastSyncAt: string | null
   failedCount: number
+  failedDetails: { idempotency_key: string; error: string | null }[]
   conflictCount: number
+  conflictDetails: { idempotency_key: string; error: string | null }[]
+  errorMessage: string | null
 }
 
 /**
@@ -47,8 +56,16 @@ export interface SyncState {
  */
 export function useOfflineSync(assignmentId: string | null | undefined, sessionId: string | null | undefined) {
   const online = useOnlineStatus()
+  const queryClient = useQueryClient()
   const [state, setState] = useState<SyncState>({
-    pending: 0, syncing: false, lastSyncAt: null, failedCount: 0, conflictCount: 0,
+    pending: 0,
+    syncing: false,
+    lastSyncAt: null,
+    failedCount: 0,
+    failedDetails: [],
+    conflictCount: 0,
+    conflictDetails: [],
+    errorMessage: null,
   })
 
   const aId = assignmentId ?? ''
@@ -63,43 +80,69 @@ export function useOfflineSync(assignmentId: string | null | undefined, sessionI
       ...prev,
       pending: records.filter((r) => r.status === 'queued').length,
       failedCount: records.filter((r) => r.status === 'failed').length,
+      failedDetails: records
+        .filter((r) => r.status === 'failed')
+        .map((r) => ({ idempotency_key: r.idempotency_key, error: r.error ?? null })),
       conflictCount: records.filter((r) => r.status === 'conflict').length,
+      conflictDetails: records
+        .filter((r) => r.status === 'conflict')
+        .map((r) => ({ idempotency_key: r.idempotency_key, error: r.error ?? null })),
     }))
   }, [aId, sId, enabled])
 
   // Listen to sync events
   useEffect(() => {
     return addSyncListener((event) => {
-      if (event.kind === 'started') setState((prev) => ({ ...prev, syncing: true }))
-      if (event.kind === 'completed') {
+      if (event.kind === 'started' && event.assignmentId === aId && event.sessionId === sId) {
+        setState((prev) => ({ ...prev, syncing: true }))
+      }
+      if (event.kind === 'completed' && event.assignmentId === aId && event.sessionId === sId) {
         setState((prev) => ({
           ...prev,
           syncing: false,
           lastSyncAt: new Date().toISOString(),
           pending: 0,
           failedCount: event.failed,
+          failedDetails: [],
           conflictCount: event.conflicts,
+          errorMessage: event.failed === 0 ? null : prev.errorMessage,
         }))
+        void queryClient.invalidateQueries({ queryKey: ['count', 'workspace', aId] })
       }
-      if (event.kind === 'error') setState((prev) => ({ ...prev, syncing: false }))
+      if (event.kind === 'error' && event.assignmentId === aId && event.sessionId === sId) {
+        setState((prev) => ({ ...prev, syncing: false, errorMessage: event.message }))
+      }
     })
-  }, [])
+  }, [aId, queryClient, sId])
+
+  const runSync = useCallback((force = false) => {
+    if (!enabled || !isOnline()) return
+    void syncSession(aId, sId, force)
+      .then(refreshCounts)
+      .catch((error: unknown) => {
+        setState((prev) => ({
+          ...prev,
+          syncing: false,
+          errorMessage: error instanceof Error ? error.message : 'Offline queue could not be read.',
+        }))
+      })
+  }, [aId, sId, enabled, refreshCounts])
 
   // Auto-sync when coming online
   useEffect(() => {
     if (online && enabled) {
-      void syncSession(aId, sId).then(refreshCounts)
+      runSync()
     }
-  }, [online, aId, sId, enabled, refreshCounts])
+  }, [online, aId, sId, enabled, runSync])
 
   // Periodic sync while online (every 15s)
   useEffect(() => {
     if (!enabled) return
     const id = setInterval(() => {
-      if (isOnline()) void syncSession(aId, sId).then(refreshCounts)
+      runSync()
     }, 15_000)
     return () => clearInterval(id)
-  }, [aId, sId, enabled, refreshCounts])
+  }, [aId, sId, enabled, runSync])
 
   // Heartbeat every 60s
   useEffect(() => {
@@ -111,30 +154,48 @@ export function useOfflineSync(assignmentId: string | null | undefined, sessionI
   }, [aId, enabled])
 
   // Initial count refresh
-  useEffect(() => { void refreshCounts() }, [refreshCounts])
+  useEffect(() => {
+    void refreshCounts().catch((error: unknown) => {
+      setState((prev) => ({
+        ...prev,
+        errorMessage: error instanceof Error ? error.message : 'Offline queue could not be read.',
+      }))
+    })
+  }, [refreshCounts])
 
   const addToQueue = useCallback(
     async (item: QueueItem): Promise<void> => {
       if (!enabled) return
+      const ownerUserId = getStoredUserId()
+      if (!ownerUserId) throw new Error('Sign in again before saving offline count data.')
       await enqueue({
         idempotency_key: item.idempotency_key,
         assignment_id: aId,
         session_id: sId,
+        owner_user_id: ownerUserId,
         item,
         status: 'queued',
         queued_at: new Date().toISOString(),
         attempts: 0,
       })
       await refreshCounts()
+      const workspaceKey = ['count', 'workspace', aId] as const
+      const workspace = queryClient.getQueryData<CountWorkspace>(workspaceKey)
+      if (workspace) {
+        const records = await getQueueForSession(aId, sId, ownerUserId)
+        queryClient.setQueryData(workspaceKey, mergeOfflineQueue(workspace, records))
+      } else {
+        await queryClient.invalidateQueries({ queryKey: workspaceKey })
+      }
       // Try to sync immediately if online
-      if (isOnline()) void syncSession(aId, sId).then(refreshCounts)
+      if (isOnline()) runSync()
     },
-    [aId, sId, enabled, refreshCounts],
+    [aId, sId, enabled, queryClient, refreshCounts, runSync],
   )
 
   const triggerSync = useCallback(() => {
-    if (enabled && isOnline()) void syncSession(aId, sId).then(refreshCounts)
-  }, [aId, sId, enabled, refreshCounts])
+    runSync(true)
+  }, [runSync])
 
   return { state, online, addToQueue, triggerSync, refreshCounts }
 }
@@ -172,28 +233,42 @@ export function useJobPackageDownload(assignmentId: string | null | undefined) {
   const [downloading, setDownloading] = useState(false)
   const [downloaded, setDownloaded] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const ownerUserId = getStoredUserId()
 
   const download = useCallback(async () => {
     if (!assignmentId) return
+    if (!ownerUserId) {
+      setError('Sign in again before downloading offline job data.')
+      return
+    }
     setDownloading(true)
     setError(null)
     try {
       const pkg = await downloadJobPackage(assignmentId)
-      sessionStorage.setItem(`brathamatu.offline.package.${assignmentId}`, JSON.stringify(pkg))
+      await saveOfflineJobPackage(assignmentId, ownerUserId, pkg, pkg.expires_at)
       setDownloaded(true)
     } catch (err) {
-      setError('Failed to download offline package. Check your connection and try again.')
+      setError(err instanceof Error ? err.message : 'Failed to download offline package.')
     } finally {
       setDownloading(false)
     }
-  }, [assignmentId])
+  }, [assignmentId, ownerUserId])
 
   // Check if already downloaded
   useEffect(() => {
-    if (assignmentId) {
-      setDownloaded(Boolean(sessionStorage.getItem(`brathamatu.offline.package.${assignmentId}`)))
+    let active = true
+    setDownloaded(false)
+    if (assignmentId && ownerUserId) {
+      void getOfflineJobPackage(assignmentId, ownerUserId)
+        .then((cached) => {
+          if (active) setDownloaded(Boolean(cached))
+        })
+        .catch((err: unknown) => {
+          if (active) setError(err instanceof Error ? err.message : 'Unable to read offline package.')
+        })
     }
-  }, [assignmentId])
+    return () => { active = false }
+  }, [assignmentId, ownerUserId])
 
   return { download, downloading, downloaded, error }
 }

@@ -12,18 +12,20 @@ import { api, ApiError } from '../api/client'
 import {
   getQueueForSession,
   getPendingItems,
+  markConflict,
   markFailed,
   markSynced,
   type OfflineQueueRecord,
 } from './db'
+import { fetchOfflineJobPackage, type OfflineJobPackage } from '../api/count'
 
 export type SyncEvent =
   | { kind: 'started'; assignmentId: string; sessionId: string; count: number }
   | { kind: 'item_synced'; idempotency_key: string; server_id: string }
   | { kind: 'item_failed'; idempotency_key: string; reason: string }
-  | { kind: 'item_conflict'; idempotency_key: string }
+  | { kind: 'item_conflict'; idempotency_key: string; reason: string }
   | { kind: 'completed'; assignmentId: string; sessionId: string; synced: number; failed: number; conflicts: number }
-  | { kind: 'error'; message: string }
+  | { kind: 'error'; assignmentId: string; sessionId: string; message: string }
 
 type SyncListener = (event: SyncEvent) => void
 
@@ -44,16 +46,26 @@ export function isOnline(): boolean {
 
 const MAX_ATTEMPTS = 3
 const BATCH_SIZE = 50
+const inFlightSessions = new Set<string>()
 
 /**
  * Sync all pending items for a given assignment+session pair.
  * Safe to call multiple times — idempotent at server level.
  */
-export async function syncSession(assignmentId: string, sessionId: string): Promise<void> {
+export async function syncSession(
+  assignmentId: string,
+  sessionId: string,
+  force = false,
+): Promise<void> {
   if (!isOnline()) return
 
-  const pending = await getPendingItems(assignmentId, sessionId)
-  const eligible = pending.filter((r) => r.attempts < MAX_ATTEMPTS)
+  const sessionKey = `${assignmentId}:${sessionId}`
+  if (inFlightSessions.has(sessionKey)) return
+
+  inFlightSessions.add(sessionKey)
+  try {
+  const pending = await getPendingItems(assignmentId, sessionId, force)
+  const eligible = pending.filter((r) => force || r.attempts < MAX_ATTEMPTS)
   if (eligible.length === 0) return
 
   emit({ kind: 'started', assignmentId, sessionId, count: eligible.length })
@@ -70,6 +82,16 @@ export async function syncSession(assignmentId: string, sessionId: string): Prom
   const conflicts = all.filter((r) => r.status === 'conflict').length
 
   emit({ kind: 'completed', assignmentId, sessionId, synced, failed, conflicts })
+  if (typeof window !== 'undefined' && window.brathamatuDesktop?.isDesktop) {
+    void api
+      .postBackground('/desktop-devices/telemetry', { event: 'sync_attempt_completed' })
+      .catch(() => {
+        console.warn('Desktop sync health could not be reported.')
+      })
+  }
+  } finally {
+    inFlightSessions.delete(sessionKey)
+  }
 }
 
 async function sendBatch(assignmentId: string, sessionId: string, records: OfflineQueueRecord[]): Promise<void> {
@@ -92,8 +114,9 @@ async function sendBatch(assignmentId: string, sessionId: string, records: Offli
         await markSynced(key, outcome.id ?? key)
         emit({ kind: 'item_synced', idempotency_key: key, server_id: outcome.id ?? key })
       } else if (outcome.status === 'conflict') {
-        await markFailed(key, outcome.reason ?? 'Conflict with server value.')
-        emit({ kind: 'item_conflict', idempotency_key: key })
+        const reason = outcome.reason ?? 'Conflict with server value.'
+        await markConflict(key, reason)
+        emit({ kind: 'item_conflict', idempotency_key: key, reason })
       } else {
         const reason = outcome.reason ?? 'Server rejected this item.'
         await markFailed(key, reason)
@@ -102,7 +125,7 @@ async function sendBatch(assignmentId: string, sessionId: string, records: Offli
     }
   } catch (err) {
     const msg = err instanceof ApiError ? err.message : 'Network error during sync.'
-    emit({ kind: 'error', message: msg })
+    emit({ kind: 'error', assignmentId, sessionId, message: msg })
 
     for (const record of records) {
       await markFailed(record.idempotency_key, msg)
@@ -128,8 +151,8 @@ export async function sendHeartbeat(assignmentId: string, offlineCapable: boolea
 
 /**
  * Download the full job package for offline caching.
- * Returns the raw package so the caller can store it in localStorage/sessionStorage.
+ * Returns the package so the caller can save it in encrypted IndexedDB storage.
  */
-export async function downloadJobPackage(assignmentId: string): Promise<unknown> {
-  return api.get(`/workforce/assignments/${assignmentId}/count/package?platform=${encodeURIComponent(navigator.userAgent.substring(0, 100))}`)
+export async function downloadJobPackage(assignmentId: string): Promise<OfflineJobPackage> {
+  return fetchOfflineJobPackage(assignmentId)
 }
