@@ -1,5 +1,5 @@
-import { Link, useParams } from '@tanstack/react-router'
-import { useState, type FormEvent } from 'react'
+import { Link, useParams } from "@tanstack/react-router";
+import { useState, type FormEvent } from "react";
 import {
   Alert,
   Badge,
@@ -10,10 +10,10 @@ import {
   PageHeader,
   PageLoader,
   Select,
-} from '../../components/ui'
-import { ProductImage } from '../../components/ProductImage'
-import { ApiError } from '../../lib/api/client'
-import type { Product } from '../../lib/api/schemas'
+} from "../../components/ui";
+import { ProductImage } from "../../components/ProductImage";
+import { ApiError } from "../../lib/api/client";
+import type { Product } from "../../lib/api/schemas";
 import {
   useAddProductBarcode,
   useCurrentUser,
@@ -22,16 +22,16 @@ import {
   useRemoveProductBarcode,
   useUploadProductImage,
   useUpdateProduct,
-} from '../../lib/auth/hooks'
-import { formatDateTime, formatKes } from '../../lib/formatting'
-import { CollapsibleForm } from '../../components/ui'
+} from "../../lib/auth/hooks";
+import { formatDateTime, formatKes } from "../../lib/formatting";
+import { CollapsibleForm } from "../../components/ui";
 
 function describeError(error: unknown): string {
   if (error instanceof ApiError) {
-    const first = Object.values(error.details)[0]?.[0]
-    return first ?? error.message
+    const first = Object.values(error.details)[0]?.[0];
+    return first ?? error.message;
   }
-  return 'The change could not be saved. Try again.'
+  return "The change could not be saved. Try again.";
 }
 
 function ProductImageCard({
@@ -39,14 +39,14 @@ function ProductImageCard({
   product,
   canUpdate,
 }: {
-  tenantId: string
-  product: Product
-  canUpdate: boolean
+  tenantId: string;
+  product: Product;
+  canUpdate: boolean;
 }) {
-  const upload = useUploadProductImage(tenantId)
-  const [file, setFile] = useState<File | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
+  const upload = useUploadProductImage(tenantId);
+  const [file, setFile] = useState<File | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   return (
     <Card title="Product image">
@@ -59,33 +59,36 @@ function ProductImageCard({
           />
           <p className="text-xs text-gray-500">
             {product.image_url
-              ? 'This image appears in the catalogue and POS.'
-              : 'No photo uploaded yet. The catalogue and POS show an illustrated placeholder.'}
+              ? "This image appears in the catalogue and POS."
+              : "No photo uploaded yet. The catalogue and POS show an illustrated placeholder."}
           </p>
         </div>
         {canUpdate && (
           <form
             className="min-w-0 flex-1 space-y-3"
             onSubmit={(event) => {
-              event.preventDefault()
-              if (!file) return
-              setError(null)
-              setNotice(null)
+              event.preventDefault();
+              if (!file) return;
+              setError(null);
+              setNotice(null);
               upload.mutate(
                 { productId: product.id, file },
                 {
                   onSuccess: () => {
-                    setFile(null)
-                    setNotice('Product image updated.')
+                    setFile(null);
+                    setNotice("Product image updated.");
                   },
                   onError: (uploadError) => setError(describeError(uploadError)),
                 },
-              )
+              );
             }}
           >
             {error && <Alert kind="error">{error}</Alert>}
             {notice && <Alert kind="success">{notice}</Alert>}
-            <label htmlFor="detail_product_image" className="block text-sm font-medium text-gray-700">
+            <label
+              htmlFor="detail_product_image"
+              className="block text-sm font-medium text-gray-700"
+            >
               Upload or replace image
             </label>
             <input
@@ -97,48 +100,56 @@ function ProductImageCard({
               className="block w-full text-sm text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-gray-100 file:px-3 file:py-2 file:text-sm file:font-medium file:text-gray-700"
             />
             <p className="text-xs text-gray-500">JPEG, PNG or WebP; up to 5 MB.</p>
-            <Button type="submit" variant="secondary" loading={upload.isPending} disabled={!file || upload.isPending}>
+            <Button
+              type="submit"
+              variant="secondary"
+              loading={upload.isPending}
+              disabled={!file || upload.isPending}
+            >
               Save image
             </Button>
           </form>
         )}
       </div>
     </Card>
-  )
+  );
 }
 
 function EditProductForm({ tenantId, product }: { tenantId: string; product: Product }) {
-  const update = useUpdateProduct(tenantId)
+  const update = useUpdateProduct(tenantId);
   const [posOptions, setPosOptions] = useState(
     product.pos_options.map((option) => ({ ...option, price: String(option.price) })),
-  )
+  );
   const [values, setValues] = useState({
     name: product.name,
-    sku: product.sku ?? '',
-    variant_name: product.variant_name ?? '',
-    brand: product.brand ?? '',
-    category: product.category?.name ?? '',
-    description: product.description ?? '',
-    base_unit: product.base_unit ?? '',
-    packaging_unit: product.packaging_unit ?? '',
-    packaging_factor: product.packaging_factor ? String(product.packaging_factor) : '',
-    reorder_level: product.reorder_level ? String(product.reorder_level) : '',
+    sku: product.sku ?? "",
+    variant_name: product.variant_name ?? "",
+    brand: product.brand ?? "",
+    category: product.category?.name ?? "",
+    description: product.description ?? "",
+    base_unit: product.base_unit ?? "",
+    packaging_unit: product.packaging_unit ?? "",
+    packaging_factor: product.packaging_factor ? String(product.packaging_factor) : "",
+    reorder_level: product.reorder_level ? String(product.reorder_level) : "",
     tracking_mode: product.tracking_mode,
     status: product.status,
-    supplier_ref: product.supplier_ref ?? '',
-    cost_price: product.cost_price !== undefined && product.cost_price !== null ? String(product.cost_price) : '',
-  })
-  const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
+    supplier_ref: product.supplier_ref ?? "",
+    cost_price:
+      product.cost_price !== undefined && product.cost_price !== null
+        ? String(product.cost_price)
+        : "",
+  });
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   function set(key: keyof typeof values, value: string) {
-    setValues((current) => ({ ...current, [key]: value }))
+    setValues((current) => ({ ...current, [key]: value }));
   }
 
   function submit(event: FormEvent) {
-    event.preventDefault()
-    setError(null)
-    setNotice(null)
+    event.preventDefault();
+    setError(null);
+    setNotice(null);
     update.mutate(
       {
         productId: product.id,
@@ -164,127 +175,226 @@ function EditProductForm({ tenantId, product }: { tenantId: string; product: Pro
         },
       },
       {
-        onSuccess: () => setNotice('Product updated. A new catalogue version was published if anything changed.'),
+        onSuccess: () =>
+          setNotice("Product updated. A new catalogue version was published if anything changed."),
         onError: (err) => setError(describeError(err)),
       },
-    )
+    );
   }
 
   return (
     <Card title="Edit product">
       <CollapsibleForm>
-      <form onSubmit={submit} className="space-y-4">
-        {error && <Alert kind="error">{error}</Alert>}
-        {notice && <Alert kind="success">{notice}</Alert>}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <Field label="Product name" name="edit_name" required value={values.name} onChange={(e) => set('name', e.target.value)} />
-          <Field label="SKU" name="edit_sku" required value={values.sku} onChange={(e) => set('sku', e.target.value)} />
-          <Field label="Variant name" name="edit_variant" value={values.variant_name} onChange={(e) => set('variant_name', e.target.value)} />
-          <Field label="Brand" name="edit_brand" value={values.brand} onChange={(e) => set('brand', e.target.value)} />
-          <Field label="Category" name="edit_category" value={values.category} onChange={(e) => set('category', e.target.value)} />
-          <Field label="Supplier reference" name="edit_supplier_ref" value={values.supplier_ref} onChange={(e) => set('supplier_ref', e.target.value)} />
-          <Field label="Base unit" name="edit_base_unit" value={values.base_unit} onChange={(e) => set('base_unit', e.target.value)} />
-          <Field label="Packaging unit" name="edit_packaging_unit" value={values.packaging_unit} onChange={(e) => set('packaging_unit', e.target.value)} />
-          <Field label="Base units per pack" name="edit_packaging_factor" type="number" min="0" step="any" value={values.packaging_factor} onChange={(e) => set('packaging_factor', e.target.value)} />
-          <Field label="Reorder level" name="edit_reorder_level" type="number" min="0" step="any" value={values.reorder_level} onChange={(e) => set('reorder_level', e.target.value)} hint="Flag as low stock in inventory at or below this level (base units)" />
-          <Select label="Tracking mode" name="edit_tracking_mode" value={values.tracking_mode} onChange={(e) => set('tracking_mode', e.target.value)}>
-            <option value="quantity">Quantity</option>
-            <option value="batch">Batch</option>
-            <option value="serial">Serial</option>
-            <option value="expiry">Expiry</option>
-            <option value="combination">Combination</option>
-          </Select>
-          <Select label="Status" name="edit_status" value={values.status} onChange={(e) => set('status', e.target.value)}>
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
-            <option value="discontinued">Discontinued</option>
-          </Select>
-          <Field label="Cost price (KSh)" name="edit_cost_price" type="number" min="0" step="any" value={values.cost_price} onChange={(e) => set('cost_price', e.target.value)} hint="Visible to catalogue managers only" />
-        </div>
-        <div className="space-y-1">
-          <label htmlFor="edit_description" className="block text-sm font-medium text-gray-700">
-            Description
-          </label>
-          <textarea
-            id="edit_description"
-            name="edit_description"
-            rows={3}
-            className="block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm shadow-sm focus:outline-2 focus:outline-brand-600"
-            value={values.description}
-            onChange={(event) => set('description', event.target.value)}
-          />
-        </div>
-        <section className="space-y-3 rounded-xl border border-gray-200 p-4" aria-labelledby="product-pos-options-heading">
-          <div>
-            <h3 id="product-pos-options-heading" className="text-sm font-semibold text-gray-900">
-              POS checkout options
-            </h3>
-            <p className="mt-1 text-xs text-gray-500">
-              Add optional modifiers or services with a per-item price. Use 0 for free choices.
-            </p>
+        <form onSubmit={submit} className="space-y-4">
+          {error && <Alert kind="error">{error}</Alert>}
+          {notice && <Alert kind="success">{notice}</Alert>}
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <Field
+              label="Product name"
+              name="edit_name"
+              required
+              value={values.name}
+              onChange={(e) => set("name", e.target.value)}
+            />
+            <Field
+              label="SKU"
+              name="edit_sku"
+              required
+              value={values.sku}
+              onChange={(e) => set("sku", e.target.value)}
+            />
+            <Field
+              label="Variant name"
+              name="edit_variant"
+              value={values.variant_name}
+              onChange={(e) => set("variant_name", e.target.value)}
+            />
+            <Field
+              label="Brand"
+              name="edit_brand"
+              value={values.brand}
+              onChange={(e) => set("brand", e.target.value)}
+            />
+            <Field
+              label="Category"
+              name="edit_category"
+              value={values.category}
+              onChange={(e) => set("category", e.target.value)}
+            />
+            <Field
+              label="Supplier reference"
+              name="edit_supplier_ref"
+              value={values.supplier_ref}
+              onChange={(e) => set("supplier_ref", e.target.value)}
+            />
+            <Field
+              label="Base unit"
+              name="edit_base_unit"
+              value={values.base_unit}
+              onChange={(e) => set("base_unit", e.target.value)}
+            />
+            <Field
+              label="Packaging unit"
+              name="edit_packaging_unit"
+              value={values.packaging_unit}
+              onChange={(e) => set("packaging_unit", e.target.value)}
+            />
+            <Field
+              label="Base units per pack"
+              name="edit_packaging_factor"
+              type="number"
+              min="0"
+              step="any"
+              value={values.packaging_factor}
+              onChange={(e) => set("packaging_factor", e.target.value)}
+            />
+            <Field
+              label="Reorder level"
+              name="edit_reorder_level"
+              type="number"
+              min="0"
+              step="any"
+              value={values.reorder_level}
+              onChange={(e) => set("reorder_level", e.target.value)}
+              hint="Flag as low stock in inventory at or below this level (base units)"
+            />
+            <Select
+              label="Tracking mode"
+              name="edit_tracking_mode"
+              value={values.tracking_mode}
+              onChange={(e) => set("tracking_mode", e.target.value)}
+            >
+              <option value="quantity">Quantity</option>
+              <option value="batch">Batch</option>
+              <option value="serial">Serial</option>
+              <option value="expiry">Expiry</option>
+              <option value="combination">Combination</option>
+            </Select>
+            <Select
+              label="Status"
+              name="edit_status"
+              value={values.status}
+              onChange={(e) => set("status", e.target.value)}
+            >
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+              <option value="discontinued">Discontinued</option>
+            </Select>
+            <Field
+              label="Cost price (KSh)"
+              name="edit_cost_price"
+              type="number"
+              min="0"
+              step="any"
+              value={values.cost_price}
+              onChange={(e) => set("cost_price", e.target.value)}
+              hint="Visible to catalogue managers only"
+            />
           </div>
-          {posOptions.length === 0 && (
-            <p className="text-sm text-gray-500">No product-specific options configured.</p>
-          )}
-          {posOptions.map((option, index) => (
-            <div key={option.id} className="grid gap-3 sm:grid-cols-[1fr_10rem_auto] sm:items-end">
-              <Field
-                label="Option name"
-                name={`pos_option_label_${index}`}
-                required
-                maxLength={120}
-                value={option.label}
-                onChange={(event) => setPosOptions((current) => current.map((item, row) =>
-                  row === index ? { ...item, label: event.target.value } : item,
-                ))}
-              />
-              <Field
-                label="Price per item (KSh)"
-                name={`pos_option_price_${index}`}
-                type="number"
-                min={0}
-                max={1000000}
-                step="0.01"
-                required
-                value={option.price}
-                onChange={(event) => setPosOptions((current) => current.map((item, row) =>
-                  row === index ? { ...item, price: event.target.value } : item,
-                ))}
-              />
-              <Button
-                type="button"
-                variant="danger"
-                onClick={() => setPosOptions((current) => current.filter((_, row) => row !== index))}
-              >
-                Remove
-              </Button>
-            </div>
-          ))}
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={posOptions.length >= 30}
-            onClick={() => setPosOptions((current) => [
-              ...current,
-              {
-                id: `option-${typeof crypto !== 'undefined' && crypto.randomUUID
-                  ? crypto.randomUUID()
-                  : Date.now().toString(36)}`,
-                label: '',
-                price: '0',
-              },
-            ])}
+          <div className="space-y-1">
+            <label htmlFor="edit_description" className="block text-sm font-medium text-gray-700">
+              Description
+            </label>
+            <textarea
+              id="edit_description"
+              name="edit_description"
+              rows={3}
+              className="block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm shadow-sm focus:outline-2 focus:outline-brand-600"
+              value={values.description}
+              onChange={(event) => set("description", event.target.value)}
+            />
+          </div>
+          <section
+            className="space-y-3 rounded-xl border border-gray-200 p-4"
+            aria-labelledby="product-pos-options-heading"
           >
-            Add checkout option
+            <div>
+              <h3 id="product-pos-options-heading" className="text-sm font-semibold text-gray-900">
+                POS checkout options
+              </h3>
+              <p className="mt-1 text-xs text-gray-500">
+                Add optional modifiers or services with a per-item price. Use 0 for free choices.
+              </p>
+            </div>
+            {posOptions.length === 0 && (
+              <p className="text-sm text-gray-500">No product-specific options configured.</p>
+            )}
+            {posOptions.map((option, index) => (
+              <div
+                key={option.id}
+                className="grid gap-3 sm:grid-cols-[1fr_10rem_auto] sm:items-end"
+              >
+                <Field
+                  label="Option name"
+                  name={`pos_option_label_${index}`}
+                  required
+                  maxLength={120}
+                  value={option.label}
+                  onChange={(event) =>
+                    setPosOptions((current) =>
+                      current.map((item, row) =>
+                        row === index ? { ...item, label: event.target.value } : item,
+                      ),
+                    )
+                  }
+                />
+                <Field
+                  label="Price per item (KSh)"
+                  name={`pos_option_price_${index}`}
+                  type="number"
+                  min={0}
+                  max={1000000}
+                  step="0.01"
+                  required
+                  value={option.price}
+                  onChange={(event) =>
+                    setPosOptions((current) =>
+                      current.map((item, row) =>
+                        row === index ? { ...item, price: event.target.value } : item,
+                      ),
+                    )
+                  }
+                />
+                <Button
+                  type="button"
+                  variant="danger"
+                  onClick={() =>
+                    setPosOptions((current) => current.filter((_, row) => row !== index))
+                  }
+                >
+                  Remove
+                </Button>
+              </div>
+            ))}
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={posOptions.length >= 30}
+              onClick={() =>
+                setPosOptions((current) => [
+                  ...current,
+                  {
+                    id: `option-${
+                      typeof crypto !== "undefined" && crypto.randomUUID
+                        ? crypto.randomUUID()
+                        : Date.now().toString(36)
+                    }`,
+                    label: "",
+                    price: "0",
+                  },
+                ])
+              }
+            >
+              Add checkout option
+            </Button>
+          </section>
+          <Button type="submit" loading={update.isPending}>
+            Save changes
           </Button>
-        </section>
-        <Button type="submit" loading={update.isPending}>
-          Save changes
-        </Button>
-      </form>
+        </form>
       </CollapsibleForm>
     </Card>
-  )
+  );
 }
 
 function BarcodesCard({
@@ -292,44 +402,52 @@ function BarcodesCard({
   product,
   canUpdate,
 }: {
-  tenantId: string
-  product: Product
-  canUpdate: boolean
+  tenantId: string;
+  product: Product;
+  canUpdate: boolean;
 }) {
-  const addBarcode = useAddProductBarcode(tenantId)
-  const removeBarcode = useRemoveProductBarcode(tenantId)
-  const [barcode, setBarcode] = useState('')
-  const [type, setType] = useState('internal')
-  const [error, setError] = useState<string | null>(null)
+  const addBarcode = useAddProductBarcode(tenantId);
+  const removeBarcode = useRemoveProductBarcode(tenantId);
+  const [barcode, setBarcode] = useState("");
+  const [type, setType] = useState("internal");
+  const [error, setError] = useState<string | null>(null);
 
   return (
     <Card title="Barcodes">
       <div className="space-y-4">
         {error && <Alert kind="error">{error}</Alert>}
         {product.barcodes.length === 0 ? (
-          <EmptyState title="No barcodes" description="Add a barcode so counters can scan this product." />
+          <EmptyState
+            title="No barcodes"
+            description="Add a barcode so counters can scan this product."
+          />
         ) : (
           <ul className="space-y-2">
             {product.barcodes.map((item) => (
-              <li key={item.id} className="flex items-center justify-between rounded-lg border border-gray-200 px-3 py-2">
+              <li
+                key={item.id}
+                className="flex items-center justify-between rounded-lg border border-gray-200 px-3 py-2"
+              >
                 <div>
                   <p className="font-mono text-sm text-gray-800">{item.barcode}</p>
                   <p className="text-xs uppercase text-gray-500">
                     {item.type}
-                    {item.is_primary ? ' · primary' : ''}
+                    {item.is_primary ? " · primary" : ""}
                   </p>
                 </div>
                 {canUpdate && (
                   <Button
                     variant="secondary"
-                    loading={removeBarcode.isPending && removeBarcode.variables?.barcodeId === item.id}
+                    loading={
+                      removeBarcode.isPending && removeBarcode.variables?.barcodeId === item.id
+                    }
                     onClick={() => {
-                      if (!window.confirm(`Remove barcode ${item.barcode}?`)) return
-                      setError(null)
+                      if (!window.confirm(`Remove barcode ${item.barcode}?`)) return;
+                      setError(null);
                       removeBarcode.mutate(
                         { productId: product.id, barcodeId: item.id },
                         { onError: (err) => setError(describeError(err)) },
-                      )
+                      );
                     }}
                   >
                     Remove
@@ -342,62 +460,74 @@ function BarcodesCard({
 
         {canUpdate && (
           <CollapsibleForm>
-          <form
-            className="flex flex-wrap items-end gap-3"
-            onSubmit={(event) => {
-              event.preventDefault()
-              setError(null)
-              addBarcode.mutate(
-                { productId: product.id, barcode, type },
-                {
-                  onSuccess: () => setBarcode(''),
-                  onError: (err) => setError(describeError(err)),
-                },
-              )
-            }}
-          >
-            <Field label="New barcode" name="new_barcode" required value={barcode} onChange={(event) => setBarcode(event.target.value)} />
-            <Select label="Type" name="new_barcode_type" value={type} onChange={(event) => setType(event.target.value)}>
-              <option value="internal">Internal</option>
-              <option value="ean13">EAN-13</option>
-              <option value="upc">UPC</option>
-              <option value="code128">Code 128</option>
-            </Select>
-            <Button type="submit" variant="secondary" loading={addBarcode.isPending}>
-              Add barcode
-            </Button>
-          </form>
+            <form
+              className="flex flex-wrap items-end gap-3"
+              onSubmit={(event) => {
+                event.preventDefault();
+                setError(null);
+                addBarcode.mutate(
+                  { productId: product.id, barcode, type },
+                  {
+                    onSuccess: () => setBarcode(""),
+                    onError: (err) => setError(describeError(err)),
+                  },
+                );
+              }}
+            >
+              <Field
+                label="New barcode"
+                name="new_barcode"
+                required
+                value={barcode}
+                onChange={(event) => setBarcode(event.target.value)}
+              />
+              <Select
+                label="Type"
+                name="new_barcode_type"
+                value={type}
+                onChange={(event) => setType(event.target.value)}
+              >
+                <option value="internal">Internal</option>
+                <option value="ean13">EAN-13</option>
+                <option value="upc">UPC</option>
+                <option value="code128">Code 128</option>
+              </Select>
+              <Button type="submit" variant="secondary" loading={addBarcode.isPending}>
+                Add barcode
+              </Button>
+            </form>
           </CollapsibleForm>
         )}
       </div>
     </Card>
-  )
+  );
 }
 
 export function ProductDetailPage() {
-  const { productId } = useParams({ from: '/business/catalogue/products/$productId' })
-  const { data: user, isLoading } = useCurrentUser()
-  const tenantId = user?.current_tenant?.id
-  const product = useProduct(tenantId, productId)
-  const discontinue = useDiscontinueProduct(tenantId)
-  const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
+  const { productId } = useParams({ from: "/business/catalogue/products/$productId" });
+  const { data: user, isLoading } = useCurrentUser();
+  const tenantId = user?.current_tenant?.id;
+  const product = useProduct(tenantId, productId);
+  const discontinue = useDiscontinueProduct(tenantId);
+  const reactivate = useUpdateProduct(tenantId);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
-  if (isLoading) return <PageLoader />
-  if (!tenantId) return <Alert kind="error">Select a business first.</Alert>
-  if (product.isLoading) return <PageLoader label="Loading product…" />
-  if (product.isError) return <Alert kind="error">This product could not be loaded.</Alert>
-  if (!product.data) return null
+  if (isLoading) return <PageLoader />;
+  if (!tenantId) return <Alert kind="error">Select a business first.</Alert>;
+  if (product.isLoading) return <PageLoader label="Loading product…" />;
+  if (product.isError) return <Alert kind="error">This product could not be loaded.</Alert>;
+  if (!product.data) return null;
 
-  const item = product.data
-  const permissions = user?.permissions ?? []
-  const canUpdate = permissions.includes('catalogue.update')
+  const item = product.data;
+  const permissions = user?.permissions ?? [];
+  const canUpdate = permissions.includes("catalogue.update");
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <PageHeader
         title={item.name}
-        description={[item.brand, item.category?.name, item.sku].filter(Boolean).join(' · ')}
+        description={[item.brand, item.category?.name, item.sku].filter(Boolean).join(" · ")}
         actions={
           <div className="flex gap-2">
             <Link
@@ -406,17 +536,35 @@ export function ProductDetailPage() {
             >
               Back to catalogue
             </Link>
-            {canUpdate && item.status !== 'discontinued' && (
+            {canUpdate && item.status === "discontinued" && (
+              <Button
+                loading={reactivate.isPending}
+                onClick={() => {
+                  setError(null);
+                  setNotice(null);
+                  reactivate.mutate(
+                    { productId: item.id, input: { status: "active" } },
+                    {
+                      onSuccess: () => setNotice(`${item.name} reactivated.`),
+                      onError: (err) => setError(describeError(err)),
+                    },
+                  );
+                }}
+              >
+                Reactivate
+              </Button>
+            )}
+            {canUpdate && item.status !== "discontinued" && (
               <Button
                 variant="danger"
                 loading={discontinue.isPending}
                 onClick={() => {
-                  if (!window.confirm(`Mark ${item.name} as discontinued?`)) return
-                  setError(null)
+                  if (!window.confirm(`Mark ${item.name} as discontinued?`)) return;
+                  setError(null);
                   discontinue.mutate(item.id, {
-                    onSuccess: () => setNotice('Product marked discontinued.'),
+                    onSuccess: () => setNotice("Product marked discontinued."),
                     onError: (err) => setError(describeError(err)),
-                  })
+                  });
                 }}
               >
                 Discontinue
@@ -433,7 +581,11 @@ export function ProductDetailPage() {
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Card title="Status">
-          <Badge tone={item.status === 'active' ? 'green' : item.status === 'discontinued' ? 'red' : 'gray'}>
+          <Badge
+            tone={
+              item.status === "active" ? "green" : item.status === "discontinued" ? "red" : "gray"
+            }
+          >
             {item.status}
           </Badge>
           <p className="mt-2 text-xs text-gray-500">Tracking: {item.tracking_mode}</p>
@@ -441,8 +593,8 @@ export function ProductDetailPage() {
         <Card title="Packaging">
           <p className="text-sm text-gray-700">
             {item.packaging_unit
-              ? `1 ${item.packaging_unit} = ${item.packaging_factor ?? '?'} ${item.base_unit ?? ''}`
-              : `Base unit: ${item.base_unit ?? '—'}`}
+              ? `1 ${item.packaging_unit} = ${item.packaging_factor ?? "?"} ${item.base_unit ?? ""}`
+              : `Base unit: ${item.base_unit ?? "—"}`}
           </p>
         </Card>
         <Card title="Variants">
@@ -450,9 +602,13 @@ export function ProductDetailPage() {
         </Card>
         <Card title="Cost price">
           <p className="text-sm text-gray-700">
-            {item.cost_price !== undefined && item.cost_price !== null ? formatKes(item.cost_price) : 'Hidden or not set'}
+            {item.cost_price !== undefined && item.cost_price !== null
+              ? formatKes(item.cost_price)
+              : "Hidden or not set"}
           </p>
-          {item.updated_at && <p className="mt-1 text-xs text-gray-500">Updated {formatDateTime(item.updated_at)}</p>}
+          {item.updated_at && (
+            <p className="mt-1 text-xs text-gray-500">Updated {formatDateTime(item.updated_at)}</p>
+          )}
         </Card>
       </div>
 
@@ -465,13 +621,15 @@ export function ProductDetailPage() {
                   <p className="font-medium text-gray-900">{variant.name ?? item.name}</p>
                   <p className="font-mono text-xs text-gray-500">{variant.sku}</p>
                 </div>
-                <Badge tone={variant.status === 'active' ? 'green' : 'gray'}>{variant.status}</Badge>
+                <Badge tone={variant.status === "active" ? "green" : "gray"}>
+                  {variant.status}
+                </Badge>
               </div>
               <p className="mt-1 text-xs text-gray-500">
-                {variant.base_unit ?? '—'}
+                {variant.base_unit ?? "—"}
                 {variant.packaging_unit
-                  ? ` · 1 ${variant.packaging_unit} = ${variant.packaging_factor ?? '?'} ${variant.base_unit ?? ''}`
-                  : ''}
+                  ? ` · 1 ${variant.packaging_unit} = ${variant.packaging_factor ?? "?"} ${variant.base_unit ?? ""}`
+                  : ""}
               </p>
             </div>
           ))}
@@ -481,5 +639,5 @@ export function ProductDetailPage() {
       <BarcodesCard tenantId={tenantId} product={item} canUpdate={canUpdate} />
       {canUpdate && <EditProductForm key={item.id} tenantId={tenantId} product={item} />}
     </div>
-  )
+  );
 }

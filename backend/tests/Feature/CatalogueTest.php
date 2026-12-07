@@ -440,6 +440,41 @@ XML;
             ->assertJsonPath('data.current_version.version_number', 2);
     }
 
+    public function test_discontinued_product_can_be_reactivated_with_its_variants(): void
+    {
+        $tenant = Tenant::create(['name' => 'Acme Retail', 'status' => 'active']);
+        $owner = $this->memberOf($tenant);
+
+        $product = $this->as($owner, $tenant)->postJson("/api/v1/tenants/{$tenant->uuid}/products", [
+            'name' => 'Cooking Oil 1L',
+            'sku' => 'OIL-1L',
+            'base_unit' => 'bottle',
+        ])->assertCreated()->json('data');
+
+        $this->as($owner, $tenant)->deleteJson("/api/v1/tenants/{$tenant->uuid}/products/{$product['id']}")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'discontinued');
+
+        $this->assertDatabaseHas('product_variants', [
+            'tenant_id' => $tenant->id,
+            'sku' => 'OIL-1L',
+            'status' => 'inactive',
+        ]);
+
+        $this->as($owner, $tenant)->patchJson("/api/v1/tenants/{$tenant->uuid}/products/{$product['id']}", [
+            'status' => 'active',
+        ])->assertOk()
+            ->assertJsonPath('data.status', 'active');
+
+        $this->assertDatabaseHas('products', ['uuid' => $product['id'], 'status' => 'active']);
+        $this->assertDatabaseHas('product_variants', [
+            'tenant_id' => $tenant->id,
+            'sku' => 'OIL-1L',
+            'status' => 'active',
+        ]);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'product.updated']);
+    }
+
     public function test_phase_three_attributes_signals_and_recommendation_approval_are_tenant_safe(): void
     {
         $tenant = Tenant::create(['name' => 'Intelligence Retail', 'status' => 'active']);

@@ -1,6 +1,6 @@
-import { Link } from '@tanstack/react-router'
-import { useState, type FormEvent } from 'react'
-import { Download, PackagePlus, Ruler, Tags, Upload } from 'lucide-react'
+import { Link } from "@tanstack/react-router";
+import { useState, type FormEvent } from "react";
+import { Download, PackagePlus, Ruler, Tags, Upload } from "lucide-react";
 import {
   Alert,
   Badge,
@@ -13,10 +13,10 @@ import {
   Select,
   StatCard,
   Table,
-} from '../../components/ui'
-import { ProductImage } from '../../components/ProductImage'
-import { api, ApiError } from '../../lib/api/client'
-import type { CatalogueImport, Product } from '../../lib/api/schemas'
+} from "../../components/ui";
+import { ProductImage } from "../../components/ProductImage";
+import { api, ApiError } from "../../lib/api/client";
+import type { CatalogueImport, Product } from "../../lib/api/schemas";
 import {
   useCatalogueImport,
   useCatalogueImports,
@@ -35,62 +35,63 @@ import {
   useDeclareCatalogue,
   useDiscontinueProduct,
   usePricingEstimate,
+  useUpdateProduct,
   useProductCategories,
   useProducts,
   useUnitDirectory,
   useUpdateImportMapping,
   useUploadCatalogueImport,
   useUploadProductImage,
-} from '../../lib/auth/hooks'
-import { formatDateTime, formatKes } from '../../lib/formatting'
-import { CollapsibleForm } from '../../components/ui'
+} from "../../lib/auth/hooks";
+import { formatDateTime, formatKes } from "../../lib/formatting";
+import { CollapsibleForm } from "../../components/ui";
 
 function describeError(error: unknown): string {
   if (error instanceof ApiError) {
-    const first = Object.values(error.details)[0]?.[0]
-    return first ?? error.message
+    const first = Object.values(error.details)[0]?.[0];
+    return first ?? error.message;
   }
-  if (error instanceof Error && error.message) return error.message
-  return 'The change could not be saved. Try again.'
+  if (error instanceof Error && error.message) return error.message;
+  return "The change could not be saved. Try again.";
 }
 
 function downloadBlob(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = filename
-  document.body.append(link)
-  link.click()
-  link.remove()
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function statusTone(status: string): 'gray' | 'green' | 'red' | 'amber' {
-  if (['active', 'ready', 'committed', 'issued'].includes(status)) return 'green'
-  if (['failed', 'error', 'discontinued'].includes(status)) return 'red'
-  if (['queued', 'processing', 'draft'].includes(status)) return 'amber'
-  return 'gray'
+function statusTone(status: string): "gray" | "green" | "red" | "amber" {
+  if (["active", "ready", "committed", "issued"].includes(status)) return "green";
+  if (["failed", "error", "discontinued"].includes(status)) return "red";
+  if (["queued", "processing", "draft"].includes(status)) return "amber";
+  return "gray";
 }
 
-type Tab = 'products' | 'imports' | 'units' | 'intelligence'
+type Tab = "products" | "imports" | "units" | "intelligence";
 
 const initialProductValues = {
-  name: '',
-  sku: '',
-  variant_name: '',
-  brand: '',
-  category: '',
-  barcode: '',
-  base_unit: 'piece',
-  packaging_unit: '',
-  packaging_factor: '',
-  reorder_level: '',
-  cost_price: '',
-  selling_price: '',
-}
+  name: "",
+  sku: "",
+  variant_name: "",
+  brand: "",
+  category: "",
+  barcode: "",
+  base_unit: "piece",
+  packaging_unit: "",
+  packaging_factor: "",
+  reorder_level: "",
+  cost_price: "",
+  selling_price: "",
+};
 
 const defaultDeclaration =
-  'I declare that the product catalogue listed in this stock-taking account is complete, accurate and up to date as at the date of this declaration, and that every sellable SKU and barcode has been included.'
+  "I declare that the product catalogue listed in this stock-taking account is complete, accurate and up to date as at the date of this declaration, and that every sellable SKU and barcode has been included.";
 
 function ProductsPanel({
   tenantId,
@@ -98,39 +99,40 @@ function ProductsPanel({
   canUpdate,
   formSignal = 0,
 }: {
-  tenantId: string
-  canCreate: boolean
-  canUpdate: boolean
-  formSignal?: number
+  tenantId: string;
+  canCreate: boolean;
+  canUpdate: boolean;
+  formSignal?: number;
 }) {
-  const [filters, setFilters] = useState({ search: '', status: '', page: 1 })
+  const [filters, setFilters] = useState({ search: "", status: "", page: 1 });
   const products = useProducts(tenantId, {
     search: filters.search || undefined,
     status: filters.status || undefined,
     page: filters.page,
-  })
-  const categories = useProductCategories(tenantId)
-  const units = useUnitDirectory(tenantId)
-  const createProduct = useCreateProduct(tenantId)
-  const uploadProductImage = useUploadProductImage(tenantId)
-  const createCategory = useCreateProductCategory(tenantId)
-  const discontinue = useDiscontinueProduct(tenantId)
-  const [values, setValues] = useState(initialProductValues)
-  const [imageFile, setImageFile] = useState<File | null>(null)
-  const [categoryName, setCategoryName] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
-  const [notice, setNotice] = useState<string | null>(null)
+  });
+  const categories = useProductCategories(tenantId);
+  const units = useUnitDirectory(tenantId);
+  const createProduct = useCreateProduct(tenantId);
+  const uploadProductImage = useUploadProductImage(tenantId);
+  const createCategory = useCreateProductCategory(tenantId);
+  const discontinue = useDiscontinueProduct(tenantId);
+  const updateProduct = useUpdateProduct(tenantId);
+  const [values, setValues] = useState(initialProductValues);
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [categoryName, setCategoryName] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [notice, setNotice] = useState<string | null>(null);
 
   function set(key: keyof typeof values, value: string) {
-    setValues((current) => ({ ...current, [key]: value }))
+    setValues((current) => ({ ...current, [key]: value }));
   }
 
   function submit(event: FormEvent) {
-    event.preventDefault()
-    setError(null)
-    setFieldErrors({})
-    setNotice(null)
+    event.preventDefault();
+    setError(null);
+    setFieldErrors({});
+    setNotice(null);
     createProduct.mutate(
       {
         name: values.name,
@@ -139,45 +141,48 @@ function ProductsPanel({
         brand: values.brand || null,
         category: values.category || null,
         barcode: values.barcode || null,
-        base_unit: values.base_unit || 'piece',
+        base_unit: values.base_unit || "piece",
         packaging_unit: values.packaging_unit || null,
         packaging_factor: values.packaging_factor ? Number(values.packaging_factor) : null,
         reorder_level: values.reorder_level ? Number(values.reorder_level) : null,
         cost_price: values.cost_price ? Number(values.cost_price) : null,
         selling_price: values.selling_price ? Number(values.selling_price) : null,
-        status: 'active',
+        status: "active",
       },
       {
         onSuccess: (product) => {
-          const imageToUpload = imageFile
-          setValues(initialProductValues)
-          setImageFile(null)
+          const imageToUpload = imageFile;
+          setValues(initialProductValues);
+          setImageFile(null);
           if (imageToUpload) {
-            setNotice(`${product.name} added. Uploading its image…`)
+            setNotice(`${product.name} added. Uploading its image…`);
             uploadProductImage.mutate(
               { productId: product.id, file: imageToUpload },
               {
                 onSuccess: () => setNotice(`${product.name} added with an image.`),
-                onError: (err) => setError(`Product added, but its image could not be uploaded: ${describeError(err)}`),
+                onError: (err) =>
+                  setError(
+                    `Product added, but its image could not be uploaded: ${describeError(err)}`,
+                  ),
               },
-            )
-            return
+            );
+            return;
           }
-          setNotice(`${product.name} added to the catalogue.`)
+          setNotice(`${product.name} added to the catalogue.`);
         },
         onError: (err) => {
           if (err instanceof ApiError) {
             const nextFieldErrors = Object.fromEntries(
               Object.entries(err.details).map(([field, messages]) => [field, messages[0]]),
-            )
-            setFieldErrors(nextFieldErrors)
-            setError(Object.keys(nextFieldErrors).length > 0 ? err.message : describeError(err))
-            return
+            );
+            setFieldErrors(nextFieldErrors);
+            setError(Object.keys(nextFieldErrors).length > 0 ? err.message : describeError(err));
+            return;
           }
-          setError(describeError(err))
+          setError(describeError(err));
         },
       },
-    )
+    );
   }
 
   return (
@@ -186,7 +191,7 @@ function ProductsPanel({
         title="Product catalogue"
         actions={
           <span className="text-xs text-gray-500">
-            {products.data ? `${products.data.pagination.total} products` : ''}
+            {products.data ? `${products.data.pagination.total} products` : ""}
           </span>
         }
       >
@@ -200,13 +205,17 @@ function ProductsPanel({
               name="product_search"
               placeholder="Name, brand, SKU or barcode"
               value={filters.search}
-              onChange={(event) => setFilters((current) => ({ ...current, search: event.target.value, page: 1 }))}
+              onChange={(event) =>
+                setFilters((current) => ({ ...current, search: event.target.value, page: 1 }))
+              }
             />
             <Select
               label="Status"
               name="product_status"
               value={filters.status}
-              onChange={(event) => setFilters((current) => ({ ...current, status: event.target.value, page: 1 }))}
+              onChange={(event) =>
+                setFilters((current) => ({ ...current, status: event.target.value, page: 1 }))
+              }
             >
               <option value="">All statuses</option>
               <option value="active">Active</option>
@@ -216,7 +225,7 @@ function ProductsPanel({
             <div className="flex items-end">
               <Button
                 variant="secondary"
-                onClick={() => setFilters({ search: '', status: '', page: 1 })}
+                onClick={() => setFilters({ search: "", status: "", page: 1 })}
               >
                 Reset filters
               </Button>
@@ -233,7 +242,18 @@ function ProductsPanel({
           )}
           {products.data && products.data.products.length > 0 && (
             <>
-              <Table headers={['Product', 'SKU', 'Barcode', 'Category', 'Packaging', 'Selling price', 'Status', '']}>
+              <Table
+                headers={[
+                  "Product",
+                  "SKU",
+                  "Barcode",
+                  "Category",
+                  "Packaging",
+                  "Selling price",
+                  "Status",
+                  "",
+                ]}
+              >
                 {products.data.products.map((product: Product) => (
                   <tr key={product.id} className="hover:bg-gray-50">
                     <td className="px-4 py-3">
@@ -245,20 +265,24 @@ function ProductsPanel({
                         />
                         <div className="min-w-0">
                           <p className="font-medium text-gray-900">{product.name}</p>
-                          <p className="text-xs text-gray-500">{product.brand ?? 'No brand'}</p>
+                          <p className="text-xs text-gray-500">{product.brand ?? "No brand"}</p>
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-3 font-mono text-xs text-gray-600">{product.sku ?? '—'}</td>
-                    <td className="px-4 py-3 font-mono text-xs text-gray-600">{product.barcode ?? '—'}</td>
-                    <td className="px-4 py-3 text-gray-600">{product.category?.name ?? '—'}</td>
+                    <td className="px-4 py-3 font-mono text-xs text-gray-600">
+                      {product.sku ?? "—"}
+                    </td>
+                    <td className="px-4 py-3 font-mono text-xs text-gray-600">
+                      {product.barcode ?? "—"}
+                    </td>
+                    <td className="px-4 py-3 text-gray-600">{product.category?.name ?? "—"}</td>
                     <td className="px-4 py-3 text-gray-600">
                       {product.packaging_unit
-                        ? `1 ${product.packaging_unit} = ${product.packaging_factor ?? '?'} ${product.base_unit ?? ''}`
-                        : product.base_unit ?? '—'}
+                        ? `1 ${product.packaging_unit} = ${product.packaging_factor ?? "?"} ${product.base_unit ?? ""}`
+                        : (product.base_unit ?? "—")}
                     </td>
                     <td className="px-4 py-3 text-gray-600">
-                      {product.selling_price != null ? formatKes(product.selling_price) : '—'}
+                      {product.selling_price != null ? formatKes(product.selling_price) : "—"}
                     </td>
                     <td className="px-4 py-3">
                       <Badge tone={statusTone(product.status)}>{product.status}</Badge>
@@ -272,18 +296,40 @@ function ProductsPanel({
                         >
                           Open
                         </Link>
-                        {canUpdate && product.status !== 'discontinued' && (
+                        {canUpdate && product.status === "discontinued" && (
+                          <Button
+                            variant="secondary"
+                            loading={
+                              updateProduct.isPending &&
+                              updateProduct.variables?.productId === product.id
+                            }
+                            onClick={() => {
+                              setError(null);
+                              setNotice(null);
+                              updateProduct.mutate(
+                                { productId: product.id, input: { status: "active" } },
+                                {
+                                  onSuccess: () => setNotice(`${product.name} reactivated.`),
+                                  onError: (err) => setError(describeError(err)),
+                                },
+                              );
+                            }}
+                          >
+                            Reactivate
+                          </Button>
+                        )}
+                        {canUpdate && product.status !== "discontinued" && (
                           <Button
                             variant="secondary"
                             loading={discontinue.isPending && discontinue.variables === product.id}
                             onClick={() => {
-                              if (!window.confirm(`Mark ${product.name} as discontinued?`)) return
-                              setError(null)
-                              setNotice(null)
+                              if (!window.confirm(`Mark ${product.name} as discontinued?`)) return;
+                              setError(null);
+                              setNotice(null);
                               discontinue.mutate(product.id, {
                                 onSuccess: () => setNotice(`${product.name} marked discontinued.`),
                                 onError: (err) => setError(describeError(err)),
-                              })
+                              });
                             }}
                           >
                             Discontinue
@@ -296,20 +342,27 @@ function ProductsPanel({
               </Table>
               <div className="flex items-center justify-between text-xs text-gray-500">
                 <span>
-                  Page {products.data.pagination.current_page} of {products.data.pagination.last_page}
+                  Page {products.data.pagination.current_page} of{" "}
+                  {products.data.pagination.last_page}
                 </span>
                 <div className="flex gap-2">
                   <Button
                     variant="secondary"
                     disabled={products.data.pagination.current_page <= 1}
-                    onClick={() => setFilters((current) => ({ ...current, page: Math.max(1, current.page - 1) }))}
+                    onClick={() =>
+                      setFilters((current) => ({ ...current, page: Math.max(1, current.page - 1) }))
+                    }
                   >
                     Previous
                   </Button>
                   <Button
                     variant="secondary"
-                    disabled={products.data.pagination.current_page >= products.data.pagination.last_page}
-                    onClick={() => setFilters((current) => ({ ...current, page: current.page + 1 }))}
+                    disabled={
+                      products.data.pagination.current_page >= products.data.pagination.last_page
+                    }
+                    onClick={() =>
+                      setFilters((current) => ({ ...current, page: current.page + 1 }))
+                    }
                   >
                     Next
                   </Button>
@@ -322,188 +375,292 @@ function ProductsPanel({
 
       {canCreate && (
         <Card title="Add a product">
-          <CollapsibleForm key={`product-form-${formSignal}`} label="Add a product" defaultOpen={formSignal > 0}>
-          <form onSubmit={submit} className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <Field label="Product name" name="product_name" required value={values.name} error={fieldErrors.name} onChange={(e) => set('name', e.target.value)} />
-              <Field label="SKU" name="product_sku" required value={values.sku} error={fieldErrors.sku} onChange={(e) => set('sku', e.target.value)} />
-              <Field label="Variant name" name="product_variant" placeholder="e.g. 500 ml" value={values.variant_name} error={fieldErrors.variant_name} onChange={(e) => set('variant_name', e.target.value)} />
-              <Field label="Brand" name="product_brand" value={values.brand} error={fieldErrors.brand} onChange={(e) => set('brand', e.target.value)} />
-              <Field label="Category" name="product_category" list="product-category-options" value={values.category} error={fieldErrors.category} onChange={(e) => set('category', e.target.value)} hint="Existing or new category name" />
-              <datalist id="product-category-options">
-                {(categories.data ?? []).map((category) => (
-                  <option key={category.id} value={category.name} />
-                ))}
-              </datalist>
-              <Field label="Barcode" name="product_barcode" value={values.barcode} error={fieldErrors.barcode} onChange={(e) => set('barcode', e.target.value)} />
-              <Select
-                label="Base unit"
-                name="product_base_unit"
-                value={values.base_unit}
-                onChange={(e) => set('base_unit', e.target.value)}
-                hint={(() => {
-                  const unit = (units.data?.units ?? []).find((u) => u.code === values.base_unit)
-                  if (!unit) return 'Stock is counted and tracked in this unit.'
-                  const parts = [unit.description]
-                  if (unit.example) parts.push(`e.g. ${unit.example}`)
-                  parts.push('Stock is counted and tracked in this unit.')
-                  return parts.join(' ')
-                })()}
-              >
-                {(units.data?.units ?? []).map((unit) => (
-                  <option key={unit.code} value={unit.code}>
-                    {unit.name} ({unit.code}){unit.is_base ? ' — base' : ''}
-                  </option>
-                ))}
-              </Select>
-              <Select
-                label="Packaging unit"
-                name="product_packaging_unit"
-                value={values.packaging_unit}
-                error={fieldErrors.packaging_unit}
-                onChange={(e) => set('packaging_unit', e.target.value)}
-                hint={
-                  values.packaging_unit
-                    ? (() => {
-                        const unit = (units.data?.units ?? []).find((u) => u.code === values.packaging_unit)
-                        const base = (units.data?.units ?? []).find((u) => u.code === values.base_unit)
-                        const head = unit?.description ?? 'A selling or purchasing unit.'
-                        return `${head} It converts to ${base?.name ?? values.base_unit} via the factor below.`
-                      })()
-                    : 'Optional selling or purchasing unit (e.g. pack, box, carton). Leave empty to sell in the base unit.'
-                }
-              >
-                <option value="">Sell in base unit</option>
-                {(units.data?.units ?? [])
-                  .filter((unit) => unit.code !== values.base_unit)
-                  .map((unit) => (
+          <CollapsibleForm
+            key={`product-form-${formSignal}`}
+            label="Add a product"
+            defaultOpen={formSignal > 0}
+          >
+            <form onSubmit={submit} className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <Field
+                  label="Product name"
+                  name="product_name"
+                  required
+                  value={values.name}
+                  error={fieldErrors.name}
+                  onChange={(e) => set("name", e.target.value)}
+                />
+                <Field
+                  label="SKU"
+                  name="product_sku"
+                  required
+                  value={values.sku}
+                  error={fieldErrors.sku}
+                  onChange={(e) => set("sku", e.target.value)}
+                />
+                <Field
+                  label="Variant name"
+                  name="product_variant"
+                  placeholder="e.g. 500 ml"
+                  value={values.variant_name}
+                  error={fieldErrors.variant_name}
+                  onChange={(e) => set("variant_name", e.target.value)}
+                />
+                <Field
+                  label="Brand"
+                  name="product_brand"
+                  value={values.brand}
+                  error={fieldErrors.brand}
+                  onChange={(e) => set("brand", e.target.value)}
+                />
+                <Field
+                  label="Category"
+                  name="product_category"
+                  list="product-category-options"
+                  value={values.category}
+                  error={fieldErrors.category}
+                  onChange={(e) => set("category", e.target.value)}
+                  hint="Existing or new category name"
+                />
+                <datalist id="product-category-options">
+                  {(categories.data ?? []).map((category) => (
+                    <option key={category.id} value={category.name} />
+                  ))}
+                </datalist>
+                <Field
+                  label="Barcode"
+                  name="product_barcode"
+                  value={values.barcode}
+                  error={fieldErrors.barcode}
+                  onChange={(e) => set("barcode", e.target.value)}
+                />
+                <Select
+                  label="Base unit"
+                  name="product_base_unit"
+                  value={values.base_unit}
+                  onChange={(e) => set("base_unit", e.target.value)}
+                  hint={(() => {
+                    const unit = (units.data?.units ?? []).find((u) => u.code === values.base_unit);
+                    if (!unit) return "Stock is counted and tracked in this unit.";
+                    const parts = [unit.description];
+                    if (unit.example) parts.push(`e.g. ${unit.example}`);
+                    parts.push("Stock is counted and tracked in this unit.");
+                    return parts.join(" ");
+                  })()}
+                >
+                  {(units.data?.units ?? []).map((unit) => (
                     <option key={unit.code} value={unit.code}>
-                      {unit.name} ({unit.code})
+                      {unit.name} ({unit.code}){unit.is_base ? " — base" : ""}
                     </option>
                   ))}
-              </Select>
-              <Field label="Base units per pack" name="product_packaging_factor" type="number" min="0" step="any" value={values.packaging_factor} error={fieldErrors.packaging_factor} onChange={(e) => set('packaging_factor', e.target.value)} hint="Required when a packaging unit is set" />
-              <Field label="Reorder level" name="product_reorder_level" type="number" min="0" step="any" value={values.reorder_level} error={fieldErrors.reorder_level} onChange={(e) => set('reorder_level', e.target.value)} hint="Flag as low stock in inventory when quantity falls to this level (base units)" />
-              <Field label="Cost price (KSh)" name="product_cost_price" type="number" min="0" step="any" value={values.cost_price} error={fieldErrors.cost_price} onChange={(e) => set('cost_price', e.target.value)} hint="Hidden from stock-taking workers" />
-              <Field label="Selling price (KSh)" name="product_selling_price" type="number" min="0" step="any" value={values.selling_price} error={fieldErrors.selling_price} onChange={(e) => set('selling_price', e.target.value)} hint="Used as the authoritative POS unit price" />
-              <div className="space-y-1">
-                <label htmlFor="product_image" className="block text-sm font-medium text-gray-700">
-                  Product image
-                </label>
-                <input
-                  id="product_image"
-                  name="product_image"
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  onChange={(event) => setImageFile(event.target.files?.[0] ?? null)}
-                  className="block w-full text-sm text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-gray-100 file:px-3 file:py-2 file:text-sm file:font-medium file:text-gray-700"
+                </Select>
+                <Select
+                  label="Packaging unit"
+                  name="product_packaging_unit"
+                  value={values.packaging_unit}
+                  error={fieldErrors.packaging_unit}
+                  onChange={(e) => set("packaging_unit", e.target.value)}
+                  hint={
+                    values.packaging_unit
+                      ? (() => {
+                          const unit = (units.data?.units ?? []).find(
+                            (u) => u.code === values.packaging_unit,
+                          );
+                          const base = (units.data?.units ?? []).find(
+                            (u) => u.code === values.base_unit,
+                          );
+                          const head = unit?.description ?? "A selling or purchasing unit.";
+                          return `${head} It converts to ${base?.name ?? values.base_unit} via the factor below.`;
+                        })()
+                      : "Optional selling or purchasing unit (e.g. pack, box, carton). Leave empty to sell in the base unit."
+                  }
+                >
+                  <option value="">Sell in base unit</option>
+                  {(units.data?.units ?? [])
+                    .filter((unit) => unit.code !== values.base_unit)
+                    .map((unit) => (
+                      <option key={unit.code} value={unit.code}>
+                        {unit.name} ({unit.code})
+                      </option>
+                    ))}
+                </Select>
+                <Field
+                  label="Base units per pack"
+                  name="product_packaging_factor"
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={values.packaging_factor}
+                  error={fieldErrors.packaging_factor}
+                  onChange={(e) => set("packaging_factor", e.target.value)}
+                  hint="Required when a packaging unit is set"
                 />
-                <p className="text-xs text-gray-500">JPEG, PNG or WebP; up to 5 MB.</p>
+                <Field
+                  label="Reorder level"
+                  name="product_reorder_level"
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={values.reorder_level}
+                  error={fieldErrors.reorder_level}
+                  onChange={(e) => set("reorder_level", e.target.value)}
+                  hint="Flag as low stock in inventory when quantity falls to this level (base units)"
+                />
+                <Field
+                  label="Cost price (KSh)"
+                  name="product_cost_price"
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={values.cost_price}
+                  error={fieldErrors.cost_price}
+                  onChange={(e) => set("cost_price", e.target.value)}
+                  hint="Hidden from stock-taking workers"
+                />
+                <Field
+                  label="Selling price (KSh)"
+                  name="product_selling_price"
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={values.selling_price}
+                  error={fieldErrors.selling_price}
+                  onChange={(e) => set("selling_price", e.target.value)}
+                  hint="Used as the authoritative POS unit price"
+                />
+                <div className="space-y-1">
+                  <label
+                    htmlFor="product_image"
+                    className="block text-sm font-medium text-gray-700"
+                  >
+                    Product image
+                  </label>
+                  <input
+                    id="product_image"
+                    name="product_image"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={(event) => setImageFile(event.target.files?.[0] ?? null)}
+                    className="block w-full text-sm text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-gray-100 file:px-3 file:py-2 file:text-sm file:font-medium file:text-gray-700"
+                  />
+                  <p className="text-xs text-gray-500">JPEG, PNG or WebP; up to 5 MB.</p>
+                </div>
               </div>
-            </div>
-            <Button
-              type="submit"
-              loading={createProduct.isPending || uploadProductImage.isPending}
-              disabled={createProduct.isPending || uploadProductImage.isPending}
-            >
-              Add product
-            </Button>
-          </form>
+              <Button
+                type="submit"
+                loading={createProduct.isPending || uploadProductImage.isPending}
+                disabled={createProduct.isPending || uploadProductImage.isPending}
+              >
+                Add product
+              </Button>
+            </form>
           </CollapsibleForm>
         </Card>
       )}
 
       {canUpdate && (
         <div id="catalogue-categories">
-        <Card title="Categories">
-          <div className="space-y-4">
-            {categories.data && categories.data.length > 0 ? (
-              <div className="flex flex-wrap gap-2">
-                {categories.data.map((category) => (
-                  <span key={category.id} className="rounded-full bg-gray-100 px-3 py-1 text-xs text-gray-700">
-                    {category.name}
-                    <span className="ml-1 text-gray-500">{category.products_count}</span>
-                  </span>
-                ))}
-              </div>
-            ) : (
-              <p className="text-sm text-gray-500">No categories yet.</p>
-            )}
-            <CollapsibleForm label="Add a category">
-            <form
-              className="flex flex-wrap items-end gap-3"
-              onSubmit={(event) => {
-                event.preventDefault()
-                setError(null)
-                createCategory.mutate(
-                  { name: categoryName },
-                  {
-                    onSuccess: () => setCategoryName(''),
-                    onError: (err) => setError(describeError(err)),
-                  },
-                )
-              }}
-            >
-              <Field label="New category" name="category_name" required value={categoryName} onChange={(e) => setCategoryName(e.target.value)} />
-              <Button type="submit" variant="secondary" loading={createCategory.isPending}>
-                Add category
-              </Button>
-            </form>
-            </CollapsibleForm>
-          </div>
-        </Card>
+          <Card title="Categories">
+            <div className="space-y-4">
+              {categories.data && categories.data.length > 0 ? (
+                <div className="flex flex-wrap gap-2">
+                  {categories.data.map((category) => (
+                    <span
+                      key={category.id}
+                      className="rounded-full bg-gray-100 px-3 py-1 text-xs text-gray-700"
+                    >
+                      {category.name}
+                      <span className="ml-1 text-gray-500">{category.products_count}</span>
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-gray-500">No categories yet.</p>
+              )}
+              <CollapsibleForm label="Add a category">
+                <form
+                  className="flex flex-wrap items-end gap-3"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    setError(null);
+                    createCategory.mutate(
+                      { name: categoryName },
+                      {
+                        onSuccess: () => setCategoryName(""),
+                        onError: (err) => setError(describeError(err)),
+                      },
+                    );
+                  }}
+                >
+                  <Field
+                    label="New category"
+                    name="category_name"
+                    required
+                    value={categoryName}
+                    onChange={(e) => setCategoryName(e.target.value)}
+                  />
+                  <Button type="submit" variant="secondary" loading={createCategory.isPending}>
+                    Add category
+                  </Button>
+                </form>
+              </CollapsibleForm>
+            </div>
+          </Card>
         </div>
       )}
     </div>
-  )
+  );
 }
 
 function ImportDetail({ tenantId, importId }: { tenantId: string; importId: string }) {
-  const detail = useCatalogueImport(tenantId, importId)
-  const updateMapping = useUpdateImportMapping(tenantId)
-  const commit = useCommitCatalogueImport(tenantId)
-  const [mapping, setMapping] = useState<Record<string, string>>({})
-  const [strategy, setStrategy] = useState<'skip' | 'update'>('skip')
-  const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
-  const [downloading, setDownloading] = useState(false)
-  const item = detail.data
+  const detail = useCatalogueImport(tenantId, importId);
+  const updateMapping = useUpdateImportMapping(tenantId);
+  const commit = useCommitCatalogueImport(tenantId);
+  const [mapping, setMapping] = useState<Record<string, string>>({});
+  const [strategy, setStrategy] = useState<"skip" | "update">("skip");
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [downloading, setDownloading] = useState(false);
+  const item = detail.data;
 
-  if (detail.isLoading) return <PageLoader label="Loading import…" />
-  if (detail.isError) return <Alert kind="error">This import could not be loaded.</Alert>
-  if (!item) return null
+  if (detail.isLoading) return <PageLoader label="Loading import…" />;
+  if (detail.isError) return <Alert kind="error">This import could not be loaded.</Alert>;
+  if (!item) return null;
 
-  const itemId = item.id
-  const currentMapping = Object.keys(mapping).length > 0 ? mapping : item.mapping
-  const locked = item.status === 'committed' || item.status === 'processing'
+  const itemId = item.id;
+  const currentMapping = Object.keys(mapping).length > 0 ? mapping : item.mapping;
+  const locked = item.status === "committed" || item.status === "processing";
 
   function setMappingField(field: string, header: string) {
-    setMapping({ ...currentMapping, [field]: header })
+    setMapping({ ...currentMapping, [field]: header });
   }
 
   function submitMapping(event: FormEvent) {
-    event.preventDefault()
-    setError(null)
-    setNotice(null)
+    event.preventDefault();
+    setError(null);
+    setNotice(null);
     updateMapping.mutate(
-      { importId: itemId, mapping: Object.fromEntries(Object.entries(currentMapping).filter(([, value]) => value)) },
       {
-        onSuccess: () => setNotice('Column mapping saved and rows revalidated.'),
+        importId: itemId,
+        mapping: Object.fromEntries(Object.entries(currentMapping).filter(([, value]) => value)),
+      },
+      {
+        onSuccess: () => setNotice("Column mapping saved and rows revalidated."),
         onError: (err) => setError(describeError(err)),
       },
-    )
+    );
   }
 
   async function downloadErrors() {
-    setDownloading(true)
-    setError(null)
+    setDownloading(true);
+    setError(null);
     try {
-      const blob = await api.download(`/tenants/${tenantId}/catalogue/imports/${itemId}/errors`)
-      downloadBlob(blob, 'catalogue-import-errors.csv')
+      const blob = await api.download(`/tenants/${tenantId}/catalogue/imports/${itemId}/errors`);
+      downloadBlob(blob, "catalogue-import-errors.csv");
     } catch (err) {
-      setError(describeError(err))
+      setError(describeError(err));
     } finally {
-      setDownloading(false)
+      setDownloading(false);
     }
   }
 
@@ -515,7 +672,9 @@ function ImportDetail({ tenantId, importId }: { tenantId: string; importId: stri
       <div className="space-y-5">
         {error && <Alert kind="error">{error}</Alert>}
         {notice && <Alert kind="success">{notice}</Alert>}
-        {item.status === 'failed' && item.error_message && <Alert kind="error">{item.error_message}</Alert>}
+        {item.status === "failed" && item.error_message && (
+          <Alert kind="error">{item.error_message}</Alert>
+        )}
 
         <div className="grid gap-3 sm:grid-cols-4">
           <StatCard label="Rows" value={item.total_rows} />
@@ -526,56 +685,83 @@ function ImportDetail({ tenantId, importId }: { tenantId: string; importId: stri
 
         {!locked && item.canonical_fields.length > 0 && (
           <CollapsibleForm label="Open column mapping">
-          <form onSubmit={submitMapping} className="space-y-4 rounded-lg border border-gray-200 bg-gray-50 p-4">
-            <h3 className="text-sm font-semibold text-gray-900">Map your columns</h3>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {item.canonical_fields.map((canonical) => (
-                <Select
-                  key={canonical.field}
-                  label={canonical.field === 'name' || canonical.field === 'sku' ? `${canonical.label} *` : canonical.label}
-                  name={`mapping_${canonical.field}`}
-                  value={currentMapping[canonical.field] ?? ''}
-                  onChange={(event) => setMappingField(canonical.field, event.target.value)}
-                >
-                  <option value="">Not mapped</option>
-                  {item.headers.map((header) => (
-                    <option key={header} value={header}>
-                      {header}
-                    </option>
-                  ))}
-                </Select>
-              ))}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button type="submit" variant="secondary" loading={updateMapping.isPending}>
-                Save mapping &amp; revalidate
-              </Button>
-              {item.error_rows > 0 && (
-                <Button type="button" variant="secondary" loading={downloading} onClick={downloadErrors}>
-                  Download error report
+            <form
+              onSubmit={submitMapping}
+              className="space-y-4 rounded-lg border border-gray-200 bg-gray-50 p-4"
+            >
+              <h3 className="text-sm font-semibold text-gray-900">Map your columns</h3>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {item.canonical_fields.map((canonical) => (
+                  <Select
+                    key={canonical.field}
+                    label={
+                      canonical.field === "name" || canonical.field === "sku"
+                        ? `${canonical.label} *`
+                        : canonical.label
+                    }
+                    name={`mapping_${canonical.field}`}
+                    value={currentMapping[canonical.field] ?? ""}
+                    onChange={(event) => setMappingField(canonical.field, event.target.value)}
+                  >
+                    <option value="">Not mapped</option>
+                    {item.headers.map((header) => (
+                      <option key={header} value={header}>
+                        {header}
+                      </option>
+                    ))}
+                  </Select>
+                ))}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button type="submit" variant="secondary" loading={updateMapping.isPending}>
+                  Save mapping &amp; revalidate
                 </Button>
-              )}
-            </div>
-          </form>
+                {item.error_rows > 0 && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    loading={downloading}
+                    onClick={downloadErrors}
+                  >
+                    Download error report
+                  </Button>
+                )}
+              </div>
+            </form>
           </CollapsibleForm>
         )}
 
         {item.rows.length > 0 && (
           <div>
             <h3 className="mb-2 text-sm font-semibold text-gray-900">Preview</h3>
-            <Table headers={['Row', 'Status', 'Name', 'SKU', 'Barcode', 'Issues']}>
+            <Table headers={["Row", "Status", "Name", "SKU", "Barcode", "Issues"]}>
               {item.rows.map((row) => (
-                <tr key={row.row_number} className={row.status === 'error' ? 'bg-red-50' : undefined}>
+                <tr
+                  key={row.row_number}
+                  className={row.status === "error" ? "bg-red-50" : undefined}
+                >
                   <td className="px-4 py-2 text-gray-500">{row.row_number}</td>
                   <td className="px-4 py-2">
-                    <Badge tone={statusTone(row.status === 'valid' ? 'active' : row.status === 'error' ? 'failed' : 'queued')}>
+                    <Badge
+                      tone={statusTone(
+                        row.status === "valid"
+                          ? "active"
+                          : row.status === "error"
+                            ? "failed"
+                            : "queued",
+                      )}
+                    >
                       {row.status}
                     </Badge>
                   </td>
-                  <td className="px-4 py-2 text-gray-700">{row.values.name ?? '—'}</td>
-                  <td className="px-4 py-2 font-mono text-xs text-gray-600">{row.values.sku ?? '—'}</td>
-                  <td className="px-4 py-2 font-mono text-xs text-gray-600">{row.values.barcode ?? '—'}</td>
-                  <td className="px-4 py-2 text-xs text-red-700">{row.errors.join('; ') || '—'}</td>
+                  <td className="px-4 py-2 text-gray-700">{row.values.name ?? "—"}</td>
+                  <td className="px-4 py-2 font-mono text-xs text-gray-600">
+                    {row.values.sku ?? "—"}
+                  </td>
+                  <td className="px-4 py-2 font-mono text-xs text-gray-600">
+                    {row.values.barcode ?? "—"}
+                  </td>
+                  <td className="px-4 py-2 text-xs text-red-700">{row.errors.join("; ") || "—"}</td>
                 </tr>
               ))}
             </Table>
@@ -588,7 +774,7 @@ function ImportDetail({ tenantId, importId }: { tenantId: string; importId: stri
               label="If a SKU or barcode already exists"
               name="duplicate_strategy"
               value={strategy}
-              onChange={(event) => setStrategy(event.target.value as 'skip' | 'update')}
+              onChange={(event) => setStrategy(event.target.value as "skip" | "update")}
             >
               <option value="skip">Skip the imported row</option>
               <option value="update">Update the existing product</option>
@@ -596,24 +782,25 @@ function ImportDetail({ tenantId, importId }: { tenantId: string; importId: stri
             <Button
               loading={commit.isPending}
               onClick={() => {
-                setError(null)
-                setNotice(null)
-                if (item.error_rows > 0 && item.partial_policy === 'all_or_nothing') {
-                  setError('This import is all-or-nothing and still has invalid rows.')
-                  return
+                setError(null);
+                setNotice(null);
+                if (item.error_rows > 0 && item.partial_policy === "all_or_nothing") {
+                  setError("This import is all-or-nothing and still has invalid rows.");
+                  return;
                 }
                 commit.mutate(
                   { importId: item.id, strategy },
                   {
-                    onSuccess: () => setNotice('Import committed and a new catalogue version published.'),
+                    onSuccess: () =>
+                      setNotice("Import committed and a new catalogue version published."),
                     onError: (err) => setError(describeError(err)),
                   },
-                )
+                );
               }}
             >
               Commit to catalogue
             </Button>
-            {item.error_rows > 0 && item.partial_policy === 'partial' && (
+            {item.error_rows > 0 && item.partial_policy === "partial" && (
               <p className="text-xs text-amber-700">
                 {item.valid_rows} valid rows will be imported; error rows are skipped.
               </p>
@@ -621,52 +808,52 @@ function ImportDetail({ tenantId, importId }: { tenantId: string; importId: stri
           </div>
         )}
 
-        {item.status === 'committed' && (
+        {item.status === "committed" && (
           <Alert kind="success">This import has been committed to the catalogue.</Alert>
         )}
       </div>
     </Card>
-  )
+  );
 }
 
 function ImportsPanel({ tenantId, canImport }: { tenantId: string; canImport: boolean }) {
-  const imports = useCatalogueImports(tenantId)
-  const upload = useUploadCatalogueImport(tenantId)
-  const [file, setFile] = useState<File | null>(null)
-  const [partialPolicy, setPartialPolicy] = useState<'partial' | 'all_or_nothing'>('partial')
-  const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
-  const [downloadingTemplate, setDownloadingTemplate] = useState(false)
+  const imports = useCatalogueImports(tenantId);
+  const upload = useUploadCatalogueImport(tenantId);
+  const [file, setFile] = useState<File | null>(null);
+  const [partialPolicy, setPartialPolicy] = useState<"partial" | "all_or_nothing">("partial");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [downloadingTemplate, setDownloadingTemplate] = useState(false);
 
   function submit(event: FormEvent) {
-    event.preventDefault()
-    if (!file) return
-    setError(null)
-    setNotice(null)
+    event.preventDefault();
+    if (!file) return;
+    setError(null);
+    setNotice(null);
     upload.mutate(
       { file, partialPolicy },
       {
         onSuccess: (result) => {
-          setNotice(`${result.original_name} uploaded and queued for validation.`)
-          setFile(null)
-          setSelectedId(result.id)
+          setNotice(`${result.original_name} uploaded and queued for validation.`);
+          setFile(null);
+          setSelectedId(result.id);
         },
         onError: (err) => setError(describeError(err)),
       },
-    )
+    );
   }
 
   async function downloadTemplate() {
-    setDownloadingTemplate(true)
-    setError(null)
+    setDownloadingTemplate(true);
+    setError(null);
     try {
-      const blob = await api.download(`/tenants/${tenantId}/catalogue/template`)
-      downloadBlob(blob, 'catalogue-import-template.xlsx')
+      const blob = await api.download(`/tenants/${tenantId}/catalogue/template`);
+      downloadBlob(blob, "catalogue-import-template.xlsx");
     } catch (err) {
-      setError(describeError(err))
+      setError(describeError(err));
     } finally {
-      setDownloadingTemplate(false)
+      setDownloadingTemplate(false);
     }
   }
 
@@ -689,31 +876,33 @@ function ImportsPanel({ tenantId, canImport }: { tenantId: string; canImport: bo
           {error && <Alert kind="error">{error}</Alert>}
           {notice && <Alert kind="success">{notice}</Alert>}
           <CollapsibleForm label="Upload a catalogue file">
-          <form onSubmit={submit} className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-[1fr_220px_auto] sm:items-end">
-              <Field
-                key={file?.name ?? 'empty-file'}
-                label="CSV or XLSX file"
-                name="catalogue_file"
-                type="file"
-                accept=".csv,.txt,.xlsx"
-                onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-                hint="Maximum 10 MB. Include a product name and SKU column."
-              />
-              <Select
-                label="Invalid rows"
-                name="partial_policy"
-                value={partialPolicy}
-                onChange={(event) => setPartialPolicy(event.target.value as 'partial' | 'all_or_nothing')}
-              >
-                <option value="partial">Import valid rows and skip errors</option>
-                <option value="all_or_nothing">All-or-nothing</option>
-              </Select>
-              <Button type="submit" loading={upload.isPending} disabled={!file}>
-                Upload &amp; validate
-              </Button>
-            </div>
-          </form>
+            <form onSubmit={submit} className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-[1fr_220px_auto] sm:items-end">
+                <Field
+                  key={file?.name ?? "empty-file"}
+                  label="CSV or XLSX file"
+                  name="catalogue_file"
+                  type="file"
+                  accept=".csv,.txt,.xlsx"
+                  onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+                  hint="Maximum 10 MB. Include a product name and SKU column."
+                />
+                <Select
+                  label="Invalid rows"
+                  name="partial_policy"
+                  value={partialPolicy}
+                  onChange={(event) =>
+                    setPartialPolicy(event.target.value as "partial" | "all_or_nothing")
+                  }
+                >
+                  <option value="partial">Import valid rows and skip errors</option>
+                  <option value="all_or_nothing">All-or-nothing</option>
+                </Select>
+                <Button type="submit" loading={upload.isPending} disabled={!file}>
+                  Upload &amp; validate
+                </Button>
+              </div>
+            </form>
           </CollapsibleForm>
         </Card>
       )}
@@ -723,10 +912,13 @@ function ImportsPanel({ tenantId, canImport }: { tenantId: string; canImport: bo
           {imports.isLoading && <PageLoader label="Loading imports…" />}
           {imports.isError && <Alert kind="error">Imports could not be loaded.</Alert>}
           {imports.data && imports.data.length === 0 && (
-            <EmptyState title="No imports yet" description="Upload your first catalogue file to begin." />
+            <EmptyState
+              title="No imports yet"
+              description="Upload your first catalogue file to begin."
+            />
           )}
           {imports.data && imports.data.length > 0 && (
-            <Table headers={['File', 'Status', 'Rows', 'Valid', 'Errors', 'Uploaded', '']}>
+            <Table headers={["File", "Status", "Rows", "Valid", "Errors", "Uploaded", ""]}>
               {imports.data.map((item: CatalogueImport) => (
                 <tr key={item.id} className="hover:bg-gray-50">
                   <td className="px-4 py-3">
@@ -740,7 +932,7 @@ function ImportsPanel({ tenantId, canImport }: { tenantId: string; canImport: bo
                   <td className="px-4 py-3 text-gray-600">{item.valid_rows}</td>
                   <td className="px-4 py-3 text-gray-600">{item.error_rows}</td>
                   <td className="px-4 py-3 text-gray-500">
-                    {item.created_at ? formatDateTime(item.created_at) : '—'}
+                    {item.created_at ? formatDateTime(item.created_at) : "—"}
                   </td>
                   <td className="px-4 py-3 text-right">
                     <Button variant="secondary" onClick={() => setSelectedId(item.id)}>
@@ -756,42 +948,66 @@ function ImportsPanel({ tenantId, canImport }: { tenantId: string; canImport: bo
 
       {selectedId && <ImportDetail key={selectedId} tenantId={tenantId} importId={selectedId} />}
     </div>
-  )
+  );
 }
 
 function UnitsPanel({ tenantId, canUpdate }: { tenantId: string; canUpdate: boolean }) {
-  const units = useUnitDirectory(tenantId)
-  const createUnit = useCreateUnit(tenantId)
-  const createConversion = useCreateUnitConversion(tenantId)
-  const [unitValues, setUnitValues] = useState({ code: '', name: '', dimension: 'count', factor_to_base: '1', description: '', example: '' })
-  const [conversion, setConversion] = useState({ from: '', to: '', factor: '' })
-  const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
+  const units = useUnitDirectory(tenantId);
+  const createUnit = useCreateUnit(tenantId);
+  const createConversion = useCreateUnitConversion(tenantId);
+  const [unitValues, setUnitValues] = useState({
+    code: "",
+    name: "",
+    dimension: "count",
+    factor_to_base: "1",
+    description: "",
+    example: "",
+  });
+  const [conversion, setConversion] = useState({ from: "", to: "", factor: "" });
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
-  if (units.isLoading) return <PageLoader label="Loading units…" />
-  if (units.isError) return <Alert kind="error">Units could not be loaded.</Alert>
+  if (units.isLoading) return <PageLoader label="Loading units…" />;
+  if (units.isError) return <Alert kind="error">Units could not be loaded.</Alert>;
 
   return (
     <div className="space-y-5">
       {error && <Alert kind="error">{error}</Alert>}
       {notice && <Alert kind="success">{notice}</Alert>}
 
-      <Card title="Units of measure" description="Base units are what stock is counted in. Other units are selling or purchasing units that convert to a base unit.">
-        <Table headers={['Code', 'Name', 'Measures', 'What it means', 'Factor to base', 'Role', 'Custom']}>
+      <Card
+        title="Units of measure"
+        description="Base units are what stock is counted in. Other units are selling or purchasing units that convert to a base unit."
+      >
+        <Table
+          headers={[
+            "Code",
+            "Name",
+            "Measures",
+            "What it means",
+            "Factor to base",
+            "Role",
+            "Custom",
+          ]}
+        >
           {(units.data?.units ?? []).map((unit) => (
             <tr key={unit.code} className="hover:bg-gray-50">
               <td className="px-4 py-2 font-mono text-xs text-gray-700">{unit.code}</td>
               <td className="px-4 py-2 text-gray-700">{unit.name}</td>
-              <td className="px-4 py-2 capitalize text-gray-600">{unit.dimension_label ?? unit.dimension}</td>
+              <td className="px-4 py-2 capitalize text-gray-600">
+                {unit.dimension_label ?? unit.dimension}
+              </td>
               <td className="px-4 py-2 text-gray-600">
-                <span>{unit.description ?? '—'}</span>
-                {unit.example && <span className="block text-xs text-gray-400">e.g. {unit.example}</span>}
+                <span>{unit.description ?? "—"}</span>
+                {unit.example && (
+                  <span className="block text-xs text-gray-400">e.g. {unit.example}</span>
+                )}
               </td>
               <td className="px-4 py-2 text-gray-600">{unit.factor_to_base}</td>
               <td className="px-4 py-2 text-gray-600">
-                {unit.is_base ? 'Base unit' : 'Derived unit'}
+                {unit.is_base ? "Base unit" : "Derived unit"}
               </td>
-              <td className="px-4 py-2 text-gray-600">{unit.custom ? 'Yes' : 'No'}</td>
+              <td className="px-4 py-2 text-gray-600">{unit.custom ? "Yes" : "No"}</td>
             </tr>
           ))}
         </Table>
@@ -799,7 +1015,7 @@ function UnitsPanel({ tenantId, canUpdate }: { tenantId: string; canUpdate: bool
 
       <Card title="Conversions">
         {units.data && units.data.conversions.length > 0 ? (
-          <Table headers={['From', 'To', 'Factor']}>
+          <Table headers={["From", "To", "Factor"]}>
             {units.data.conversions.map((item) => (
               <tr key={item.id}>
                 <td className="px-4 py-2 font-mono text-xs text-gray-700">{item.from}</td>
@@ -817,125 +1033,212 @@ function UnitsPanel({ tenantId, canUpdate }: { tenantId: string; canUpdate: bool
         <div className="grid gap-4 lg:grid-cols-2">
           <Card title="Add a unit">
             <CollapsibleForm>
-            <form
-              className="grid gap-3 sm:grid-cols-2"
-              onSubmit={(event) => {
-                event.preventDefault()
-                setError(null)
-                setNotice(null)
-                createUnit.mutate(
-                  {
-                    code: unitValues.code,
-                    name: unitValues.name,
-                    dimension: unitValues.dimension,
-                    factor_to_base: Number(unitValues.factor_to_base || 1),
-                    description: unitValues.description || undefined,
-                    example: unitValues.example || undefined,
-                  },
-                  {
-                    onSuccess: () => {
-                      setNotice(`${unitValues.name} added.`)
-                      setUnitValues({ code: '', name: '', dimension: 'count', factor_to_base: '1', description: '', example: '' })
+              <form
+                className="grid gap-3 sm:grid-cols-2"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  setError(null);
+                  setNotice(null);
+                  createUnit.mutate(
+                    {
+                      code: unitValues.code,
+                      name: unitValues.name,
+                      dimension: unitValues.dimension,
+                      factor_to_base: Number(unitValues.factor_to_base || 1),
+                      description: unitValues.description || undefined,
+                      example: unitValues.example || undefined,
                     },
-                    onError: (err) => setError(describeError(err)),
-                  },
-                )
-              }}
-            >
-              <Field label="Unit code" name="unit_code" required value={unitValues.code} onChange={(e) => setUnitValues((v) => ({ ...v, code: e.target.value }))} />
-              <Field label="Unit name" name="unit_name" required value={unitValues.name} onChange={(e) => setUnitValues((v) => ({ ...v, name: e.target.value }))} />
-              <Select label="Dimension" name="unit_dimension" value={unitValues.dimension} onChange={(e) => setUnitValues((v) => ({ ...v, dimension: e.target.value }))}>
-                <option value="count">Count</option>
-                <option value="weight">Weight</option>
-                <option value="volume">Volume</option>
-                <option value="length">Length</option>
-                <option value="other">Other</option>
-              </Select>
-              <Field label="Factor to base" name="unit_factor" type="number" min="0" step="any" value={unitValues.factor_to_base} onChange={(e) => setUnitValues((v) => ({ ...v, factor_to_base: e.target.value }))} />
-              <Field label="Description" name="unit_description" placeholder="What this unit measures and when to use it" value={unitValues.description} onChange={(e) => setUnitValues((v) => ({ ...v, description: e.target.value }))} />
-              <Field label="Example" name="unit_example" placeholder="e.g. a carton of 24 cans" value={unitValues.example} onChange={(e) => setUnitValues((v) => ({ ...v, example: e.target.value }))} />
-              <div className="sm:col-span-2">
-                <Button type="submit" loading={createUnit.isPending}>
-                  Add unit
-                </Button>
-              </div>
-            </form>
+                    {
+                      onSuccess: () => {
+                        setNotice(`${unitValues.name} added.`);
+                        setUnitValues({
+                          code: "",
+                          name: "",
+                          dimension: "count",
+                          factor_to_base: "1",
+                          description: "",
+                          example: "",
+                        });
+                      },
+                      onError: (err) => setError(describeError(err)),
+                    },
+                  );
+                }}
+              >
+                <Field
+                  label="Unit code"
+                  name="unit_code"
+                  required
+                  value={unitValues.code}
+                  onChange={(e) => setUnitValues((v) => ({ ...v, code: e.target.value }))}
+                />
+                <Field
+                  label="Unit name"
+                  name="unit_name"
+                  required
+                  value={unitValues.name}
+                  onChange={(e) => setUnitValues((v) => ({ ...v, name: e.target.value }))}
+                />
+                <Select
+                  label="Dimension"
+                  name="unit_dimension"
+                  value={unitValues.dimension}
+                  onChange={(e) => setUnitValues((v) => ({ ...v, dimension: e.target.value }))}
+                >
+                  <option value="count">Count</option>
+                  <option value="weight">Weight</option>
+                  <option value="volume">Volume</option>
+                  <option value="length">Length</option>
+                  <option value="other">Other</option>
+                </Select>
+                <Field
+                  label="Factor to base"
+                  name="unit_factor"
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={unitValues.factor_to_base}
+                  onChange={(e) => setUnitValues((v) => ({ ...v, factor_to_base: e.target.value }))}
+                />
+                <Field
+                  label="Description"
+                  name="unit_description"
+                  placeholder="What this unit measures and when to use it"
+                  value={unitValues.description}
+                  onChange={(e) => setUnitValues((v) => ({ ...v, description: e.target.value }))}
+                />
+                <Field
+                  label="Example"
+                  name="unit_example"
+                  placeholder="e.g. a carton of 24 cans"
+                  value={unitValues.example}
+                  onChange={(e) => setUnitValues((v) => ({ ...v, example: e.target.value }))}
+                />
+                <div className="sm:col-span-2">
+                  <Button type="submit" loading={createUnit.isPending}>
+                    Add unit
+                  </Button>
+                </div>
+              </form>
             </CollapsibleForm>
           </Card>
 
           <Card title="Add a conversion">
             <CollapsibleForm>
-            <form
-              className="grid gap-3 sm:grid-cols-2"
-              onSubmit={(event) => {
-                event.preventDefault()
-                setError(null)
-                setNotice(null)
-                createConversion.mutate(
-                  { from: conversion.from, to: conversion.to, factor: Number(conversion.factor) },
-                  {
-                    onSuccess: () => {
-                      setNotice('Conversion saved.')
-                      setConversion({ from: '', to: '', factor: '' })
+              <form
+                className="grid gap-3 sm:grid-cols-2"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  setError(null);
+                  setNotice(null);
+                  createConversion.mutate(
+                    { from: conversion.from, to: conversion.to, factor: Number(conversion.factor) },
+                    {
+                      onSuccess: () => {
+                        setNotice("Conversion saved.");
+                        setConversion({ from: "", to: "", factor: "" });
+                      },
+                      onError: (err) => setError(describeError(err)),
                     },
-                    onError: (err) => setError(describeError(err)),
-                  },
-                )
-              }}
-            >
-              <Field label="From unit" name="conversion_from" required placeholder="carton" value={conversion.from} onChange={(e) => setConversion((v) => ({ ...v, from: e.target.value }))} />
-              <Field label="To unit" name="conversion_to" required placeholder="piece" value={conversion.to} onChange={(e) => setConversion((v) => ({ ...v, to: e.target.value }))} />
-              <Field label="Factor" name="conversion_factor" required type="number" min="0" step="any" value={conversion.factor} onChange={(e) => setConversion((v) => ({ ...v, factor: e.target.value }))} hint="1 from-unit equals this many to-units" />
-              <div className="sm:col-span-2">
-                <Button type="submit" variant="secondary" loading={createConversion.isPending}>
-                  Save conversion
-                </Button>
-              </div>
-            </form>
+                  );
+                }}
+              >
+                <Field
+                  label="From unit"
+                  name="conversion_from"
+                  required
+                  placeholder="carton"
+                  value={conversion.from}
+                  onChange={(e) => setConversion((v) => ({ ...v, from: e.target.value }))}
+                />
+                <Field
+                  label="To unit"
+                  name="conversion_to"
+                  required
+                  placeholder="piece"
+                  value={conversion.to}
+                  onChange={(e) => setConversion((v) => ({ ...v, to: e.target.value }))}
+                />
+                <Field
+                  label="Factor"
+                  name="conversion_factor"
+                  required
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={conversion.factor}
+                  onChange={(e) => setConversion((v) => ({ ...v, factor: e.target.value }))}
+                  hint="1 from-unit equals this many to-units"
+                />
+                <div className="sm:col-span-2">
+                  <Button type="submit" variant="secondary" loading={createConversion.isPending}>
+                    Save conversion
+                  </Button>
+                </div>
+              </form>
             </CollapsibleForm>
           </Card>
         </div>
       )}
     </div>
-  )
+  );
 }
 
-export function DeclarationPanel({ tenantId, canConfirm }: { tenantId: string; canConfirm: boolean }) {
-  const summary = useCatalogueSummary(tenantId)
-  const estimate = usePricingEstimate(tenantId, summary.data?.product_count)
-  const declare = useDeclareCatalogue(tenantId)
-  const { data: user } = useCurrentUser()
-  const [text, setText] = useState(defaultDeclaration)
-  const [exceptions, setExceptions] = useState('')
-  const [declarationVersion, setDeclarationVersion] = useState('1.0')
-  const [confirmed, setConfirmed] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [result, setResult] = useState<{ declaration: { id: string; accepted_at: string | null }; invoice: { number: string; total: number; currency: string; product_count: number; status: string } | null } | null>(null)
+export function DeclarationPanel({
+  tenantId,
+  canConfirm,
+}: {
+  tenantId: string;
+  canConfirm: boolean;
+}) {
+  const summary = useCatalogueSummary(tenantId);
+  const estimate = usePricingEstimate(tenantId, summary.data?.product_count);
+  const declare = useDeclareCatalogue(tenantId);
+  const { data: user } = useCurrentUser();
+  const [text, setText] = useState(defaultDeclaration);
+  const [exceptions, setExceptions] = useState("");
+  const [declarationVersion, setDeclarationVersion] = useState("1.0");
+  const [confirmed, setConfirmed] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<{
+    declaration: { id: string; accepted_at: string | null };
+    invoice: {
+      number: string;
+      total: number;
+      currency: string;
+      product_count: number;
+      status: string;
+    } | null;
+  } | null>(null);
 
-  const data = summary.data
+  const data = summary.data;
 
-  if (summary.isLoading) return <PageLoader label="Loading declaration status…" />
-  if (summary.isError) return <Alert kind="error">Catalogue readiness could not be loaded.</Alert>
-  if (!data) return null
+  if (summary.isLoading) return <PageLoader label="Loading declaration status…" />;
+  if (summary.isError) return <Alert kind="error">Catalogue readiness could not be loaded.</Alert>;
+  if (!data) return null;
 
   return (
     <div className="space-y-5">
       <Card title="Readiness">
         <ul className="space-y-2 text-sm">
           <li className="flex items-center gap-2">
-            <Badge tone={data.readiness.has_catalogue ? 'green' : 'red'}>
-              {data.readiness.has_catalogue ? 'Catalogue created' : 'No catalogue version'}
+            <Badge tone={data.readiness.has_catalogue ? "green" : "red"}>
+              {data.readiness.has_catalogue ? "Catalogue created" : "No catalogue version"}
             </Badge>
             <span className="text-gray-600">
-              {data.current_version ? `Version ${data.current_version.version_number} · ${data.current_version.product_count} products` : 'Add or import products to create a version.'}
+              {data.current_version
+                ? `Version ${data.current_version.version_number} · ${data.current_version.product_count} products`
+                : "Add or import products to create a version."}
             </span>
           </li>
           <li className="flex items-center gap-2">
-            <Badge tone={data.readiness.has_products ? 'green' : 'red'}>
-              {data.readiness.has_products ? `${data.product_count} active products` : 'No active products'}
+            <Badge tone={data.readiness.has_products ? "green" : "red"}>
+              {data.readiness.has_products
+                ? `${data.product_count} active products`
+                : "No active products"}
             </Badge>
-            <Badge tone={data.readiness.confirmed ? 'green' : 'amber'}>
-              {data.readiness.confirmed ? 'Declaration signed' : 'Declaration pending'}
+            <Badge tone={data.readiness.confirmed ? "green" : "amber"}>
+              {data.readiness.confirmed ? "Declaration signed" : "Declaration pending"}
             </Badge>
           </li>
         </ul>
@@ -983,89 +1286,118 @@ export function DeclarationPanel({ tenantId, canConfirm }: { tenantId: string; c
             <div className="space-y-2 text-sm text-gray-600">
               <Alert kind="success">This catalogue has been declared accurate.</Alert>
               <p>
-                Signed by {data.latest_declaration.declared_by ?? 'a team member'} on{' '}
-                {data.latest_declaration.accepted_at ? formatDateTime(data.latest_declaration.accepted_at) : '—'} for version{' '}
+                Signed by {data.latest_declaration.declared_by ?? "a team member"} on{" "}
+                {data.latest_declaration.accepted_at
+                  ? formatDateTime(data.latest_declaration.accepted_at)
+                  : "—"}{" "}
+                for version{" "}
                 {data.latest_declaration.version_number ?? data.current_version?.version_number}.
               </p>
               {data.invoice && (
                 <p className="text-gray-700">
-                  Invoice <span className="font-mono">{data.invoice.number}</span> · {formatKes(data.invoice.total)} · {data.invoice.status}
+                  Invoice <span className="font-mono">{data.invoice.number}</span> ·{" "}
+                  {formatKes(data.invoice.total)} · {data.invoice.status}
                 </p>
               )}
             </div>
           ) : !canConfirm ? (
-            <Alert kind="info">Only owners or managers with catalogue confirmation access can sign the declaration.</Alert>
+            <Alert kind="info">
+              Only owners or managers with catalogue confirmation access can sign the declaration.
+            </Alert>
           ) : (
             <CollapsibleForm>
-            <form
-              className="space-y-3"
-              onSubmit={(event) => {
-                event.preventDefault()
-                if (!data.id) {
-                  setError('Create a catalogue version first.')
-                  return
-                }
-                setError(null)
-                declare.mutate(
-                  {
-                    catalogueId: data.id,
-                    declarationText: text,
-                    exceptions,
-                    declarationVersion,
-                  },
-                  {
-                    onSuccess: (response) => {
-                      setResult({
-                        declaration: {
-                          id: response.declaration.id,
-                          accepted_at: response.declaration.accepted_at,
-                        },
-                        invoice: response.invoice,
-                      })
+              <form
+                className="space-y-3"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (!data.id) {
+                    setError("Create a catalogue version first.");
+                    return;
+                  }
+                  setError(null);
+                  declare.mutate(
+                    {
+                      catalogueId: data.id,
+                      declarationText: text,
+                      exceptions,
+                      declarationVersion,
                     },
-                    onError: (err) => setError(describeError(err)),
-                  },
-                )
-              }}
-            >
-              {error && <Alert kind="error">{error}</Alert>}
-              {result && (
-                <Alert kind="success">
-                  Declaration recorded{result.invoice ? ` · invoice ${result.invoice.number} for ${formatKes(result.invoice.total)}` : ''}.
-                </Alert>
-              )}
-              <div className="space-y-1">
-                <label htmlFor="declaration_text" className="block text-sm font-medium text-gray-700">
-                  Declaration statement
+                    {
+                      onSuccess: (response) => {
+                        setResult({
+                          declaration: {
+                            id: response.declaration.id,
+                            accepted_at: response.declaration.accepted_at,
+                          },
+                          invoice: response.invoice,
+                        });
+                      },
+                      onError: (err) => setError(describeError(err)),
+                    },
+                  );
+                }}
+              >
+                {error && <Alert kind="error">{error}</Alert>}
+                {result && (
+                  <Alert kind="success">
+                    Declaration recorded
+                    {result.invoice
+                      ? ` · invoice ${result.invoice.number} for ${formatKes(result.invoice.total)}`
+                      : ""}
+                    .
+                  </Alert>
+                )}
+                <div className="space-y-1">
+                  <label
+                    htmlFor="declaration_text"
+                    className="block text-sm font-medium text-gray-700"
+                  >
+                    Declaration statement
+                  </label>
+                  <textarea
+                    id="declaration_text"
+                    name="declaration_text"
+                    rows={5}
+                    required
+                    minLength={20}
+                    className="block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm shadow-sm focus:outline-2 focus:outline-brand-600"
+                    value={text}
+                    onChange={(event) => setText(event.target.value)}
+                  />
+                </div>
+                <Field
+                  label="Exceptions"
+                  name="declaration_exceptions"
+                  placeholder="Any known gaps or exclusions"
+                  value={exceptions}
+                  onChange={(event) => setExceptions(event.target.value)}
+                />
+                <Field
+                  label="Declaration version"
+                  name="declaration_version"
+                  value={declarationVersion}
+                  onChange={(event) => setDeclarationVersion(event.target.value)}
+                />
+                <label className="flex items-start gap-2 text-sm text-gray-700">
+                  <input
+                    type="checkbox"
+                    className="mt-1"
+                    checked={confirmed}
+                    onChange={(event) => setConfirmed(event.target.checked)}
+                  />
+                  <span>
+                    I am authorised to declare this catalogue accurate on behalf of{" "}
+                    {user?.current_tenant?.name ?? "this business"}.
+                  </span>
                 </label>
-                <textarea
-                  id="declaration_text"
-                  name="declaration_text"
-                  rows={5}
-                  required
-                  minLength={20}
-                  className="block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm shadow-sm focus:outline-2 focus:outline-brand-600"
-                  value={text}
-                  onChange={(event) => setText(event.target.value)}
-                />
-              </div>
-              <Field label="Exceptions" name="declaration_exceptions" placeholder="Any known gaps or exclusions" value={exceptions} onChange={(event) => setExceptions(event.target.value)} />
-              <Field label="Declaration version" name="declaration_version" value={declarationVersion} onChange={(event) => setDeclarationVersion(event.target.value)} />
-              <label className="flex items-start gap-2 text-sm text-gray-700">
-                <input
-                  type="checkbox"
-                  className="mt-1"
-                  checked={confirmed}
-                  onChange={(event) => setConfirmed(event.target.checked)}
-                />
-                <span>
-                  I am authorised to declare this catalogue accurate on behalf of {user?.current_tenant?.name ?? 'this business'}.
-                </span>
-              </label>
-              <Button type="submit" loading={declare.isPending} disabled={!confirmed || data.product_count === 0}>
-                Sign declaration
-              </Button>
-            </form>
+                <Button
+                  type="submit"
+                  loading={declare.isPending}
+                  disabled={!confirmed || data.product_count === 0}
+                >
+                  Sign declaration
+                </Button>
+              </form>
             </CollapsibleForm>
           )}
         </Card>
@@ -1074,13 +1406,14 @@ export function DeclarationPanel({ tenantId, canConfirm }: { tenantId: string; c
       {data.latest_import && (
         <Card title="Latest import">
           <p className="text-sm text-gray-600">
-            {data.latest_import.original_name} · <Badge tone={statusTone(data.latest_import.status)}>{data.latest_import.status}</Badge> ·{' '}
-            {data.latest_import.valid_rows} valid, {data.latest_import.error_rows} errors
+            {data.latest_import.original_name} ·{" "}
+            <Badge tone={statusTone(data.latest_import.status)}>{data.latest_import.status}</Badge>{" "}
+            · {data.latest_import.valid_rows} valid, {data.latest_import.error_rows} errors
           </p>
         </Card>
       )}
     </div>
-  )
+  );
 }
 
 function IntelligencePanel({
@@ -1088,35 +1421,35 @@ function IntelligencePanel({
   canUpdate,
   canConfirm,
 }: {
-  tenantId: string
-  canUpdate: boolean
-  canConfirm: boolean
+  tenantId: string;
+  canUpdate: boolean;
+  canConfirm: boolean;
 }) {
-  const attributes = useCatalogueAttributes(tenantId)
-  const recommendations = useCatalogueRecommendations(tenantId)
-  const analyze = useAnalyzeCatalogue(tenantId)
-  const createAttribute = useCreateCatalogueAttribute(tenantId)
-  const review = useReviewCatalogueRecommendation(tenantId)
+  const attributes = useCatalogueAttributes(tenantId);
+  const recommendations = useCatalogueRecommendations(tenantId);
+  const analyze = useAnalyzeCatalogue(tenantId);
+  const createAttribute = useCreateCatalogueAttribute(tenantId);
+  const review = useReviewCatalogueRecommendation(tenantId);
   const [attribute, setAttribute] = useState({
-    key: '',
-    label: '',
-    value_type: 'string' as 'string' | 'number' | 'boolean' | 'integer' | 'array',
-  })
-  const [reason, setReason] = useState('')
-  const [notice, setNotice] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
+    key: "",
+    label: "",
+    value_type: "string" as "string" | "number" | "boolean" | "integer" | "array",
+  });
+  const [reason, setReason] = useState("");
+  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   function submitAttribute(event: FormEvent) {
-    event.preventDefault()
-    setError(null)
-    setNotice(null)
+    event.preventDefault();
+    setError(null);
+    setNotice(null);
     createAttribute.mutate(attribute, {
       onSuccess: () => {
-        setAttribute({ key: '', label: '', value_type: 'string' })
-        setNotice('Catalogue attribute definition created.')
+        setAttribute({ key: "", label: "", value_type: "string" });
+        setNotice("Catalogue attribute definition created.");
       },
       onError: (caught) => setError(describeError(caught)),
-    })
+    });
   }
 
   return (
@@ -1132,14 +1465,18 @@ function IntelligencePanel({
             loading={analyze.isPending}
             disabled={!canUpdate}
             onClick={() => {
-              setError(null)
-              setNotice(null)
-              analyze.mutate({}, {
-                onSuccess: (result) => setNotice(
-                  `Analyzed ${result.products_analyzed} products and created ${result.recommendations_created} recommendations.`,
-                ),
-                onError: (caught) => setError(describeError(caught)),
-              })
+              setError(null);
+              setNotice(null);
+              analyze.mutate(
+                {},
+                {
+                  onSuccess: (result) =>
+                    setNotice(
+                      `Analyzed ${result.products_analyzed} products and created ${result.recommendations_created} recommendations.`,
+                    ),
+                  onError: (caught) => setError(describeError(caught)),
+                },
+              );
             }}
           >
             Analyze active products
@@ -1147,8 +1484,9 @@ function IntelligencePanel({
         }
       >
         <p className="text-sm text-gray-600">
-          Analysis is reproducible and explainable: current fields and deterministic keyword heuristics produce
-          classification signals and a recommendation queue. Model-assisted suggestions are not enabled.
+          Analysis is reproducible and explainable: current fields and deterministic keyword
+          heuristics produce classification signals and a recommendation queue. Model-assisted
+          suggestions are not enabled.
         </p>
       </Card>
 
@@ -1160,7 +1498,9 @@ function IntelligencePanel({
               name="attribute_key"
               required
               value={attribute.key}
-              onChange={(event) => setAttribute((current) => ({ ...current, key: event.target.value }))}
+              onChange={(event) =>
+                setAttribute((current) => ({ ...current, key: event.target.value }))
+              }
               placeholder="e.g. pack_size"
             />
             <Field
@@ -1168,16 +1508,20 @@ function IntelligencePanel({
               name="attribute_label"
               required
               value={attribute.label}
-              onChange={(event) => setAttribute((current) => ({ ...current, label: event.target.value }))}
+              onChange={(event) =>
+                setAttribute((current) => ({ ...current, label: event.target.value }))
+              }
             />
             <Select
               label="Value type"
               name="attribute_value_type"
               value={attribute.value_type}
-              onChange={(event) => setAttribute((current) => ({
-                ...current,
-                value_type: event.target.value as typeof attribute.value_type,
-              }))}
+              onChange={(event) =>
+                setAttribute((current) => ({
+                  ...current,
+                  value_type: event.target.value as typeof attribute.value_type,
+                }))
+              }
             >
               <option value="string">Text</option>
               <option value="number">Number</option>
@@ -1186,7 +1530,9 @@ function IntelligencePanel({
               <option value="array">List</option>
             </Select>
             <div className="flex items-end">
-              <Button type="submit" loading={createAttribute.isPending}>Add attribute</Button>
+              <Button type="submit" loading={createAttribute.isPending}>
+                Add attribute
+              </Button>
             </div>
           </form>
           {attributes.isLoading && <PageLoader label="Loading attributes…" />}
@@ -1204,16 +1550,22 @@ function IntelligencePanel({
 
       <Card title="Recommendation approval queue">
         {recommendations.isLoading && <PageLoader label="Loading recommendations…" />}
-        {recommendations.isError && <Alert kind="error">Recommendations could not be loaded.</Alert>}
+        {recommendations.isError && (
+          <Alert kind="error">Recommendations could not be loaded.</Alert>
+        )}
         {recommendations.data?.length === 0 && (
-          <Alert kind="info">No catalogue recommendations are pending or previously reviewed.</Alert>
+          <Alert kind="info">
+            No catalogue recommendations are pending or previously reviewed.
+          </Alert>
         )}
         {recommendations.data && recommendations.data.length > 0 && (
-          <Table headers={['Product', 'Recommendation', 'Risk', 'Status', 'Decision']}>
+          <Table headers={["Product", "Recommendation", "Risk", "Status", "Decision"]}>
             {recommendations.data.map((item) => (
               <tr key={item.id} className="border-t border-gray-200">
                 <td className="px-4 py-3">
-                  <p className="font-medium text-gray-900">{item.product_name ?? 'Unknown product'}</p>
+                  <p className="font-medium text-gray-900">
+                    {item.product_name ?? "Unknown product"}
+                  </p>
                   <p className="text-xs text-gray-500">{item.type}</p>
                 </td>
                 <td className="px-4 py-3">
@@ -1221,7 +1573,15 @@ function IntelligencePanel({
                   <p className="mt-1 max-w-xl text-xs text-gray-500">{item.explanation}</p>
                 </td>
                 <td className="px-4 py-3">
-                  <Badge tone={item.risk_level === 'high' || item.risk_level === 'critical' ? 'red' : item.risk_level === 'medium' ? 'amber' : 'gray'}>
+                  <Badge
+                    tone={
+                      item.risk_level === "high" || item.risk_level === "critical"
+                        ? "red"
+                        : item.risk_level === "medium"
+                          ? "amber"
+                          : "gray"
+                    }
+                  >
                     {item.risk_level}
                   </Badge>
                 </td>
@@ -1229,7 +1589,7 @@ function IntelligencePanel({
                   <Badge tone={statusTone(item.status)}>{item.status}</Badge>
                 </td>
                 <td className="px-4 py-3">
-                  {item.status === 'pending' && canConfirm ? (
+                  {item.status === "pending" && canConfirm ? (
                     <div className="flex flex-wrap items-end gap-2">
                       <Field
                         label="Decision reason"
@@ -1240,13 +1600,20 @@ function IntelligencePanel({
                       <Button
                         variant="secondary"
                         loading={review.isPending}
-                        onClick={() => review.mutate(
-                          { recommendationId: item.id, decision: 'approve', reason: reason || undefined },
-                          {
-                            onSuccess: () => setNotice('Recommendation approved and applied where safe.'),
-                            onError: (caught) => setError(describeError(caught)),
-                          },
-                        )}
+                        onClick={() =>
+                          review.mutate(
+                            {
+                              recommendationId: item.id,
+                              decision: "approve",
+                              reason: reason || undefined,
+                            },
+                            {
+                              onSuccess: () =>
+                                setNotice("Recommendation approved and applied where safe."),
+                              onError: (caught) => setError(describeError(caught)),
+                            },
+                          )
+                        }
                       >
                         Approve
                       </Button>
@@ -1254,19 +1621,23 @@ function IntelligencePanel({
                         variant="danger"
                         loading={review.isPending}
                         disabled={reason.trim().length < 3}
-                        onClick={() => review.mutate(
-                          { recommendationId: item.id, decision: 'reject', reason },
-                          {
-                            onSuccess: () => setNotice('Recommendation rejected.'),
-                            onError: (caught) => setError(describeError(caught)),
-                          },
-                        )}
+                        onClick={() =>
+                          review.mutate(
+                            { recommendationId: item.id, decision: "reject", reason },
+                            {
+                              onSuccess: () => setNotice("Recommendation rejected."),
+                              onError: (caught) => setError(describeError(caught)),
+                            },
+                          )
+                        }
                       >
                         Reject
                       </Button>
                     </div>
                   ) : (
-                    <span className="text-xs text-gray-500">{item.decision_reason ?? 'No decision reason'}</span>
+                    <span className="text-xs text-gray-500">
+                      {item.decision_reason ?? "No decision reason"}
+                    </span>
                   )}
                 </td>
               </tr>
@@ -1275,61 +1646,62 @@ function IntelligencePanel({
         )}
       </Card>
     </div>
-  )
+  );
 }
 
 export function CataloguePage() {
-  const { data: user, isLoading } = useCurrentUser()
-  const tenantId = user?.current_tenant?.id
-  const summary = useCatalogueSummary(tenantId)
-  const [tab, setTab] = useState<Tab>('products')
-  const [exporting, setExporting] = useState(false)
-  const [exportError, setExportError] = useState<string | null>(null)
-  const [productFormSignal, setProductFormSignal] = useState(0)
+  const { data: user, isLoading } = useCurrentUser();
+  const tenantId = user?.current_tenant?.id;
+  const summary = useCatalogueSummary(tenantId);
+  const [tab, setTab] = useState<Tab>("products");
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [productFormSignal, setProductFormSignal] = useState(0);
 
-  if (isLoading) return <PageLoader />
-  if (!tenantId) return <Alert kind="error">Select a business before managing its catalogue.</Alert>
+  if (isLoading) return <PageLoader />;
+  if (!tenantId)
+    return <Alert kind="error">Select a business before managing its catalogue.</Alert>;
 
-  const permissions = user?.permissions ?? []
-  const canView = permissions.includes('catalogue.view')
-  const canCreate = permissions.includes('catalogue.create')
-  const canUpdate = permissions.includes('catalogue.update')
-  const canImport = permissions.includes('catalogue.import')
-  const canConfirm = permissions.includes('catalogue.confirm')
-  if (!canView) return <Alert kind="error">You do not have access to this catalogue.</Alert>
+  const permissions = user?.permissions ?? [];
+  const canView = permissions.includes("catalogue.view");
+  const canCreate = permissions.includes("catalogue.create");
+  const canUpdate = permissions.includes("catalogue.update");
+  const canImport = permissions.includes("catalogue.import");
+  const canConfirm = permissions.includes("catalogue.confirm");
+  if (!canView) return <Alert kind="error">You do not have access to this catalogue.</Alert>;
 
-  const data = summary.data
+  const data = summary.data;
   function goToTab(next: Tab, anchorId?: string) {
-    setTab(next)
+    setTab(next);
     if (anchorId) {
       window.setTimeout(() => {
-        document.getElementById(anchorId)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      }, 60)
+        document.getElementById(anchorId)?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 60);
     }
   }
   function addProduct() {
-    setTab('products')
-    setProductFormSignal((current) => current + 1)
+    setTab("products");
+    setProductFormSignal((current) => current + 1);
   }
   async function exportCatalogue() {
-    setExporting(true)
-    setExportError(null)
+    setExporting(true);
+    setExportError(null);
     try {
-      const blob = await api.download(`/tenants/${tenantId}/catalogue/export`)
-      downloadBlob(blob, 'catalogue-export.xlsx')
+      const blob = await api.download(`/tenants/${tenantId}/catalogue/export`);
+      downloadBlob(blob, "catalogue-export.xlsx");
     } catch (err) {
-      setExportError(describeError(err))
+      setExportError(describeError(err));
     } finally {
-      setExporting(false)
+      setExporting(false);
     }
   }
 
   const tabs: { key: Tab; label: string }[] = [
-    { key: 'products', label: 'Products' },
-    { key: 'imports', label: 'Imports' },
-    { key: 'units', label: 'Units' },
-    { key: 'intelligence', label: 'Intelligence' },
-  ]
+    { key: "products", label: "Products" },
+    { key: "imports", label: "Imports" },
+    { key: "units", label: "Units" },
+    { key: "intelligence", label: "Intelligence" },
+  ];
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -1338,14 +1710,18 @@ export function CataloguePage() {
         description="Import and validate the products available for stock-taking. Each request gets its own scope declaration."
         actions={
           data ? (
-            <Badge tone={data.readiness.ready ? 'green' : 'amber'}>
-              {data.readiness.ready ? 'Catalogue ready' : 'Setup in progress'}
+            <Badge tone={data.readiness.ready ? "green" : "amber"}>
+              {data.readiness.ready ? "Catalogue ready" : "Setup in progress"}
             </Badge>
           ) : undefined
         }
       />
 
-      <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Catalogue actions">
+      <div
+        className="flex flex-wrap items-center gap-2"
+        role="toolbar"
+        aria-label="Catalogue actions"
+      >
         {canCreate && (
           <Button onClick={addProduct}>
             <PackagePlus className="h-4 w-4" aria-hidden="true" />
@@ -1353,19 +1729,19 @@ export function CataloguePage() {
           </Button>
         )}
         {canImport && (
-          <Button variant="secondary" onClick={() => setTab('imports')}>
+          <Button variant="secondary" onClick={() => setTab("imports")}>
             <Upload className="h-4 w-4" aria-hidden="true" />
             Import catalogue
           </Button>
         )}
         {canUpdate && (
-          <Button variant="secondary" onClick={() => goToTab('products', 'catalogue-categories')}>
+          <Button variant="secondary" onClick={() => goToTab("products", "catalogue-categories")}>
             <Tags className="h-4 w-4" aria-hidden="true" />
             Manage categories
           </Button>
         )}
         {canUpdate && (
-          <Button variant="secondary" onClick={() => setTab('units')}>
+          <Button variant="secondary" onClick={() => setTab("units")}>
             <Ruler className="h-4 w-4" aria-hidden="true" />
             Manage units
           </Button>
@@ -1378,7 +1754,7 @@ export function CataloguePage() {
         {tabs.map((item) => (
           <Button
             key={item.key}
-            variant={tab === item.key ? 'primary' : 'secondary'}
+            variant={tab === item.key ? "primary" : "secondary"}
             onClick={() => setTab(item.key)}
             aria-pressed={tab === item.key}
           >
@@ -1392,14 +1768,42 @@ export function CataloguePage() {
 
       {data && (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <StatCard label="Active products" value={data.product_count} hint={`${data.categories_count} categories`} />
-          <StatCard label="Barcodes" value={data.barcodes_count} hint="Across all sellable variants" />
-          <StatCard label="Current version" value={data.current_version ? `v${data.current_version.version_number}` : '—'} hint={data.current_version ? `${data.current_version.product_count} products` : 'Created on first product'} />
-          <StatCard label="Catalogue readiness" value={data.readiness.ready ? 'Ready' : 'In progress'} hint={data.readiness.ready ? 'Ready to scope a stock-taking request' : 'Add active products to continue'} />
+          <StatCard
+            label="Active products"
+            value={data.product_count}
+            hint={`${data.categories_count} categories`}
+          />
+          <StatCard
+            label="Barcodes"
+            value={data.barcodes_count}
+            hint="Across all sellable variants"
+          />
+          <StatCard
+            label="Current version"
+            value={data.current_version ? `v${data.current_version.version_number}` : "—"}
+            hint={
+              data.current_version
+                ? `${data.current_version.product_count} products`
+                : "Created on first product"
+            }
+          />
+          <StatCard
+            label="Catalogue readiness"
+            value={data.readiness.ready ? "Ready" : "In progress"}
+            hint={
+              data.readiness.ready
+                ? "Ready to scope a stock-taking request"
+                : "Add active products to continue"
+            }
+          />
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2 border-b border-gray-200 pb-2" role="tablist" aria-label="Catalogue sections">
+      <div
+        className="flex flex-wrap gap-2 border-b border-gray-200 pb-2"
+        role="tablist"
+        aria-label="Catalogue sections"
+      >
         {tabs.map((item) => (
           <button
             key={item.key}
@@ -1408,7 +1812,7 @@ export function CataloguePage() {
             aria-selected={tab === item.key}
             onClick={() => setTab(item.key)}
             className={`rounded-lg px-4 py-2 text-sm font-medium ${
-              tab === item.key ? 'bg-brand-700 text-white' : 'text-gray-600 hover:bg-gray-100'
+              tab === item.key ? "bg-brand-700 text-white" : "text-gray-600 hover:bg-gray-100"
             }`}
           >
             {item.label}
@@ -1416,12 +1820,19 @@ export function CataloguePage() {
         ))}
       </div>
 
-      {tab === 'products' && <ProductsPanel tenantId={tenantId} canCreate={canCreate} canUpdate={canUpdate} formSignal={productFormSignal} />}
-      {tab === 'imports' && <ImportsPanel tenantId={tenantId} canImport={canImport} />}
-      {tab === 'units' && <UnitsPanel tenantId={tenantId} canUpdate={canUpdate} />}
-      {tab === 'intelligence' && (
+      {tab === "products" && (
+        <ProductsPanel
+          tenantId={tenantId}
+          canCreate={canCreate}
+          canUpdate={canUpdate}
+          formSignal={productFormSignal}
+        />
+      )}
+      {tab === "imports" && <ImportsPanel tenantId={tenantId} canImport={canImport} />}
+      {tab === "units" && <UnitsPanel tenantId={tenantId} canUpdate={canUpdate} />}
+      {tab === "intelligence" && (
         <IntelligencePanel tenantId={tenantId} canUpdate={canUpdate} canConfirm={canConfirm} />
       )}
     </div>
-  )
+  );
 }
