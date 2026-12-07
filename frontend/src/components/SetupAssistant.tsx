@@ -7,6 +7,11 @@ import { useTenantOnboarding, useUpdateTenantOnboarding } from "../lib/auth/hook
 
 type OnboardingStep = OnboardingProgress["steps"][number];
 
+// Steps that belong to a specific module get a chip so tenants can see which
+// part of their workspace each step configures.
+const POS_STEP_IDS = new Set(["operations", "pos-first-sale"]);
+const STOCKTAKE_STEP_IDS = new Set(["stocktake-readiness"]);
+
 /**
  * Persistent bottom-right setup assistant. It stays visible on every workspace
  * page until every required step for the tenant's active modules is completed —
@@ -34,12 +39,25 @@ export function SetupAssistant({ tenantId }: { tenantId: string }) {
 
   const data = progress.data;
   const steps = data?.steps ?? [];
-  const pendingSteps = steps.filter((step) => step.status === "pending");
+  // Only surface steps for modules the tenant actually has — a POS-only
+  // workspace should never be nudged toward stock-taking steps it cannot use.
+  const stepApplies = (step: OnboardingStep) => {
+    if (STOCKTAKE_STEP_IDS.has(step.id) && data?.stocktaking_enabled === false) return false;
+    if (POS_STEP_IDS.has(step.id) && data?.pos_enabled === false) return false;
+    return true;
+  };
+  const pendingSteps = steps
+    .filter((step) => step.status === "pending" && stepApplies(step))
+    .sort((a, b) => Number(b.required) - Number(a.required));
   const pendingRequired = pendingSteps.filter((step) => step.required);
-  const recommended = data?.recommended_step ?? null;
+  const apiRecommended = data?.recommended_step ?? null;
+  const recommended =
+    apiRecommended && stepApplies(apiRecommended) ? apiRecommended : (pendingSteps[0] ?? null);
   const addressed = steps.filter(
     (step) => step.status === "completed" || step.status === "skipped",
   ).length;
+  const allRequiredDone = data ? data.readiness_blockers.length === 0 : false;
+  const canFinish = allRequiredDone && !data?.finished_at;
 
   // The assistant only goes away once nothing is left to do: no pending steps
   // at all, or a finished workspace whose remaining pending steps are all
@@ -66,6 +84,16 @@ export function SetupAssistant({ tenantId }: { tenantId: string }) {
 
   function skipStep(step: OnboardingStep) {
     update.mutate({ step: step.id, action: "skip" });
+  }
+
+  function finishSetup() {
+    update.mutate({ step: "final-review", action: "finish" }, { onError: () => undefined });
+  }
+
+  function moduleLabel(step: OnboardingStep): string | null {
+    if (POS_STEP_IDS.has(step.id) && data?.pos_enabled) return "POS";
+    if (STOCKTAKE_STEP_IDS.has(step.id) && data?.stocktaking_enabled) return "Stock-taking";
+    return null;
   }
 
   if (collapsed) {
@@ -118,12 +146,37 @@ export function SetupAssistant({ tenantId }: { tenantId: string }) {
       </div>
 
       <div className="max-h-[46vh] overflow-y-auto p-3">
+        {canFinish && (
+          <div className="mb-3 rounded-xl border border-ws-gold/40 bg-ws-gold-soft p-3">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ws-gold">
+              Final step
+            </p>
+            <p className="mt-1 text-sm font-medium text-ws-text">
+              All required steps are complete — finish setup to activate your workspace.
+            </p>
+            <button
+              type="button"
+              disabled={update.isPending}
+              onClick={finishSetup}
+              className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-ws-gold px-3.5 py-1.5 text-xs font-semibold text-ws-gold-ink hover:brightness-105 disabled:opacity-60"
+            >
+              Finish setup
+            </button>
+          </div>
+        )}
         {recommended && (
           <div className="mb-3 rounded-xl border border-ws-gold/30 bg-ws-gold-soft/50 p-3">
             <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ws-gold">
               Next step{recommended.required ? " · required" : ""}
             </p>
-            <p className="mt-1 text-sm font-medium text-ws-text">{recommended.title}</p>
+            <p className="mt-1 flex items-center gap-2 text-sm font-medium text-ws-text">
+              {recommended.title}
+              {moduleLabel(recommended) && (
+                <span className="rounded-full border border-ws-gold/30 px-2 py-0.5 text-[10px] font-medium text-ws-gold">
+                  {moduleLabel(recommended)}
+                </span>
+              )}
+            </p>
             <button
               type="button"
               disabled={update.isPending}
@@ -149,7 +202,14 @@ export function SetupAssistant({ tenantId }: { tenantId: string }) {
                 {step.required ? <Check className="h-3 w-3" /> : index + 1}
               </span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[13px] font-medium text-ws-text">{step.title}</p>
+                <p className="flex items-center gap-1.5 truncate text-[13px] font-medium text-ws-text">
+                  {step.title}
+                  {moduleLabel(step) && (
+                    <span className="shrink-0 rounded-full border border-ws-line-strong px-1.5 py-px text-[9px] font-medium text-ws-faint">
+                      {moduleLabel(step)}
+                    </span>
+                  )}
+                </p>
                 <p className="text-[10px] text-ws-faint">
                   {step.required ? "Required for your modules" : "Optional"}
                 </p>
