@@ -52,6 +52,7 @@ export function SiteHeader({ hasSession }: { hasSession: boolean }) {
           ))}
           <Link
             to="/download"
+            search={{}}
             className="text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
             Downloads
@@ -106,6 +107,7 @@ export function SiteHeader({ hasSession }: { hasSession: boolean }) {
             ))}
             <Link
               to="/download"
+              search={{}}
               onClick={() => setOpen(false)}
               className="rounded-lg px-3 py-3 text-[0.95rem] text-foreground hover:bg-muted"
             >

@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { AppWindow, Download, Globe, MonitorDown, ShieldCheck, Smartphone } from "lucide-react";
 import { usePublicDesktopRelease } from "../../lib/releases/hooks";
 import { useHasSession } from "../home/useHasSession";
 import { SiteFooter } from "../home/SiteFooter";
 import { SiteHeader } from "../home/SiteHeader";
 
 type DesktopPlatform = "windows" | "macos" | "linux";
-type AppType = "desktop" | "web";
+type AppType = "desktop" | "web" | "android";
 
 function detectPlatform(): DesktopPlatform | null {
   if (typeof navigator === "undefined") return null;
@@ -65,13 +66,21 @@ function installInstructions(platform: DesktopPlatform, format: string): string[
   ];
 }
 
-export function DownloadCenterPage() {
+export function DownloadCenterPage({
+  initialAppType,
+  initialPlatform,
+}: {
+  initialAppType?: AppType;
+  initialPlatform?: DesktopPlatform;
+}) {
   const hasSession = useHasSession();
   const releases = usePublicDesktopRelease();
   const detectedPlatform = detectPlatform();
-  const [appType, setAppType] = useState<AppType>(detectedPlatform ? "desktop" : "web");
+  const [appType, setAppType] = useState<AppType>(
+    initialAppType ?? (detectedPlatform ? "desktop" : "web"),
+  );
   const [selectedPlatform, setSelectedPlatform] = useState<DesktopPlatform>(
-    detectedPlatform ?? "windows",
+    initialPlatform ?? detectedPlatform ?? "windows",
   );
   const release = releases.data?.release;
   const platformArtifacts =
@@ -82,59 +91,272 @@ export function DownloadCenterPage() {
       <SiteHeader hasSession={hasSession} />
       <main className="container-site min-h-[65vh] py-16 sm:py-24">
         <div className="mx-auto max-w-4xl">
-          <p className="eyebrow">BrathaMatu applications</p>
-          <h1 className="headline mt-3 text-4xl text-foreground sm:text-5xl">Downloads</h1>
+          <div className="flex items-center gap-4">
+            <img
+              src="/icons/icon-192.png"
+              alt="BrathaMatu app icon"
+              width={64}
+              height={64}
+              className="h-16 w-16 shrink-0 rounded-2xl shadow-card ring-1 ring-border"
+            />
+            <div>
+              <p className="eyebrow">BrathaMatu applications</p>
+              <h1 className="headline mt-1 text-4xl text-foreground sm:text-5xl">Downloads</h1>
+            </div>
+          </div>
           <p className="mt-4 max-w-2xl text-base leading-relaxed text-muted-foreground">
-            Get the latest approved BrathaMatu desktop release or install the web app as a PWA.
-            Always verify the published checksum and operating-system signature before installing.
+            Get the latest approved BrathaMatu desktop release or install the web app as a PWA — a
+            dedicated app window with offline stocktake support. Always verify the published
+            checksum and operating-system signature before installing.
           </p>
 
-          <fieldset className="mt-8 rounded-2xl border border-border bg-card p-5">
-            <legend className="px-2 text-sm font-semibold text-foreground">
-              Choose your app type
-            </legend>
-            <div className="flex flex-wrap gap-6">
-              <label className="flex cursor-pointer items-center gap-2 text-sm text-foreground">
+          <fieldset className="mt-8">
+            <legend className="text-sm font-semibold text-foreground">Choose your app type</legend>
+            <div className="mt-3 grid gap-4 sm:grid-cols-2">
+              <label
+                className={`flex cursor-pointer items-start gap-4 rounded-2xl border bg-card p-5 transition-all ${
+                  appType === "desktop"
+                    ? "border-primary ring-2 ring-primary/20"
+                    : "border-border hover:border-primary/40"
+                }`}
+              >
                 <input
                   type="radio"
                   name="app-type"
                   value="desktop"
                   checked={appType === "desktop"}
                   onChange={() => setAppType("desktop")}
+                  className="mt-1"
                 />
-                Desktop app
+                <span>
+                  <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                    <AppWindow className="h-4 w-4 text-primary" aria-hidden="true" />
+                    Desktop app
+                  </span>
+                  <span className="mt-1 block text-sm leading-relaxed text-muted-foreground">
+                    A native BrathaMatu window for Windows, macOS and Linux — built for tills, back
+                    offices and stockrooms.
+                  </span>
+                </span>
               </label>
-              <label className="flex cursor-pointer items-center gap-2 text-sm text-foreground">
+              <label
+                className={`flex cursor-pointer items-start gap-4 rounded-2xl border bg-card p-5 transition-all ${
+                  appType === "web"
+                    ? "border-primary ring-2 ring-primary/20"
+                    : "border-border hover:border-primary/40"
+                }`}
+              >
                 <input
                   type="radio"
                   name="app-type"
                   value="web"
                   checked={appType === "web"}
                   onChange={() => setAppType("web")}
+                  className="mt-1"
                 />
-                Web app (PWA)
+                <span>
+                  <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                    <Globe className="h-4 w-4 text-primary" aria-hidden="true" />
+                    Web app (PWA)
+                  </span>
+                  <span className="mt-1 block text-sm leading-relaxed text-muted-foreground">
+                    Install BrathaMatu from your browser on any device — dedicated window,
+                    home-screen icon and offline counting.
+                  </span>
+                </span>
+              </label>
+              <label
+                className={`flex cursor-pointer items-start gap-4 rounded-2xl border bg-card p-5 transition-all sm:col-span-2 ${
+                  appType === "android"
+                    ? "border-primary ring-2 ring-primary/20"
+                    : "border-border hover:border-primary/40"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="app-type"
+                  value="android"
+                  checked={appType === "android"}
+                  onChange={() => setAppType("android")}
+                  className="mt-1"
+                />
+                <span>
+                  <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                    <Smartphone className="h-4 w-4 text-primary" aria-hidden="true" />
+                    Android app (APK)
+                  </span>
+                  <span className="mt-1 block text-sm leading-relaxed text-muted-foreground">
+                    A native installable package for Android phones and tablets — sideload the APK
+                    or install it from the Play Store once published.
+                  </span>
+                </span>
               </label>
             </div>
           </fieldset>
 
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <span className="text-xs font-medium text-muted-foreground">Jump to a device:</span>
+            {(
+              [
+                { label: "Windows", platform: "windows" as const },
+                { label: "macOS", platform: "macos" as const },
+                { label: "Linux", platform: "linux" as const },
+              ] as const
+            ).map((device) => (
+              <button
+                key={device.label}
+                type="button"
+                onClick={() => {
+                  setAppType("desktop");
+                  setSelectedPlatform(device.platform);
+                }}
+                className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                  appType === "desktop" && selectedPlatform === device.platform
+                    ? "border-primary bg-primary/10 text-primary"
+                    : "border-border bg-card text-foreground/80 hover:border-primary/40"
+                }`}
+              >
+                {device.label}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => setAppType("android")}
+              className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                appType === "android"
+                  ? "border-primary bg-primary/10 text-primary"
+                  : "border-border bg-card text-foreground/80 hover:border-primary/40"
+              }`}
+            >
+              Android (APK)
+            </button>
+            <button
+              type="button"
+              onClick={() => setAppType("web")}
+              className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                appType === "web"
+                  ? "border-primary bg-primary/10 text-primary"
+                  : "border-border bg-card text-foreground/80 hover:border-primary/40"
+              }`}
+            >
+              iPhone &amp; iPad
+            </button>
+          </div>
+
           {appType === "web" && (
             <section
               aria-labelledby="pwa-download"
-              className="mt-6 rounded-2xl border border-primary/30 bg-primary/5 p-6"
+              className="mt-6 overflow-hidden rounded-2xl border border-primary/30 bg-primary/5"
             >
-              <h2 id="pwa-download" className="text-xl font-semibold text-foreground">
-                Install the web app
-              </h2>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                Use BrathaMatu in a supported browser and add it to your device from the
-                installation guide.
+              <div className="flex flex-col gap-5 p-6 sm:flex-row sm:items-center sm:p-7">
+                <img
+                  src="/icons/icon-192.png"
+                  alt="BrathaMatu app icon"
+                  width={72}
+                  height={72}
+                  className="h-16 w-16 shrink-0 rounded-2xl shadow-card ring-1 ring-border"
+                />
+                <div className="flex-1">
+                  <h2 id="pwa-download" className="text-xl font-semibold text-foreground">
+                    Install the web app
+                  </h2>
+                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                    Add BrathaMatu to your device from any supported browser — it opens in its own
+                    window with a home-screen icon, keeps stocktake counts safe offline, and updates
+                    itself in the background.
+                  </p>
+                  <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs font-medium text-foreground/80">
+                    <li className="flex items-center gap-1.5">
+                      <ShieldCheck className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                      Works on phones, tablets and computers
+                    </li>
+                    <li className="flex items-center gap-1.5">
+                      <ShieldCheck className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                      Offline stocktake queue included
+                    </li>
+                  </ul>
+                </div>
+                <Link
+                  to="/pwa-install"
+                  className="inline-flex shrink-0 items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+                >
+                  <Download className="h-4 w-4" aria-hidden="true" />
+                  Install the web app
+                </Link>
+              </div>
+            </section>
+          )}
+
+          {appType === "android" && (
+            <section
+              aria-labelledby="android-download"
+              className="mt-6 rounded-2xl border border-border bg-card p-6 sm:p-7"
+            >
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                  <Smartphone className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <h2 id="android-download" className="text-xl font-semibold text-foreground">
+                  BrathaMatu for Android
+                </h2>
+              </div>
+              <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+                The Android app is packaged as a signed APK built on the Trusted Web Activity
+                wrapper — it runs the full BrathaMatu workspace natively on Android phones and
+                tablets. The first signed release is being prepared; it will appear here for
+                download as soon as it is published.
               </p>
-              <Link
-                to="/pwa-install"
-                className="mt-5 inline-flex rounded-full bg-primary px-5 py-3 text-sm font-medium text-primary-foreground hover:bg-primary/90"
-              >
-                Install the web app
-              </Link>
+              <ul className="mt-4 grid gap-2 text-sm text-foreground/80 sm:grid-cols-2">
+                <li className="flex items-start gap-2">
+                  <ShieldCheck
+                    className="mt-0.5 h-4 w-4 shrink-0 text-primary"
+                    aria-hidden="true"
+                  />
+                  Full workspace: POS, stock-taking, inventory and reports
+                </li>
+                <li className="flex items-start gap-2">
+                  <ShieldCheck
+                    className="mt-0.5 h-4 w-4 shrink-0 text-primary"
+                    aria-hidden="true"
+                  />
+                  Offline counting with automatic sync
+                </li>
+                <li className="flex items-start gap-2">
+                  <ShieldCheck
+                    className="mt-0.5 h-4 w-4 shrink-0 text-primary"
+                    aria-hidden="true"
+                  />
+                  Home-screen icon and app shortcuts for POS and stock-taking
+                </li>
+                <li className="flex items-start gap-2">
+                  <ShieldCheck
+                    className="mt-0.5 h-4 w-4 shrink-0 text-primary"
+                    aria-hidden="true"
+                  />
+                  Always runs the latest published version of the web app
+                </li>
+              </ul>
+              <div className="mt-6 flex flex-wrap gap-3">
+                <Link
+                  to="/pwa-install"
+                  className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+                >
+                  <Download className="h-4 w-4" aria-hidden="true" />
+                  Install the web app now
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setAppType("web")}
+                  className="inline-flex items-center gap-2 rounded-full border border-border px-5 py-3 text-sm font-semibold text-foreground hover:border-primary/40"
+                >
+                  How PWA install works
+                </button>
+              </div>
+              <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
+                Until the signed APK is published you can install BrathaMatu on Android today from
+                Chrome — it adds a home-screen icon and keeps counting offline, exactly like the
+                native package will.
+              </p>
             </section>
           )}
 
@@ -167,9 +389,14 @@ export function DownloadCenterPage() {
           )}
           {appType === "desktop" && !releases.isLoading && !releases.isError && !release && (
             <div className="mt-10 rounded-2xl border border-border bg-card p-6">
-              <h2 className="text-xl font-semibold text-foreground">
-                No desktop release is available yet
-              </h2>
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                  <AppWindow className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <h2 className="text-xl font-semibold text-foreground">
+                  No desktop release is available yet
+                </h2>
+              </div>
               <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                 Desktop downloads will appear here after a signed release has been reviewed and
                 published. You can use BrathaMatu in your browser or install the PWA in the
@@ -234,17 +461,21 @@ export function DownloadCenterPage() {
                       key={artifact.id}
                       className="rounded-2xl border border-border bg-card p-5"
                     >
-                      <h3 className="font-semibold capitalize text-foreground">
-                        {artifact.platform} · {artifact.architecture} ·{" "}
-                        {artifact.format.toUpperCase()}
-                      </h3>
+                      <div className="flex items-start justify-between gap-3">
+                        <h3 className="font-semibold capitalize text-foreground">
+                          {artifact.platform} · {artifact.architecture} ·{" "}
+                          {artifact.format.toUpperCase()}
+                        </h3>
+                        <MonitorDown className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+                      </div>
                       {artifact.platform === detectedPlatform && index === 0 && (
                         <p className="mt-1 text-xs font-semibold text-primary">
                           Recommended for this device
                         </p>
                       )}
                       <p className="mt-1 text-sm text-muted-foreground">
-                        {formatBytes(artifact.file_size_bytes)}
+                        {formatBytes(artifact.file_size_bytes)} · Native desktop window for tills,
+                        back offices and stockrooms
                       </p>
                       <p className="mt-4 text-xs font-medium text-muted-foreground">
                         SHA-256 checksum

@@ -1,0 +1,8 @@
+# Android build output and signing material — never commit these.
+*.keystore
+*.apk
+*.aab
+build/
+.gradle/
+app/
+node_modules/

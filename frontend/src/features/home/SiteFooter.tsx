@@ -91,7 +91,7 @@ export function SiteFooter() {
               </Link>
             </li>
             <li>
-              <Link to="/download" className={linkClass}>
+              <Link to="/download" search={{}} className={linkClass}>
                 Desktop downloads
               </Link>
             </li>

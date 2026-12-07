@@ -1,0 +1,69 @@
+{
+  "packageId": "com.brathamatu.app",
+  "host": "communitygroup.co.ke",
+  "name": "BrathaMatu",
+  "launcherName": "BrathaMatu",
+  "display": "standalone",
+  "themeColor": "#0f1f1a",
+  "themeColorDark": "#0f1f1a",
+  "navigationColor": "#0f1f1a",
+  "navigationColorDark": "#0f1f1a",
+  "navigationDividerColor": "#0f1f1a",
+  "navigationDividerColorDark": "#0f1f1a",
+  "backgroundColor": "#f8faf8",
+  "enableNotifications": true,
+  "startUrl": "https://communitygroup.co.ke/app",
+  "iconUrl": "https://communitygroup.co.ke/icons/icon-512.png",
+  "maskableIconUrl": "https://communitygroup.co.ke/icons/icon-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./android.keystore",
+    "alias": "brathamatu"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "shortcuts": [
+    {
+      "name": "POS Terminal",
+      "shortName": "POS",
+      "url": "https://communitygroup.co.ke/pos/terminal",
+      "chosenIconUrl": "https://communitygroup.co.ke/icons/icon-192.png"
+    },
+    {
+      "name": "Stock-taking",
+      "shortName": "Stocktake",
+      "url": "https://communitygroup.co.ke/business/stocktaking",
+      "chosenIconUrl": "https://communitygroup.co.ke/icons/icon-192.png"
+    },
+    {
+      "name": "Dashboard",
+      "shortName": "Home",
+      "url": "https://communitygroup.co.ke/app",
+      "chosenIconUrl": "https://communitygroup.co.ke/icons/icon-192.png"
+    }
+  ],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://communitygroup.co.ke/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {
+    "locationDelegation": {
+      "enabled": false
+    },
+    "playBilling": {
+      "enabled": false
+    }
+  },
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://communitygroup.co.ke/",
+  "minSdkVersion": 21,
+  "orientation": "default",
+  "fingerprints": [],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": [],
+  "appVersion": "1"
+}
