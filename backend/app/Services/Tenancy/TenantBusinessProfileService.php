@@ -27,6 +27,29 @@ final class TenantBusinessProfileService
     }
 
     /**
+     * Keeps registration operating mode consistent with the requested modules:
+     * POS access only works under the BrathaMatu POS operating mode, and a
+     * stocktaking-only workspace cannot claim that mode.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    public function normalizeRegistrationOperatingMode(array $data): array
+    {
+        $modules = $data['requested_modules'] ?? [];
+
+        if (in_array('pos', $modules, true)) {
+            $data['operating_mode'] = 'brathamatu_pos';
+        } elseif (($data['operating_mode'] ?? null) === 'brathamatu_pos') {
+            throw ValidationException::withMessages([
+                'operating_mode' => ['BrathaMatu POS operating mode requires the POS module to be selected.'],
+            ]);
+        }
+
+        return $data;
+    }
+
+    /**
      * @param  array<int, string>  $categorySlugs
      * @return Collection<int, TenantActivity>
      */

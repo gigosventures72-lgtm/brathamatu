@@ -3,8 +3,8 @@
 namespace App\Http\Controllers\Api\V1\Public;
 
 use App\Http\Controllers\Controller;
-use App\Services\Tenancy\TenantRegistrationService;
 use App\Services\Tenancy\TenantBusinessProfileService;
+use App\Services\Tenancy\TenantRegistrationService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -17,8 +17,7 @@ final class RegistrationController extends Controller
         Request $request,
         TenantRegistrationService $registrations,
         TenantBusinessProfileService $profiles,
-    ): JsonResponse
-    {
+    ): JsonResponse {
         $data = $request->validate([
             'business_name' => ['required', 'string', 'min:2', 'max:120'],
             'display_name' => ['nullable', 'string', 'min:2', 'max:120'],
@@ -39,6 +38,7 @@ final class RegistrationController extends Controller
         $data['operating_mode'] ??= 'manual';
         $data['requested_modules'] = $profiles->normalizeModuleSelection($data['module_selection'] ?? null);
         unset($data['module_selection']);
+        $data = $profiles->normalizeRegistrationOperatingMode($data);
 
         $result = $registrations->start(
             $data,

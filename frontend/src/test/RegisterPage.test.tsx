@@ -114,14 +114,11 @@ async function fillDetailsStep() {
   expect(screen.getByRole("option", { name: "Cafes" })).toBeInTheDocument();
   await userEvent.selectOptions(categorySelect, "retail-grocery");
   await userEvent.selectOptions(subcategorySelect, "retail-grocery-supermarkets-and-hypermarkets");
-  await userEvent.selectOptions(screen.getByLabelText("Initial modules"), "both");
+  await userEvent.click(screen.getByRole("radio", { name: "Stock-taking + POS" }));
   await userEvent.type(screen.getByLabelText("Owner’s full name"), "Jane Mwangi");
   await userEvent.type(screen.getByLabelText("Owner’s email"), "jane@example.com");
-  expect(screen.getByLabelText("Operating mode")).toHaveDisplayValue("Manual / spreadsheets");
-  expect(screen.queryByText(/Choose Manual \/ spreadsheets/)).not.toBeInTheDocument();
-  expect(screen.getByRole("option", { name: "External POS or ERP" })).toBeInTheDocument();
-  expect(screen.getByRole("option", { name: "BrathaMatu POS" })).toBeInTheDocument();
-  await userEvent.selectOptions(screen.getByLabelText("Operating mode"), "external");
+  expect(screen.queryByLabelText("Operating mode")).not.toBeInTheDocument();
+  expect(screen.getByText(/Operating mode is set to/)).toBeInTheDocument();
   await userEvent.type(screen.getByLabelText("Password"), "ValidPass1!");
   await userEvent.type(screen.getByLabelText("Confirm password"), "ValidPass1!");
   await userEvent.click(screen.getByRole("button", { name: /^continue$/i }));
@@ -178,7 +175,7 @@ describe("RegisterPage", () => {
     expect(JSON.parse(String(registrationRequest?.body))).toMatchObject({
       business_name: "Green Valley Supermarket",
       owner_email: "jane@example.com",
-      operating_mode: "external",
+      operating_mode: "brathamatu_pos",
       module_selection: "both",
       industry: "Supermarkets and hypermarkets",
       activity_category_slugs: ["retail-grocery-supermarkets-and-hypermarkets"],
@@ -281,16 +278,17 @@ describe("RegisterPage", () => {
     expect(screen.getAllByText("jane@google.com").length).toBeGreaterThan(0);
     expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Owner’s email")).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: /continue with google/i }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /continue with google/i })).not.toBeInTheDocument();
 
     await userEvent.type(screen.getByLabelText("Business name"), "Green Valley Supermarket");
     const categorySelect = await screen.findByLabelText("Business category");
     const subcategorySelect = screen.getByLabelText("Business subcategory");
     await userEvent.selectOptions(categorySelect, "retail-grocery");
-    await userEvent.selectOptions(subcategorySelect, "retail-grocery-supermarkets-and-hypermarkets");
-    await userEvent.selectOptions(screen.getByLabelText("Initial modules"), "both");
+    await userEvent.selectOptions(
+      subcategorySelect,
+      "retail-grocery-supermarkets-and-hypermarkets",
+    );
+    await userEvent.click(screen.getByRole("radio", { name: "Stock-taking + POS" }));
     await userEvent.click(screen.getByRole("button", { name: /^continue$/i }));
 
     const slugInput = await screen.findByLabelText("Workspace address");
@@ -317,6 +315,31 @@ describe("RegisterPage", () => {
     expect(body).not.toHaveProperty("owner_email");
     expect(body).not.toHaveProperty("owner_name");
   }, 15_000);
+
+  it("shows manual and external operating modes for stocktaking-only registration", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("industry-taxonomy")) return jsonResponse(taxonomyResponse);
+      return jsonResponse({}, 404);
+    });
+
+    renderRegister();
+
+    const stocktakingRadio = await screen.findByRole("radio", { name: "Stock-taking only" });
+    expect(stocktakingRadio).toBeChecked();
+
+    const operatingMode = screen.getByLabelText("Operating mode");
+    expect(operatingMode).toHaveDisplayValue("Manual / spreadsheets");
+    expect(screen.getByRole("option", { name: "External POS or ERP" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "BrathaMatu POS" })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("radio", { name: "Point of sale (POS)" }));
+    expect(screen.queryByLabelText("Operating mode")).not.toBeInTheDocument();
+    expect(screen.getByText(/Operating mode is set to/)).toBeInTheDocument();
+
+    await userEvent.click(stocktakingRadio);
+    expect(screen.getByLabelText("Operating mode")).toHaveDisplayValue("Manual / spreadsheets");
+  });
 
   it("offers Google sign-up on the details step", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {

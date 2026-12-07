@@ -39,6 +39,7 @@ final class WorkspaceRegistrationController extends Controller
         $data['operating_mode'] ??= 'manual';
         $data['requested_modules'] = $profiles->normalizeModuleSelection($data['module_selection'] ?? null);
         unset($data['module_selection']);
+        $data = $profiles->normalizeRegistrationOperatingMode($data);
 
         $result = $registrations->registerWorkspace(
             $request->user(),

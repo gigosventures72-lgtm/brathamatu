@@ -56,7 +56,7 @@ class TenantRegistrationTest extends TestCase
         $this->assertDatabaseHas('tenants', [
             'slug' => 'greenvalley',
             'status' => 'active',
-            'operating_mode' => 'external',
+            'operating_mode' => 'brathamatu_pos',
         ]);
         $this->assertSame(['pos', 'stocktaking'], $tenant->fresh()->requested_modules);
         $activities = $tenant->activities()->orderByDesc('is_primary')->get();
@@ -202,6 +202,48 @@ class TenantRegistrationTest extends TestCase
             'password_confirmation' => 'StrongPass1!',
         ])->assertUnprocessable()
             ->assertJsonStructure(['error' => ['details' => ['operating_mode']]]);
+
+        $this->assertDatabaseCount('registration_attempts', 0);
+    }
+
+    public function test_pos_module_selection_enables_the_brathamatu_pos_operating_mode(): void
+    {
+        Mail::fake();
+
+        $this->postJson('/api/v1/public/registration', [
+            'business_name' => 'POS Only Mart',
+            'module_selection' => 'pos',
+            'operating_mode' => 'external',
+            'owner_name' => 'Owner Name',
+            'owner_email' => 'pos-only@example.test',
+            'slug' => 'posonlymart',
+            'domain_accepted' => true,
+            'password' => 'StrongPass1!',
+            'password_confirmation' => 'StrongPass1!',
+        ])->assertCreated();
+
+        $this->assertDatabaseHas('registration_attempts', [
+            'owner_email' => 'pos-only@example.test',
+            'operating_mode' => 'brathamatu_pos',
+        ]);
+        $attempt = RegistrationAttempt::where('owner_email', 'pos-only@example.test')->firstOrFail();
+        $this->assertSame(['pos'], $attempt->requested_modules);
+    }
+
+    public function test_stocktaking_only_registration_rejects_brathamatu_pos_mode(): void
+    {
+        $this->postJson('/api/v1/public/registration', [
+            'business_name' => 'Stock Only Shop',
+            'module_selection' => 'stocktaking',
+            'operating_mode' => 'brathamatu_pos',
+            'owner_name' => 'Owner Name',
+            'owner_email' => 'stock-only@example.test',
+            'slug' => 'stockonlyshop',
+            'domain_accepted' => true,
+            'password' => 'StrongPass1!',
+            'password_confirmation' => 'StrongPass1!',
+        ])->assertUnprocessable()
+            ->assertJsonPath('error.details.operating_mode.0', 'BrathaMatu POS operating mode requires the POS module to be selected.');
 
         $this->assertDatabaseCount('registration_attempts', 0);
     }

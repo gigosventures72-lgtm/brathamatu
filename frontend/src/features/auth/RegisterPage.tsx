@@ -7,8 +7,9 @@ import { IndustryActivitySelector } from "../../components/IndustryActivitySelec
 import { ApiError, api, getStoredToken, setStoredTenantId } from "../../lib/api/client";
 import { industryTaxonomySchema, userSchema } from "../../lib/api/schemas";
 import { useGoogleSignIn } from "../../lib/auth/hooks";
+import { publicSiteUrl } from "../../lib/publicSite";
 import { AuthLayout, GoogleIcon } from "./LoginPage";
-import { Check, Globe, Loader2 } from "lucide-react";
+import { ArrowUpRight, Check, ClipboardCheck, Globe, Layers, Loader2, Store } from "lucide-react";
 
 const detailsBaseSchema = z.object({
   business_name: z.string().trim().min(2, "Business name must be at least 2 characters.").max(120),
@@ -73,6 +74,56 @@ const availabilityResponseSchema = z.object({
 type FormValues = z.infer<typeof detailsSchema>;
 type RegistrationStep = "details" | "domain" | "verification" | "complete";
 type SlugStatus = "idle" | "checking" | "available" | "unavailable" | "not-generated" | "error";
+type ModuleSelection = FormValues["module_selection"];
+
+const MODULE_OPTIONS: Array<{
+  value: ModuleSelection;
+  title: string;
+  description: string;
+  features: string[];
+  learnMore: { label: string; path: string };
+  icon: typeof ClipboardCheck;
+}> = [
+  {
+    value: "stocktaking",
+    title: "Stock-taking only",
+    description: "Professional stock counts by verified counters — no till required.",
+    features: [
+      "Request or schedule stock-takes",
+      "Quote approval and job tracking",
+      "Variance reports and reconciliation",
+    ],
+    learnMore: { label: "How stock-taking works", path: "/stock-taking" },
+    icon: ClipboardCheck,
+  },
+  {
+    value: "pos",
+    title: "Point of sale (POS)",
+    description: "Run your till, shifts and stock from one BrathaMatu workspace.",
+    features: [
+      "POS terminal with barcode scanning",
+      "Shifts, cash-up and receipts",
+      "Sales that update stock automatically",
+    ],
+    learnMore: { label: "Explore BrathaMatu POS", path: "/brathamatu-pos" },
+    icon: Store,
+  },
+  {
+    value: "both",
+    title: "Stock-taking + POS",
+    description: "Sell and count with one connected system.",
+    features: [
+      "Everything in stock-taking",
+      "Everything in POS",
+      "Till stock-takes between full counts",
+    ],
+    learnMore: {
+      label: "See them working together",
+      path: "/brathamatu-pos/stocktaking-integration",
+    },
+    icon: Layers,
+  },
+];
 
 const initialValues: FormValues = {
   business_name: "",
@@ -303,11 +354,18 @@ export function RegisterPage() {
     setErrors((current) => ({ ...current, operating_mode: "" }));
   }
 
-  function updateModuleSelection(event: ChangeEvent<HTMLSelectElement>) {
-    const selection = event.target.value;
-    if (selection !== "pos" && selection !== "stocktaking" && selection !== "both") return;
-    setValues((current) => ({ ...current, module_selection: selection }));
-    setErrors((current) => ({ ...current, module_selection: "" }));
+  function updateModuleSelection(selection: ModuleSelection) {
+    setValues((current) => ({
+      ...current,
+      module_selection: selection,
+      operating_mode:
+        selection === "stocktaking"
+          ? current.operating_mode === "brathamatu_pos"
+            ? "manual"
+            : current.operating_mode
+          : "brathamatu_pos",
+    }));
+    setErrors((current) => ({ ...current, module_selection: "", operating_mode: "" }));
   }
 
   function updatePrimaryActivity(event: ChangeEvent<HTMLSelectElement>) {
@@ -887,30 +945,95 @@ export function RegisterPage() {
               ))}
           </div>
         </fieldset>
-        <Select
-          label="Initial modules"
-          name="module_selection"
-          value={values.module_selection}
-          error={errors.module_selection}
-          hint="This records your initial product request; availability remains subject to your plan."
-          onChange={updateModuleSelection}
-        >
-          <option value="pos">POS</option>
-          <option value="stocktaking">Stocktaking</option>
-          <option value="both">POS and stocktaking</option>
-        </Select>
-        <Select
-          label="Operating mode"
-          name="operating_mode"
-          value={values.operating_mode}
-          error={errors.operating_mode}
-          hint="This describes your current sales/inventory system, not module access."
-          onChange={updateOperatingMode}
-        >
-          <option value="manual">Manual / spreadsheets</option>
-          <option value="external">External POS or ERP</option>
-          <option value="brathamatu_pos">BrathaMatu POS</option>
-        </Select>
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium text-ws-muted">
+            What does your business need?
+          </legend>
+          <p className="text-xs text-ws-faint">
+            Choose the modules to start with — you can add the other one later from settings.
+          </p>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {MODULE_OPTIONS.map((option) => {
+              const selected = values.module_selection === option.value;
+              const OptionIcon = option.icon;
+              return (
+                <label
+                  key={option.value}
+                  className={`relative flex cursor-pointer flex-col gap-2 rounded-2xl border p-4 transition-colors ${
+                    selected
+                      ? "border-ws-gold/60 bg-ws-gold-soft/40 ring-1 ring-ws-gold/40"
+                      : "border-ws-line bg-ws-sunken hover:border-ws-line-strong"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="module_selection"
+                    value={option.value}
+                    checked={selected}
+                    onChange={() => updateModuleSelection(option.value)}
+                    className="sr-only"
+                    aria-label={option.title}
+                  />
+                  <span className="flex items-center gap-2">
+                    <OptionIcon className="h-4 w-4 shrink-0 text-ws-gold" aria-hidden="true" />
+                    <span className="text-sm font-semibold text-ws-text">{option.title}</span>
+                    {selected && (
+                      <Check className="ml-auto h-4 w-4 shrink-0 text-ws-gold" aria-hidden="true" />
+                    )}
+                  </span>
+                  <span className="text-xs leading-relaxed text-ws-muted">
+                    {option.description}
+                  </span>
+                  <ul className="space-y-1 text-xs text-ws-faint">
+                    {option.features.map((feature) => (
+                      <li key={feature} className="flex gap-1.5">
+                        <Check
+                          className="mt-0.5 h-3 w-3 shrink-0 text-ws-gold/70"
+                          aria-hidden="true"
+                        />
+                        {feature}
+                      </li>
+                    ))}
+                  </ul>
+                  <a
+                    href={publicSiteUrl(option.learnMore.path)}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={(event) => event.stopPropagation()}
+                    className="mt-auto inline-flex items-center gap-1 pt-1 text-xs font-medium text-ws-gold underline-offset-4 hover:underline"
+                  >
+                    {option.learnMore.label}
+                    <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+                  </a>
+                </label>
+              );
+            })}
+          </div>
+          {errors.module_selection && (
+            <p role="alert" className="text-xs text-ws-danger">
+              {errors.module_selection}
+            </p>
+          )}
+        </fieldset>
+        {values.module_selection === "stocktaking" ? (
+          <Select
+            label="Operating mode"
+            name="operating_mode"
+            value={values.operating_mode}
+            error={errors.operating_mode}
+            hint="This describes the sales and inventory system you run today. You can upgrade to BrathaMatu POS later from settings."
+            onChange={updateOperatingMode}
+          >
+            <option value="manual">Manual / spreadsheets</option>
+            <option value="external">External POS or ERP</option>
+          </Select>
+        ) : (
+          <div className="rounded-xl border border-ws-line bg-ws-sunken px-4 py-3 text-sm text-ws-muted">
+            Operating mode is set to{" "}
+            <span className="font-medium text-ws-text">BrathaMatu POS</span> because you selected
+            POS — the till, shifts and stock workspace unlock on day one.
+          </div>
+        )}
         <div className="grid grid-cols-2 gap-3">
           <Field
             label="Country code"
