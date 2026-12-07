@@ -965,6 +965,26 @@ function ProfileMenu({
   );
 }
 
+function PosWorkspaceLocked({ tenantName }: { tenantName: string }) {
+  return (
+    <div className="ws flex min-h-screen items-center justify-center p-6">
+      <div className="w-full max-w-xl rounded-2xl border border-ws-line bg-ws-surface p-6 text-center shadow-ws-pop">
+        <h1 className="text-lg font-semibold text-ws-text">POS is not enabled yet</h1>
+        <p className="mt-2 text-sm text-ws-muted">
+          BrathaMatu POS modules unlock for {tenantName} after the operating mode is upgraded to
+          BrathaMatu POS.
+        </p>
+        <Link
+          to="/settings"
+          className="mt-4 inline-flex rounded-full bg-ws-gold px-4 py-2 text-sm font-medium text-ws-gold-ink hover:brightness-105"
+        >
+          Open business settings
+        </Link>
+      </div>
+    </div>
+  );
+}
+
 function PosUpgradeBanner({ tenantId }: { tenantId: string }) {
   const storageKey = `brathamatu.pos-upgrade-banner.dismissed:${tenantId}`;
   const [dismissed, setDismissed] = useState(() => localStorage.getItem(storageKey) === "true");
@@ -1081,6 +1101,14 @@ export function AppShell({
         <PageLoader label="Loading your workspace…" />
       </div>
     );
+  }
+
+  if (
+    (pathname === "/pos" || pathname.startsWith("/pos/")) &&
+    currentTenant &&
+    currentTenant.operating_mode !== "brathamatu_pos"
+  ) {
+    return <PosWorkspaceLocked tenantName={currentTenant.name} />;
   }
 
   const roleNames = Array.from(

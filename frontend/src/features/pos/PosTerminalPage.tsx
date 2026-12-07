@@ -140,8 +140,9 @@ export function PosTerminalPage() {
   const canApproveDiscount =
     canManagePos || (user?.permissions.includes("pos.discount.approve") ?? false);
   const canSell = user?.permissions.includes("pos.sales.create") ?? false;
-  const hasPosModule = tenantRegistration?.requested_modules.includes("pos") ?? false;
   const posConfigured = tenantRegistration?.operating_mode === "brathamatu_pos";
+  const hasPosModule =
+    posConfigured || (tenantRegistration?.requested_modules.includes("pos") ?? false);
   const posEnabled = Boolean(hasPosModule && posConfigured && canSell);
   const activitiesQuery = useTenantActivities(tenantId, posEnabled && canManagePos);
   const brandingQuery = useQuery({
