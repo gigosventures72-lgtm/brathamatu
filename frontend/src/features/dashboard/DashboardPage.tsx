@@ -84,10 +84,13 @@ export function DashboardPage() {
   const canManageSetup = workspace === "tenant" && can("tenant.update");
   const requestedModules = tenant?.requested_modules ?? ["stocktaking"];
   const hasStocktakingModule = requestedModules.includes("stocktaking");
-  const hasPosModule = requestedModules.includes("pos");
+  const isPosTenant = tenant?.operating_mode === "brathamatu_pos";
+  // POS access follows the operating-mode entitlement, so stocktake-first
+  // tenants who upgraded still count as POS customers here.
+  const hasPosModule = requestedModules.includes("pos") || isPosTenant;
+  const posModuleFirst = requestedModules[0] === "pos";
   const canViewStocktake =
     workspace === "tenant" && hasStocktakingModule && TENANT_STOCKTAKE_VIEW_PERMISSIONS.some(can);
-  const isPosTenant = tenant?.operating_mode === "brathamatu_pos";
   const canViewPos = isPosTenant && canAny("pos.sales.create", "pos.manage");
   const canViewBranches = can("branch.view");
   const canViewCatalogue = can("catalogue.view");
@@ -281,65 +284,67 @@ export function DashboardPage() {
   const assignmentList = assignments.data ?? [];
   const offered = assignmentList.filter((item) => item.status === "offered").length;
   const accepted = assignmentList.filter((item) => item.status === "accepted").length;
-  const tenantStats: ReactNode[] = [];
-
-  if (canViewStocktake) {
-    tenantStats.push(
-      <StatCard
-        key="stocktaking"
-        label="Stock-taking jobs"
-        value={stocktakeJobs.isLoading ? "—" : jobCount.toLocaleString("en-KE")}
-        hint={
-          stocktakeJobs.data
-            ? `${stocktakeJobs.data.buckets.awaiting_deposit} awaiting deposit`
-            : undefined
-        }
-        icon={<ClipboardCheck />}
-        accent
-        loading={stocktakeJobs.isLoading}
-      />,
-    );
-  }
-  if (canViewPos) {
-    const todaysSales = posSalesToday.data ?? [];
-    const salesTotal = todaysSales.reduce((sum, sale) => sum + sale.total_amount, 0);
-    const currency = todaysSales[0]?.currency ?? "KES";
-    const openShifts = (posShifts.data ?? []).filter((shift) => shift.status === "open");
-    tenantStats.push(
-      <StatCard
-        key="pos-sales-today"
-        label="Sales today"
-        value={posSalesToday.isLoading ? "—" : salesTotal.toLocaleString("en-KE")}
-        hint={`${todaysSales.length} transaction${todaysSales.length === 1 ? "" : "s"} · ${currency}`}
-        icon={<Receipt />}
-        accent
-        loading={posSalesToday.isLoading}
-      />,
-      <StatCard
-        key="pos-open-shifts"
-        label="Open shifts"
-        value={posShifts.isLoading ? "—" : openShifts.length.toLocaleString("en-KE")}
-        hint={
-          openShifts.length > 0
-            ? `${openShifts[0]?.terminal_name ?? "Till"} trading now`
-            : "No shifts currently open"
-        }
-        icon={<Timer />}
-        loading={posShifts.isLoading}
-      />,
-      <StatCard
-        key="pos-terminal"
-        label="POS terminal"
-        value={
-          <Link to="/pos/terminal" className="text-brand-700 hover:underline">
-            Open till
-          </Link>
-        }
-        hint="Process a sale at the terminal"
-        icon={<ShoppingCart />}
-      />,
-    );
-  }
+  const stocktakeStat = canViewStocktake ? (
+    <StatCard
+      key="stocktaking"
+      label="Stock-taking jobs"
+      value={stocktakeJobs.isLoading ? "—" : jobCount.toLocaleString("en-KE")}
+      hint={
+        stocktakeJobs.data
+          ? `${stocktakeJobs.data.buckets.awaiting_deposit} awaiting deposit`
+          : undefined
+      }
+      icon={<ClipboardCheck />}
+      accent
+      loading={stocktakeJobs.isLoading}
+    />
+  ) : null;
+  const posStats = canViewPos
+    ? (() => {
+        const todaysSales = posSalesToday.data ?? [];
+        const salesTotal = todaysSales.reduce((sum, sale) => sum + sale.total_amount, 0);
+        const currency = todaysSales[0]?.currency ?? "KES";
+        const openShifts = (posShifts.data ?? []).filter((shift) => shift.status === "open");
+        return [
+          <StatCard
+            key="pos-sales-today"
+            label="Sales today"
+            value={posSalesToday.isLoading ? "—" : salesTotal.toLocaleString("en-KE")}
+            hint={`${todaysSales.length} transaction${todaysSales.length === 1 ? "" : "s"} · ${currency}`}
+            icon={<Receipt />}
+            accent
+            loading={posSalesToday.isLoading}
+          />,
+          <StatCard
+            key="pos-open-shifts"
+            label="Open shifts"
+            value={posShifts.isLoading ? "—" : openShifts.length.toLocaleString("en-KE")}
+            hint={
+              openShifts.length > 0
+                ? `${openShifts[0]?.terminal_name ?? "Till"} trading now`
+                : "No shifts currently open"
+            }
+            icon={<Timer />}
+            loading={posShifts.isLoading}
+          />,
+          <StatCard
+            key="pos-terminal"
+            label="POS terminal"
+            value={
+              <Link to="/pos/terminal" className="text-brand-700 hover:underline">
+                Open till
+              </Link>
+            }
+            hint="Process a sale at the terminal"
+            icon={<ShoppingCart />}
+          />,
+        ];
+      })()
+    : [];
+  // Module stats lead with the module the tenant originally registered for.
+  const tenantStats: ReactNode[] = posModuleFirst
+    ? [...posStats, ...(stocktakeStat ? [stocktakeStat] : [])]
+    : [...(stocktakeStat ? [stocktakeStat] : []), ...posStats];
   if (canViewCatalogue) {
     tenantStats.push(
       <StatCard
@@ -416,6 +421,10 @@ export function DashboardPage() {
           ) : workspace === "tenant" && hasStocktakingModule && can("stocktake.request.create") ? (
             <Link to="/business/stocktaking/new" className={primaryLink}>
               New stock-take request
+            </Link>
+          ) : workspace === "tenant" && canViewPos ? (
+            <Link to="/pos/terminal" className={primaryLink}>
+              Open POS terminal
             </Link>
           ) : undefined
         }
