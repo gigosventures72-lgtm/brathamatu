@@ -355,11 +355,6 @@ function useNavigation() {
           items: add([{ to: "/app", label: "Business dashboard", icon: LayoutDashboard }]),
         },
         {
-          id: "stocktaking",
-          label: "Stocktaking",
-          items: [...stocktakeNavPrimary(true), ...stocktakeNavSecondary()],
-        },
-        {
           id: "point-of-sale",
           label: "Point of sale",
           items: posNavItems(),
@@ -383,17 +378,22 @@ function useNavigation() {
         {
           id: "business-management",
           label: "Business management",
+          // Stocktake items stay inline exactly as stocktake-only tenants see
+          // them — plain links inside the business list, not a POS-style
+          // collapsible module group.
           items: add([
             can("branch.view") && {
               to: "/business/locations",
               label: "Branches, warehouses & locations",
               icon: Store,
             },
+            ...stocktakeNavPrimary(true),
             can("tenant.users.manage") && {
               to: "/business/team",
               label: "Team members",
               icon: Users,
             },
+            ...stocktakeNavSecondary(),
           ]),
         },
         {
@@ -432,24 +432,9 @@ function useNavigation() {
         },
       );
 
-      // Tenants who added a module later keep their original module on top:
-      // POS-first workspaces show Point of sale above Stocktaking and
-      // stocktake-first workspaces keep Stocktaking on top.
-      const moduleOrder = currentTenant.requested_modules ?? [];
-      const posModuleIndex = moduleOrder.indexOf("pos");
-      const stocktakeModuleIndex = moduleOrder.indexOf("stocktaking");
-      if (
-        posModuleIndex !== -1 &&
-        stocktakeModuleIndex !== -1 &&
-        posModuleIndex < stocktakeModuleIndex
-      ) {
-        const posSectionIndex = sections.findIndex((section) => section.id === "point-of-sale");
-        const stocktakeSectionIndex = sections.findIndex((section) => section.id === "stocktaking");
-        if (posSectionIndex > stocktakeSectionIndex) {
-          const [posSection] = sections.splice(posSectionIndex, 1);
-          sections.splice(stocktakeSectionIndex, 0, posSection!);
-        }
-      }
+      // Point of sale stays on top for POS-first workspaces; the stocktake
+      // links live inline in Business management exactly as stocktake-only
+      // tenants see them.
     } else if (currentTenant) {
       sections.push({
         id: "business",
