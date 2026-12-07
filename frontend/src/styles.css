@@ -240,6 +240,7 @@
 @layer base {
   body {
     @apply bg-gray-50 text-gray-900 antialiased;
+    overflow-x: clip;
   }
 }
 
@@ -407,4 +408,13 @@ body:has(.ws) {
   --ws-shadow-card: 0 8px 22px -18px rgb(22 28 35 / 35%);
   --ws-shadow-pop: 0 18px 48px -20px rgb(22 28 35 / 45%);
   --ws-shadow-glow: 0 0 0 1px oklch(0.43 0.09 165 / 0.3), 0 8px 24px -8px oklch(0.43 0.09 165 / 0.32);
+}
+
+/* Phones: keep form controls at 16px so iOS Safari doesn't auto-zoom on focus */
+@media (max-width: 639px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
 }

@@ -3017,35 +3017,37 @@ export function PosTerminalPage() {
               manager approvals.
             </DialogDescription>
           </DialogHeader>
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-400">
-                <th className="py-2 pr-3 font-semibold">Keys</th>
-                <th className="py-2 pr-3 font-semibold">Action</th>
-                <th className="py-2 font-semibold">Context</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {POS_SHORTCUT_HELP.map((entry) => (
-                <tr key={`${entry.keys}-${entry.action}`}>
-                  <td className="py-2 pr-3">
-                    <kbd className="rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-slate-700">
-                      {entry.keys}
-                    </kbd>
-                  </td>
-                  <td className="py-2 pr-3 text-slate-700">
-                    {entry.action}
-                    {entry.permission && (
-                      <span className="block text-[10px] text-slate-400">
-                        Requires {entry.permission}
-                      </span>
-                    )}
-                  </td>
-                  <td className="py-2 text-xs text-slate-400">{entry.context}</td>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-400">
+                  <th className="py-2 pr-3 font-semibold">Keys</th>
+                  <th className="py-2 pr-3 font-semibold">Action</th>
+                  <th className="py-2 font-semibold">Context</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {POS_SHORTCUT_HELP.map((entry) => (
+                  <tr key={`${entry.keys}-${entry.action}`}>
+                    <td className="py-2 pr-3">
+                      <kbd className="rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-slate-700">
+                        {entry.keys}
+                      </kbd>
+                    </td>
+                    <td className="py-2 pr-3 text-slate-700">
+                      {entry.action}
+                      {entry.permission && (
+                        <span className="block text-[10px] text-slate-400">
+                          Requires {entry.permission}
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-2 text-xs text-slate-400">{entry.context}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </DialogContent>
       </Dialog>
 

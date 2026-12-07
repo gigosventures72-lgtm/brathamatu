@@ -1,32 +1,33 @@
-import { Children, isValidElement, useEffect, useRef, useState } from 'react'
+import { Children, isValidElement, useEffect, useRef, useState } from "react";
 import type {
   ButtonHTMLAttributes,
   InputHTMLAttributes,
   ReactNode,
   SelectHTMLAttributes,
-} from 'react'
-import { FORM_SUBMISSION_SUCCESS_EVENT } from '../lib/form-events'
+} from "react";
+import { FORM_SUBMISSION_SUCCESS_EVENT } from "../lib/form-events";
 
 export function Button({
-  variant = 'primary',
+  variant = "primary",
   loading = false,
-  className = '',
+  className = "",
   children,
   disabled,
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: 'primary' | 'secondary' | 'danger' | 'ghost'
-  loading?: boolean
+  variant?: "primary" | "secondary" | "danger" | "ghost";
+  loading?: boolean;
 }) {
   const base =
-    'inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ws-gold active:translate-y-px disabled:cursor-not-allowed disabled:opacity-55'
+    "inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-medium transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ws-gold active:translate-y-px disabled:cursor-not-allowed disabled:opacity-55 sm:py-2";
   const variants = {
     primary:
-      'bg-ws-gold text-ws-gold-ink shadow-[inset_0_1px_0_oklch(1_0_0/0.35),0_6px_20px_-8px_color-mix(in_oklch,var(--ws-gold)_60%,transparent)] hover:brightness-105',
-    secondary: 'border border-ws-line-strong bg-ws-raised/60 text-ws-text hover:border-ws-gold/40 hover:bg-ws-raised',
-    danger: 'bg-ws-danger text-ws-gold-ink hover:brightness-110',
-    ghost: 'text-ws-muted hover:bg-ws-raised hover:text-ws-text',
-  }
+      "bg-ws-gold text-ws-gold-ink shadow-[inset_0_1px_0_oklch(1_0_0/0.35),0_6px_20px_-8px_color-mix(in_oklch,var(--ws-gold)_60%,transparent)] hover:brightness-105",
+    secondary:
+      "border border-ws-line-strong bg-ws-raised/60 text-ws-text hover:border-ws-gold/40 hover:bg-ws-raised",
+    danger: "bg-ws-danger text-ws-gold-ink hover:brightness-110",
+    ghost: "text-ws-muted hover:bg-ws-raised hover:text-ws-text",
+  };
   return (
     <button
       className={`${base} ${variants[variant]} ${className}`}
@@ -37,37 +38,45 @@ export function Button({
       {loading && <Spinner className="h-4 w-4" />}
       {children}
     </button>
-  )
+  );
 }
 
-export function CollapsibleForm({ children, label = 'Show form', defaultOpen = false }: { children: ReactNode; label?: string; defaultOpen?: boolean }) {
-  const [open, setOpen] = useState(defaultOpen)
-  const [submittedSuccessfully, setSubmittedSuccessfully] = useState(false)
-  const detailsRef = useRef<HTMLDetailsElement>(null)
-  const submitted = useRef(false)
+export function CollapsibleForm({
+  children,
+  label = "Show form",
+  defaultOpen = false,
+}: {
+  children: ReactNode;
+  label?: string;
+  defaultOpen?: boolean;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  const [submittedSuccessfully, setSubmittedSuccessfully] = useState(false);
+  const detailsRef = useRef<HTMLDetailsElement>(null);
+  const submitted = useRef(false);
 
   useEffect(() => {
     function onSubmit(event: Event) {
-      submitted.current = detailsRef.current?.contains(event.target as Node) ?? false
-      if (submitted.current) setSubmittedSuccessfully(false)
+      submitted.current = detailsRef.current?.contains(event.target as Node) ?? false;
+      if (submitted.current) setSubmittedSuccessfully(false);
     }
 
     function onSubmissionSuccess() {
-      if (!submitted.current) return
-      submitted.current = false
-      if (detailsRef.current) detailsRef.current.open = false
-      setSubmittedSuccessfully(true)
-      setOpen(false)
+      if (!submitted.current) return;
+      submitted.current = false;
+      if (detailsRef.current) detailsRef.current.open = false;
+      setSubmittedSuccessfully(true);
+      setOpen(false);
     }
 
-    document.addEventListener('submit', onSubmit, true)
-    window.addEventListener(FORM_SUBMISSION_SUCCESS_EVENT, onSubmissionSuccess)
+    document.addEventListener("submit", onSubmit, true);
+    window.addEventListener(FORM_SUBMISSION_SUCCESS_EVENT, onSubmissionSuccess);
 
     return () => {
-      document.removeEventListener('submit', onSubmit, true)
-      window.removeEventListener(FORM_SUBMISSION_SUCCESS_EVENT, onSubmissionSuccess)
-    }
-  }, [])
+      document.removeEventListener("submit", onSubmit, true);
+      window.removeEventListener(FORM_SUBMISSION_SUCCESS_EVENT, onSubmissionSuccess);
+    };
+  }, []);
 
   return (
     <details
@@ -77,25 +86,38 @@ export function CollapsibleForm({ children, label = 'Show form', defaultOpen = f
       className="rounded-2xl border border-ws-line bg-ws-surface p-3 shadow-ws-card open:p-5"
     >
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-1 text-sm font-medium text-ws-gold">
-        <span>{submittedSuccessfully ? 'Submitted successfully · ' : ''}{open ? 'Hide form' : label}</span>
-        <span aria-hidden className="flex h-6 w-6 items-center justify-center rounded-full bg-ws-gold-soft text-ws-gold">{open ? '−' : '+'}</span>
+        <span>
+          {submittedSuccessfully ? "Submitted successfully · " : ""}
+          {open ? "Hide form" : label}
+        </span>
+        <span
+          aria-hidden
+          className="flex h-6 w-6 items-center justify-center rounded-full bg-ws-gold-soft text-ws-gold"
+        >
+          {open ? "−" : "+"}
+        </span>
       </summary>
       <div className="mt-4">{children}</div>
     </details>
-  )
+  );
 }
 
-export function Spinner({ className = 'h-5 w-5' }: { className?: string }) {
+export function Spinner({ className = "h-5 w-5" }: { className?: string }) {
   return (
-    <svg className={`animate-spin ${className}`} viewBox="0 0 24 24" fill="none" aria-label="Loading">
+    <svg
+      className={`animate-spin ${className}`}
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-label="Loading"
+    >
       <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
       <path className="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
     </svg>
-  )
+  );
 }
 
 const controlClass =
-  'block w-full rounded-xl border bg-ws-sunken px-3.5 py-2.5 text-sm text-ws-text shadow-[inset_0_1px_2px_oklch(0.2_0.02_168/0.06)] transition-colors placeholder:text-ws-faint hover:border-ws-line-strong focus:border-ws-gold/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25 disabled:opacity-60'
+  "block w-full rounded-xl border bg-ws-sunken px-3.5 py-2.5 text-sm text-ws-text shadow-[inset_0_1px_2px_oklch(0.2_0.02_168/0.06)] transition-colors placeholder:text-ws-faint hover:border-ws-line-strong focus:border-ws-gold/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25 disabled:opacity-60";
 
 export function Field({
   label,
@@ -105,13 +127,13 @@ export function Field({
   children,
   ...props
 }: InputHTMLAttributes<HTMLInputElement> & {
-  label: string
-  error?: string
-  hint?: string
-  children?: ReactNode
-  'data-testid'?: string
+  label: string;
+  error?: string;
+  hint?: string;
+  children?: ReactNode;
+  "data-testid"?: string;
 }) {
-  const inputId = id ?? props.name
+  const inputId = id ?? props.name;
   return (
     <div className="space-y-1.5">
       <label htmlFor={inputId} className="block text-[13px] font-medium text-ws-muted">
@@ -122,18 +144,22 @@ export function Field({
           id={inputId}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined}
-          className={`${controlClass} ${error ? 'border-ws-danger/70' : 'border-ws-line-strong'}`}
+          className={`${controlClass} ${error ? "border-ws-danger/70" : "border-ws-line-strong"}`}
           {...props}
         />
       )}
-      {hint && !error && <p id={`${inputId}-hint`} className="text-xs text-ws-faint">{hint}</p>}
+      {hint && !error && (
+        <p id={`${inputId}-hint`} className="text-xs text-ws-faint">
+          {hint}
+        </p>
+      )}
       {error && (
         <p id={`${inputId}-error`} role="alert" className="text-xs text-ws-danger">
           {error}
         </p>
       )}
     </div>
-  )
+  );
 }
 
 export function Select({
@@ -144,12 +170,12 @@ export function Select({
   children,
   ...props
 }: SelectHTMLAttributes<HTMLSelectElement> & {
-  label: string
-  error?: string
-  hint?: string
-  'data-testid'?: string
+  label: string;
+  error?: string;
+  hint?: string;
+  "data-testid"?: string;
 }) {
-  const selectId = id ?? props.name
+  const selectId = id ?? props.name;
   return (
     <div className="space-y-1.5">
       <label htmlFor={selectId} className="block text-[13px] font-medium text-ws-muted">
@@ -160,7 +186,7 @@ export function Select({
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${selectId}-error` : undefined}
         className={`${controlClass} appearance-none bg-[url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23a1a1aa' stroke-width='2' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")] bg-[length:12px] bg-[right_0.9rem_center] bg-no-repeat pr-9 ${
-          error ? 'border-ws-danger/70' : 'border-ws-line-strong'
+          error ? "border-ws-danger/70" : "border-ws-line-strong"
         }`}
         {...props}
       >
@@ -173,7 +199,7 @@ export function Select({
         </p>
       )}
     </div>
-  )
+  );
 }
 
 export function PageHeader({
@@ -182,36 +208,48 @@ export function PageHeader({
   actions,
   eyebrow,
 }: {
-  title: string
-  description?: string
-  actions?: ReactNode
-  eyebrow?: string
+  title: string;
+  description?: string;
+  actions?: ReactNode;
+  eyebrow?: string;
 }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
-        {eyebrow && <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-ws-gold">{eyebrow}</p>}
-        <h1 className="font-display text-[1.7rem] font-semibold leading-tight tracking-tight text-ws-text">{title}</h1>
+        {eyebrow && (
+          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-ws-gold">
+            {eyebrow}
+          </p>
+        )}
+        <h1 className="font-display text-[1.7rem] font-semibold leading-tight tracking-tight text-ws-text">
+          {title}
+        </h1>
         {description && <p className="mt-1.5 max-w-2xl text-sm text-ws-muted">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
-  )
+  );
 }
 
-export function IconTile({ children, tone = 'neutral' }: { children: ReactNode; tone?: 'neutral' | 'gold' }) {
+export function IconTile({
+  children,
+  tone = "neutral",
+}: {
+  children: ReactNode;
+  tone?: "neutral" | "gold";
+}) {
   return (
     <span
       aria-hidden
       className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
-        tone === 'gold'
-          ? 'border-ws-gold/30 bg-ws-gold-soft text-ws-gold'
-          : 'border-ws-line-strong bg-ws-raised text-ws-muted'
+        tone === "gold"
+          ? "border-ws-gold/30 bg-ws-gold-soft text-ws-gold"
+          : "border-ws-line-strong bg-ws-raised text-ws-muted"
       } [&_svg]:h-4 [&_svg]:w-4`}
     >
       {children}
     </span>
-  )
+  );
 }
 
 /** KPI card. `hint` / `footer` must describe real values — never invented comparisons. */
@@ -224,18 +262,18 @@ export function StatCard({
   accent = false,
   loading = false,
 }: {
-  label: string
-  value: ReactNode
-  hint?: string
-  icon?: ReactNode
-  footer?: ReactNode
-  accent?: boolean
-  loading?: boolean
+  label: string;
+  value: ReactNode;
+  hint?: string;
+  icon?: ReactNode;
+  footer?: ReactNode;
+  accent?: boolean;
+  loading?: boolean;
 }) {
   return (
     <div
       className={`ws-card group relative overflow-hidden transition-all duration-300 hover:-translate-y-0.5 hover:shadow-ws-pop ${
-        accent ? 'border-ws-gold/25' : ''
+        accent ? "border-ws-gold/25" : ""
       }`}
     >
       {accent && (
@@ -247,14 +285,16 @@ export function StatCard({
       <div className="relative px-5 pb-4 pt-4">
         <header className="flex items-start justify-between gap-3">
           <p className="text-[13px] font-medium text-ws-muted">{label}</p>
-          {icon && <IconTile tone={accent ? 'gold' : 'neutral'}>{icon}</IconTile>}
+          {icon && <IconTile tone={accent ? "gold" : "neutral"}>{icon}</IconTile>}
         </header>
         {loading ? (
           <div className="skeleton mt-3 h-8 w-28 rounded-lg" />
         ) : (
           <p
             className={`mt-2 font-display font-semibold leading-none tracking-tight text-ws-text tabular-nums ${
-              typeof value === 'string' && value.length > 10 ? 'text-xl sm:text-2xl' : 'text-2xl sm:text-[1.9rem]'
+              typeof value === "string" && value.length > 10
+                ? "text-xl sm:text-2xl"
+                : "text-2xl sm:text-[1.9rem]"
             }`}
           >
             {value}
@@ -268,11 +308,11 @@ export function StatCard({
         </div>
       )}
     </div>
-  )
+  );
 }
 
-export function Skeleton({ className = 'h-4 w-full' }: { className?: string }) {
-  return <div aria-hidden className={`skeleton rounded-md ${className}`} />
+export function Skeleton({ className = "h-4 w-full" }: { className?: string }) {
+  return <div aria-hidden className={`skeleton rounded-md ${className}`} />;
 }
 
 export function Table({
@@ -280,16 +320,16 @@ export function Table({
   children,
   empty,
 }: {
-  headers: ReactNode[]
-  children: ReactNode
-  empty?: ReactNode
+  headers: ReactNode[];
+  children: ReactNode;
+  empty?: ReactNode;
 }) {
   const hasRows = Children.toArray(children).some(
-    (child) => child !== null && child !== undefined && child !== '',
-  )
-  const emptyProps = isValidElement(empty) ? (empty.props as { title?: unknown }) : null
-  const outsideEmpty = !hasRows && emptyProps?.title !== undefined
-  const tableEmpty = outsideEmpty ? null : empty
+    (child) => child !== null && child !== undefined && child !== "",
+  );
+  const emptyProps = isValidElement(empty) ? (empty.props as { title?: unknown }) : null;
+  const outsideEmpty = !hasRows && emptyProps?.title !== undefined;
+  const tableEmpty = outsideEmpty ? null : empty;
 
   return (
     <div className="ws-card ws-scroll overflow-x-auto">
@@ -311,27 +351,30 @@ export function Table({
       </table>
       {outsideEmpty ? empty : null}
     </div>
-  )
+  );
 }
 
 export function Alert({
-  kind = 'error',
+  kind = "error",
   children,
 }: {
-  kind?: 'error' | 'warning' | 'success' | 'info'
-  children: ReactNode
+  kind?: "error" | "warning" | "success" | "info";
+  children: ReactNode;
 }) {
   const styles = {
-    error: 'border-ws-danger/30 bg-ws-danger-soft text-red-800',
-    warning: 'border-ws-warning/30 bg-ws-warning-soft text-ws-warning',
-    success: 'border-ws-success/30 bg-ws-success-soft text-green-800',
-    info: 'border-ws-info/30 bg-ws-info-soft text-blue-800',
-  }
+    error: "border-ws-danger/30 bg-ws-danger-soft text-red-800",
+    warning: "border-ws-warning/30 bg-ws-warning-soft text-ws-warning",
+    success: "border-ws-success/30 bg-ws-success-soft text-green-800",
+    info: "border-ws-info/30 bg-ws-info-soft text-blue-800",
+  };
   return (
-    <div role={kind === 'error' ? 'alert' : 'status'} className={`rounded-xl border px-4 py-3 text-sm ${styles[kind]}`}>
+    <div
+      role={kind === "error" ? "alert" : "status"}
+      className={`rounded-xl border px-4 py-3 text-sm ${styles[kind]}`}
+    >
       {children}
     </div>
-  )
+  );
 }
 
 export function Card({
@@ -341,11 +384,11 @@ export function Card({
   description,
   icon,
 }: {
-  title?: string
-  children: ReactNode
-  actions?: ReactNode
-  description?: string
-  icon?: ReactNode
+  title?: string;
+  children: ReactNode;
+  actions?: ReactNode;
+  description?: string;
+  icon?: ReactNode;
 }) {
   return (
     <section className="ws-card">
@@ -363,28 +406,30 @@ export function Card({
       )}
       <div className="px-5 py-4">{children}</div>
     </section>
-  )
+  );
 }
 
 export function Badge({
-  tone = 'gray',
+  tone = "gray",
   children,
 }: {
-  tone?: 'gray' | 'green' | 'red' | 'amber' | 'blue'
-  children: ReactNode
+  tone?: "gray" | "green" | "red" | "amber" | "blue";
+  children: ReactNode;
 }) {
   const tones = {
-    gray: 'border-ws-line-strong bg-ws-raised text-ws-muted',
-    green: 'border-ws-success/25 bg-ws-success-soft text-ws-success',
-    red: 'border-ws-danger/25 bg-ws-danger-soft text-ws-danger',
-    amber: 'border-ws-warning/25 bg-ws-warning-soft text-ws-warning',
-    blue: 'border-ws-info/25 bg-ws-info-soft text-ws-info',
-  }
+    gray: "border-ws-line-strong bg-ws-raised text-ws-muted",
+    green: "border-ws-success/25 bg-ws-success-soft text-ws-success",
+    red: "border-ws-danger/25 bg-ws-danger-soft text-ws-danger",
+    amber: "border-ws-warning/25 bg-ws-warning-soft text-ws-warning",
+    blue: "border-ws-info/25 bg-ws-info-soft text-ws-info",
+  };
   return (
-    <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium ${tones[tone]}`}>
+    <span
+      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium ${tones[tone]}`}
+    >
       {children}
     </span>
-  )
+  );
 }
 
 export function EmptyState({ title, description }: { title: string; description?: string }) {
@@ -393,14 +438,14 @@ export function EmptyState({ title, description }: { title: string; description?
       <p className="text-sm font-medium text-ws-text">{title}</p>
       {description && <p className="mx-auto mt-1 max-w-md text-sm text-ws-muted">{description}</p>}
     </div>
-  )
+  );
 }
 
-export function PageLoader({ label = 'Loading…' }: { label?: string }) {
+export function PageLoader({ label = "Loading…" }: { label?: string }) {
   return (
     <div className="flex items-center justify-center gap-3 py-16 text-ws-muted" role="status">
       <Spinner className="h-5 w-5 text-ws-gold" />
       <span className="text-sm">{label}</span>
     </div>
-  )
+  );
 }
