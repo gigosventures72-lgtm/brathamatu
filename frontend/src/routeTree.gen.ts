@@ -69,6 +69,7 @@ import { Route as businessInventoryAlertsRouteImport } from './routes/business/i
 import { Route as businessSchedulesScheduleIdRouteImport } from './routes/business/schedules/$scheduleId'
 import { Route as businessStocktakingJobIdRouteImport } from './routes/business/stocktaking/$jobId'
 import { Route as businessStocktakingAssignmentsRouteImport } from './routes/business/stocktaking/assignments'
+import { Route as businessStocktakingConfigurationRouteImport } from './routes/business/stocktaking/configuration'
 import { Route as businessStocktakingCountsRouteImport } from './routes/business/stocktaking/counts'
 import { Route as businessStocktakingNewRouteImport } from './routes/business/stocktaking/new'
 import { Route as businessStocktakingReviewsRouteImport } from './routes/business/stocktaking/reviews'
@@ -402,6 +403,12 @@ const businessStocktakingAssignmentsRoute =
     path: '/business/stocktaking/assignments',
     getParentRoute: () => rootRouteImport,
   } as any)
+const businessStocktakingConfigurationRoute =
+  businessStocktakingConfigurationRouteImport.update({
+    id: '/business/stocktaking/configuration',
+    path: '/business/stocktaking/configuration',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const businessStocktakingCountsRoute =
   businessStocktakingCountsRouteImport.update({
     id: '/business/stocktaking/counts',
@@ -624,6 +631,7 @@ export interface FileRoutesByFullPath {
   '/business/schedules/$scheduleId': typeof businessSchedulesScheduleIdRoute
   '/business/stocktaking/$jobId': typeof businessStocktakingJobIdRoute
   '/business/stocktaking/assignments': typeof businessStocktakingAssignmentsRoute
+  '/business/stocktaking/configuration': typeof businessStocktakingConfigurationRoute
   '/business/stocktaking/counts': typeof businessStocktakingCountsRoute
   '/business/stocktaking/new': typeof businessStocktakingNewRoute
   '/business/stocktaking/reviews': typeof businessStocktakingReviewsRoute
@@ -714,6 +722,7 @@ export interface FileRoutesByTo {
   '/business/schedules/$scheduleId': typeof businessSchedulesScheduleIdRoute
   '/business/stocktaking/$jobId': typeof businessStocktakingJobIdRoute
   '/business/stocktaking/assignments': typeof businessStocktakingAssignmentsRoute
+  '/business/stocktaking/configuration': typeof businessStocktakingConfigurationRoute
   '/business/stocktaking/counts': typeof businessStocktakingCountsRoute
   '/business/stocktaking/new': typeof businessStocktakingNewRoute
   '/business/stocktaking/reviews': typeof businessStocktakingReviewsRoute
@@ -805,6 +814,7 @@ export interface FileRoutesById {
   '/business/schedules/$scheduleId': typeof businessSchedulesScheduleIdRoute
   '/business/stocktaking/$jobId': typeof businessStocktakingJobIdRoute
   '/business/stocktaking/assignments': typeof businessStocktakingAssignmentsRoute
+  '/business/stocktaking/configuration': typeof businessStocktakingConfigurationRoute
   '/business/stocktaking/counts': typeof businessStocktakingCountsRoute
   '/business/stocktaking/new': typeof businessStocktakingNewRoute
   '/business/stocktaking/reviews': typeof businessStocktakingReviewsRoute
@@ -897,6 +907,7 @@ export interface FileRouteTypes {
     | '/business/schedules/$scheduleId'
     | '/business/stocktaking/$jobId'
     | '/business/stocktaking/assignments'
+    | '/business/stocktaking/configuration'
     | '/business/stocktaking/counts'
     | '/business/stocktaking/new'
     | '/business/stocktaking/reviews'
@@ -987,6 +998,7 @@ export interface FileRouteTypes {
     | '/business/schedules/$scheduleId'
     | '/business/stocktaking/$jobId'
     | '/business/stocktaking/assignments'
+    | '/business/stocktaking/configuration'
     | '/business/stocktaking/counts'
     | '/business/stocktaking/new'
     | '/business/stocktaking/reviews'
@@ -1077,6 +1089,7 @@ export interface FileRouteTypes {
     | '/business/schedules/$scheduleId'
     | '/business/stocktaking/$jobId'
     | '/business/stocktaking/assignments'
+    | '/business/stocktaking/configuration'
     | '/business/stocktaking/counts'
     | '/business/stocktaking/new'
     | '/business/stocktaking/reviews'
@@ -1168,6 +1181,7 @@ export interface RootRouteChildren {
   businessSchedulesScheduleIdRoute: typeof businessSchedulesScheduleIdRoute
   businessStocktakingJobIdRoute: typeof businessStocktakingJobIdRoute
   businessStocktakingAssignmentsRoute: typeof businessStocktakingAssignmentsRoute
+  businessStocktakingConfigurationRoute: typeof businessStocktakingConfigurationRoute
   businessStocktakingCountsRoute: typeof businessStocktakingCountsRoute
   businessStocktakingNewRoute: typeof businessStocktakingNewRoute
   businessStocktakingReviewsRoute: typeof businessStocktakingReviewsRoute
@@ -1620,6 +1634,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof businessStocktakingAssignmentsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/business/stocktaking/configuration': {
+      id: '/business/stocktaking/configuration'
+      path: '/business/stocktaking/configuration'
+      fullPath: '/business/stocktaking/configuration'
+      preLoaderRoute: typeof businessStocktakingConfigurationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/business/stocktaking/counts': {
       id: '/business/stocktaking/counts'
       path: '/business/stocktaking/counts'
@@ -1880,6 +1901,7 @@ const rootRouteChildren: RootRouteChildren = {
   businessSchedulesScheduleIdRoute: businessSchedulesScheduleIdRoute,
   businessStocktakingJobIdRoute: businessStocktakingJobIdRoute,
   businessStocktakingAssignmentsRoute: businessStocktakingAssignmentsRoute,
+  businessStocktakingConfigurationRoute: businessStocktakingConfigurationRoute,
   businessStocktakingCountsRoute: businessStocktakingCountsRoute,
   businessStocktakingNewRoute: businessStocktakingNewRoute,
   businessStocktakingReviewsRoute: businessStocktakingReviewsRoute,

@@ -275,6 +275,17 @@ function useNavigation() {
                 label: "Schedules",
                 icon: CalendarClock,
               },
+            hasStocktakingModule &&
+              canAny(
+                "stocktake.schedule.manage",
+                "stocktake.request.create",
+                "catalogue.view",
+                "tenant.update",
+              ) && {
+                to: "/business/stocktaking/configuration",
+                label: "Configuration",
+                icon: Settings,
+              },
           ]),
         },
         {
@@ -489,6 +500,17 @@ function useNavigation() {
               to: "/business/schedules",
               label: "Schedules",
               icon: CalendarClock,
+            },
+          hasStocktakingModule &&
+            canAny(
+              "stocktake.schedule.manage",
+              "stocktake.request.create",
+              "catalogue.view",
+              "tenant.update",
+            ) && {
+              to: "/business/stocktaking/configuration",
+              label: "Configuration",
+              icon: Settings,
             },
           can("report.view") && {
             to: "/business/reports",
