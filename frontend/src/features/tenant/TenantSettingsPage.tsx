@@ -227,7 +227,7 @@ export function TenantSettingsPage() {
               value={selectedModuleSelection}
               error={errors.module_selection}
               disabled={!canUpdate}
-              hint="Controls which modules appear in this workspace. POS also needs the BrathaMatu POS operating mode, which can only be upgraded, never downgraded."
+              hint="Controls which modules appear in this workspace. Adding POS automatically upgrades the operating mode to BrathaMatu POS, which can only be upgraded, never downgraded."
               onChange={(event) => {
                 if (
                   event.target.value === "pos" ||

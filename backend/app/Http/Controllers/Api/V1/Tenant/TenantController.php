@@ -104,7 +104,8 @@ final class TenantController extends Controller
         $this->authorize('update', $tenant);
 
         $data = $request->validated();
-        if (array_key_exists('module_selection', $data)) {
+        $moduleSelectionProvided = array_key_exists('module_selection', $data);
+        if ($moduleSelectionProvided) {
             $requested = $profiles->normalizeModuleSelection($data['module_selection']);
             $existing = $tenant->requested_modules ?? [];
             // Keep the tenant's original module first so the workspace keeps
@@ -126,6 +127,24 @@ final class TenantController extends Controller
                     'Operating mode can only be upgraded from Manual / spreadsheets to External POS / ERP or BrathaMatu POS. After upgrading, it cannot be switched to a lower mode.',
                 ],
             ]);
+        }
+
+        // The POS module and the BrathaMatu POS operating mode are two halves of
+        // one upgrade: whichever the customer changes first, the other follows
+        // so single-module tenants can upgrade with a single relevant action.
+        $effectiveMode = $data['operating_mode'] ?? $tenant->operating_mode;
+        $effectiveModules = $data['requested_modules'] ?? $tenant->requestedModules();
+        if (in_array('pos', $effectiveModules, true) && $effectiveMode !== 'brathamatu_pos') {
+            $data['operating_mode'] = 'brathamatu_pos';
+            $effectiveMode = 'brathamatu_pos';
+        }
+        if ($effectiveMode === 'brathamatu_pos' && ! in_array('pos', $effectiveModules, true)) {
+            if ($moduleSelectionProvided) {
+                throw ValidationException::withMessages([
+                    'module_selection' => ['BrathaMatu POS operating mode requires the POS module to be selected.'],
+                ]);
+            }
+            $data['requested_modules'] = array_values(array_unique([...$effectiveModules, 'pos']));
         }
 
         $before = $tenant->only(array_keys($data));

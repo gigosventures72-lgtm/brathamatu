@@ -141,9 +141,42 @@ class TenantModuleAccessTest extends TestCase
 
         $this->as($owner, $tenant)
             ->patchJson("/api/v1/tenants/{$tenant->uuid}", ['module_selection' => 'both'])
-            ->assertOk();
+            ->assertOk()
+            ->assertJsonPath('data.operating_mode', 'brathamatu_pos');
 
         $this->assertSame(['stocktaking', 'pos'], $tenant->fresh()->requested_modules);
+
+        $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals")
+            ->assertOk();
+    }
+
+    public function test_stocktaking_tenant_upgrading_operating_mode_also_gets_pos_module(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner] = $this->workspace(['stocktaking'], 'manual');
+
+        $this->as($owner, $tenant)
+            ->patchJson("/api/v1/tenants/{$tenant->uuid}", ['operating_mode' => 'brathamatu_pos'])
+            ->assertOk()
+            ->assertJsonPath('data.operating_mode', 'brathamatu_pos');
+
+        $this->assertSame(['stocktaking', 'pos'], $tenant->fresh()->requested_modules);
+
+        $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals")
+            ->assertOk();
+    }
+
+    public function test_pos_tenant_cannot_drop_the_pos_module_while_on_brathamatu_pos_mode(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner] = $this->workspace(['pos']);
+
+        $this->as($owner, $tenant)
+            ->patchJson("/api/v1/tenants/{$tenant->uuid}", ['module_selection' => 'stocktaking'])
+            ->assertUnprocessable()
+            ->assertJsonPath('error.details.module_selection.0', 'BrathaMatu POS operating mode requires the POS module to be selected.');
+
+        $this->assertSame(['pos'], $tenant->fresh()->requested_modules);
     }
 
     public function test_pos_only_tenant_reports_and_analytics_hide_stocktaking(): void
