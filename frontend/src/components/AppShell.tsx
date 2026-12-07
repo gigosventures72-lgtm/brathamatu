@@ -62,6 +62,7 @@ import { publicSiteUrl } from "../lib/publicSite";
 import { useNotifications } from "../lib/reporting/hooks";
 import { useConnectionStatus } from "../lib/offline/hooks";
 import { Badge, PageLoader } from "./ui";
+import { SetupAssistant } from "./SetupAssistant";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "./ui/dialog";
 import { AppShellNavigationMenuContext } from "./AppShellNavigationMenu";
 import "../lib/pwa-installation";
@@ -1537,6 +1538,10 @@ export function AppShell({
         </div>
 
         {searchOpen && <CommandSearch sections={sections} onClose={() => setSearchOpen(false)} />}
+
+        {canManageSettings && currentTenant && pathname !== "/business/onboarding" && (
+          <SetupAssistant key={currentTenant.id} tenantId={currentTenant.id} />
+        )}
       </div>
     </AppShellNavigationMenuContext.Provider>
   );

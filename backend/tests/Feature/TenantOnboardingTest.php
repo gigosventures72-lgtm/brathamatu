@@ -2,6 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\Branch;
+use App\Models\Product;
+use App\Models\StockLocation;
+use App\Models\StocktakeJob;
 use App\Models\Tenant;
 use App\Models\TenantActivity;
 use App\Models\User;
@@ -91,6 +95,50 @@ class TenantOnboardingTest extends TestCase
             'action' => 'finish',
         ])->assertUnprocessable()
             ->assertJsonPath('error.message', 'Complete the required Branches step before finishing setup.');
+    }
+
+    public function test_finish_succeeds_once_all_required_steps_are_complete(): void
+    {
+        $tenant = Tenant::create([
+            'name' => 'Ready Mart',
+            'status' => 'active',
+            'timezone' => 'Africa/Nairobi',
+        ]);
+        $owner = User::factory()->create();
+        $tenant->memberships()->create([
+            'user_id' => $owner->id,
+            'status' => 'active',
+            'joined_at' => now(),
+        ]);
+        $owner->assignRole('business-owner', $tenant->id);
+
+        TenantActivity::create([
+            'tenant_id' => $tenant->id,
+            'name' => 'Retail',
+            'status' => 'active',
+            'is_primary' => true,
+        ]);
+        $branch = Branch::create(['tenant_id' => $tenant->id, 'name' => 'Main', 'status' => 'active']);
+        StockLocation::create(['tenant_id' => $tenant->id, 'branch_id' => $branch->id, 'name' => 'Floor']);
+        Product::create([
+            'tenant_id' => $tenant->id,
+            'name' => 'Sugar 1kg',
+            'status' => 'active',
+            'tracking_mode' => 'quantity',
+        ]);
+        StocktakeJob::create([
+            'tenant_id' => $tenant->id,
+            'reference' => 'STJ-FINISH-'.strtoupper(bin2hex(random_bytes(3))),
+            'title' => 'First count',
+            'status' => 'submitted',
+            'submitted_at' => now(),
+        ]);
+
+        $this->actingAs($owner)
+            ->patchJson("/api/v1/tenants/{$tenant->uuid}/onboarding/final-review", [
+                'action' => 'finish',
+            ])->assertOk()
+            ->assertJsonPath('data.finished_at', fn ($value) => filled($value));
     }
 
     public function test_upgraded_tenants_get_module_aware_required_steps(): void

@@ -67,11 +67,9 @@ final class TenantOnboardingController extends Controller
             abort_unless($step === 'final-review', 422, 'Only the final review can finish onboarding.');
             $requiredIncomplete = collect($this->progress($tenant)['steps'])
                 ->first(fn (array $item): bool => $item['required'] && $item['status'] !== 'completed');
-            abort_if(
-                $requiredIncomplete !== null,
-                422,
-                'Complete the required '.$requiredIncomplete['title'].' step before finishing setup.',
-            );
+            if ($requiredIncomplete !== null) {
+                abort(422, 'Complete the required '.$requiredIncomplete['title'].' step before finishing setup.');
+            }
         }
 
         $setting = TenantSetting::firstOrNew([
