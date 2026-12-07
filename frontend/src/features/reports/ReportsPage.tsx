@@ -18,8 +18,20 @@ import {
 const TENANT_REPORT_LABELS: Record<string, string> = {
   inventory_valuation: 'Inventory valuation',
   stock_movements: 'Stock movements',
+  low_stock: 'Low stock alerts',
+  catalogue_items: 'Catalogue items',
   pos_sales: 'POS sales',
+  pos_sales_items: 'Sales by product',
+  pos_payments: 'POS payments',
+  pos_shifts: 'POS shift reconciliation',
+  pos_purchases: 'POS purchases',
+  pos_transfers: 'Stock transfers',
+  pos_returns: 'POS returns & refunds',
   stocktake_jobs: 'Stock-taking jobs',
+  stocktake_variances: 'Stock-taking variances',
+  stocktake_settlements: 'Stock-taking settlements',
+  stocktake_payouts: 'Stock-taker payouts',
+  support_tickets: 'Support tickets',
 }
 
 const PLATFORM_REPORT_LABELS: Record<string, string> = {

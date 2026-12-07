@@ -8,6 +8,7 @@ use App\Models\ReportRun;
 use App\Models\SupportTicket;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\Capabilities\EntitlementService;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -127,6 +128,89 @@ class ReportingSupportTest extends TestCase
         $this->as($otherOwner, $otherTenant)
             ->getJson("/api/v1/tenants/{$otherTenant->uuid}/reports")
             ->assertOk();
+    }
+
+    public function test_module_scoped_reports_are_listed_and_generate(): void
+    {
+        $tenant = Tenant::create([
+            'name' => 'Full Service Ltd',
+            'status' => 'active',
+            'operating_mode' => 'brathamatu_pos',
+            'requested_modules' => ['stocktaking', 'pos'],
+        ]);
+        $owner = $this->memberOf($tenant);
+        $this->app->make(EntitlementService::class)->grantCoreBundle($tenant, $owner->id);
+
+        $available = $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/reports")
+            ->assertOk()
+            ->json('data.available');
+
+        foreach ([
+            'inventory_valuation', 'stock_movements', 'low_stock', 'catalogue_items',
+            'pos_sales', 'pos_sales_items', 'pos_payments', 'pos_shifts',
+            'pos_purchases', 'pos_transfers', 'pos_returns',
+            'stocktake_jobs', 'stocktake_variances', 'stocktake_settlements', 'stocktake_payouts',
+            'support_tickets',
+        ] as $type) {
+            $this->assertContains($type, $available);
+        }
+
+        foreach ($available as $type) {
+            $this->as($owner, $tenant)
+                ->getJson("/api/v1/tenants/{$tenant->uuid}/reports/{$type}")
+                ->assertOk()
+                ->assertJsonPath('data.report_type', $type)
+                ->assertJsonStructure(['data' => ['columns', 'rows', 'summary', 'period']]);
+        }
+    }
+
+    public function test_reports_are_gated_by_requested_modules(): void
+    {
+        $stocktakingOnly = Tenant::create([
+            'name' => 'Counts Only Ltd',
+            'status' => 'active',
+            'operating_mode' => 'manual',
+            'requested_modules' => ['stocktaking'],
+        ]);
+        $stockOwner = $this->memberOf($stocktakingOnly);
+
+        $available = $this->as($stockOwner, $stocktakingOnly)
+            ->getJson("/api/v1/tenants/{$stocktakingOnly->uuid}/reports")
+            ->assertOk()
+            ->json('data.available');
+
+        $this->assertContains('stocktake_variances', $available);
+        $this->assertContains('low_stock', $available);
+        $this->assertNotContains('pos_sales', $available);
+        $this->assertNotContains('pos_shifts', $available);
+
+        $this->as($stockOwner, $stocktakingOnly)
+            ->getJson("/api/v1/tenants/{$stocktakingOnly->uuid}/reports/pos_sales")
+            ->assertStatus(422);
+
+        $posOnly = Tenant::create([
+            'name' => 'Till Only Ltd',
+            'status' => 'active',
+            'operating_mode' => 'brathamatu_pos',
+            'requested_modules' => ['pos'],
+        ]);
+        $posOwner = $this->memberOf($posOnly);
+        $this->app->make(EntitlementService::class)->grantCoreBundle($posOnly, $posOwner->id);
+
+        $available = $this->as($posOwner, $posOnly)
+            ->getJson("/api/v1/tenants/{$posOnly->uuid}/reports")
+            ->assertOk()
+            ->json('data.available');
+
+        $this->assertContains('pos_payments', $available);
+        $this->assertContains('pos_transfers', $available);
+        $this->assertNotContains('stocktake_jobs', $available);
+        $this->assertNotContains('stocktake_payouts', $available);
+
+        $this->as($posOwner, $posOnly)
+            ->getJson("/api/v1/tenants/{$posOnly->uuid}/reports/stocktake_variances")
+            ->assertStatus(422);
     }
 
     public function test_analytics_overview_returns_kpis_series_and_ai_interface(): void
