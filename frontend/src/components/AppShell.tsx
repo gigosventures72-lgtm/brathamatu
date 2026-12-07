@@ -230,6 +230,47 @@ function useNavigation() {
           items: add([{ to: "/app", label: "Business dashboard", icon: LayoutDashboard }]),
         },
         {
+          id: "stocktaking",
+          label: "Stocktaking",
+          items: add([
+            TENANT_STOCKTAKE_VIEW_PERMISSIONS.some(can) && {
+              to: "/business/stocktaking",
+              label: "Stocktaking jobs",
+              icon: ClipboardCheck,
+            },
+            TENANT_STOCKTAKE_VIEW_PERMISSIONS.some(can) && {
+              to: "/business/stocktaking/assignments",
+              label: "Assignments",
+              icon: UserCheck,
+            },
+            TENANT_STOCKTAKE_VIEW_PERMISSIONS.some(can) && {
+              to: "/business/stocktaking/counts",
+              label: "Physical counts",
+              icon: PackageSearch,
+            },
+            canAny(
+              "stocktake.results.review",
+              "stocktake.results.accept",
+              "stocktake.dispute.create",
+              "stocktake.count.recount.request",
+            ) && {
+              to: "/business/stocktaking/reviews",
+              label: "Reviews & approvals",
+              icon: ClipboardList,
+            },
+            canAny(...TENANT_STOCKTAKE_VIEW_PERMISSIONS, "pos.manage") && {
+              to: "/pos/stocktake",
+              label: "Commission stock-take",
+              icon: ClipboardList,
+            },
+            canAny("stocktake.schedule.manage", "stocktake.request.create") && {
+              to: "/business/schedules",
+              label: "Schedules",
+              icon: CalendarClock,
+            },
+          ]),
+        },
+        {
           id: "point-of-sale",
           label: "Point of sale",
           items: add([
@@ -282,47 +323,6 @@ function useNavigation() {
               to: "/pos/configuration",
               label: "POS configuration",
               icon: SlidersHorizontal,
-            },
-          ]),
-        },
-        {
-          id: "stocktaking",
-          label: "Stocktaking",
-          items: add([
-            TENANT_STOCKTAKE_VIEW_PERMISSIONS.some(can) && {
-              to: "/business/stocktaking",
-              label: "Stocktaking jobs",
-              icon: ClipboardCheck,
-            },
-            TENANT_STOCKTAKE_VIEW_PERMISSIONS.some(can) && {
-              to: "/business/stocktaking/assignments",
-              label: "Assignments",
-              icon: UserCheck,
-            },
-            TENANT_STOCKTAKE_VIEW_PERMISSIONS.some(can) && {
-              to: "/business/stocktaking/counts",
-              label: "Physical counts",
-              icon: PackageSearch,
-            },
-            canAny(
-              "stocktake.results.review",
-              "stocktake.results.accept",
-              "stocktake.dispute.create",
-              "stocktake.count.recount.request",
-            ) && {
-              to: "/business/stocktaking/reviews",
-              label: "Reviews & approvals",
-              icon: ClipboardList,
-            },
-            canAny(...TENANT_STOCKTAKE_VIEW_PERMISSIONS, "pos.manage") && {
-              to: "/pos/stocktake",
-              label: "Commission stock-take",
-              icon: ClipboardList,
-            },
-            canAny("stocktake.schedule.manage", "stocktake.request.create") && {
-              to: "/business/schedules",
-              label: "Schedules",
-              icon: CalendarClock,
             },
           ]),
         },
