@@ -93,12 +93,16 @@ export const analyticsSchema = z.object({
   ai: z.object({
     enabled: z.boolean(),
     provider: nullableString,
+    engine: z.string().optional(),
     interfaces: z.array(
       z.object({
         key: z.string(),
         label: z.string(),
         status: z.string(),
         description: z.string(),
+        engine: z.string().optional(),
+        requires: z.string().optional(),
+        endpoint: z.string().optional(),
       }),
     ),
     note: z.string(),
@@ -213,6 +217,12 @@ export function fetchAnalytics(tenantId: string): Promise<Analytics> {
   return api
     .get<Analytics>(`${tenantBase(tenantId)}/analytics/overview`)
     .then((data) => analyticsSchema.parse(data))
+}
+
+export function fetchIntelligence(tenantId: string, interfaceKey: string): Promise<Report> {
+  return api
+    .get<Report>(`${tenantBase(tenantId)}/intelligence/${interfaceKey}`)
+    .then((data) => reportSchema.parse(data))
 }
 
 export function fetchSupportTickets(

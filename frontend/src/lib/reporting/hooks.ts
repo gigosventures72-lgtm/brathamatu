@@ -4,6 +4,7 @@ import {
   downloadPlatformReport,
   downloadReport,
   fetchAnalytics,
+  fetchIntelligence,
   fetchNotificationPreferences,
   fetchNotifications,
   fetchPlatformAnalytics,
@@ -62,6 +63,18 @@ export function useAnalytics(tenantId: string | null | undefined) {
     queryKey: tenantKey(tenantId, 'analytics'),
     queryFn: () => fetchAnalytics(tenantId as string),
     enabled: Boolean(tenantId),
+    retry: false,
+  })
+}
+
+export function useIntelligence(
+  tenantId: string | null | undefined,
+  interfaceKey: string | null,
+) {
+  return useQuery({
+    queryKey: tenantKey(tenantId, 'intelligence', interfaceKey),
+    queryFn: () => fetchIntelligence(tenantId as string, interfaceKey as string),
+    enabled: Boolean(tenantId && interfaceKey),
     retry: false,
   })
 }

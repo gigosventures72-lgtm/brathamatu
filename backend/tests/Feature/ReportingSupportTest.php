@@ -213,6 +213,70 @@ class ReportingSupportTest extends TestCase
             ->assertStatus(422);
     }
 
+    public function test_intelligence_interfaces_run_and_respect_module_gating(): void
+    {
+        $tenant = Tenant::create([
+            'name' => 'Intel Workspace',
+            'status' => 'active',
+            'operating_mode' => 'brathamatu_pos',
+            'requested_modules' => ['stocktaking', 'pos'],
+        ]);
+        $owner = $this->memberOf($tenant);
+        $this->app->make(EntitlementService::class)->grantCoreBundle($tenant, $owner->id);
+
+        foreach (['demand-forecast', 'variance-anomaly', 'pricing-recommendation', 'support-triage'] as $interface) {
+            $this->as($owner, $tenant)
+                ->getJson("/api/v1/tenants/{$tenant->uuid}/intelligence/{$interface}")
+                ->assertOk()
+                ->assertJsonPath('data.interface', $interface)
+                ->assertJsonPath('data.scope', 'tenant')
+                ->assertJsonStructure(['data' => ['columns', 'rows', 'summary', 'row_count', 'generated_at']]);
+        }
+
+        $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/intelligence/not-real")
+            ->assertNotFound();
+
+        $this->assertDatabaseHas('audit_logs', ['action' => 'intelligence.executed', 'tenant_id' => $tenant->id]);
+    }
+
+    public function test_intelligence_interfaces_are_gated_by_module(): void
+    {
+        $posOnly = Tenant::create([
+            'name' => 'POS Intel',
+            'status' => 'active',
+            'operating_mode' => 'brathamatu_pos',
+            'requested_modules' => ['pos'],
+        ]);
+        $posOwner = $this->memberOf($posOnly);
+        $this->app->make(EntitlementService::class)->grantCoreBundle($posOnly, $posOwner->id);
+
+        $this->as($posOwner, $posOnly)
+            ->getJson("/api/v1/tenants/{$posOnly->uuid}/intelligence/demand-forecast")
+            ->assertOk();
+        $this->as($posOwner, $posOnly)
+            ->getJson("/api/v1/tenants/{$posOnly->uuid}/intelligence/variance-anomaly")
+            ->assertForbidden();
+        $this->as($posOwner, $posOnly)
+            ->getJson("/api/v1/tenants/{$posOnly->uuid}/intelligence/support-triage")
+            ->assertOk();
+
+        $stockOnly = Tenant::create([
+            'name' => 'Stock Intel',
+            'status' => 'active',
+            'operating_mode' => 'manual',
+            'requested_modules' => ['stocktaking'],
+        ]);
+        $stockOwner = $this->memberOf($stockOnly);
+
+        $this->as($stockOwner, $stockOnly)
+            ->getJson("/api/v1/tenants/{$stockOnly->uuid}/intelligence/variance-anomaly")
+            ->assertOk();
+        $this->as($stockOwner, $stockOnly)
+            ->getJson("/api/v1/tenants/{$stockOnly->uuid}/intelligence/demand-forecast")
+            ->assertForbidden();
+    }
+
     public function test_analytics_overview_returns_kpis_series_and_ai_interface(): void
     {
         [$tenant, $owner] = $this->tenant();

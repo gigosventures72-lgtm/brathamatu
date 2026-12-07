@@ -193,8 +193,9 @@ final class AnalyticsService
     }
 
     /**
-     * Declares the analytics/AI interface surface. Providers stay unconfigured
-     * until a tenant opts in and credentials exist.
+     * Declares the intelligence surface. Every interface is backed by a
+     * deterministic engine that runs on live tenant data — no external AI
+     * provider is required. An optional provider can augment these later.
      *
      * @return array<string, mixed>
      */
@@ -203,13 +204,334 @@ final class AnalyticsService
         return [
             'enabled' => (bool) config('services.ai.enabled', false),
             'provider' => config('services.ai.provider'),
+            'engine' => 'deterministic',
             'interfaces' => [
-                ['key' => 'demand_forecast', 'label' => 'Demand forecasting', 'status' => 'available', 'description' => 'Projects SKU demand from POS and movement history.'],
-                ['key' => 'variance_anomaly', 'label' => 'Variance anomaly detection', 'status' => 'available', 'description' => 'Flags stock-take variances outside expected tolerance.'],
-                ['key' => 'pricing_recommendation', 'label' => 'Pricing recommendations', 'status' => 'preview', 'description' => 'Suggests price adjustments from cost and sales velocity.'],
-                ['key' => 'support_triage', 'label' => 'Support triage', 'status' => 'preview', 'description' => 'Classifies and routes incoming tickets by urgency.'],
+                ['key' => 'demand-forecast', 'label' => 'Demand forecasting', 'status' => 'available', 'engine' => 'deterministic', 'requires' => 'pos', 'endpoint' => 'demand-forecast', 'description' => 'Projects SKU demand from POS sales velocity and stock cover.'],
+                ['key' => 'variance-anomaly', 'label' => 'Variance anomaly detection', 'status' => 'available', 'engine' => 'deterministic', 'requires' => 'stocktaking', 'endpoint' => 'variance-anomaly', 'description' => 'Flags stock-take variances outside expected tolerance with value impact.'],
+                ['key' => 'pricing-recommendation', 'label' => 'Margin & pricing signals', 'status' => 'available', 'engine' => 'deterministic', 'requires' => 'pos', 'endpoint' => 'pricing-recommendation', 'description' => 'Compares realised sale prices to cost and flags thin or negative margins.'],
+                ['key' => 'support-triage', 'label' => 'Support triage', 'status' => 'available', 'engine' => 'deterministic', 'requires' => 'any', 'endpoint' => 'support-triage', 'description' => 'Scores open tickets by priority, age and SLA risk into response tiers.'],
             ],
-            'note' => 'No AI provider is configured. Analytics insights shown here are deterministic aggregates, not model output.',
+            'note' => 'These insights are computed deterministically from your live data. No external AI provider is configured.',
+        ];
+    }
+
+    /**
+     * Demand forecast: sales velocity per variant over the last 30 days versus
+     * the prior 30 days, projected demand, and days of stock cover.
+     *
+     * @return array{columns: array, rows: array, summary: array}
+     */
+    public function demandForecast(Tenant $tenant): array
+    {
+        $salesBase = fn (Carbon $from, Carbon $to) => DB::table('pos_sale_items as i')
+            ->join('pos_sales as s', 's.id', '=', 'i.sale_id')
+            ->where('s.tenant_id', $tenant->id)
+            ->whereBetween('s.created_at', [$from, $to])
+            ->whereNotIn('s.status', ['voided', 'refunded'])
+            ->groupBy('i.variant_id', 'i.sku', 'i.product_name')
+            ->get([
+                'i.variant_id',
+                'i.sku',
+                'i.product_name',
+                DB::raw('SUM(i.quantity) as qty'),
+                DB::raw('SUM(i.line_total) as revenue'),
+            ])
+            ->keyBy('variant_id');
+
+        $now = now();
+        $current = $salesBase($now->copy()->subDays(30), $now);
+        $previous = $salesBase($now->copy()->subDays(60), $now->copy()->subDays(30));
+
+        $balances = DB::table('inventory_balances')
+            ->where('tenant_id', $tenant->id)
+            ->groupBy('variant_id')
+            ->pluck(DB::raw('SUM(quantity)'), 'variant_id');
+
+        $rows = $current->map(function ($sale) use ($previous, $balances) {
+            $soldCurrent = (float) $sale->qty;
+            $soldPrevious = (float) ($previous[$sale->variant_id]->qty ?? 0);
+            $dailyRate = $soldCurrent / 30;
+            $onHand = (float) ($balances[$sale->variant_id] ?? 0);
+            $daysCover = $dailyRate > 0 ? round($onHand / $dailyRate, 1) : null;
+            $trend = $soldPrevious > 0 ? round(($soldCurrent - $soldPrevious) / $soldPrevious, 3) : ($soldCurrent > 0 ? 1.0 : 0.0);
+            $projected = round($dailyRate * 30, 1);
+
+            $risk = 'healthy';
+            if ($daysCover !== null && $daysCover < 7) {
+                $risk = 'stockout risk';
+            } elseif ($trend > 0.25) {
+                $risk = 'growing demand';
+            } elseif ($trend < -0.25) {
+                $risk = 'declining demand';
+            }
+
+            return [
+                'sku' => $sale->sku,
+                'product' => $sale->product_name,
+                'sold_30d' => round($soldCurrent, 3),
+                'sold_prev_30d' => round($soldPrevious, 3),
+                'trend' => $trend,
+                'daily_rate' => round($dailyRate, 3),
+                'projected_30d' => $projected,
+                'on_hand' => round($onHand, 3),
+                'days_cover' => $daysCover,
+                'revenue_30d' => round((float) $sale->revenue, 2),
+                'risk' => $risk,
+            ];
+        })->sortByDesc('revenue_30d')->take(200)->values()->all();
+
+        return [
+            'columns' => [
+                ['key' => 'sku', 'label' => 'SKU', 'type' => 'string'],
+                ['key' => 'product', 'label' => 'Product', 'type' => 'string'],
+                ['key' => 'sold_30d', 'label' => 'Sold (30d)', 'type' => 'number'],
+                ['key' => 'sold_prev_30d', 'label' => 'Sold (prior 30d)', 'type' => 'number'],
+                ['key' => 'trend', 'label' => 'Trend', 'type' => 'number'],
+                ['key' => 'daily_rate', 'label' => 'Daily rate', 'type' => 'number'],
+                ['key' => 'projected_30d', 'label' => 'Projected (30d)', 'type' => 'number'],
+                ['key' => 'on_hand', 'label' => 'On hand', 'type' => 'number'],
+                ['key' => 'days_cover', 'label' => 'Days cover', 'type' => 'number'],
+                ['key' => 'revenue_30d', 'label' => 'Revenue (30d)', 'type' => 'money'],
+                ['key' => 'risk', 'label' => 'Signal', 'type' => 'string'],
+            ],
+            'rows' => $rows,
+            'summary' => [
+                ['key' => 'products', 'label' => 'Products forecast', 'value' => count($rows), 'format' => 'number'],
+                ['key' => 'stockout_risk', 'label' => 'Stockout risk', 'value' => count(array_filter($rows, fn ($row) => $row['risk'] === 'stockout risk')), 'format' => 'number'],
+                ['key' => 'growing', 'label' => 'Growing demand', 'value' => count(array_filter($rows, fn ($row) => $row['risk'] === 'growing demand')), 'format' => 'number'],
+                ['key' => 'projected_units', 'label' => 'Projected units (30d)', 'value' => round(array_sum(array_column($rows, 'projected_30d')), 1), 'format' => 'number'],
+            ],
+        ];
+    }
+
+    /**
+     * Variance anomaly detection: stock-take discrepancies ranked by absolute
+     * variance, expected-vs-counted gap, and estimated value impact.
+     *
+     * @return array{columns: array, rows: array, summary: array}
+     */
+    public function varianceAnomalies(Tenant $tenant): array
+    {
+        $rows = DB::table('discrepancies as d')
+            ->leftJoin('stocktake_jobs as j', 'j.id', '=', 'd.job_id')
+            ->leftJoin('product_variants as v', 'v.id', '=', 'd.variant_id')
+            ->leftJoin('products as p', 'p.id', '=', 'v.product_id')
+            ->where('d.tenant_id', $tenant->id)
+            ->orderByRaw('ABS(COALESCE(d.variance, 0)) DESC')
+            ->limit(500)
+            ->get([
+                'd.created_at',
+                'd.original_quantity',
+                'd.verified_quantity',
+                'd.variance',
+                'd.status',
+                'j.reference as job_reference',
+                'v.sku',
+                'p.name as product',
+                'p.cost_price',
+            ])
+            ->map(function ($row) {
+                $variance = (float) ($row->variance ?? 0);
+                $original = (float) ($row->original_quantity ?? 0);
+                $pct = $original > 0 ? round(abs($variance) / $original * 100, 1) : ($variance != 0.0 ? 100.0 : 0.0);
+                $valueImpact = round(abs($variance) * (float) ($row->cost_price ?? 0), 2);
+                $severity = $valueImpact >= 5000 || $pct >= 20 ? 'high' : ($valueImpact >= 1000 || $pct >= 10 ? 'medium' : 'low');
+
+                return [
+                    'date' => Carbon::parse($row->created_at)->toDateString(),
+                    'job' => $row->job_reference ?? '—',
+                    'sku' => $row->sku ?? '—',
+                    'product' => $row->product ?? 'Unknown product',
+                    'expected' => round($original, 3),
+                    'counted' => round((float) ($row->verified_quantity ?? 0), 3),
+                    'variance' => round($variance, 3),
+                    'variance_pct' => $pct,
+                    'value_impact' => $valueImpact,
+                    'severity' => $severity,
+                    'status' => $row->status,
+                ];
+            })
+            ->all();
+
+        return [
+            'columns' => [
+                ['key' => 'date', 'label' => 'Date', 'type' => 'date'],
+                ['key' => 'job', 'label' => 'Job', 'type' => 'string'],
+                ['key' => 'sku', 'label' => 'SKU', 'type' => 'string'],
+                ['key' => 'product', 'label' => 'Product', 'type' => 'string'],
+                ['key' => 'expected', 'label' => 'Expected', 'type' => 'number'],
+                ['key' => 'counted', 'label' => 'Counted', 'type' => 'number'],
+                ['key' => 'variance', 'label' => 'Variance', 'type' => 'number'],
+                ['key' => 'variance_pct', 'label' => 'Variance %', 'type' => 'number'],
+                ['key' => 'value_impact', 'label' => 'Value impact', 'type' => 'money'],
+                ['key' => 'severity', 'label' => 'Severity', 'type' => 'string'],
+                ['key' => 'status', 'label' => 'Status', 'type' => 'string'],
+            ],
+            'rows' => $rows,
+            'summary' => [
+                ['key' => 'anomalies', 'label' => 'Variances analysed', 'value' => count($rows), 'format' => 'number'],
+                ['key' => 'high', 'label' => 'High severity', 'value' => count(array_filter($rows, fn ($row) => $row['severity'] === 'high')), 'format' => 'number'],
+                ['key' => 'open', 'label' => 'Still open', 'value' => count(array_filter($rows, fn ($row) => $row['status'] === 'open')), 'format' => 'number'],
+                ['key' => 'value_impact', 'label' => 'Total value impact', 'value' => round(array_sum(array_column($rows, 'value_impact')), 2), 'format' => 'money'],
+            ],
+        ];
+    }
+
+    /**
+     * Pricing signals: realised average sale price per variant over the last
+     * 90 days compared against catalogue cost price.
+     *
+     * @return array{columns: array, rows: array, summary: array}
+     */
+    public function pricingSignals(Tenant $tenant): array
+    {
+        $sales = DB::table('pos_sale_items as i')
+            ->join('pos_sales as s', 's.id', '=', 'i.sale_id')
+            ->join('product_variants as v', 'v.id', '=', 'i.variant_id')
+            ->join('products as p', 'p.id', '=', 'v.product_id')
+            ->where('s.tenant_id', $tenant->id)
+            ->where('s.created_at', '>=', now()->subDays(90))
+            ->whereNotIn('s.status', ['voided', 'refunded'])
+            ->groupBy('i.variant_id', 'i.sku', 'i.product_name', 'p.cost_price')
+            ->get([
+                'i.sku',
+                'i.product_name',
+                DB::raw('SUM(i.quantity) as qty'),
+                DB::raw('SUM(i.line_total) as revenue'),
+                'p.cost_price',
+            ])
+            ->map(function ($row) {
+                $qty = (float) $row->qty;
+                $avgPrice = $qty > 0 ? (float) $row->revenue / $qty : 0.0;
+                $cost = (float) ($row->cost_price ?? 0);
+                $marginAmount = round($avgPrice - $cost, 2);
+                $marginPct = $avgPrice > 0 ? round(($avgPrice - $cost) / $avgPrice * 100, 1) : 0.0;
+
+                $signal = 'healthy';
+                if ($cost > 0 && $avgPrice < $cost) {
+                    $signal = 'below cost';
+                } elseif ($marginPct < 10) {
+                    $signal = 'thin margin';
+                }
+
+                return [
+                    'sku' => $row->sku,
+                    'product' => $row->product_name,
+                    'avg_price' => round($avgPrice, 2),
+                    'unit_cost' => round($cost, 2),
+                    'margin_amount' => $marginAmount,
+                    'margin_pct' => $marginPct,
+                    'sold_90d' => round($qty, 3),
+                    'revenue_90d' => round((float) $row->revenue, 2),
+                    'signal' => $signal,
+                ];
+            })
+            ->sortByDesc('revenue_90d')
+            ->take(200)
+            ->values()
+            ->all();
+
+        return [
+            'columns' => [
+                ['key' => 'sku', 'label' => 'SKU', 'type' => 'string'],
+                ['key' => 'product', 'label' => 'Product', 'type' => 'string'],
+                ['key' => 'avg_price', 'label' => 'Avg sale price', 'type' => 'money'],
+                ['key' => 'unit_cost', 'label' => 'Unit cost', 'type' => 'money'],
+                ['key' => 'margin_amount', 'label' => 'Margin / unit', 'type' => 'money'],
+                ['key' => 'margin_pct', 'label' => 'Margin %', 'type' => 'number'],
+                ['key' => 'sold_90d', 'label' => 'Sold (90d)', 'type' => 'number'],
+                ['key' => 'revenue_90d', 'label' => 'Revenue (90d)', 'type' => 'money'],
+                ['key' => 'signal', 'label' => 'Signal', 'type' => 'string'],
+            ],
+            'rows' => $sales,
+            'summary' => [
+                ['key' => 'products', 'label' => 'Products analysed', 'value' => count($sales), 'format' => 'number'],
+                ['key' => 'below_cost', 'label' => 'Selling below cost', 'value' => count(array_filter($sales, fn ($row) => $row['signal'] === 'below cost')), 'format' => 'number'],
+                ['key' => 'thin_margin', 'label' => 'Thin margin (<10%)', 'value' => count(array_filter($sales, fn ($row) => $row['signal'] === 'thin margin')), 'format' => 'number'],
+                ['key' => 'avg_margin', 'label' => 'Avg margin %', 'value' => count($sales) > 0 ? round(array_sum(array_column($sales, 'margin_pct')) / count($sales), 1) : 0, 'format' => 'number'],
+            ],
+        ];
+    }
+
+    /**
+     * Support triage: open tickets scored by priority, age and SLA breach into
+     * response tiers with suggested actions.
+     *
+     * @return array{columns: array, rows: array, summary: array}
+     */
+    public function supportTriage(Tenant $tenant): array
+    {
+        $priorityWeight = ['urgent' => 4, 'high' => 3, 'medium' => 2, 'low' => 1];
+
+        $rows = DB::table('support_tickets as t')
+            ->leftJoin('users as a', 'a.id', '=', 't.assigned_to')
+            ->where('t.tenant_id', $tenant->id)
+            ->whereNotIn('t.status', ['resolved', 'closed'])
+            ->orderBy('t.created_at')
+            ->limit(500)
+            ->get([
+                't.reference',
+                't.subject',
+                't.priority',
+                't.status',
+                't.sla_due_at',
+                't.first_response_at',
+                't.created_at',
+                'a.name as assignee',
+            ])
+            ->map(function ($row) use ($priorityWeight) {
+                $ageHours = Carbon::parse($row->created_at)->diffInHours(now());
+                $slaBreached = $row->sla_due_at !== null
+                    && Carbon::parse($row->sla_due_at)->isPast()
+                    && $row->first_response_at === null;
+                $score = ($priorityWeight[$row->priority] ?? 1)
+                    + min((int) floor($ageHours / 24), 5)
+                    + ($slaBreached ? 4 : 0)
+                    + ($row->first_response_at === null ? 1 : 0);
+                $tier = $score >= 10 ? 'critical' : ($score >= 6 ? 'high' : ($score >= 3 ? 'medium' : 'low'));
+
+                return [
+                    'reference' => $row->reference,
+                    'subject' => $row->subject,
+                    'priority' => $row->priority,
+                    'status' => $row->status,
+                    'assignee' => $row->assignee ?? 'Unassigned',
+                    'age_days' => (int) floor($ageHours / 24),
+                    'sla_breached' => $slaBreached,
+                    'score' => $score,
+                    'tier' => $tier,
+                    'suggested_action' => match ($tier) {
+                        'critical' => 'Respond and escalate immediately',
+                        'high' => 'Assign an owner and respond today',
+                        'medium' => 'Schedule a response within 24h',
+                        default => 'Monitor — no immediate action',
+                    },
+                ];
+            })
+            ->sortByDesc('score')
+            ->values()
+            ->all();
+
+        return [
+            'columns' => [
+                ['key' => 'reference', 'label' => 'Reference', 'type' => 'string'],
+                ['key' => 'subject', 'label' => 'Subject', 'type' => 'string'],
+                ['key' => 'priority', 'label' => 'Priority', 'type' => 'string'],
+                ['key' => 'status', 'label' => 'Status', 'type' => 'string'],
+                ['key' => 'assignee', 'label' => 'Assignee', 'type' => 'string'],
+                ['key' => 'age_days', 'label' => 'Age (days)', 'type' => 'number'],
+                ['key' => 'sla_breached', 'label' => 'SLA breached', 'type' => 'boolean'],
+                ['key' => 'score', 'label' => 'Triage score', 'type' => 'number'],
+                ['key' => 'tier', 'label' => 'Tier', 'type' => 'string'],
+                ['key' => 'suggested_action', 'label' => 'Suggested action', 'type' => 'string'],
+            ],
+            'rows' => $rows,
+            'summary' => [
+                ['key' => 'open_tickets', 'label' => 'Open tickets', 'value' => count($rows), 'format' => 'number'],
+                ['key' => 'critical', 'label' => 'Critical', 'value' => count(array_filter($rows, fn ($row) => $row['tier'] === 'critical')), 'format' => 'number'],
+                ['key' => 'high', 'label' => 'High', 'value' => count(array_filter($rows, fn ($row) => $row['tier'] === 'high')), 'format' => 'number'],
+                ['key' => 'sla_breaches', 'label' => 'SLA breaches', 'value' => count(array_filter($rows, fn ($row) => $row['sla_breached'])), 'format' => 'number'],
+            ],
         ];
     }
 

@@ -8,6 +8,7 @@ import {
   useAnalytics,
   useDownloadReport,
   useGenerateReport,
+  useIntelligence,
   usePlatformAnalytics,
   usePlatformReportsIndex,
   useGeneratePlatformReport,
@@ -71,9 +72,22 @@ function insightTone(severity: AnalyticsInsight['severity']): string {
   return 'border-blue-200 bg-blue-50 text-blue-900'
 }
 
-export function AnalyticsOverview({ data, loading }: { data?: Analytics; loading: boolean }) {
+export function AnalyticsOverview({
+  data,
+  loading,
+  tenantId,
+}: {
+  data?: Analytics
+  loading: boolean
+  tenantId?: string | null
+}) {
+  const [activeInterface, setActiveInterface] = useState<string | null>(null)
+  const intelligence = useIntelligence(tenantId ?? null, activeInterface)
+
   if (loading) return <PageLoader label="Calculating analytics…" />
   if (!data) return null
+
+  const activeMeta = data.ai.interfaces.find((item) => item.key === activeInterface)
 
   return (
     <div className="space-y-5">
@@ -152,25 +166,110 @@ export function AnalyticsOverview({ data, loading }: { data?: Analytics; loading
           <div className="space-y-3">
             <div className="flex items-center gap-2">
               <Badge tone={data.ai.enabled ? 'green' : 'gray'}>
-                {data.ai.enabled ? 'AI provider connected' : 'AI provider not configured'}
+                {data.ai.enabled ? 'AI provider connected' : 'Deterministic engines'}
               </Badge>
               {data.ai.provider && <span className="text-xs text-gray-500">{data.ai.provider}</span>}
             </div>
             <p className="text-xs text-gray-500">{data.ai.note}</p>
             <ul className="space-y-2">
-              {data.ai.interfaces.map((item) => (
-                <li key={item.key} className="rounded-lg border border-gray-200 px-3 py-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-sm font-medium text-gray-800">{item.label}</p>
-                    <Badge tone={item.status === 'available' ? 'green' : 'amber'}>{item.status}</Badge>
-                  </div>
-                  <p className="mt-1 text-xs text-gray-500">{item.description}</p>
-                </li>
-              ))}
+              {data.ai.interfaces.map((item) => {
+                const runnable = Boolean(tenantId && item.endpoint)
+                const isActive = activeInterface === item.key
+                return (
+                  <li key={item.key} className="rounded-lg border border-gray-200 px-3 py-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-sm font-medium text-gray-800">{item.label}</p>
+                      <div className="flex items-center gap-2">
+                        <Badge tone={item.status === 'available' ? 'green' : 'amber'}>{item.status}</Badge>
+                        {runnable && (
+                          <Button
+                            variant={isActive ? 'primary' : 'secondary'}
+                            onClick={() => setActiveInterface(isActive ? null : item.key)}
+                          >
+                            {isActive ? 'Close' : 'Run'}
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                    <p className="mt-1 text-xs text-gray-500">{item.description}</p>
+                  </li>
+                )
+              })}
             </ul>
           </div>
         </Card>
       </div>
+
+      {activeInterface && (
+        <Card
+          title={`${activeMeta?.label ?? activeInterface} · live analysis`}
+          actions={<span className="text-xs text-gray-500">{intelligence.data?.row_count ?? 0} rows</span>}
+        >
+          {intelligence.isLoading && <PageLoader label="Running intelligence engine…" />}
+          {intelligence.isError && (
+            <Alert kind="error">
+              {errorText(intelligence.error, 'This interface is not available for your workspace.')}
+            </Alert>
+          )}
+          {intelligence.data && (
+            <>
+              <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {intelligence.data.summary.map((item) => (
+                  <div key={item.key} className="rounded-lg border border-gray-200 px-4 py-3">
+                    <p className="text-xs uppercase tracking-wide text-gray-500">{item.label}</p>
+                    <p className="mt-1 text-lg font-semibold text-gray-900">
+                      {item.format === 'money'
+                        ? formatMoney(item.value)
+                        : typeof item.value === 'number'
+                          ? item.value.toLocaleString()
+                          : item.value}
+                    </p>
+                  </div>
+                ))}
+              </div>
+              <Table
+                headers={intelligence.data.columns.map((column) => column.label)}
+                empty={
+                  <EmptyState
+                    title="No signals in this dataset"
+                    description="The engine ran successfully but found nothing to flag. More data will produce richer results."
+                  />
+                }
+              >
+                {intelligence.data.rows.slice(0, 50).map((row, index) => (
+                  <tr key={index} className="hover:bg-gray-50">
+                    {intelligence.data.columns.map((column) => {
+                      const value = row[column.key]
+                      const display =
+                        column.type === 'money' && typeof value === 'number'
+                          ? formatMoney(value)
+                          : typeof value === 'boolean'
+                            ? value
+                              ? 'Yes'
+                              : 'No'
+                            : typeof value === 'number'
+                              ? value.toLocaleString()
+                              : value === null || value === undefined || value === ''
+                                ? '—'
+                                : String(value)
+                      return (
+                        <td key={column.key} className="whitespace-nowrap px-4 py-2 text-gray-700">
+                          {display}
+                        </td>
+                      )
+                    })}
+                  </tr>
+                ))}
+              </Table>
+              {intelligence.data.rows.length > 50 && (
+                <p className="mt-3 text-xs text-gray-500">
+                  Showing the first 50 rows of {intelligence.data.row_count}.
+                </p>
+              )}
+            </>
+          )}
+        </Card>
+      )}
     </div>
   )
 }
@@ -344,7 +443,7 @@ export function ReportsPage() {
         title="Reports & analytics"
         description="Generate operational reports, export CSV, and review tenant KPIs and trends."
       />
-      <AnalyticsOverview data={analytics.data} loading={analytics.isLoading} />
+      <AnalyticsOverview data={analytics.data} loading={analytics.isLoading} tenantId={tenantId} />
       <ReportWorkspace
         index={index.data}
         loading={index.isLoading}

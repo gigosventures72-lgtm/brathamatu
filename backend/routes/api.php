@@ -80,6 +80,7 @@ use App\Http\Controllers\Api\V1\Tenant\CatalogueIntelligenceController;
 use App\Http\Controllers\Api\V1\Tenant\CataloguePricingController;
 use App\Http\Controllers\Api\V1\Tenant\DepartmentController;
 use App\Http\Controllers\Api\V1\Tenant\IntegrationController;
+use App\Http\Controllers\Api\V1\Tenant\IntelligenceController;
 use App\Http\Controllers\Api\V1\Tenant\InventoryController;
 use App\Http\Controllers\Api\V1\Tenant\InventoryCutoffController;
 use App\Http\Controllers\Api\V1\Tenant\InventoryMovementController;
@@ -456,6 +457,7 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/tenants/{tenant:uuid}/reports/{type}/export', [ReportController::class, 'export']);
         Route::get('/tenants/{tenant:uuid}/reports/{type}', [ReportController::class, 'show']);
         Route::get('/tenants/{tenant:uuid}/analytics/overview', [ReportController::class, 'analytics']);
+        Route::get('/tenants/{tenant:uuid}/intelligence/{interface}', [IntelligenceController::class, 'show']);
         Route::get('/tenants/{tenant:uuid}/support-tickets', [SupportTicketController::class, 'index']);
         Route::post('/tenants/{tenant:uuid}/support-tickets', [SupportTicketController::class, 'store'])->middleware('throttle:20,1');
         Route::get('/tenants/{tenant:uuid}/support-tickets/{ticket:uuid}', [SupportTicketController::class, 'show']);
