@@ -9,7 +9,7 @@ export const Route = createFileRoute("/pos/terminal")({
   ssr: false,
   beforeLoad: requireAuth,
   component: () => (
-    <AppShell>
+    <AppShell immersive>
       <RequireTenant>
         <PosTerminalPage />
       </RequireTenant>
