@@ -95,6 +95,68 @@ function useNavigation() {
     const sections: NavSection[] = [];
     const add = (items: Array<NavLink | false>) =>
       items.filter((item): item is NavLink => Boolean(item));
+    // Single source of truth for the Stocktaking module nav so the section is
+    // identical whether the tenant also has POS or not. POS workspaces
+    // additionally get the till-integrated commission stock-take link.
+    const stocktakeNavPrimary = (includeCommissionStocktake: boolean) =>
+      add([
+        hasStocktakingModule &&
+          TENANT_STOCKTAKE_VIEW_PERMISSIONS.some(can) && {
+            to: "/business/stocktaking",
+            label: "Stock-taking jobs",
+            icon: ClipboardCheck,
+          },
+        hasStocktakingModule &&
+          TENANT_STOCKTAKE_VIEW_PERMISSIONS.some(can) && {
+            to: "/business/stocktaking/assignments",
+            label: "Assignments",
+            icon: UserCheck,
+          },
+        hasStocktakingModule &&
+          TENANT_STOCKTAKE_VIEW_PERMISSIONS.some(can) && {
+            to: "/business/stocktaking/counts",
+            label: "Physical counts",
+            icon: PackageSearch,
+          },
+        hasStocktakingModule &&
+          canAny(
+            "stocktake.results.review",
+            "stocktake.results.accept",
+            "stocktake.dispute.create",
+            "stocktake.count.recount.request",
+          ) && {
+            to: "/business/stocktaking/reviews",
+            label: "Reviews & approvals",
+            icon: ClipboardList,
+          },
+        includeCommissionStocktake &&
+          hasStocktakingModule &&
+          canAny(...TENANT_STOCKTAKE_VIEW_PERMISSIONS, "pos.manage") && {
+            to: "/pos/stocktake",
+            label: "Commission stock-take",
+            icon: ClipboardList,
+          },
+      ]);
+    const stocktakeNavSecondary = () =>
+      add([
+        hasStocktakingModule &&
+          canAny("stocktake.schedule.manage", "stocktake.request.create") && {
+            to: "/business/schedules",
+            label: "Schedules",
+            icon: CalendarClock,
+          },
+        hasStocktakingModule &&
+          canAny(
+            "stocktake.schedule.manage",
+            "stocktake.request.create",
+            "catalogue.view",
+            "tenant.update",
+          ) && {
+            to: "/business/stocktaking/configuration",
+            label: "Configuration",
+            icon: Settings,
+          },
+      ]);
     if (isPlatform) {
       sections.push({
         id: "platform",
@@ -233,60 +295,7 @@ function useNavigation() {
         {
           id: "stocktaking",
           label: "Stocktaking",
-          items: add([
-            hasStocktakingModule &&
-              TENANT_STOCKTAKE_VIEW_PERMISSIONS.some(can) && {
-                to: "/business/stocktaking",
-                label: "Stocktaking jobs",
-                icon: ClipboardCheck,
-              },
-            hasStocktakingModule &&
-              TENANT_STOCKTAKE_VIEW_PERMISSIONS.some(can) && {
-                to: "/business/stocktaking/assignments",
-                label: "Assignments",
-                icon: UserCheck,
-              },
-            hasStocktakingModule &&
-              TENANT_STOCKTAKE_VIEW_PERMISSIONS.some(can) && {
-                to: "/business/stocktaking/counts",
-                label: "Physical counts",
-                icon: PackageSearch,
-              },
-            hasStocktakingModule &&
-              canAny(
-                "stocktake.results.review",
-                "stocktake.results.accept",
-                "stocktake.dispute.create",
-                "stocktake.count.recount.request",
-              ) && {
-                to: "/business/stocktaking/reviews",
-                label: "Reviews & approvals",
-                icon: ClipboardList,
-              },
-            hasStocktakingModule &&
-              canAny(...TENANT_STOCKTAKE_VIEW_PERMISSIONS, "pos.manage") && {
-                to: "/pos/stocktake",
-                label: "Commission stock-take",
-                icon: ClipboardList,
-              },
-            hasStocktakingModule &&
-              canAny("stocktake.schedule.manage", "stocktake.request.create") && {
-                to: "/business/schedules",
-                label: "Schedules",
-                icon: CalendarClock,
-              },
-            hasStocktakingModule &&
-              canAny(
-                "stocktake.schedule.manage",
-                "stocktake.request.create",
-                "catalogue.view",
-                "tenant.update",
-              ) && {
-                to: "/business/stocktaking/configuration",
-                label: "Configuration",
-                icon: Settings,
-              },
-          ]),
+          items: [...stocktakeNavPrimary(true), ...stocktakeNavSecondary()],
         },
         {
           id: "point-of-sale",
@@ -461,57 +470,13 @@ function useNavigation() {
             label: "Integrations",
             icon: Plug,
           },
-          hasStocktakingModule &&
-            TENANT_STOCKTAKE_VIEW_PERMISSIONS.some(can) && {
-              to: "/business/stocktaking",
-              label: "Stock-taking jobs",
-              icon: ClipboardCheck,
-            },
-          hasStocktakingModule &&
-            TENANT_STOCKTAKE_VIEW_PERMISSIONS.some(can) && {
-              to: "/business/stocktaking/assignments",
-              label: "Assignments",
-              icon: UserCheck,
-            },
-          hasStocktakingModule &&
-            TENANT_STOCKTAKE_VIEW_PERMISSIONS.some(can) && {
-              to: "/business/stocktaking/counts",
-              label: "Physical counts",
-              icon: PackageSearch,
-            },
-          hasStocktakingModule &&
-            canAny(
-              "stocktake.results.review",
-              "stocktake.results.accept",
-              "stocktake.dispute.create",
-              "stocktake.count.recount.request",
-            ) && {
-              to: "/business/stocktaking/reviews",
-              label: "Reviews & approvals",
-              icon: ClipboardList,
-            },
+          ...stocktakeNavPrimary(false),
           can("tenant.users.manage") && {
             to: "/business/team",
             label: "Team members",
             icon: Users,
           },
-          hasStocktakingModule &&
-            canAny("stocktake.schedule.manage", "stocktake.request.create") && {
-              to: "/business/schedules",
-              label: "Schedules",
-              icon: CalendarClock,
-            },
-          hasStocktakingModule &&
-            canAny(
-              "stocktake.schedule.manage",
-              "stocktake.request.create",
-              "catalogue.view",
-              "tenant.update",
-            ) && {
-              to: "/business/stocktaking/configuration",
-              label: "Configuration",
-              icon: Settings,
-            },
+          ...stocktakeNavSecondary(),
           can("report.view") && {
             to: "/business/reports",
             label: "Reports & analytics",
