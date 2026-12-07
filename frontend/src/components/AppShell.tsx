@@ -91,6 +91,7 @@ function useNavigation() {
     const can = (permission: string) => permissions.has(permission);
     const canAny = (...required: string[]) => required.some(can);
     const currentTenant = user?.current_tenant ?? null;
+    const hasStocktakingModule = currentTenant?.requested_modules.includes("stocktaking") ?? false;
     const sections: NavSection[] = [];
     const add = (items: Array<NavLink | false>) =>
       items.filter((item): item is NavLink => Boolean(item));
@@ -233,41 +234,47 @@ function useNavigation() {
           id: "stocktaking",
           label: "Stocktaking",
           items: add([
-            TENANT_STOCKTAKE_VIEW_PERMISSIONS.some(can) && {
-              to: "/business/stocktaking",
-              label: "Stocktaking jobs",
-              icon: ClipboardCheck,
-            },
-            TENANT_STOCKTAKE_VIEW_PERMISSIONS.some(can) && {
-              to: "/business/stocktaking/assignments",
-              label: "Assignments",
-              icon: UserCheck,
-            },
-            TENANT_STOCKTAKE_VIEW_PERMISSIONS.some(can) && {
-              to: "/business/stocktaking/counts",
-              label: "Physical counts",
-              icon: PackageSearch,
-            },
-            canAny(
-              "stocktake.results.review",
-              "stocktake.results.accept",
-              "stocktake.dispute.create",
-              "stocktake.count.recount.request",
-            ) && {
-              to: "/business/stocktaking/reviews",
-              label: "Reviews & approvals",
-              icon: ClipboardList,
-            },
-            canAny(...TENANT_STOCKTAKE_VIEW_PERMISSIONS, "pos.manage") && {
-              to: "/pos/stocktake",
-              label: "Commission stock-take",
-              icon: ClipboardList,
-            },
-            canAny("stocktake.schedule.manage", "stocktake.request.create") && {
-              to: "/business/schedules",
-              label: "Schedules",
-              icon: CalendarClock,
-            },
+            hasStocktakingModule &&
+              TENANT_STOCKTAKE_VIEW_PERMISSIONS.some(can) && {
+                to: "/business/stocktaking",
+                label: "Stocktaking jobs",
+                icon: ClipboardCheck,
+              },
+            hasStocktakingModule &&
+              TENANT_STOCKTAKE_VIEW_PERMISSIONS.some(can) && {
+                to: "/business/stocktaking/assignments",
+                label: "Assignments",
+                icon: UserCheck,
+              },
+            hasStocktakingModule &&
+              TENANT_STOCKTAKE_VIEW_PERMISSIONS.some(can) && {
+                to: "/business/stocktaking/counts",
+                label: "Physical counts",
+                icon: PackageSearch,
+              },
+            hasStocktakingModule &&
+              canAny(
+                "stocktake.results.review",
+                "stocktake.results.accept",
+                "stocktake.dispute.create",
+                "stocktake.count.recount.request",
+              ) && {
+                to: "/business/stocktaking/reviews",
+                label: "Reviews & approvals",
+                icon: ClipboardList,
+              },
+            hasStocktakingModule &&
+              canAny(...TENANT_STOCKTAKE_VIEW_PERMISSIONS, "pos.manage") && {
+                to: "/pos/stocktake",
+                label: "Commission stock-take",
+                icon: ClipboardList,
+              },
+            hasStocktakingModule &&
+              canAny("stocktake.schedule.manage", "stocktake.request.create") && {
+                to: "/business/schedules",
+                label: "Schedules",
+                icon: CalendarClock,
+              },
           ]),
         },
         {
@@ -424,41 +431,46 @@ function useNavigation() {
             label: "Integrations",
             icon: Plug,
           },
-          TENANT_STOCKTAKE_VIEW_PERMISSIONS.some(can) && {
-            to: "/business/stocktaking",
-            label: "Stock-taking jobs",
-            icon: ClipboardCheck,
-          },
-          TENANT_STOCKTAKE_VIEW_PERMISSIONS.some(can) && {
-            to: "/business/stocktaking/assignments",
-            label: "Assignments",
-            icon: UserCheck,
-          },
-          TENANT_STOCKTAKE_VIEW_PERMISSIONS.some(can) && {
-            to: "/business/stocktaking/counts",
-            label: "Physical counts",
-            icon: PackageSearch,
-          },
-          canAny(
-            "stocktake.results.review",
-            "stocktake.results.accept",
-            "stocktake.dispute.create",
-            "stocktake.count.recount.request",
-          ) && {
-            to: "/business/stocktaking/reviews",
-            label: "Reviews & approvals",
-            icon: ClipboardList,
-          },
+          hasStocktakingModule &&
+            TENANT_STOCKTAKE_VIEW_PERMISSIONS.some(can) && {
+              to: "/business/stocktaking",
+              label: "Stock-taking jobs",
+              icon: ClipboardCheck,
+            },
+          hasStocktakingModule &&
+            TENANT_STOCKTAKE_VIEW_PERMISSIONS.some(can) && {
+              to: "/business/stocktaking/assignments",
+              label: "Assignments",
+              icon: UserCheck,
+            },
+          hasStocktakingModule &&
+            TENANT_STOCKTAKE_VIEW_PERMISSIONS.some(can) && {
+              to: "/business/stocktaking/counts",
+              label: "Physical counts",
+              icon: PackageSearch,
+            },
+          hasStocktakingModule &&
+            canAny(
+              "stocktake.results.review",
+              "stocktake.results.accept",
+              "stocktake.dispute.create",
+              "stocktake.count.recount.request",
+            ) && {
+              to: "/business/stocktaking/reviews",
+              label: "Reviews & approvals",
+              icon: ClipboardList,
+            },
           can("tenant.users.manage") && {
             to: "/business/team",
             label: "Team members",
             icon: Users,
           },
-          canAny("stocktake.schedule.manage", "stocktake.request.create") && {
-            to: "/business/schedules",
-            label: "Schedules",
-            icon: CalendarClock,
-          },
+          hasStocktakingModule &&
+            canAny("stocktake.schedule.manage", "stocktake.request.create") && {
+              to: "/business/schedules",
+              label: "Schedules",
+              icon: CalendarClock,
+            },
           can("report.view") && {
             to: "/business/reports",
             label: "Reports & analytics",
@@ -501,7 +513,15 @@ function useNavigation() {
       ]),
     });
 
-    return { user, sections, isPlatform, isWorker, currentTenant };
+    const visibleSections = sections.filter((section) => section.items.length > 0);
+    return {
+      user,
+      sections: visibleSections,
+      isPlatform,
+      isWorker,
+      currentTenant,
+      hasStocktakingModule,
+    };
   }, [user]);
 }
 
@@ -509,6 +529,17 @@ function isActivePath(pathname: string, to: string) {
   if (to === "/app" || to === "/platform" || to === "/pos" || to === "/platform/marketing")
     return pathname === to;
   return pathname === to || pathname.startsWith(`${to}/`);
+}
+
+function isStocktakingModulePath(pathname: string) {
+  return (
+    pathname === "/business/stocktaking" ||
+    pathname.startsWith("/business/stocktaking/") ||
+    pathname === "/business/schedules" ||
+    pathname.startsWith("/business/schedules/") ||
+    pathname === "/pos/stocktake" ||
+    pathname.startsWith("/pos/stocktake/")
+  );
 }
 
 function findActive(sections: NavSection[], pathname: string) {
@@ -985,6 +1016,26 @@ function PosWorkspaceLocked({ tenantName }: { tenantName: string }) {
   );
 }
 
+function StocktakingModuleLocked({ tenantName }: { tenantName: string }) {
+  return (
+    <div className="ws flex min-h-screen items-center justify-center p-6">
+      <div className="w-full max-w-xl rounded-2xl border border-ws-line bg-ws-surface p-6 text-center shadow-ws-pop">
+        <h1 className="text-lg font-semibold text-ws-text">Stocktaking is not included</h1>
+        <p className="mt-2 text-sm text-ws-muted">
+          {tenantName} was registered for POS only, so stock-taking jobs, counts, reviews and
+          schedules are not available in this workspace.
+        </p>
+        <Link
+          to="/app"
+          className="mt-4 inline-flex rounded-full bg-ws-gold px-4 py-2 text-sm font-medium text-ws-gold-ink hover:brightness-105"
+        >
+          Back to dashboard
+        </Link>
+      </div>
+    </div>
+  );
+}
+
 function PosUpgradeBanner({ tenantId }: { tenantId: string }) {
   const storageKey = `brathamatu.pos-upgrade-banner.dismissed:${tenantId}`;
   const [dismissed, setDismissed] = useState(() => localStorage.getItem(storageKey) === "true");
@@ -1052,7 +1103,8 @@ export function AppShell({
   immersive?: boolean;
 }) {
   const { isLoading } = useCurrentUser();
-  const { user, sections, isPlatform, isWorker, currentTenant } = useNavigation();
+  const { user, sections, isPlatform, isWorker, currentTenant, hasStocktakingModule } =
+    useNavigation();
   const logout = useLogout();
   const switchTenant = useSwitchTenant();
   const router = useRouter();
@@ -1109,6 +1161,10 @@ export function AppShell({
     currentTenant.operating_mode !== "brathamatu_pos"
   ) {
     return <PosWorkspaceLocked tenantName={currentTenant.name} />;
+  }
+
+  if (currentTenant && !hasStocktakingModule && isStocktakingModulePath(pathname)) {
+    return <StocktakingModuleLocked tenantName={currentTenant.name} />;
   }
 
   const roleNames = Array.from(

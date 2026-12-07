@@ -41,6 +41,9 @@ final class ReportService
         }
 
         $reports = self::TENANT_REPORTS;
+        if ($tenant !== null && ! $tenant->hasRequestedModule('stocktaking')) {
+            $reports = array_values(array_diff($reports, ['stocktake_jobs']));
+        }
         if ($tenant !== null && ! $this->entitlements->isGranted($tenant, 'pos.sales')) {
             $reports = array_values(array_diff($reports, ['pos_sales']));
         }

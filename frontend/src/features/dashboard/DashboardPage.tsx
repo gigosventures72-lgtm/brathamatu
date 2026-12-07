@@ -48,13 +48,6 @@ import {
   type QuickAction,
 } from "./widgets";
 
-const guidedSetupSteps = [
-  "business-profile",
-  "branches",
-  "locations",
-  "catalogue",
-  "stocktake-readiness",
-];
 function ChecklistItem({ done, title, detail }: { done: boolean; title: string; detail?: string }) {
   return (
     <li className="flex gap-3">
@@ -89,12 +82,24 @@ export function DashboardPage() {
   const canAny = (...required: string[]) => required.some(can);
   const canViewTenant = workspace === "tenant" && can("tenant.view");
   const canManageSetup = workspace === "tenant" && can("tenant.update");
-  const canViewStocktake = workspace === "tenant" && TENANT_STOCKTAKE_VIEW_PERMISSIONS.some(can);
+  const requestedModules = tenant?.requested_modules ?? ["stocktaking"];
+  const hasStocktakingModule = requestedModules.includes("stocktaking");
+  const hasPosModule = requestedModules.includes("pos");
+  const canViewStocktake =
+    workspace === "tenant" && hasStocktakingModule && TENANT_STOCKTAKE_VIEW_PERMISSIONS.some(can);
   const isPosTenant = tenant?.operating_mode === "brathamatu_pos";
   const canViewPos = isPosTenant && canAny("pos.sales.create", "pos.manage");
   const canViewBranches = can("branch.view");
   const canViewCatalogue = can("catalogue.view");
   const canManageTeam = can("tenant.users.manage");
+  const guidedSetupSteps = [
+    "business-profile",
+    "branches",
+    "locations",
+    "catalogue",
+    ...(hasStocktakingModule ? ["stocktake-readiness"] : []),
+    ...(hasPosModule ? ["operations"] : []),
+  ];
   const setup = useTenantOnboarding(canViewTenant ? tenant?.id : null);
   const updateSetup = useUpdateTenantOnboarding(canManageSetup ? tenant?.id : undefined);
   const stocktakeJobs = useTenantStocktakeJobs(canViewStocktake ? tenant?.id : null, {});
@@ -175,7 +180,7 @@ export function DashboardPage() {
           },
         ]
       : []),
-    ...(canAny("stocktake.schedule.manage", "stocktake.request.create")
+    ...(hasStocktakingModule && canAny("stocktake.schedule.manage", "stocktake.request.create")
       ? [
           {
             to: "/business/schedules",
@@ -373,6 +378,14 @@ export function DashboardPage() {
     );
   }
 
+  const tenantDashboardDescription = [
+    hasStocktakingModule ? "stock-taking readiness" : null,
+    isPosTenant ? "POS sales" : hasPosModule ? "POS setup" : null,
+    "team overview",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -390,7 +403,7 @@ export function DashboardPage() {
           workspace === "platform"
             ? "BrathaMatu platform operations — tenant pipeline, audits and marketplace oversight."
             : workspace === "tenant"
-              ? `${tenant?.name ?? "Your business"} — stock-taking readiness and team overview.`
+              ? `${tenant?.name ?? "Your business"} — ${tenantDashboardDescription}.`
               : workspace === "workforce"
                 ? "Your stock-taking workforce workspace."
                 : "Finish setting up your organisation to commission stock-taking work."
@@ -400,7 +413,7 @@ export function DashboardPage() {
             <Link to="/onboarding" className={primaryLink}>
               Create organisation
             </Link>
-          ) : workspace === "tenant" && can("stocktake.request.create") ? (
+          ) : workspace === "tenant" && hasStocktakingModule && can("stocktake.request.create") ? (
             <Link to="/business/stocktaking/new" className={primaryLink}>
               New stock-take request
             </Link>
@@ -564,7 +577,7 @@ export function DashboardPage() {
           {canViewTenant && (
             <div className="grid gap-4 xl:grid-cols-[1fr_1.4fr]">
               <Panel
-                title="Stock-taking readiness"
+                title={hasStocktakingModule ? "Stock-taking readiness" : "Business readiness"}
                 actions={
                   <Badge tone={dashboard?.onboarding.email_verified ? "green" : "amber"}>
                     {dashboard?.onboarding.email_verified

@@ -5,6 +5,7 @@ use App\Http\Middleware\EnsureCapabilityEntitlement;
 use App\Http\Middleware\EnsurePasswordChanged;
 use App\Http\Middleware\EnsurePermission;
 use App\Http\Middleware\EnsurePlatformRole;
+use App\Http\Middleware\EnsureTenantModule;
 use App\Http\Middleware\EnsureWorkforceRole;
 use App\Http\Middleware\ForceJsonResponse;
 use App\Http\Middleware\PublicIndexingHeaders;
@@ -42,6 +43,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'permission' => EnsurePermission::class,
             'platform' => EnsurePlatformRole::class,
             'entitlement' => EnsureCapabilityEntitlement::class,
+            'module' => EnsureTenantModule::class,
             'workforce' => EnsureWorkforceRole::class,
         ]);
     })

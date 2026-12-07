@@ -311,8 +311,10 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/tenants/{tenant:uuid}/catalogues/{catalogue:uuid}/declarations', [CatalogueController::class, 'declarations']);
         Route::post('/tenants/{tenant:uuid}/catalogues/{catalogue:uuid}/declarations', [CatalogueDeclarationController::class, 'store']);
         Route::get('/stocktake/count-profiles', [AdaptiveStocktakeProfileController::class, 'profiles']);
-        Route::get('/tenants/{tenant:uuid}/stocktake-jobs/{job:uuid}/count-profile', [AdaptiveStocktakeProfileController::class, 'assigned']);
-        Route::put('/tenants/{tenant:uuid}/stocktake-jobs/{job:uuid}/count-profile', [AdaptiveStocktakeProfileController::class, 'assign']);
+        Route::middleware('module:stocktaking')->group(function (): void {
+            Route::get('/tenants/{tenant:uuid}/stocktake-jobs/{job:uuid}/count-profile', [AdaptiveStocktakeProfileController::class, 'assigned']);
+            Route::put('/tenants/{tenant:uuid}/stocktake-jobs/{job:uuid}/count-profile', [AdaptiveStocktakeProfileController::class, 'assign']);
+        });
 
         Route::get('/tenants/{tenant:uuid}/catalogue/imports', [CatalogueImportController::class, 'index']);
         Route::post('/tenants/{tenant:uuid}/catalogue/imports', [CatalogueImportController::class, 'store'])->middleware('throttle:20,1');
@@ -368,7 +370,7 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/tenants/{tenant:uuid}/inventory/snapshots/{snapshot:uuid}', [InventorySnapshotController::class, 'show']);
         Route::get('/tenants/{tenant:uuid}/inventory/snapshots/{snapshot:uuid}/items', [InventorySnapshotController::class, 'items']);
 
-        Route::middleware('entitlement:stocktaking.core')->group(function (): void {
+        Route::middleware(['entitlement:stocktaking.core', 'module:stocktaking'])->group(function (): void {
             Route::get('/tenants/{tenant:uuid}/stocktake-jobs', [StocktakeJobController::class, 'index']);
             Route::post('/tenants/{tenant:uuid}/stocktake-jobs/estimate', [StocktakeJobController::class, 'estimate']);
             Route::post('/tenants/{tenant:uuid}/stocktake-jobs', [StocktakeJobController::class, 'store']);
@@ -461,7 +463,7 @@ Route::prefix('v1')->group(function (): void {
         Route::patch('/tenants/{tenant:uuid}/support-tickets/{ticket:uuid}', [SupportTicketController::class, 'update']);
 
         // Phase 17 — POS stock-take integration
-        Route::prefix('tenants/{tenant:uuid}/pos/stocktake')->group(function (): void {
+        Route::prefix('tenants/{tenant:uuid}/pos/stocktake')->middleware('module:stocktaking')->group(function (): void {
             Route::get('/check-catalogue-readiness', [PosStocktakeController::class, 'checkCatalogueReadiness'])
                 ->middleware('permission:pos.manage|stocktake.request.create');
             Route::get('/fetch-eligibility', [PosStocktakeController::class, 'eligibility'])
@@ -478,12 +480,14 @@ Route::prefix('v1')->group(function (): void {
                 ->middleware('permission:pos.sales.create|pos.manage');
         });
 
-        Route::post('/tenants/{tenant:uuid}/stocktake-jobs/{job:uuid}/review/accept', [TenantReviewController::class, 'accept']);
-        Route::post('/tenants/{tenant:uuid}/stocktake-jobs/{job:uuid}/review/correction', [TenantReviewController::class, 'requestCorrection']);
-        Route::post('/tenants/{tenant:uuid}/stocktake-jobs/{job:uuid}/review/recount', [TenantReviewController::class, 'requestRecount']);
-        Route::post('/tenants/{tenant:uuid}/stocktake-jobs/{job:uuid}/review/dispute', [TenantReviewController::class, 'raiseDispute']);
-        Route::put('/tenants/{tenant:uuid}/stocktake-jobs/{job:uuid}/review/items/{item}/flag', [TenantReviewController::class, 'flagItem']);
-        Route::post('/tenants/{tenant:uuid}/stocktake-jobs/{job:uuid}/review/reconciliation', [TenantReviewController::class, 'generateReconciliation']);
+        Route::middleware('module:stocktaking')->group(function (): void {
+            Route::post('/tenants/{tenant:uuid}/stocktake-jobs/{job:uuid}/review/accept', [TenantReviewController::class, 'accept']);
+            Route::post('/tenants/{tenant:uuid}/stocktake-jobs/{job:uuid}/review/correction', [TenantReviewController::class, 'requestCorrection']);
+            Route::post('/tenants/{tenant:uuid}/stocktake-jobs/{job:uuid}/review/recount', [TenantReviewController::class, 'requestRecount']);
+            Route::post('/tenants/{tenant:uuid}/stocktake-jobs/{job:uuid}/review/dispute', [TenantReviewController::class, 'raiseDispute']);
+            Route::put('/tenants/{tenant:uuid}/stocktake-jobs/{job:uuid}/review/items/{item}/flag', [TenantReviewController::class, 'flagItem']);
+            Route::post('/tenants/{tenant:uuid}/stocktake-jobs/{job:uuid}/review/reconciliation', [TenantReviewController::class, 'generateReconciliation']);
+        });
 
         Route::get('/invitations/{token}', [InvitationController::class, 'preview']);
         Route::post('/invitations/{token}/accept', [InvitationController::class, 'accept']);

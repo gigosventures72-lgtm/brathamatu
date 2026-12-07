@@ -28,14 +28,17 @@ final class AnalyticsService
 
         $products = DB::table('products')->where('tenant_id', $tenant->id)->where('status', 'active')->count();
 
-        $jobs = DB::table('stocktake_jobs')
-            ->where('tenant_id', $tenant->id)
-            ->selectRaw('COUNT(*) as total')
-            ->selectRaw("SUM(CASE WHEN status IN ('completed','closed') THEN 1 ELSE 0 END) as completed")
-            ->selectRaw("SUM(CASE WHEN status IN ('completed','closed','cancelled') THEN 0 ELSE 1 END) as active")
-            ->first();
-
         $hasPos = $this->entitlements->isGranted($tenant, 'pos.sales');
+        $hasStocktaking = $tenant->hasRequestedModule('stocktaking');
+
+        $jobs = $hasStocktaking
+            ? DB::table('stocktake_jobs')
+                ->where('tenant_id', $tenant->id)
+                ->selectRaw('COUNT(*) as total')
+                ->selectRaw("SUM(CASE WHEN status IN ('completed','closed') THEN 1 ELSE 0 END) as completed")
+                ->selectRaw("SUM(CASE WHEN status IN ('completed','closed','cancelled') THEN 0 ELSE 1 END) as active")
+                ->first()
+            : null;
 
         $sales30 = $hasPos
             ? DB::table('pos_sales')
@@ -46,10 +49,12 @@ final class AnalyticsService
                 ->first()
             : null;
 
-        $openDisputes = DB::table('discrepancies')
-            ->where('tenant_id', $tenant->id)
-            ->where('status', 'open')
-            ->count();
+        $openDisputes = $hasStocktaking
+            ? DB::table('discrepancies')
+                ->where('tenant_id', $tenant->id)
+                ->where('status', 'open')
+                ->count()
+            : 0;
 
         $openTickets = DB::table('support_tickets')
             ->where('tenant_id', $tenant->id)
@@ -61,7 +66,9 @@ final class AnalyticsService
         $salesSeries = $hasPos
             ? $this->dailySeries('pos_sales', 'total_amount', $tenant->id, 14, ['voided', 'refunded'])
             : [];
-        $jobSeries = $this->dailySeries('stocktake_jobs', null, $tenant->id, 14);
+        $jobSeries = $hasStocktaking
+            ? $this->dailySeries('stocktake_jobs', null, $tenant->id, 14)
+            : [];
 
         $topProducts = DB::table('inventory_balances as b')
             ->join('product_variants as v', 'v.id', '=', 'b.variant_id')
@@ -75,8 +82,11 @@ final class AnalyticsService
         $kpis = [
             ['key' => 'stock_value', 'label' => 'Stock value', 'value' => round($stockValue, 2), 'format' => 'money', 'hint' => 'Balances × cost price'],
             ['key' => 'active_products', 'label' => 'Active products', 'value' => $products, 'format' => 'number', 'hint' => 'Catalogue items'],
-            ['key' => 'active_jobs', 'label' => 'Active stock-takes', 'value' => (int) ($jobs->active ?? 0), 'format' => 'number', 'hint' => (int) ($jobs->completed ?? 0).' completed to date'],
         ];
+
+        if ($hasStocktaking) {
+            $kpis[] = ['key' => 'active_jobs', 'label' => 'Active stock-takes', 'value' => (int) ($jobs->active ?? 0), 'format' => 'number', 'hint' => (int) ($jobs->completed ?? 0).' completed to date'];
+        }
 
         if ($hasPos) {
             $kpis[] = [
@@ -88,20 +98,22 @@ final class AnalyticsService
             ];
         }
 
+        if ($hasStocktaking) {
+            $kpis[] = ['key' => 'open_disputes', 'label' => 'Open discrepancies', 'value' => $openDisputes, 'format' => 'number', 'hint' => 'Awaiting investigation'];
+        }
+
         $kpis = array_merge($kpis, [
-            ['key' => 'open_disputes', 'label' => 'Open discrepancies', 'value' => $openDisputes, 'format' => 'number', 'hint' => 'Awaiting investigation'],
             ['key' => 'open_tickets', 'label' => 'Open support tickets', 'value' => $openTickets, 'format' => 'number', 'hint' => 'Not resolved or closed'],
             ['key' => 'unread_notifications', 'label' => 'Unread notifications', 'value' => $unread, 'format' => 'number', 'hint' => 'For your account'],
         ]);
 
-        $series = $hasPos
-            ? [
-                ['key' => 'sales', 'label' => 'POS sales', 'format' => 'money', 'points' => $salesSeries],
-                ['key' => 'jobs', 'label' => 'Stock-take activity', 'format' => 'number', 'points' => $jobSeries],
-            ]
-            : [
-                ['key' => 'jobs', 'label' => 'Stock-take activity', 'format' => 'number', 'points' => $jobSeries],
-            ];
+        $series = [];
+        if ($hasPos) {
+            $series[] = ['key' => 'sales', 'label' => 'POS sales', 'format' => 'money', 'points' => $salesSeries];
+        }
+        if ($hasStocktaking) {
+            $series[] = ['key' => 'jobs', 'label' => 'Stock-take activity', 'format' => 'number', 'points' => $jobSeries];
+        }
 
         return $this->payload('tenant', $tenant->name, $user, $kpis, $series, [
             ['key' => 'stock_value_by_product', 'label' => 'Top stock positions', 'format' => 'money', 'items' => $topProducts->map(fn ($row) => ['label' => $row->label, 'value' => round((float) $row->value, 2)])->all()],
@@ -111,6 +123,7 @@ final class AnalyticsService
             $openTickets,
             $hasPos ? (float) ($sales30->gross ?? 0) : null,
             $hasPos,
+            $hasStocktaking,
         ));
     }
 
@@ -259,11 +272,11 @@ final class AnalyticsService
         return $points;
     }
 
-    private function tenantInsights(float $stockValue, int $openDisputes, int $openTickets, ?float $sales30, bool $includePosSales): array
+    private function tenantInsights(float $stockValue, int $openDisputes, int $openTickets, ?float $sales30, bool $includePosSales, bool $includeStocktaking): array
     {
         $insights = [];
 
-        if ($openDisputes > 0) {
+        if ($includeStocktaking && $openDisputes > 0) {
             $insights[] = [
                 'key' => 'discrepancies',
                 'severity' => $openDisputes >= 10 ? 'warning' : 'info',

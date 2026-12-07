@@ -19,6 +19,19 @@ class Tenant extends Model
         return ['requested_modules' => 'array'];
     }
 
+    /**
+     * @return array<int, string>
+     */
+    public function requestedModules(): array
+    {
+        return $this->requested_modules ?: ['stocktaking'];
+    }
+
+    public function hasRequestedModule(string $module): bool
+    {
+        return in_array($module, $this->requestedModules(), true);
+    }
+
     public function members(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'tenant_memberships')

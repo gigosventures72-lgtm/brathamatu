@@ -68,6 +68,7 @@ final class UserResource extends JsonResource
                 'id' => $currentTenant->uuid,
                 'name' => $currentTenant->name,
                 'operating_mode' => $currentTenant->operating_mode,
+                'requested_modules' => $currentTenant->requestedModules(),
             ] : null,
         ];
     }

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\Catalogue;
+use App\Models\Tenant;
 use App\Services\Tenancy\TenantContext;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -37,7 +39,7 @@ final class DashboardController extends Controller
         $canViewCatalogue = $tenant !== null && $user->hasPermission('catalogue.view', $tenant->id);
 
         $catalogue = $canViewCatalogue
-            ? \App\Models\Catalogue::query()->where('tenant_id', $tenant->id)->latest('id')->first()
+            ? Catalogue::query()->where('tenant_id', $tenant->id)->latest('id')->first()
             : null;
         $catalogueReady = $catalogue !== null
             && $catalogue->currentVersion !== null
@@ -58,10 +60,11 @@ final class DashboardController extends Controller
                 'name' => $tenant->name,
                 'status' => $tenant->status,
                 'operating_mode' => $tenant->operating_mode,
+                'requested_modules' => $tenant->requestedModules(),
             ] : null,
             'stats' => [
                 'accessible_tenants' => $user->isPlatformAdmin()
-                    ? \App\Models\Tenant::count()
+                    ? Tenant::count()
                     : $user->memberships()->where('status', 'active')->count(),
                 'tenant_members' => $canViewTeam ? $tenant->memberships()->where('status', 'active')->count() : 0,
                 'pending_invitations' => $canViewTeam ? $tenant->invitations()->where('status', 'pending')->count() : 0,

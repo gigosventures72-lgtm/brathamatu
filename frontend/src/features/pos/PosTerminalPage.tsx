@@ -144,6 +144,8 @@ export function PosTerminalPage() {
   const hasPosModule =
     posConfigured || (tenantRegistration?.requested_modules.includes("pos") ?? false);
   const posEnabled = Boolean(hasPosModule && posConfigured && canSell);
+  const hasStocktakingModule =
+    user?.current_tenant?.requested_modules.includes("stocktaking") ?? false;
   const activitiesQuery = useTenantActivities(tenantId, posEnabled && canManagePos);
   const brandingQuery = useQuery({
     queryKey: ["tenants", tenantId, "settings", "branding"],
@@ -1767,7 +1769,7 @@ export function PosTerminalPage() {
                   <Store className="h-4 w-4" aria-hidden="true" />
                 </Link>
               )}
-              {canManagePos && (
+              {canManagePos && hasStocktakingModule && (
                 <Link
                   to="/pos/stocktake"
                   className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
