@@ -31,18 +31,18 @@ function compactMetric(value: number, format?: string): string {
   return compact
 }
 
-// Gold ramp used for multi-segment charts.
-const GOLD_RAMP = [
-  'oklch(0.82 0.14 76)',
-  'oklch(0.72 0.15 62)',
-  'oklch(0.9 0.09 88)',
-  'oklch(0.6 0.12 55)',
-  'oklch(0.78 0.06 80)',
-  'oklch(0.5 0.08 60)',
+// Emerald-family ramp used for multi-segment charts, matching the site palette.
+const SERIES_RAMP = [
+  'oklch(0.52 0.14 162)',
+  'oklch(0.58 0.13 190)',
+  'oklch(0.55 0.13 135)',
+  'oklch(0.5 0.11 235)',
+  'oklch(0.62 0.15 75)',
+  'oklch(0.45 0.1 205)',
 ]
 
 export function chartColor(index: number) {
-  return GOLD_RAMP[index % GOLD_RAMP.length]
+  return SERIES_RAMP[index % SERIES_RAMP.length]
 }
 
 export function ChartEmpty({ children = 'No data yet' }: { children?: ReactNode }) {
@@ -198,8 +198,8 @@ export function TrendArea({
         <AreaChart data={data} margin={{ top: 10, right: 8, left: 0, bottom: 0 }}>
           <defs>
             <linearGradient id={`fill-${id}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="oklch(0.82 0.14 76)" stopOpacity={0.35} />
-              <stop offset="100%" stopColor="oklch(0.82 0.14 76)" stopOpacity={0} />
+              <stop offset="0%" stopColor="oklch(0.5 0.14 162)" stopOpacity={0.3} />
+              <stop offset="100%" stopColor="oklch(0.5 0.14 162)" stopOpacity={0} />
             </linearGradient>
             <filter id={`line-glow-${id}`} x="-20%" y="-20%" width="140%" height="140%">
               <feGaussianBlur stdDeviation="2.5" result="blur" />
@@ -209,23 +209,23 @@ export function TrendArea({
               </feMerge>
             </filter>
           </defs>
-          <CartesianGrid stroke="oklch(1 0 0 / 0.06)" strokeDasharray="2 6" vertical={false} />
+          <CartesianGrid stroke="oklch(0.2 0.02 168 / 0.08)" strokeDasharray="2 6" vertical={false} />
           <XAxis
             dataKey="label"
             tickLine={false}
             axisLine={false}
-            tick={{ fill: 'oklch(0.6 0.008 286)', fontSize: 11 }}
+            tick={{ fill: 'oklch(0.55 0.016 165)', fontSize: 11 }}
             minTickGap={24}
           />
           <YAxis
             tickLine={false}
             axisLine={false}
             width={56}
-            tick={{ fill: 'oklch(0.6 0.008 286)', fontSize: 11 }}
+            tick={{ fill: 'oklch(0.55 0.016 165)', fontSize: 11 }}
             tickFormatter={(value: number) => compactMetric(value, format)}
           />
           <Tooltip
-            cursor={{ stroke: 'oklch(0.82 0.14 76 / 0.4)', strokeDasharray: '3 3' }}
+            cursor={{ stroke: 'oklch(0.5 0.14 162 / 0.4)', strokeDasharray: '3 3' }}
             content={(props) => (
               <TooltipBox
                 active={props.active}
@@ -238,11 +238,11 @@ export function TrendArea({
           <Area
             type="monotone"
             dataKey="value"
-            stroke="oklch(0.84 0.13 78)"
+            stroke="oklch(0.48 0.14 162)"
             strokeWidth={2.25}
             fill={`url(#fill-${id})`}
             style={{ filter: `url(#line-glow-${id})` }}
-            activeDot={{ r: 5, fill: 'oklch(0.82 0.14 76)', stroke: 'oklch(0.145 0.004 286)', strokeWidth: 2 }}
+            activeDot={{ r: 5, fill: 'oklch(0.48 0.14 162)', stroke: 'oklch(1 0 0)', strokeWidth: 2 }}
           />
         </AreaChart>
       </ResponsiveContainer>
@@ -268,7 +268,7 @@ export function RankedBars({ items, format }: { items: DonutSlice[]; format?: st
               style={{
                 width: `${Math.max(4, (item.value / max) * 100)}%`,
                 background: chartColor(index),
-                boxShadow: '0 0 12px oklch(0.82 0.14 76 / 0.5)',
+                boxShadow: '0 0 12px oklch(0.5 0.14 162 / 0.45)',
               }}
             />
           </div>

@@ -137,20 +137,68 @@
   --elevation-card: 0 1px 2px oklch(0.2 0.02 168 / 0.04), 0 12px 32px -12px oklch(0.2 0.02 168 / 0.16);
   --elevation-float: 0 2px 4px oklch(0.2 0.02 168 / 0.06), 0 32px 64px -24px oklch(0.2 0.02 168 / 0.32);
 
-  /* Workspace (dashboards, forms, POS): near-black surfaces with warm gold accents */
-  --ws-bg: oklch(0.145 0.004 286);
-  --ws-sunken: oklch(0.17 0.004 286);
-  --ws-surface: oklch(0.195 0.004 286);
-  --ws-raised: oklch(0.235 0.005 286);
-  --ws-line: oklch(1 0 0 / 0.075);
-  --ws-line-strong: oklch(1 0 0 / 0.14);
-  --ws-text: oklch(0.97 0.003 286);
-  --ws-muted: oklch(0.7 0.008 286);
-  --ws-faint: oklch(0.52 0.008 286);
-  --ws-gold: oklch(0.82 0.14 76);
-  --ws-gold-deep: oklch(0.68 0.15 60);
-  --ws-gold-ink: oklch(0.2 0.03 70);
-  --ws-gold-soft: oklch(0.82 0.14 76 / 0.13);
+  /* Workspace content (dashboards, forms, POS): warm paper surfaces with deep emerald accents —
+     the same palette as the public site. Dark "night" chrome lives under .ws-chrome below. */
+  --ws-bg: var(--paper);
+  --ws-sunken: var(--sand);
+  --ws-surface: var(--card);
+  --ws-raised: oklch(0.955 0.01 120);
+  --ws-line: var(--border);
+  --ws-line-strong: oklch(0.86 0.012 120);
+  --ws-text: var(--foreground);
+  --ws-muted: var(--muted-foreground);
+  --ws-faint: oklch(0.58 0.015 165);
+  --ws-gold: var(--primary);
+  --ws-gold-deep: oklch(0.35 0.08 165);
+  --ws-gold-ink: var(--primary-foreground);
+  --ws-gold-soft: var(--signal-soft);
+  --ws-success: oklch(0.56 0.14 155);
+  --ws-success-soft: oklch(0.92 0.06 155);
+  --ws-warning: oklch(0.6 0.13 70);
+  --ws-warning-soft: oklch(0.94 0.07 85);
+  --ws-danger: oklch(0.55 0.2 25);
+  --ws-danger-soft: oklch(0.94 0.05 25);
+  --ws-info: oklch(0.55 0.12 245);
+  --ws-info-soft: oklch(0.94 0.04 245);
+  --ws-shadow-card: var(--elevation-card);
+  --ws-shadow-pop: var(--elevation-float);
+  --ws-shadow-glow: 0 0 0 1px oklch(0.43 0.09 165 / 0.22), 0 10px 36px -12px oklch(0.43 0.09 165 / 0.4);
+}
+
+/*
+ * Workspace scope. Content surfaces use the public site's light paper/emerald
+ * palette: the @theme defaults (brand-* emerald, ink-*, Tailwind neutrals) apply
+ * as-is, so pages written against the original light palette render correctly.
+ */
+.ws {
+  color-scheme: light;
+  background-color: var(--ws-bg);
+  color: var(--ws-text);
+}
+
+/*
+ * Workspace chrome (sidebar, header, mobile drawer, auth brand panel). Mirrors
+ * the public site's dark "night" sections: deep green-tinted surfaces with the
+ * bright signal emerald as the accent. Everything inside inherits the dark
+ * ws-* values, while content outside stays on the light paper palette.
+ */
+.ws-chrome {
+  color-scheme: dark;
+  background-color: var(--ws-bg);
+  color: var(--ws-text);
+  --ws-bg: var(--night);
+  --ws-sunken: oklch(0.16 0.018 170);
+  --ws-surface: var(--night-raised);
+  --ws-raised: oklch(0.29 0.022 170);
+  --ws-line: var(--night-line);
+  --ws-line-strong: oklch(1 0 0 / 0.18);
+  --ws-text: var(--night-foreground);
+  --ws-muted: var(--night-muted);
+  --ws-faint: oklch(0.6 0.012 165);
+  --ws-gold: oklch(0.72 0.16 160);
+  --ws-gold-deep: oklch(0.6 0.15 160);
+  --ws-gold-ink: var(--night);
+  --ws-gold-soft: oklch(0.72 0.16 160 / 0.16);
   --ws-success: oklch(0.8 0.15 152);
   --ws-success-soft: oklch(0.8 0.15 152 / 0.12);
   --ws-warning: oklch(0.83 0.14 85);
@@ -161,88 +209,15 @@
   --ws-info-soft: oklch(0.78 0.1 235 / 0.13);
   --ws-shadow-card: inset 0 1px 0 oklch(1 0 0 / 0.045), 0 1px 2px oklch(0 0 0 / 0.45), 0 18px 40px -24px oklch(0 0 0 / 0.8);
   --ws-shadow-pop: inset 0 1px 0 oklch(1 0 0 / 0.06), 0 2px 6px oklch(0 0 0 / 0.5), 0 28px 60px -20px oklch(0 0 0 / 0.85);
-  --ws-shadow-glow: 0 0 0 1px oklch(0.82 0.14 76 / 0.35), 0 10px 40px -10px oklch(0.82 0.14 76 / 0.45);
-}
-
-/*
- * Workspace scope. Existing workspace pages are written with the original light palette
- * (bg-white, text-gray-900, brand-*, red-50 ...). Inside .ws those palette variables are
- * remapped to the dark gold theme so every module adopts it without touching page logic.
- */
-.ws {
-  color-scheme: dark;
-  background-color: var(--ws-bg);
-  color: var(--ws-text);
-  --color-white: oklch(0.195 0.004 286);
-  --color-gray-50: oklch(0.17 0.004 286);
-  --color-gray-100: oklch(0.235 0.005 286);
-  --color-gray-200: oklch(0.275 0.005 286);
-  --color-gray-300: oklch(0.33 0.006 286);
-  --color-gray-400: oklch(0.48 0.007 286);
-  --color-gray-500: oklch(0.66 0.008 286);
-  --color-gray-600: oklch(0.74 0.007 286);
-  --color-gray-700: oklch(0.83 0.005 286);
-  --color-gray-800: oklch(0.9 0.004 286);
-  --color-gray-900: oklch(0.97 0.003 286);
-  --color-gray-950: oklch(0.985 0.002 286);
-  --color-ink-900: oklch(0.145 0.004 286);
-  --color-ink-700: oklch(0.8 0.005 286);
-  --color-ink-500: oklch(0.66 0.008 286);
-  --color-brand-50: oklch(0.82 0.14 76 / 0.1);
-  --color-brand-100: oklch(0.82 0.14 76 / 0.16);
-  --color-brand-200: oklch(0.82 0.14 76 / 0.3);
-  --color-brand-300: oklch(0.6 0.12 70);
-  --color-brand-400: oklch(0.74 0.14 72);
-  --color-brand-500: oklch(0.8 0.14 74);
-  --color-brand-600: oklch(0.78 0.15 72);
-  --color-brand-700: oklch(0.82 0.14 76);
-  --color-brand-800: oklch(0.87 0.12 80);
-  --color-brand-900: oklch(0.9 0.1 82);
-  --color-brand-950: oklch(0.94 0.06 85);
-  --color-red-50: oklch(0.72 0.18 25 / 0.1);
-  --color-red-100: oklch(0.72 0.18 25 / 0.16);
-  --color-red-200: oklch(0.72 0.18 25 / 0.3);
-  --color-red-300: oklch(0.55 0.15 25);
-  --color-red-400: oklch(0.66 0.17 25);
-  --color-red-500: oklch(0.7 0.18 25);
-  --color-red-600: oklch(0.72 0.18 25);
-  --color-red-700: oklch(0.78 0.15 25);
-  --color-red-800: oklch(0.84 0.11 25);
-  --color-red-900: oklch(0.9 0.07 25);
-  --color-amber-50: oklch(0.83 0.14 85 / 0.1);
-  --color-amber-100: oklch(0.83 0.14 85 / 0.16);
-  --color-amber-200: oklch(0.83 0.14 85 / 0.3);
-  --color-amber-300: oklch(0.62 0.12 80);
-  --color-amber-400: oklch(0.76 0.14 80);
-  --color-amber-500: oklch(0.8 0.15 80);
-  --color-amber-600: oklch(0.8 0.14 82);
-  --color-amber-700: oklch(0.84 0.13 85);
-  --color-amber-800: oklch(0.88 0.1 88);
-  --color-amber-900: oklch(0.92 0.07 90);
-  --color-blue-50: oklch(0.78 0.1 235 / 0.1);
-  --color-blue-100: oklch(0.78 0.1 235 / 0.16);
-  --color-blue-200: oklch(0.78 0.1 235 / 0.3);
-  --color-blue-300: oklch(0.58 0.1 240);
-  --color-blue-400: oklch(0.7 0.11 240);
-  --color-blue-500: oklch(0.72 0.12 240);
-  --color-blue-600: oklch(0.76 0.11 238);
-  --color-blue-700: oklch(0.8 0.1 236);
-  --color-blue-800: oklch(0.86 0.08 235);
-  --color-blue-900: oklch(0.9 0.05 235);
-  --color-green-50: oklch(0.8 0.15 152 / 0.1);
-  --color-green-100: oklch(0.8 0.15 152 / 0.16);
-  --color-green-200: oklch(0.8 0.15 152 / 0.3);
-  --color-green-300: oklch(0.6 0.12 152);
-  --color-green-400: oklch(0.72 0.14 152);
-  --color-green-500: oklch(0.76 0.15 152);
-  --color-green-600: oklch(0.78 0.15 152);
-  --color-green-700: oklch(0.82 0.14 152);
-  --color-green-800: oklch(0.87 0.11 152);
-  --color-green-900: oklch(0.9 0.07 152);
+  --ws-shadow-glow: 0 0 0 1px oklch(0.72 0.16 160 / 0.35), 0 10px 40px -10px oklch(0.72 0.16 160 / 0.45);
 }
 
 .ws ::selection {
-  background: oklch(0.82 0.14 76 / 0.35);
+  background: oklch(0.43 0.09 165 / 0.22);
+}
+
+.ws-chrome ::selection {
+  background: oklch(0.72 0.16 160 / 0.3);
 }
 
 .ws input::placeholder,
@@ -364,7 +339,7 @@
 
 @utility ws-card {
   background:
-    linear-gradient(180deg, oklch(1 0 0 / 0.025), transparent 40%),
+    linear-gradient(180deg, oklch(1 0 0 / 0.55), transparent 40%),
     var(--ws-surface);
   border: 1px solid var(--ws-line);
   border-radius: 1.1rem;
@@ -373,11 +348,15 @@
 
 @utility ws-scroll {
   scrollbar-width: thin;
-  scrollbar-color: oklch(1 0 0 / 0.12) transparent;
+  scrollbar-color: oklch(0.2 0.02 168 / 0.22) transparent;
+}
+
+.ws-chrome .ws-scroll {
+  scrollbar-color: oklch(1 0 0 / 0.14) transparent;
 }
 
 @utility skeleton {
-  background: linear-gradient(90deg, oklch(1 0 0 / 0.04), oklch(1 0 0 / 0.09), oklch(1 0 0 / 0.04));
+  background: linear-gradient(90deg, oklch(0.2 0.02 168 / 0.04), oklch(0.2 0.02 168 / 0.09), oklch(0.2 0.02 168 / 0.04));
   background-size: 200% 100%;
   @media (prefers-reduced-motion: no-preference) {
     animation: shimmer 1.4s ease-in-out infinite;
@@ -407,16 +386,16 @@ body:has(.ws) {
   --ws-bg: #f3f3ea;
   --ws-sunken: #f7f8f6;
   --ws-surface: #ffffff;
-  --ws-raised: #efedfb;
+  --ws-raised: #eef3f0;
   --ws-line: rgb(39 42 46 / 10%);
   --ws-line-strong: rgb(39 42 46 / 18%);
   --ws-text: #242629;
   --ws-muted: #687176;
   --ws-faint: #899196;
-  --ws-gold: #57498e;
-  --ws-gold-deep: #463a7b;
+  --ws-gold: oklch(0.43 0.09 165);
+  --ws-gold-deep: oklch(0.35 0.08 165);
   --ws-gold-ink: #ffffff;
-  --ws-gold-soft: rgb(112 95 176 / 12%);
+  --ws-gold-soft: oklch(0.43 0.09 165 / 0.1);
   --ws-success: #24784b;
   --ws-success-soft: rgb(36 120 75 / 10%);
   --ws-warning: #a56a11;
@@ -427,5 +406,5 @@ body:has(.ws) {
   --ws-info-soft: rgb(54 93 150 / 10%);
   --ws-shadow-card: 0 8px 22px -18px rgb(22 28 35 / 35%);
   --ws-shadow-pop: 0 18px 48px -20px rgb(22 28 35 / 45%);
-  --ws-shadow-glow: 0 0 0 1px rgb(112 95 176 / 30%), 0 8px 24px -8px rgb(112 95 176 / 32%);
+  --ws-shadow-glow: 0 0 0 1px oklch(0.43 0.09 165 / 0.3), 0 8px 24px -8px oklch(0.43 0.09 165 / 0.32);
 }

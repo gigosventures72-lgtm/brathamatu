@@ -22,7 +22,7 @@ export function Button({
     'inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ws-gold active:translate-y-px disabled:cursor-not-allowed disabled:opacity-55'
   const variants = {
     primary:
-      'bg-ws-gold text-ws-gold-ink shadow-[inset_0_1px_0_oklch(1_0_0/0.35),0_6px_20px_-8px_oklch(0.82_0.14_76/0.6)] hover:brightness-105',
+      'bg-ws-gold text-ws-gold-ink shadow-[inset_0_1px_0_oklch(1_0_0/0.35),0_6px_20px_-8px_color-mix(in_oklch,var(--ws-gold)_60%,transparent)] hover:brightness-105',
     secondary: 'border border-ws-line-strong bg-ws-raised/60 text-ws-text hover:border-ws-gold/40 hover:bg-ws-raised',
     danger: 'bg-ws-danger text-ws-gold-ink hover:brightness-110',
     ghost: 'text-ws-muted hover:bg-ws-raised hover:text-ws-text',
@@ -95,7 +95,7 @@ export function Spinner({ className = 'h-5 w-5' }: { className?: string }) {
 }
 
 const controlClass =
-  'block w-full rounded-xl border bg-ws-sunken px-3.5 py-2.5 text-sm text-ws-text shadow-[inset_0_1px_2px_oklch(0_0_0/0.35)] transition-colors placeholder:text-ws-faint hover:border-ws-line-strong focus:border-ws-gold/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25 disabled:opacity-60'
+  'block w-full rounded-xl border bg-ws-sunken px-3.5 py-2.5 text-sm text-ws-text shadow-[inset_0_1px_2px_oklch(0.2_0.02_168/0.06)] transition-colors placeholder:text-ws-faint hover:border-ws-line-strong focus:border-ws-gold/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25 disabled:opacity-60'
 
 export function Field({
   label,

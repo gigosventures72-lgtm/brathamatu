@@ -612,7 +612,7 @@ function NavItem({
   const active = !item.external && isActivePath(pathname, item.to);
   const className = `group/nav relative flex items-center gap-3 rounded-xl px-3 py-2 text-[13.5px] transition-all duration-150 ${
     active
-      ? "bg-ws-gold-soft text-ws-gold shadow-[inset_0_0_0_1px_oklch(0.82_0.14_76/0.28)]"
+      ? "bg-ws-gold-soft text-ws-gold shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--ws-gold)_28%,transparent)]"
       : "text-ws-muted hover:bg-ws-raised hover:text-ws-text"
   } ${collapsed ? "justify-center px-0" : ""}`;
 
@@ -673,7 +673,7 @@ function BrandLockup({ collapsed }: { collapsed: boolean }) {
       to="/app"
       className="flex items-center gap-3 rounded-xl focus-visible:outline-2 focus-visible:outline-ws-gold"
     >
-      <span className="relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-ws-gold-soft shadow-[inset_0_0_0_1px_oklch(0.82_0.14_76/0.35)]">
+      <span className="relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-ws-gold-soft shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--ws-gold)_35%,transparent)]">
         <span className="absolute inset-x-2 top-2 h-[3px] rounded-full bg-ws-gold" />
         <span className="absolute inset-x-2 top-[15px] h-[3px] rounded-full bg-ws-gold/70" />
         <span className="absolute left-2 top-[22px] h-[3px] w-3 rounded-full bg-ws-gold/45" />
@@ -1302,7 +1302,7 @@ export function AppShell({
             {children}
             <DialogContent
               id="app-navigation-drawer"
-              className="!left-0 !top-0 !flex !h-[100dvh] !w-[min(320px,85vw)] !max-w-none !translate-x-0 !translate-y-0 !gap-0 !rounded-none !border-0 !bg-ws-sunken !p-0 text-ws-text shadow-ws-pop"
+              className="ws-chrome !left-0 !top-0 !flex !h-[100dvh] !w-[min(320px,85vw)] !max-w-none !translate-x-0 !translate-y-0 !gap-0 !rounded-none !border-0 !bg-ws-sunken !p-0 text-ws-text shadow-ws-pop"
             >
               <DialogHeader className="sr-only">
                 <DialogTitle>Main navigation</DialogTitle>
@@ -1323,192 +1323,201 @@ export function AppShell({
   }
 
   return (
-    <div className="ws flex min-h-screen">
-      {/* Desktop sidebar */}
-      <aside
-        className={`sticky top-0 hidden h-screen shrink-0 border-r border-ws-line bg-ws-sunken/80 transition-[width] duration-300 lg:block ${
-          collapsed ? "w-[76px]" : "w-[264px]"
-        }`}
-      >
-        <Sidebar
-          sections={sections}
-          pathname={pathname}
-          collapsed={collapsed}
-          onToggle={toggleCollapsed}
-        />
-      </aside>
-
-      {/* Mobile drawer */}
-      {mobileOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden">
-          <button
-            type="button"
-            aria-label="Close menu"
-            className="absolute inset-0 bg-ws-bg/70 backdrop-blur-sm"
-            onClick={() => setMobileOpen(false)}
+    <AppShellNavigationMenuContext.Provider
+      value={{ isOpen: mobileOpen, open: () => setMobileOpen(true) }}
+    >
+      <div className="ws flex min-h-screen">
+        {/* Desktop sidebar */}
+        <aside
+          className={`ws-chrome sticky top-0 hidden h-screen shrink-0 border-r border-ws-line bg-ws-sunken/80 transition-[width] duration-300 lg:block ${
+            collapsed ? "w-[76px]" : "w-[264px]"
+          }`}
+        >
+          <Sidebar
+            sections={sections}
+            pathname={pathname}
+            collapsed={collapsed}
+            onToggle={toggleCollapsed}
           />
-          <aside className="absolute inset-y-0 left-0 w-[284px] max-w-[85vw] border-r border-ws-line bg-ws-sunken shadow-ws-pop">
+        </aside>
+
+        {/* Mobile drawer */}
+        {mobileOpen && (
+          <div className="fixed inset-0 z-50 lg:hidden">
             <button
               type="button"
-              onClick={() => setMobileOpen(false)}
               aria-label="Close menu"
-              className="absolute right-3 top-4 z-10 flex h-8 w-8 items-center justify-center rounded-lg text-ws-muted hover:bg-ws-raised"
-            >
-              <X className="h-4 w-4" />
-            </button>
-            <Sidebar
-              sections={sections}
-              pathname={pathname}
-              collapsed={false}
-              mobile
-              onNavigate={() => setMobileOpen(false)}
+              className="absolute inset-0 bg-ws-bg/70 backdrop-blur-sm"
+              onClick={() => setMobileOpen(false)}
             />
-          </aside>
-        </div>
-      )}
-
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-40 border-b border-ws-line bg-ws-bg/80 backdrop-blur-xl">
-          <div className="flex h-16 items-center gap-3 px-4 sm:px-6 lg:px-8">
-            <button
-              type="button"
-              onClick={() => setMobileOpen(true)}
-              aria-label="Open menu"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-ws-line-strong text-ws-muted hover:text-ws-text lg:hidden"
+            <aside
+              id="app-navigation-drawer"
+              className="ws-chrome absolute inset-y-0 left-0 w-[284px] max-w-[85vw] border-r border-ws-line bg-ws-sunken shadow-ws-pop"
             >
-              <Menu className="h-4 w-4" />
-            </button>
-
-            <div className="min-w-0 flex-1">
-              <nav
-                aria-label="Breadcrumb"
-                className="hidden items-center gap-1.5 text-[11px] text-ws-faint sm:flex"
+              <button
+                type="button"
+                onClick={() => setMobileOpen(false)}
+                aria-label="Close menu"
+                className="absolute right-3 top-4 z-10 flex h-8 w-8 items-center justify-center rounded-lg text-ws-muted hover:bg-ws-raised"
               >
-                <span>
-                  {isPlatform
-                    ? "BrathaMatu operations"
-                    : currentTenant
-                      ? currentTenant.name
-                      : "Workspace"}
-                </span>
-                {active && (
-                  <>
-                    <span aria-hidden>/</span>
-                    <span>{active.section.label}</span>
-                  </>
-                )}
-              </nav>
-              <p className="truncate text-[15px] font-semibold text-ws-text">{pageTitle}</p>
-            </div>
+                <X className="h-4 w-4" />
+              </button>
+              <Sidebar
+                sections={sections}
+                pathname={pathname}
+                collapsed={false}
+                mobile
+                onNavigate={() => setMobileOpen(false)}
+              />
+            </aside>
+          </div>
+        )}
 
-            <button
-              type="button"
-              onClick={() => setSearchOpen(true)}
-              className="hidden h-10 w-64 items-center gap-2.5 rounded-full border border-ws-line-strong bg-ws-surface px-4 text-sm text-ws-faint transition-colors hover:border-ws-gold/40 hover:text-ws-muted md:flex"
-            >
-              <Search className="h-4 w-4" />
-              <span className="flex-1 text-left">Search here…</span>
-              <kbd className="rounded-md border border-ws-line-strong px-1.5 text-[10px]">
-                Ctrl K
-              </kbd>
-            </button>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <header className="ws-chrome sticky top-0 z-40 border-b border-ws-line bg-ws-bg/80 backdrop-blur-xl">
+            <div className="flex h-16 items-center gap-3 px-4 sm:px-6 lg:px-8">
+              <button
+                type="button"
+                onClick={() => setMobileOpen(true)}
+                aria-label="Open menu"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-ws-line-strong text-ws-muted hover:text-ws-text lg:hidden"
+              >
+                <Menu className="h-4 w-4" />
+              </button>
 
-            {(user?.tenants.length ?? 0) > 1 && (
-              <label className="hidden items-center xl:flex">
-                <span className="sr-only">Active business</span>
-                <select
-                  aria-label="Active business"
-                  className="h-10 max-w-52 truncate rounded-full border border-ws-line-strong !bg-ws-surface px-4 text-sm text-ws-text outline-none hover:border-ws-gold/40 focus:border-ws-gold/60"
-                  value={currentTenant?.id ?? ""}
-                  onChange={(event) => {
-                    switchTenant.mutate(event.target.value);
-                    router.navigate({ to: "/app" });
-                  }}
+              <div className="min-w-0 flex-1">
+                <nav
+                  aria-label="Breadcrumb"
+                  className="hidden items-center gap-1.5 text-[11px] text-ws-faint sm:flex"
                 >
-                  {user?.tenants.map((tenant) => (
-                    <option key={tenant.id} value={tenant.id}>
-                      {tenant.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
+                  <span>
+                    {isPlatform
+                      ? "BrathaMatu operations"
+                      : currentTenant
+                        ? currentTenant.name
+                        : "Workspace"}
+                  </span>
+                  {active && (
+                    <>
+                      <span aria-hidden>/</span>
+                      <span>{active.section.label}</span>
+                    </>
+                  )}
+                </nav>
+                <p className="truncate text-[15px] font-semibold text-ws-text">{pageTitle}</p>
+              </div>
 
-            {currentTenant && (
-              <span className="hidden 2xl:inline-flex">
-                <Badge tone={currentTenant.operating_mode === "brathamatu_pos" ? "green" : "gray"}>
-                  {formatOperatingMode(currentTenant.operating_mode)}
-                </Badge>
-              </span>
-            )}
-
-            <HeaderConnectionStatus />
-
-            <div className="flex items-center gap-1.5 rounded-full border border-ws-line-strong bg-ws-surface p-1">
               <button
                 type="button"
                 onClick={() => setSearchOpen(true)}
-                aria-label="Search pages"
-                className="flex h-8 w-8 items-center justify-center rounded-full text-ws-muted hover:bg-ws-raised hover:text-ws-text md:hidden"
+                className="hidden h-10 w-64 items-center gap-2.5 rounded-full border border-ws-line-strong bg-ws-surface px-4 text-sm text-ws-faint transition-colors hover:border-ws-gold/40 hover:text-ws-muted md:flex"
               >
                 <Search className="h-4 w-4" />
+                <span className="flex-1 text-left">Search here…</span>
+                <kbd className="rounded-md border border-ws-line-strong px-1.5 text-[10px]">
+                  Ctrl K
+                </kbd>
               </button>
-              <Link
-                to="/notifications"
-                aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
-                className="relative flex h-8 w-8 items-center justify-center rounded-full text-ws-muted hover:bg-ws-raised hover:text-ws-text"
-              >
-                <Bell className="h-4 w-4" />
-                {unread > 0 && (
-                  <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-ws-gold px-1 text-[9px] font-bold text-ws-gold-ink shadow-ws-glow">
-                    {unread > 99 ? "99+" : unread}
-                  </span>
-                )}
-              </Link>
-              {canAccessSupport && (
-                <Link
-                  to="/support"
-                  aria-label="Help and support"
-                  className="flex h-8 w-8 items-center justify-center rounded-full text-ws-muted hover:bg-ws-raised hover:text-ws-text"
+
+              {(user?.tenants.length ?? 0) > 1 && (
+                <label className="hidden items-center xl:flex">
+                  <span className="sr-only">Active business</span>
+                  <select
+                    aria-label="Active business"
+                    className="h-10 max-w-52 truncate rounded-full border border-ws-line-strong !bg-ws-surface px-4 text-sm text-ws-text outline-none hover:border-ws-gold/40 focus:border-ws-gold/60"
+                    value={currentTenant?.id ?? ""}
+                    onChange={(event) => {
+                      switchTenant.mutate(event.target.value);
+                      router.navigate({ to: "/app" });
+                    }}
+                  >
+                    {user?.tenants.map((tenant) => (
+                      <option key={tenant.id} value={tenant.id}>
+                        {tenant.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+
+              {currentTenant && (
+                <span className="hidden 2xl:inline-flex">
+                  <Badge
+                    tone={currentTenant.operating_mode === "brathamatu_pos" ? "green" : "gray"}
+                  >
+                    {formatOperatingMode(currentTenant.operating_mode)}
+                  </Badge>
+                </span>
+              )}
+
+              <HeaderConnectionStatus />
+
+              <div className="flex items-center gap-1.5 rounded-full border border-ws-line-strong bg-ws-surface p-1">
+                <button
+                  type="button"
+                  onClick={() => setSearchOpen(true)}
+                  aria-label="Search pages"
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-ws-muted hover:bg-ws-raised hover:text-ws-text md:hidden"
                 >
-                  <CircleHelp className="h-4 w-4" />
+                  <Search className="h-4 w-4" />
+                </button>
+                <Link
+                  to="/notifications"
+                  aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
+                  className="relative flex h-8 w-8 items-center justify-center rounded-full text-ws-muted hover:bg-ws-raised hover:text-ws-text"
+                >
+                  <Bell className="h-4 w-4" />
+                  {unread > 0 && (
+                    <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-ws-gold px-1 text-[9px] font-bold text-ws-gold-ink shadow-ws-glow">
+                      {unread > 99 ? "99+" : unread}
+                    </span>
+                  )}
                 </Link>
+                {canAccessSupport && (
+                  <Link
+                    to="/support"
+                    aria-label="Help and support"
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-ws-muted hover:bg-ws-raised hover:text-ws-text"
+                  >
+                    <CircleHelp className="h-4 w-4" />
+                  </Link>
+                )}
+              </div>
+
+              {user && (
+                <ProfileMenu
+                  name={user.name}
+                  email={user.email}
+                  roles={roleNames}
+                  canManageSettings={canManageSettings}
+                  canAccessSupport={canAccessSupport}
+                  onSignOut={signOut}
+                  signingOut={logout.isPending}
+                />
               )}
             </div>
+          </header>
 
-            {user && (
-              <ProfileMenu
-                name={user.name}
-                email={user.email}
-                roles={roleNames}
-                canManageSettings={canManageSettings}
-                canAccessSupport={canAccessSupport}
-                onSignOut={signOut}
-                signingOut={logout.isPending}
-              />
-            )}
-          </div>
-        </header>
-
-        {canManageSettings && currentTenant && !hasStocktakingModule && (
-          <StocktakeUpgradeBanner
-            key={`stocktake-${currentTenant.id}`}
-            tenantId={currentTenant.id}
-          />
-        )}
-
-        {canManageSettings &&
-          currentTenant &&
-          currentTenant.operating_mode !== "brathamatu_pos" && (
-            <PosUpgradeBanner key={currentTenant.id} tenantId={currentTenant.id} />
+          {canManageSettings && currentTenant && !hasStocktakingModule && (
+            <StocktakeUpgradeBanner
+              key={`stocktake-${currentTenant.id}`}
+              tenantId={currentTenant.id}
+            />
           )}
 
-        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-          <div className="mx-auto w-full max-w-[1440px]">{children}</div>
-        </main>
-      </div>
+          {canManageSettings &&
+            currentTenant &&
+            currentTenant.operating_mode !== "brathamatu_pos" && (
+              <PosUpgradeBanner key={currentTenant.id} tenantId={currentTenant.id} />
+            )}
 
-      {searchOpen && <CommandSearch sections={sections} onClose={() => setSearchOpen(false)} />}
-    </div>
+          <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+            <div className="mx-auto w-full max-w-[1440px]">{children}</div>
+          </main>
+        </div>
+
+        {searchOpen && <CommandSearch sections={sections} onClose={() => setSearchOpen(false)} />}
+      </div>
+    </AppShellNavigationMenuContext.Provider>
   );
 }

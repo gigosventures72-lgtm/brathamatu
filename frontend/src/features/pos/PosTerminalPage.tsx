@@ -1375,7 +1375,7 @@ export function PosTerminalPage() {
   };
 
   return (
-    <div className="pos-terminal flex h-screen w-full supports-[height:100dvh]:h-dvh flex-col overflow-hidden bg-slate-100 text-slate-900">
+    <div className="pos-terminal flex h-[calc(100dvh-7rem)] w-full flex-col overflow-hidden bg-slate-100 text-slate-900 lg:h-[calc(100dvh-8rem)]">
       <header className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-3 py-2 sm:px-4">
         <button
           type="button"

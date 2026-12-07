@@ -147,7 +147,7 @@ export function LoginPage() {
               aria-invalid={errors.password ? true : undefined}
               aria-describedby={errors.password ? "password-error" : undefined}
               onChange={(e) => setValues((v) => ({ ...v, password: e.target.value }))}
-              className={`block w-full rounded-xl border bg-ws-sunken py-2.5 pl-3.5 pr-11 text-sm text-ws-text shadow-[inset_0_1px_2px_oklch(0_0_0/0.35)] placeholder:text-ws-faint hover:border-ws-line-strong focus:border-ws-gold/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25 ${
+              className={`block w-full rounded-xl border bg-ws-sunken py-2.5 pl-3.5 pr-11 text-sm text-ws-text shadow-[inset_0_1px_2px_oklch(0.2_0.02_168/0.06)] placeholder:text-ws-faint hover:border-ws-line-strong focus:border-ws-gold/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25 ${
                 errors.password ? "border-ws-danger/70" : "border-ws-line-strong"
               }`}
             />
@@ -230,7 +230,7 @@ export function AuthLayout({
 }) {
   return (
     <div className="ws grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
-      <aside className="relative hidden overflow-hidden lg:block" aria-hidden="true">
+      <aside className="ws-chrome relative hidden overflow-hidden lg:block" aria-hidden="true">
         <img
           src={warehouseImage}
           alt=""
@@ -243,7 +243,7 @@ export function AuthLayout({
         <div className="absolute inset-0 bg-gradient-to-r from-transparent via-transparent to-ws-bg/80" />
         <div className="relative flex h-full flex-col justify-between p-12">
           <div className="flex items-center gap-3">
-            <span className="relative flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl bg-ws-bg/60 shadow-[inset_0_0_0_1px_oklch(0.82_0.14_76/0.4)] backdrop-blur">
+            <span className="relative flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl bg-ws-bg/60 shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--ws-gold)_40%,transparent)] backdrop-blur">
               <span className="absolute inset-x-2.5 top-2.5 h-[3px] rounded-full bg-ws-gold" />
               <span className="absolute inset-x-2.5 top-[17px] h-[3px] rounded-full bg-ws-gold/70" />
               <span className="absolute left-2.5 top-[24px] h-[3px] w-3 rounded-full bg-ws-gold/45" />
@@ -280,7 +280,7 @@ export function AuthLayout({
         />
         <div className="relative w-full max-w-[420px]">
           <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <span className="relative flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl bg-ws-gold-soft shadow-[inset_0_0_0_1px_oklch(0.82_0.14_76/0.35)]">
+            <span className="relative flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl bg-ws-gold-soft shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--ws-gold)_35%,transparent)]">
               <span className="absolute inset-x-2 top-2 h-[3px] rounded-full bg-ws-gold" />
               <span className="absolute inset-x-2 top-[15px] h-[3px] rounded-full bg-ws-gold/70" />
               <span className="absolute left-2 top-[22px] h-[3px] w-3 rounded-full bg-ws-gold/45" />
