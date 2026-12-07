@@ -223,10 +223,12 @@ export function AuthLayout({
   title,
   subtitle,
   children,
+  wide = false,
 }: {
   title: string;
   subtitle: string;
   children: ReactNode;
+  wide?: boolean;
 }) {
   return (
     <div className="ws grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
@@ -278,7 +280,7 @@ export function AuthLayout({
           aria-hidden
           className="pointer-events-none absolute -right-32 -top-32 h-96 w-96 rounded-full bg-ws-gold/10 blur-3xl"
         />
-        <div className="relative w-full max-w-[420px]">
+        <div className={`relative w-full ${wide ? "max-w-2xl" : "max-w-[420px]"}`}>
           <div className="mb-8 flex items-center gap-3 lg:hidden">
             <span className="relative flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl bg-ws-gold-soft shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--ws-gold)_35%,transparent)]">
               <span className="absolute inset-x-2 top-2 h-[3px] rounded-full bg-ws-gold" />

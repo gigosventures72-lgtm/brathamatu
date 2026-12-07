@@ -600,6 +600,7 @@ export function RegisterPage() {
       <AuthLayout
         title="Verify your email"
         subtitle="One last step to create your business workspace"
+        wide
       >
         <StepIndicator current={3} />
         <form onSubmit={verifyEmail} className="mt-6 space-y-4" noValidate>
@@ -654,6 +655,7 @@ export function RegisterPage() {
       <AuthLayout
         title="Your workspace is ready"
         subtitle="Your workspace address has been created"
+        wide
       >
         <div className="space-y-4">
           <Alert kind="success">
@@ -704,6 +706,7 @@ export function RegisterPage() {
       <AuthLayout
         title="Choose your workspace address"
         subtitle="This is the link your team will use to sign in"
+        wide
       >
         <StepIndicator current={2} google={googleMode} />
         <form onSubmit={submitRegistration} className="mt-6 space-y-5" noValidate>
@@ -835,6 +838,7 @@ export function RegisterPage() {
     <AuthLayout
       title="Create a business workspace"
       subtitle="Register your business and we will suggest a workspace address for you"
+      wide
     >
       <StepIndicator current={1} google={googleMode} />
       <form onSubmit={continueToDomains} className="mt-6 space-y-4" noValidate>
@@ -887,37 +891,41 @@ export function RegisterPage() {
         <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ws-faint">
           Business details
         </p>
-        <Field
-          label="Business name"
-          name="business_name"
-          autoComplete="organization"
-          value={values.business_name}
-          error={errors.business_name}
-          onChange={updateValue("business_name")}
-        />
-        <Field
-          label="Display name (optional)"
-          name="display_name"
-          autoComplete="organization"
-          value={values.display_name}
-          error={errors.display_name}
-          onChange={updateValue("display_name")}
-        />
-        <IndustryActivitySelector
-          categories={categories}
-          categorySlug={selectedCategorySlug}
-          activitySlug={values.primary_activity_slug}
-          categoryError={errors.business_category}
-          activityError={errors.primary_activity_slug}
-          disabled={taxonomyQuery.isPending || taxonomyQuery.isError}
-          onCategoryChange={updatePrimaryCategory}
-          onActivityChange={updatePrimaryActivity}
-        />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field
+            label="Business name"
+            name="business_name"
+            autoComplete="organization"
+            value={values.business_name}
+            error={errors.business_name}
+            onChange={updateValue("business_name")}
+          />
+          <Field
+            label="Display name (optional)"
+            name="display_name"
+            autoComplete="organization"
+            value={values.display_name}
+            error={errors.display_name}
+            onChange={updateValue("display_name")}
+          />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <IndustryActivitySelector
+            categories={categories}
+            categorySlug={selectedCategorySlug}
+            activitySlug={values.primary_activity_slug}
+            categoryError={errors.business_category}
+            activityError={errors.primary_activity_slug}
+            disabled={taxonomyQuery.isPending || taxonomyQuery.isError}
+            onCategoryChange={updatePrimaryCategory}
+            onActivityChange={updatePrimaryActivity}
+          />
+        </div>
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium text-ws-muted">
             Additional business activities (optional)
           </legend>
-          <div className="max-h-40 space-y-2 overflow-y-auto rounded-xl border border-ws-line bg-ws-sunken p-3">
+          <div className="grid max-h-40 gap-x-4 gap-y-2 overflow-y-auto rounded-xl border border-ws-line bg-ws-sunken p-3 sm:grid-cols-2">
             {categories
               .filter((category) => category.slug !== values.primary_activity_slug)
               .map((category) => (
@@ -1057,41 +1065,41 @@ export function RegisterPage() {
         <p className="pt-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-ws-faint">
           Account owner
         </p>
-        <Field
-          label="Owner’s full name"
-          name="owner_name"
-          autoComplete="name"
-          value={values.owner_name}
-          error={errors.owner_name}
-          onChange={updateValue("owner_name")}
-        />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field
+            label="Owner’s full name"
+            name="owner_name"
+            autoComplete="name"
+            value={values.owner_name}
+            error={errors.owner_name}
+            onChange={updateValue("owner_name")}
+          />
+          <Field
+            label="Owner’s phone (optional)"
+            name="owner_phone"
+            type="tel"
+            autoComplete="tel"
+            value={values.owner_phone}
+            error={errors.owner_phone}
+            onChange={updateValue("owner_phone")}
+          />
+        </div>
         {googleMode ? (
           <p className="rounded-xl border border-ws-line bg-ws-sunken px-4 py-3 text-sm text-ws-muted">
             Your account uses the verified Google email{" "}
             <strong className="text-ws-text">{googleEmail}</strong>. No password is needed.
           </p>
         ) : (
-          <Field
-            label="Owner’s email"
-            name="owner_email"
-            type="email"
-            autoComplete="email"
-            value={values.owner_email}
-            error={errors.owner_email}
-            onChange={updateValue("owner_email")}
-          />
-        )}
-        <Field
-          label="Owner’s phone (optional)"
-          name="owner_phone"
-          type="tel"
-          autoComplete="tel"
-          value={values.owner_phone}
-          error={errors.owner_phone}
-          onChange={updateValue("owner_phone")}
-        />
-        {!googleMode && (
-          <>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field
+              label="Owner’s email"
+              name="owner_email"
+              type="email"
+              autoComplete="email"
+              value={values.owner_email}
+              error={errors.owner_email}
+              onChange={updateValue("owner_email")}
+            />
             <Field
               label="Password"
               name="password"
@@ -1102,16 +1110,18 @@ export function RegisterPage() {
               error={errors.password}
               onChange={updateValue("password")}
             />
-            <Field
-              label="Confirm password"
-              name="password_confirmation"
-              type="password"
-              autoComplete="new-password"
-              value={values.password_confirmation}
-              error={errors.password_confirmation}
-              onChange={updateValue("password_confirmation")}
-            />
-          </>
+          </div>
+        )}
+        {!googleMode && (
+          <Field
+            label="Confirm password"
+            name="password_confirmation"
+            type="password"
+            autoComplete="new-password"
+            value={values.password_confirmation}
+            error={errors.password_confirmation}
+            onChange={updateValue("password_confirmation")}
+          />
         )}
         <Button type="submit" className="w-full">
           Continue

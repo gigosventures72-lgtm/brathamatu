@@ -54,6 +54,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ApiError } from "../lib/api/client";
 import { useCurrentUser, useLogout, useSwitchTenant } from "../lib/auth/hooks";
 import { TENANT_STOCKTAKE_VIEW_PERMISSIONS } from "../lib/auth/permissions";
 import { formatOperatingMode } from "../lib/formatting";
@@ -1198,7 +1199,12 @@ export function AppShell({
   children: ReactNode;
   immersive?: boolean;
 }) {
-  const { isLoading } = useCurrentUser();
+  const {
+    data: sessionUser,
+    isLoading: sessionLoading,
+    isError: sessionError,
+    error: sessionErrorValue,
+  } = useCurrentUser();
   const { user, sections, isPlatform, isWorker, currentTenant, hasStocktakingModule } =
     useNavigation();
   const logout = useLogout();
@@ -1243,7 +1249,21 @@ export function AppShell({
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  if (isLoading) {
+  // A stored token is not proof of a session: when /me rejects it (expired or
+  // revoked) or the session disappears mid-visit, send the user back to
+  // sign-in instead of rendering the workspace chrome around an empty session —
+  // the "rogue dashboard" flash.
+  const sessionRejected =
+    (sessionError &&
+      (!(sessionErrorValue instanceof ApiError) || sessionErrorValue.status === 401)) ||
+    (!sessionLoading && !sessionUser);
+  useEffect(() => {
+    if (sessionRejected) {
+      void router.navigate({ to: "/login", replace: true });
+    }
+  }, [sessionRejected, router]);
+
+  if (sessionLoading || !sessionUser) {
     return (
       <div className="ws min-h-screen">
         <PageLoader label="Loading your workspace…" />
