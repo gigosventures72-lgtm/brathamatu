@@ -258,6 +258,31 @@ function useNavigation() {
               label: "Terminals",
               icon: MonitorSmartphone,
             },
+            canAny("pos.sales.create", "pos.manage") && {
+              to: "/pos/customers",
+              label: "Customers",
+              icon: Users,
+            },
+            canAny("pos.sales.create", "pos.manage") && {
+              to: "/pos/suppliers",
+              label: "Suppliers",
+              icon: Truck,
+            },
+            canAny("pos.sales.create", "pos.manage") && {
+              to: "/pos/purchases",
+              label: "Purchases",
+              icon: ShoppingBag,
+            },
+            canAny("pos.sales.create", "pos.manage") && {
+              to: "/pos/transfers",
+              label: "Stock transfers",
+              icon: ArrowLeftRight,
+            },
+            canAny("pos.manage", "tenant.update") && {
+              to: "/pos/configuration",
+              label: "POS configuration",
+              icon: SlidersHorizontal,
+            },
           ]),
         },
         {
@@ -315,21 +340,6 @@ function useNavigation() {
               label: "Inventory",
               icon: Package,
             },
-            canAny("pos.sales.create", "pos.manage") && {
-              to: "/pos/transfers",
-              label: "Stock transfers",
-              icon: ArrowLeftRight,
-            },
-            canAny("pos.sales.create", "pos.manage") && {
-              to: "/pos/purchases",
-              label: "Purchases",
-              icon: ShoppingBag,
-            },
-            canAny("pos.sales.create", "pos.manage") && {
-              to: "/pos/suppliers",
-              label: "Suppliers",
-              icon: Truck,
-            },
           ]),
         },
         {
@@ -344,11 +354,6 @@ function useNavigation() {
             can("tenant.users.manage") && {
               to: "/business/team",
               label: "Team members",
-              icon: Users,
-            },
-            canAny("pos.sales.create", "pos.manage") && {
-              to: "/pos/customers",
-              label: "Customers",
               icon: Users,
             },
           ]),
@@ -385,11 +390,6 @@ function useNavigation() {
           label: "Administration",
           items: add([
             can("tenant.update") && { to: "/settings", label: "Business settings", icon: Settings },
-            canAny("pos.manage", "tenant.update") && {
-              to: "/pos/configuration",
-              label: "POS configuration",
-              icon: SlidersHorizontal,
-            },
           ]),
         },
       );
