@@ -181,6 +181,9 @@ export const onboardingProgressSchema = z.object({
   current_step: z.string(),
   recommended_step: onboardingStepSchema.nullable(),
   finished_at: z.string().nullable(),
+  pos_enabled: z.boolean().optional(),
+  stocktaking_enabled: z.boolean().optional(),
+  operating_mode: z.string().nullable().optional(),
 });
 export type OnboardingProgress = z.infer<typeof onboardingProgressSchema>;
 

@@ -92,4 +92,53 @@ class TenantOnboardingTest extends TestCase
         ])->assertUnprocessable()
             ->assertJsonPath('error.message', 'Complete the required Branches step before finishing setup.');
     }
+
+    public function test_upgraded_tenants_get_module_aware_required_steps(): void
+    {
+        // Stocktake-first tenant that upgraded operating mode to BrathaMatu POS:
+        // POS steps become required even though 'pos' is absent from requested_modules.
+        $upgradedStocktake = Tenant::create([
+            'name' => 'Upgraded Mart',
+            'status' => 'active',
+            'requested_modules' => ['stocktaking'],
+            'operating_mode' => 'brathamatu_pos',
+        ]);
+        // POS-first tenant that added stocktaking.
+        $upgradedPos = Tenant::create([
+            'name' => 'Upgraded POS',
+            'status' => 'active',
+            'requested_modules' => ['pos', 'stocktaking'],
+            'operating_mode' => 'brathamatu_pos',
+        ]);
+        foreach ([$upgradedStocktake, $upgradedPos] as $tenant) {
+            $owner = User::factory()->create();
+            $tenant->memberships()->create([
+                'user_id' => $owner->id,
+                'status' => 'active',
+                'joined_at' => now(),
+            ]);
+            $owner->assignRole('business-owner', $tenant->id);
+        }
+
+        $stocktakeOwner = User::whereHas('memberships', fn ($q) => $q->where('tenant_id', $upgradedStocktake->id))->firstOrFail();
+        $posOwner = User::whereHas('memberships', fn ($q) => $q->where('tenant_id', $upgradedPos->id))->firstOrFail();
+
+        $response = $this->actingAs($stocktakeOwner)
+            ->getJson("/api/v1/tenants/{$upgradedStocktake->uuid}/onboarding")->assertOk();
+        $this->assertTrue($response->json('data.pos_enabled'));
+        $this->assertTrue($response->json('data.stocktaking_enabled'));
+        $blockers = $response->json('data.readiness_blockers');
+        $this->assertContains('operations', $blockers);
+        $this->assertContains('stocktake-readiness', $blockers);
+        $stepIds = collect($response->json('data.steps'))->pluck('id');
+        $this->assertTrue($stepIds->contains('pos-first-sale'));
+
+        $response = $this->actingAs($posOwner)
+            ->getJson("/api/v1/tenants/{$upgradedPos->uuid}/onboarding")->assertOk();
+        $this->assertTrue($response->json('data.pos_enabled'));
+        $this->assertTrue($response->json('data.stocktaking_enabled'));
+        $blockers = $response->json('data.readiness_blockers');
+        $this->assertContains('operations', $blockers);
+        $this->assertContains('stocktake-readiness', $blockers);
+    }
 }

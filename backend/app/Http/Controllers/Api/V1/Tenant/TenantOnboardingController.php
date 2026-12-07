@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\Tenant\Concerns\ChecksTenantAccess;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\Department;
+use App\Models\PosSale;
 use App\Models\PosTerminal;
 use App\Models\Product;
 use App\Models\StockLocation;
@@ -39,6 +40,7 @@ final class TenantOnboardingController extends Controller
         ['id' => 'roles', 'title' => 'Roles and permissions', 'required' => false, 'href' => '/business/team'],
         ['id' => 'inventory', 'title' => 'Inventory configuration', 'required' => false, 'href' => '/business/inventory'],
         ['id' => 'operations', 'title' => 'Business operations', 'required' => false, 'href' => '/pos'],
+        ['id' => 'pos-first-sale', 'title' => 'First POS sale', 'required' => false, 'href' => '/pos/terminal'],
         ['id' => 'final-review', 'title' => 'Final review', 'required' => false, 'href' => '/business/onboarding'],
     ];
 
@@ -113,6 +115,11 @@ final class TenantOnboardingController extends Controller
         $skipped = array_values(array_filter($state['skipped'] ?? [], 'is_string'));
 
         $modules = $tenant->requested_modules ?: ['stocktaking'];
+        // POS access follows the operating-mode entitlement, so stocktake-first
+        // tenants who upgraded to BrathaMatu POS count as POS-enabled here too.
+        $posEnabled = in_array('pos', $modules, true)
+            || $tenant->operating_mode === 'brathamatu_pos';
+        $stocktakingEnabled = in_array('stocktaking', $modules, true);
         $facts = [
             'module-selection' => count(array_intersect($modules, ['pos', 'stocktaking'])) > 0,
             'business-profile' => filled($tenant->name) && filled($tenant->timezone),
@@ -127,6 +134,7 @@ final class TenantOnboardingController extends Controller
             'inventory' => UnitOfMeasure::query()->where('tenant_id', $tenant->id)->exists()
                 && StockLocation::query()->where('tenant_id', $tenant->id)->where('status', 'active')->exists(),
             'operations' => PosTerminal::query()->where('tenant_id', $tenant->id)->where('status', 'active')->exists(),
+            'pos-first-sale' => PosSale::query()->where('tenant_id', $tenant->id)->exists(),
             'stocktake-readiness' => StocktakeJob::query()
                 ->where('tenant_id', $tenant->id)
                 ->whereNotNull('submitted_at')
@@ -134,11 +142,11 @@ final class TenantOnboardingController extends Controller
             'final-review' => filled($state['finished_at'] ?? null),
         ];
 
-        $steps = collect(self::STEPS)->map(function (array $step) use ($facts, $skipped, $modules): array {
+        $steps = collect(self::STEPS)->map(function (array $step) use ($facts, $skipped, $posEnabled, $stocktakingEnabled): array {
             if ($step['id'] === 'stocktake-readiness') {
-                $step['required'] = in_array('stocktaking', $modules, true);
+                $step['required'] = $stocktakingEnabled;
             } elseif ($step['id'] === 'operations') {
-                $step['required'] = in_array('pos', $modules, true);
+                $step['required'] = $posEnabled;
             }
 
             $step['status'] = $facts[$step['id']]
@@ -165,6 +173,9 @@ final class TenantOnboardingController extends Controller
             'current_step' => $state['current_step'] ?? $nextStep['id'] ?? 'final-review',
             'recommended_step' => $nextStep,
             'finished_at' => $state['finished_at'] ?? null,
+            'pos_enabled' => $posEnabled,
+            'stocktaking_enabled' => $stocktakingEnabled,
+            'operating_mode' => $tenant->operating_mode,
         ];
     }
 }

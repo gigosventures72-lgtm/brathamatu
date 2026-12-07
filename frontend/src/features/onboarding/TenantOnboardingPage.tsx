@@ -154,6 +154,16 @@ export function TenantOnboardingPage() {
                       Review the provisioned Main Store or add the stock locations you want to count.
                     </p>
                   )}
+                  {step.id === 'operations' && progress.data.pos_enabled && (
+                    <p className="mt-1 text-sm text-gray-600">
+                      Create a POS terminal for each till or branch so sellers can open the terminal and start trading.
+                    </p>
+                  )}
+                  {step.id === 'pos-first-sale' && (
+                    <p className="mt-1 text-sm text-gray-600">
+                      Once your terminal is ready, ring up a first sale to see payments, receipts and stock updates working together.
+                    </p>
+                  )}
                 </div>
               </div>
               <div className="flex shrink-0 gap-2">

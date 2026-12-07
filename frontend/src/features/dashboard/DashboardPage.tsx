@@ -101,7 +101,7 @@ export function DashboardPage() {
     "locations",
     "catalogue",
     ...(hasStocktakingModule ? ["stocktake-readiness"] : []),
-    ...(hasPosModule ? ["operations"] : []),
+    ...(hasPosModule ? ["operations", "pos-first-sale"] : []),
   ];
   const setup = useTenantOnboarding(canViewTenant ? tenant?.id : null);
   const updateSetup = useUpdateTenantOnboarding(canManageSetup ? tenant?.id : undefined);
@@ -119,6 +119,37 @@ export function DashboardPage() {
     ? guidedSetupSteps.flatMap((id) => setup.data.steps.filter((item) => item.id === id))
     : [];
   const completedSetupSteps = setupSteps.filter((step) => step.status === "completed").length;
+  const pendingRequiredSetupSteps = setupSteps.filter(
+    (step) => step.required && step.status === "pending",
+  );
+  const stepPending = (id: string) =>
+    setupSteps.some((step) => step.id === id && step.status !== "completed");
+  const posSetupPending = hasPosModule && stepPending("operations");
+  const stocktakeSetupPending = hasStocktakingModule && stepPending("stocktake-readiness");
+  const pendingModuleLabels = [
+    posSetupPending ? "POS" : null,
+    stocktakeSetupPending ? "stock-taking" : null,
+  ].filter(Boolean);
+  const posIsNewModule = hasPosModule && !posModuleFirst;
+  const stocktakeIsNewModule = hasStocktakingModule && posModuleFirst;
+  const setupGuideTitle =
+    pendingModuleLabels.length > 0
+      ? `Finish your ${pendingModuleLabels.join(" and ")} setup`
+      : "Complete your setup";
+  const setupGuideDescription = posIsNewModule
+    ? "BrathaMatu POS is now active on your workspace. Complete these steps to create your terminals and open the till — your stock-taking module stays exactly as it was."
+    : stocktakeIsNewModule && stocktakeSetupPending
+      ? "Stock-taking is now active as its own module alongside Point of sale. Complete these steps, then request your first stock-take — commission stock-takes can also run from the POS terminal."
+      : stocktakeIsNewModule && posSetupPending
+        ? "Stock-taking is now active alongside Point of sale. Complete these steps to finish your POS setup, then request your first stock-take — both modules stay independent."
+        : "Follow these steps to prepare the modules and activities selected for your business.";
+  // The guide resurfaces whenever a required step is still pending — including
+  // after a module upgrade adds new required steps to a finished workspace.
+  const showSetupGuide =
+    canManageSetup &&
+    tenant &&
+    setup.data &&
+    (!setup.data.finished_at || pendingRequiredSetupSteps.length > 0);
 
   function openSetupStep(step: (typeof setupSteps)[number]) {
     updateSetup.mutate(
@@ -446,13 +477,21 @@ export function DashboardPage() {
         </Alert>
       )}
 
-      {canManageSetup && tenant && setup.data && !setup.data.finished_at && (
+      {showSetupGuide && (
         <Panel
-          title="Complete your setup"
-          description="Follow these steps to prepare the modules and activities selected for your business."
+          title={setupGuideTitle}
+          description={setupGuideDescription}
           actions={
-            <span className="rounded-full border border-ws-gold/30 bg-ws-gold-soft px-3 py-1 text-xs font-medium text-ws-gold">
-              {completedSetupSteps} of {guidedSetupSteps.length} steps complete
+            <span className="flex items-center gap-3">
+              <Link
+                to="/business/onboarding"
+                className="text-sm font-medium text-ws-gold underline-offset-4 hover:underline"
+              >
+                Open full setup guide
+              </Link>
+              <span className="rounded-full border border-ws-gold/30 bg-ws-gold-soft px-3 py-1 text-xs font-medium text-ws-gold">
+                {completedSetupSteps} of {guidedSetupSteps.length} steps complete
+              </span>
             </span>
           }
         >
@@ -462,7 +501,7 @@ export function DashboardPage() {
               style={{ width: `${(completedSetupSteps / guidedSetupSteps.length) * 100}%` }}
             />
           </div>
-          <ol className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+          <ol className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {setupSteps.map((step, index) => {
               const done = step.status === "completed";
               return (
