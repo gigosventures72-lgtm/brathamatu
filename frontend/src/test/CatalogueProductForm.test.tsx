@@ -38,6 +38,7 @@ vi.mock("../lib/auth/hooks", () => ({
   useUploadProductImage: () => ({ mutate: vi.fn(), isPending: false }),
   useCreateProductCategory: () => ({ mutate: vi.fn(), isPending: false }),
   useDiscontinueProduct: () => ({ mutate: vi.fn(), isPending: false }),
+  useUpdateProduct: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
 function renderCatalogue() {
