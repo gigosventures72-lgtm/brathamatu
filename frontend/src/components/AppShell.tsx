@@ -157,6 +157,62 @@ function useNavigation() {
             icon: Settings,
           },
       ]);
+    // Single source of truth for the Point of sale module nav so the section
+    // is identical in the unified POS workspace and in legacy workspaces that
+    // upgraded to BrathaMatu POS.
+    const posNavItems = () =>
+      add([
+        can("pos.sales.create") && {
+          to: "/pos/terminal",
+          label: "POS Terminal",
+          icon: ShoppingCart,
+        },
+        can("pos.sales.create") && {
+          to: "/pos/sales",
+          label: "Sales history",
+          icon: Receipt,
+        },
+        canAny("pos.sales.create", "pos.manage", "pos.refund.create") && {
+          to: "/pos/back-office",
+          label: "Back office",
+          icon: CreditCard,
+        },
+        canAny("pos.shift.open", "pos.shift.close") && {
+          to: "/pos/shifts",
+          label: "Shifts",
+          icon: Timer,
+        },
+        can("pos.manage") && {
+          to: "/pos/terminals",
+          label: "Terminals",
+          icon: MonitorSmartphone,
+        },
+        canAny("pos.sales.create", "pos.manage") && {
+          to: "/pos/customers",
+          label: "Customers",
+          icon: Users,
+        },
+        canAny("pos.sales.create", "pos.manage") && {
+          to: "/pos/suppliers",
+          label: "Suppliers",
+          icon: Truck,
+        },
+        canAny("pos.sales.create", "pos.manage") && {
+          to: "/pos/purchases",
+          label: "Purchases",
+          icon: ShoppingBag,
+        },
+        canAny("pos.sales.create", "pos.manage") && {
+          to: "/pos/transfers",
+          label: "Stock transfers",
+          icon: ArrowLeftRight,
+        },
+        canAny("pos.manage", "tenant.update") && {
+          to: "/pos/configuration",
+          label: "POS configuration",
+          icon: SlidersHorizontal,
+        },
+      ]);
     if (isPlatform) {
       sections.push({
         id: "platform",
@@ -283,7 +339,13 @@ function useNavigation() {
       }
     }
 
-    if (currentTenant && currentTenant.operating_mode === "brathamatu_pos") {
+    // The unified grouped workspace is only for tenants that registered POS
+    // first. Stocktake-first tenants keep their original flat sidebar forever;
+    // when they upgrade to BrathaMatu POS it is appended as its own section.
+    const isPosOriginTenant =
+      currentTenant?.operating_mode === "brathamatu_pos" &&
+      (currentTenant.requested_modules ?? [])[0] === "pos";
+    if (isPosOriginTenant) {
       // Unified Business Operations workspace: POS + stocktaking tenants get a
       // single sidebar covering selling, stock and business administration.
       sections.push(
@@ -300,58 +362,7 @@ function useNavigation() {
         {
           id: "point-of-sale",
           label: "Point of sale",
-          items: add([
-            can("pos.sales.create") && {
-              to: "/pos/terminal",
-              label: "POS Terminal",
-              icon: ShoppingCart,
-            },
-            can("pos.sales.create") && {
-              to: "/pos/sales",
-              label: "Sales history",
-              icon: Receipt,
-            },
-            canAny("pos.sales.create", "pos.manage", "pos.refund.create") && {
-              to: "/pos/back-office",
-              label: "Back office",
-              icon: CreditCard,
-            },
-            canAny("pos.shift.open", "pos.shift.close") && {
-              to: "/pos/shifts",
-              label: "Shifts",
-              icon: Timer,
-            },
-            can("pos.manage") && {
-              to: "/pos/terminals",
-              label: "Terminals",
-              icon: MonitorSmartphone,
-            },
-            canAny("pos.sales.create", "pos.manage") && {
-              to: "/pos/customers",
-              label: "Customers",
-              icon: Users,
-            },
-            canAny("pos.sales.create", "pos.manage") && {
-              to: "/pos/suppliers",
-              label: "Suppliers",
-              icon: Truck,
-            },
-            canAny("pos.sales.create", "pos.manage") && {
-              to: "/pos/purchases",
-              label: "Purchases",
-              icon: ShoppingBag,
-            },
-            canAny("pos.sales.create", "pos.manage") && {
-              to: "/pos/transfers",
-              label: "Stock transfers",
-              icon: ArrowLeftRight,
-            },
-            canAny("pos.manage", "tenant.update") && {
-              to: "/pos/configuration",
-              label: "POS configuration",
-              icon: SlidersHorizontal,
-            },
-          ]),
+          items: posNavItems(),
         },
         {
           id: "products-inventory",
@@ -470,7 +481,7 @@ function useNavigation() {
             label: "Integrations",
             icon: Plug,
           },
-          ...stocktakeNavPrimary(false),
+          ...stocktakeNavPrimary(currentTenant.operating_mode === "brathamatu_pos"),
           can("tenant.users.manage") && {
             to: "/business/team",
             label: "Team members",
@@ -485,6 +496,15 @@ function useNavigation() {
           can("tenant.update") && { to: "/settings", label: "Settings", icon: Settings },
         ]),
       });
+      // Stocktake-first tenants keep their original flat sidebar; BrathaMatu
+      // POS is appended as an independent module below it after upgrading.
+      if (currentTenant.operating_mode === "brathamatu_pos") {
+        sections.push({
+          id: "point-of-sale",
+          label: "Point of sale",
+          items: posNavItems(),
+        });
+      }
     }
 
     if (isWorker) {
