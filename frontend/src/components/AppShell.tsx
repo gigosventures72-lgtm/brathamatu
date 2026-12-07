@@ -361,6 +361,11 @@ function useNavigation() {
           items: posNavItems(),
         },
         {
+          id: "stocktaking",
+          label: "Stocktaking",
+          items: [...stocktakeNavPrimary(true), ...stocktakeNavSecondary()],
+        },
+        {
           id: "products-inventory",
           label: "Products & inventory",
           items: add([
@@ -379,22 +384,17 @@ function useNavigation() {
         {
           id: "business-management",
           label: "Business management",
-          // Stocktake items stay inline exactly as stocktake-only tenants see
-          // them — plain links inside the business list, not a POS-style
-          // collapsible module group.
           items: add([
             can("branch.view") && {
               to: "/business/locations",
               label: "Branches, warehouses & locations",
               icon: Store,
             },
-            ...stocktakeNavPrimary(true),
             can("tenant.users.manage") && {
               to: "/business/team",
               label: "Team members",
               icon: Users,
             },
-            ...stocktakeNavSecondary(),
           ]),
         },
         {
@@ -433,9 +433,9 @@ function useNavigation() {
         },
       );
 
-      // Point of sale stays on top for POS-first workspaces; the stocktake
-      // links live inline in Business management exactly as stocktake-only
-      // tenants see them.
+      // POS-first workspaces keep Point of sale on top; Stocktaking is added
+      // below it as its own clearly labelled module — the mirror image of a
+      // stocktake-first tenant upgrading to POS.
     } else if (currentTenant) {
       sections.push({
         id: "business",
