@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\V1\Account\NotificationController;
 use App\Http\Controllers\Api\V1\Auth\EmailVerificationController;
+use App\Http\Controllers\Api\V1\Auth\GoogleAuthController;
 use App\Http\Controllers\Api\V1\Auth\LoginController;
 use App\Http\Controllers\Api\V1\Auth\LogoutController;
 use App\Http\Controllers\Api\V1\Auth\PasswordController;
@@ -14,16 +15,12 @@ use App\Http\Controllers\Api\V1\Payments\PaymentCallbackController;
 use App\Http\Controllers\Api\V1\Platform\AssignmentController as PlatformAssignmentController;
 use App\Http\Controllers\Api\V1\Platform\AuditLogController;
 use App\Http\Controllers\Api\V1\Platform\CataloguePricingController as PlatformCataloguePricingController;
+use App\Http\Controllers\Api\V1\Platform\DesktopDeviceController as PlatformDesktopDeviceController;
+use App\Http\Controllers\Api\V1\Platform\DesktopReleaseController as PlatformDesktopReleaseController;
 use App\Http\Controllers\Api\V1\Platform\DisputeController as PlatformDisputeController;
 use App\Http\Controllers\Api\V1\Platform\DomainManagementController;
-use App\Http\Controllers\Api\V1\Platform\DesktopReleaseController as PlatformDesktopReleaseController;
-use App\Http\Controllers\Api\V1\Platform\DesktopDeviceController as PlatformDesktopDeviceController;
 use App\Http\Controllers\Api\V1\Platform\EmailManagementController;
 use App\Http\Controllers\Api\V1\Platform\FinanceController;
-use App\Http\Controllers\Api\V1\Platform\PlatformCapabilityController;
-use App\Http\Controllers\Api\V1\Platform\PlatformConfigurationController;
-use App\Http\Controllers\Api\V1\Platform\PlatformEntitlementController;
-use App\Http\Controllers\Api\V1\Platform\PlatformFeatureFlagController;
 use App\Http\Controllers\Api\V1\Platform\IndustryTaxonomyManagementController;
 use App\Http\Controllers\Api\V1\Platform\JobOperationsController as PlatformJobOperationsController;
 use App\Http\Controllers\Api\V1\Platform\Marketing\AutomationController;
@@ -51,7 +48,11 @@ use App\Http\Controllers\Api\V1\Platform\Marketing\SeoController;
 use App\Http\Controllers\Api\V1\Platform\Marketing\SocialPostController;
 use App\Http\Controllers\Api\V1\Platform\Marketing\StructuredDataController;
 use App\Http\Controllers\Api\V1\Platform\PayoutController as PlatformPayoutController;
+use App\Http\Controllers\Api\V1\Platform\PlatformCapabilityController;
+use App\Http\Controllers\Api\V1\Platform\PlatformConfigurationController;
 use App\Http\Controllers\Api\V1\Platform\PlatformCountController;
+use App\Http\Controllers\Api\V1\Platform\PlatformEntitlementController;
+use App\Http\Controllers\Api\V1\Platform\PlatformFeatureFlagController;
 use App\Http\Controllers\Api\V1\Platform\PlatformReportController;
 use App\Http\Controllers\Api\V1\Platform\PlatformTenantController;
 use App\Http\Controllers\Api\V1\Platform\ProcedureTemplateController as PlatformProcedureTemplateController;
@@ -60,23 +61,22 @@ use App\Http\Controllers\Api\V1\Platform\StocktakeJobController as PlatformStock
 use App\Http\Controllers\Api\V1\Platform\StocktakePolicyController as PlatformStocktakePolicyController;
 use App\Http\Controllers\Api\V1\Platform\SupportController as PlatformSupportController;
 use App\Http\Controllers\Api\V1\Platform\WorkforceController as PlatformWorkforceController;
-use App\Http\Controllers\Api\V1\Public\DomainController;
 use App\Http\Controllers\Api\V1\Public\DesktopReleaseController as PublicDesktopReleaseController;
+use App\Http\Controllers\Api\V1\Public\DomainController;
 use App\Http\Controllers\Api\V1\Public\IndustryTaxonomyController;
+use App\Http\Controllers\Api\V1\Public\PwaInstallationController;
 use App\Http\Controllers\Api\V1\Public\RegistrationController;
 use App\Http\Controllers\Api\V1\Public\WorkforceSignupController;
 use App\Http\Controllers\Api\V1\PublicAnalyticsController;
 use App\Http\Controllers\Api\V1\PublicArticleController;
 use App\Http\Controllers\Api\V1\PublicFormController;
 use App\Http\Controllers\Api\V1\PublicVitalsController;
-use App\Http\Middleware\EnsureActiveDesktopDevice;
+use App\Http\Controllers\Api\V1\Tenant\AdaptiveStocktakeProfileController;
 use App\Http\Controllers\Api\V1\Tenant\BranchController;
 use App\Http\Controllers\Api\V1\Tenant\CatalogueController;
 use App\Http\Controllers\Api\V1\Tenant\CatalogueDeclarationController;
-use App\Http\Controllers\Api\V1\Tenant\AdaptiveStocktakeProfileController;
-use App\Http\Controllers\Api\V1\Tenant\MixedActivityController;
-use App\Http\Controllers\Api\V1\Tenant\CatalogueIntelligenceController;
 use App\Http\Controllers\Api\V1\Tenant\CatalogueImportController;
+use App\Http\Controllers\Api\V1\Tenant\CatalogueIntelligenceController;
 use App\Http\Controllers\Api\V1\Tenant\CataloguePricingController;
 use App\Http\Controllers\Api\V1\Tenant\DepartmentController;
 use App\Http\Controllers\Api\V1\Tenant\IntegrationController;
@@ -86,7 +86,9 @@ use App\Http\Controllers\Api\V1\Tenant\InventoryMovementController;
 use App\Http\Controllers\Api\V1\Tenant\InventorySnapshotController;
 use App\Http\Controllers\Api\V1\Tenant\InvitationController;
 use App\Http\Controllers\Api\V1\Tenant\JobOperationsController as TenantJobOperationsController;
+use App\Http\Controllers\Api\V1\Tenant\MixedActivityController;
 use App\Http\Controllers\Api\V1\Tenant\PosController;
+use App\Http\Controllers\Api\V1\Tenant\PosDiscountController;
 use App\Http\Controllers\Api\V1\Tenant\PosStocktakeController;
 use App\Http\Controllers\Api\V1\Tenant\ProductCategoryController;
 use App\Http\Controllers\Api\V1\Tenant\ProductController;
@@ -97,9 +99,10 @@ use App\Http\Controllers\Api\V1\Tenant\StockLocationController;
 use App\Http\Controllers\Api\V1\Tenant\StocktakeJobController;
 use App\Http\Controllers\Api\V1\Tenant\StockZoneController;
 use App\Http\Controllers\Api\V1\Tenant\SupportTicketController;
-use App\Http\Controllers\Api\V1\Tenant\TenantController;
 use App\Http\Controllers\Api\V1\Tenant\TenantActivityController;
+use App\Http\Controllers\Api\V1\Tenant\TenantController;
 use App\Http\Controllers\Api\V1\Tenant\TenantCountController;
+use App\Http\Controllers\Api\V1\Tenant\TenantDomainController;
 use App\Http\Controllers\Api\V1\Tenant\TenantMemberController;
 use App\Http\Controllers\Api\V1\Tenant\TenantOnboardingController;
 use App\Http\Controllers\Api\V1\Tenant\TenantReviewController;
@@ -107,11 +110,13 @@ use App\Http\Controllers\Api\V1\Tenant\TenantRoleController;
 use App\Http\Controllers\Api\V1\Tenant\TenantSettingsController;
 use App\Http\Controllers\Api\V1\Tenant\UnitController;
 use App\Http\Controllers\Api\V1\Tenant\WarehouseController;
+use App\Http\Controllers\Api\V1\Tenant\WorkspaceRegistrationController;
 use App\Http\Controllers\Api\V1\Workforce\AssignmentController as WorkforceAssignmentController;
 use App\Http\Controllers\Api\V1\Workforce\CountController as WorkforceCountController;
 use App\Http\Controllers\Api\V1\Workforce\OfflineSyncController;
 use App\Http\Controllers\Api\V1\Workforce\OperationsController as WorkforceOperationsController;
 use App\Http\Controllers\Api\V1\Workforce\ProfileController as WorkforceProfileController;
+use App\Http\Middleware\EnsureActiveDesktopDevice;
 use App\Http\Resources\UserResource;
 use App\Support\ApiResponse;
 use Illuminate\Http\Request;
@@ -123,9 +128,15 @@ Route::prefix('v1')->group(function (): void {
     Route::prefix('public/domains')->group(function (): void {
         Route::get('/suggestions', [DomainController::class, 'suggestions'])
             ->middleware('throttle:30,1');
+        Route::get('/suggestion', [DomainController::class, 'suggestion'])
+            ->middleware('throttle:30,1');
         Route::post('/check', [DomainController::class, 'check'])
             ->middleware('throttle:30,1');
+        Route::post('/availability', [DomainController::class, 'availability'])
+            ->middleware('throttle:60,1');
     });
+    Route::get('/public/workspaces/{slug}', [DomainController::class, 'workspace'])
+        ->middleware('throttle:60,1');
     Route::get('/public/industry-taxonomy', IndustryTaxonomyController::class)
         ->middleware('throttle:60,1');
     Route::get('/public/desktop-releases', [PublicDesktopReleaseController::class, 'index'])
@@ -145,6 +156,18 @@ Route::prefix('v1')->group(function (): void {
     });
     Route::post('/public/workforce/registration', WorkforceSignupController::class)
         ->middleware('throttle:10,1');
+
+    Route::prefix('public/pwa')->middleware('throttle:60,1')->group(function (): void {
+        Route::post('/installations', [PwaInstallationController::class, 'store']);
+        Route::post('/installations/{installationId}/heartbeat', [PwaInstallationController::class, 'heartbeat']);
+    });
+
+    Route::prefix('auth/google')->middleware('throttle:30,1')->group(function (): void {
+        Route::get('/redirect', [GoogleAuthController::class, 'redirect']);
+        Route::post('/exchange', [GoogleAuthController::class, 'exchange'])->middleware('throttle:10,1');
+    });
+    Route::get('/auth/google/callback', [GoogleAuthController::class, 'callback'])
+        ->middleware('throttle:30,1');
 
     Route::prefix('auth')->group(function (): void {
         Route::post('/register', RegisterController::class)->middleware('throttle:10,1');
@@ -208,6 +231,9 @@ Route::prefix('v1')->group(function (): void {
 
         Route::get('/dashboard', DashboardController::class);
 
+        Route::post('/workspace-registrations', [WorkspaceRegistrationController::class, 'store'])
+            ->middleware('throttle:10,1');
+
         Route::post('/auth/email/verification-notification', [EmailVerificationController::class, 'send'])
             ->middleware('throttle:6,1');
         Route::post('/auth/verify-email', [EmailVerificationController::class, 'confirm'])
@@ -224,6 +250,10 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/tenants/{tenant:uuid}/settings/mpesa', [TenantSettingsController::class, 'showMpesa']);
         Route::put('/tenants/{tenant:uuid}/settings/mpesa', [TenantSettingsController::class, 'updateMpesa']);
         Route::delete('/tenants/{tenant:uuid}/settings/mpesa', [TenantSettingsController::class, 'deleteMpesa']);
+        Route::get('/tenants/{tenant:uuid}/domains', [TenantDomainController::class, 'index']);
+        Route::put('/tenants/{tenant:uuid}/domains/custom', [TenantDomainController::class, 'claim']);
+        Route::post('/tenants/{tenant:uuid}/domains/custom/verify', [TenantDomainController::class, 'verify']);
+        Route::delete('/tenants/{tenant:uuid}/domains/custom', [TenantDomainController::class, 'remove']);
         Route::get('/tenants/{tenant:uuid}/onboarding', [TenantOnboardingController::class, 'show']);
         Route::patch('/tenants/{tenant:uuid}/onboarding/{step}', [TenantOnboardingController::class, 'update']);
         Route::get('/tenants/{tenant:uuid}/activities', [TenantActivityController::class, 'index']);
@@ -231,11 +261,14 @@ Route::prefix('v1')->group(function (): void {
         Route::patch('/tenants/{tenant:uuid}/activities/{activity:uuid}', [TenantActivityController::class, 'update']);
         Route::get('/tenants/{tenant:uuid}/mixed-activities/summary', [MixedActivityController::class, 'summary']);
         Route::put('/tenants/{tenant:uuid}/activities/{activity:uuid}/terminals/{terminal}', [MixedActivityController::class, 'assignTerminal']);
+        Route::delete('/tenants/{tenant:uuid}/activities/{activity:uuid}/terminals/{terminal}', [MixedActivityController::class, 'unassignTerminal']);
         Route::put('/tenants/{tenant:uuid}/activities/{activity:uuid}/catalogue-policy', [MixedActivityController::class, 'cataloguePolicy']);
         Route::post('/tenants/{tenant:uuid}/activity-conflicts/{conflict:uuid}/resolve', [MixedActivityController::class, 'resolveConflict']);
         Route::get('/tenants/{tenant:uuid}/members', [TenantMemberController::class, 'index']);
         Route::patch('/tenants/{tenant:uuid}/members/{user:uuid}', [TenantMemberController::class, 'update']);
         Route::delete('/tenants/{tenant:uuid}/members/{user:uuid}', [TenantMemberController::class, 'destroy']);
+        Route::post('/tenants/{tenant:uuid}/members/{user:uuid}/archive', [TenantMemberController::class, 'archive']);
+        Route::post('/tenants/{tenant:uuid}/members/{user:uuid}/restore', [TenantMemberController::class, 'restore']);
 
         Route::get('/tenants/{tenant:uuid}/roles', [TenantRoleController::class, 'index']);
 
@@ -335,56 +368,70 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/tenants/{tenant:uuid}/inventory/snapshots/{snapshot:uuid}', [InventorySnapshotController::class, 'show']);
         Route::get('/tenants/{tenant:uuid}/inventory/snapshots/{snapshot:uuid}/items', [InventorySnapshotController::class, 'items']);
 
-        Route::get('/tenants/{tenant:uuid}/stocktake-jobs', [StocktakeJobController::class, 'index']);
-        Route::post('/tenants/{tenant:uuid}/stocktake-jobs/estimate', [StocktakeJobController::class, 'estimate']);
-        Route::post('/tenants/{tenant:uuid}/stocktake-jobs', [StocktakeJobController::class, 'store']);
-        Route::get('/tenants/{tenant:uuid}/stocktake-jobs/{job:uuid}', [StocktakeJobController::class, 'show']);
-        Route::patch('/tenants/{tenant:uuid}/stocktake-jobs/{job:uuid}', [StocktakeJobController::class, 'update']);
-        Route::post('/tenants/{tenant:uuid}/stocktake-jobs/{job:uuid}/submit', [StocktakeJobController::class, 'submit']);
-        Route::post('/tenants/{tenant:uuid}/stocktake-jobs/{job:uuid}/cancel', [StocktakeJobController::class, 'cancel']);
-        Route::post('/tenants/{tenant:uuid}/stocktake-jobs/{job:uuid}/deposits', [StocktakeJobController::class, 'payDeposit']);
-        Route::post('/tenants/{tenant:uuid}/stocktake-jobs/{job:uuid}/payments', [StocktakeJobController::class, 'pay']);
-        Route::post('/tenants/{tenant:uuid}/stocktake-jobs/{job:uuid}/payments/{payment}/simulate', [StocktakeJobController::class, 'simulatePayment']);
-        Route::post('/tenants/{tenant:uuid}/stocktake-jobs/{job:uuid}/quote/accept', [StocktakeJobController::class, 'acceptQuote']);
-        Route::post('/tenants/{tenant:uuid}/stocktake-jobs/{job:uuid}/quote/decline', [StocktakeJobController::class, 'declineQuote']);
-        Route::post('/tenants/{tenant:uuid}/stocktake-jobs/{job:uuid}/amendments', [StocktakeJobController::class, 'amend']);
-        Route::get('/tenants/{tenant:uuid}/stocktake-jobs/{job:uuid}/operations', [TenantJobOperationsController::class, 'show']);
-        Route::get('/tenants/{tenant:uuid}/stocktake-jobs/{job:uuid}/counts', [TenantCountController::class, 'show']);
-        Route::get('/tenants/{tenant:uuid}/stocktake-jobs/{job:uuid}/review', [TenantReviewController::class, 'show']);
-        // Phase 15 — schedules
-        Route::get('/tenants/{tenant:uuid}/schedules', [ScheduleController::class, 'index']);
-        Route::post('/tenants/{tenant:uuid}/schedules', [ScheduleController::class, 'store']);
-        Route::get('/tenants/{tenant:uuid}/schedules/{schedule:uuid}', [ScheduleController::class, 'show']);
-        Route::patch('/tenants/{tenant:uuid}/schedules/{schedule:uuid}', [ScheduleController::class, 'update']);
-        Route::post('/tenants/{tenant:uuid}/schedules/{schedule:uuid}/generate', [ScheduleController::class, 'generate']);
-        Route::post('/tenants/{tenant:uuid}/schedules/{schedule:uuid}/trigger', [ScheduleController::class, 'trigger']);
-        Route::post('/tenants/{tenant:uuid}/schedule-occurrences/{occurrence:uuid}/skip', [ScheduleController::class, 'skipOccurrence']);
+        Route::middleware('entitlement:stocktaking.core')->group(function (): void {
+            Route::get('/tenants/{tenant:uuid}/stocktake-jobs', [StocktakeJobController::class, 'index']);
+            Route::post('/tenants/{tenant:uuid}/stocktake-jobs/estimate', [StocktakeJobController::class, 'estimate']);
+            Route::post('/tenants/{tenant:uuid}/stocktake-jobs', [StocktakeJobController::class, 'store']);
+            Route::get('/tenants/{tenant:uuid}/stocktake-jobs/{job:uuid}', [StocktakeJobController::class, 'show']);
+            Route::patch('/tenants/{tenant:uuid}/stocktake-jobs/{job:uuid}', [StocktakeJobController::class, 'update']);
+            Route::post('/tenants/{tenant:uuid}/stocktake-jobs/{job:uuid}/submit', [StocktakeJobController::class, 'submit']);
+            Route::post('/tenants/{tenant:uuid}/stocktake-jobs/{job:uuid}/cancel', [StocktakeJobController::class, 'cancel']);
+            Route::post('/tenants/{tenant:uuid}/stocktake-jobs/{job:uuid}/deposits', [StocktakeJobController::class, 'payDeposit']);
+            Route::post('/tenants/{tenant:uuid}/stocktake-jobs/{job:uuid}/payments', [StocktakeJobController::class, 'pay']);
+            Route::post('/tenants/{tenant:uuid}/stocktake-jobs/{job:uuid}/payments/{payment}/simulate', [StocktakeJobController::class, 'simulatePayment']);
+            Route::post('/tenants/{tenant:uuid}/stocktake-jobs/{job:uuid}/quote/accept', [StocktakeJobController::class, 'acceptQuote']);
+            Route::post('/tenants/{tenant:uuid}/stocktake-jobs/{job:uuid}/quote/decline', [StocktakeJobController::class, 'declineQuote']);
+            Route::post('/tenants/{tenant:uuid}/stocktake-jobs/{job:uuid}/amendments', [StocktakeJobController::class, 'amend']);
+            Route::get('/tenants/{tenant:uuid}/stocktake-jobs/{job:uuid}/operations', [TenantJobOperationsController::class, 'show']);
+            Route::get('/tenants/{tenant:uuid}/stocktake-jobs/{job:uuid}/counts', [TenantCountController::class, 'show']);
+            Route::get('/tenants/{tenant:uuid}/stocktake-jobs/{job:uuid}/review', [TenantReviewController::class, 'show']);
+            // Phase 15 — schedules
+            Route::get('/tenants/{tenant:uuid}/schedules', [ScheduleController::class, 'index']);
+            Route::post('/tenants/{tenant:uuid}/schedules', [ScheduleController::class, 'store']);
+            Route::get('/tenants/{tenant:uuid}/schedules/{schedule:uuid}', [ScheduleController::class, 'show']);
+            Route::patch('/tenants/{tenant:uuid}/schedules/{schedule:uuid}', [ScheduleController::class, 'update']);
+            Route::post('/tenants/{tenant:uuid}/schedules/{schedule:uuid}/generate', [ScheduleController::class, 'generate']);
+            Route::post('/tenants/{tenant:uuid}/schedules/{schedule:uuid}/trigger', [ScheduleController::class, 'trigger']);
+            Route::post('/tenants/{tenant:uuid}/schedule-occurrences/{occurrence:uuid}/skip', [ScheduleController::class, 'skipOccurrence']);
+        });
         // Phase 16 — POS core
-        Route::get('/tenants/{tenant:uuid}/pos/terminals', [PosController::class, 'terminals']);
-        Route::post('/tenants/{tenant:uuid}/pos/terminals', [PosController::class, 'storeTerminal']);
-        Route::patch('/tenants/{tenant:uuid}/pos/terminals/{terminal:uuid}', [PosController::class, 'updateTerminal']);
-        Route::get('/tenants/{tenant:uuid}/pos/categories', [PosController::class, 'categories']);
-        Route::get('/tenants/{tenant:uuid}/pos/products', [PosController::class, 'products']);
-        Route::get('/tenants/{tenant:uuid}/pos/shifts', [PosController::class, 'shifts']);
-        Route::post('/tenants/{tenant:uuid}/pos/terminals/{terminal:uuid}/shifts/open', [PosController::class, 'openShift']);
-        Route::post('/tenants/{tenant:uuid}/pos/shifts/{shift:uuid}/close', [PosController::class, 'closeShift']);
-        Route::post('/tenants/{tenant:uuid}/pos/shifts/{shift:uuid}/reconcile', [PosController::class, 'reconcileShift']);
-        Route::get('/tenants/{tenant:uuid}/pos/shifts/{shiftId}/reconciliation', [PosController::class, 'shiftReconciliation']);
-        Route::get('/tenants/{tenant:uuid}/pos/sales', [PosController::class, 'sales']);
-        Route::post('/tenants/{tenant:uuid}/pos/sales', [PosController::class, 'storeSale']);
-        Route::get('/tenants/{tenant:uuid}/pos/sales/{sale:uuid}', [PosController::class, 'showSale']);
-        Route::get('/tenants/{tenant:uuid}/pos/suppliers', [PosController::class, 'suppliers']);
-        Route::post('/tenants/{tenant:uuid}/pos/suppliers', [PosController::class, 'storeSupplier']);
-        Route::get('/tenants/{tenant:uuid}/pos/purchases', [PosController::class, 'purchases']);
-        Route::post('/tenants/{tenant:uuid}/pos/purchases', [PosController::class, 'storePurchase']);
-        Route::get('/tenants/{tenant:uuid}/pos/customers', [PosController::class, 'customers']);
-        Route::post('/tenants/{tenant:uuid}/pos/customers', [PosController::class, 'storeCustomer']);
-        Route::patch('/tenants/{tenant:uuid}/pos/customers/{customer:uuid}', [PosController::class, 'updateCustomer']);
-        Route::get('/tenants/{tenant:uuid}/pos/returns', [PosController::class, 'returns']);
-        Route::post('/tenants/{tenant:uuid}/pos/returns', [PosController::class, 'storeReturn']);
-        Route::get('/tenants/{tenant:uuid}/pos/transfers', [PosController::class, 'transfers']);
-        Route::post('/tenants/{tenant:uuid}/pos/transfers', [PosController::class, 'storeTransfer']);
-        Route::post('/tenants/{tenant:uuid}/pos/transfers/{transfer:uuid}/receive', [PosController::class, 'receiveTransfer']);
+        Route::middleware('entitlement:pos.sales')->group(function (): void {
+            Route::get('/tenants/{tenant:uuid}/pos/terminals', [PosController::class, 'terminals']);
+            Route::post('/tenants/{tenant:uuid}/pos/terminals', [PosController::class, 'storeTerminal']);
+            Route::patch('/tenants/{tenant:uuid}/pos/terminals/{terminal:uuid}', [PosController::class, 'updateTerminal']);
+            Route::get('/tenants/{tenant:uuid}/pos/categories', [PosController::class, 'categories']);
+            Route::get('/tenants/{tenant:uuid}/pos/activities', [PosController::class, 'activities']);
+            Route::get('/tenants/{tenant:uuid}/pos/products', [PosController::class, 'products']);
+            Route::get('/tenants/{tenant:uuid}/pos/shifts', [PosController::class, 'shifts']);
+            Route::post('/tenants/{tenant:uuid}/pos/terminals/{terminal:uuid}/shifts/open', [PosController::class, 'openShift']);
+            Route::post('/tenants/{tenant:uuid}/pos/shifts/{shift:uuid}/close', [PosController::class, 'closeShift']);
+            Route::post('/tenants/{tenant:uuid}/pos/shifts/{shift:uuid}/reconcile', [PosController::class, 'reconcileShift']);
+            Route::get('/tenants/{tenant:uuid}/pos/shifts/{shiftId}/reconciliation', [PosController::class, 'shiftReconciliation']);
+            Route::get('/tenants/{tenant:uuid}/pos/sales', [PosController::class, 'sales']);
+            Route::post('/tenants/{tenant:uuid}/pos/sales', [PosController::class, 'storeSale']);
+            Route::get('/tenants/{tenant:uuid}/pos/sales/{sale:uuid}', [PosController::class, 'showSale']);
+            Route::get('/tenants/{tenant:uuid}/pos/suppliers', [PosController::class, 'suppliers']);
+            Route::post('/tenants/{tenant:uuid}/pos/suppliers', [PosController::class, 'storeSupplier']);
+            Route::get('/tenants/{tenant:uuid}/pos/purchases', [PosController::class, 'purchases']);
+            Route::post('/tenants/{tenant:uuid}/pos/purchases', [PosController::class, 'storePurchase']);
+            Route::get('/tenants/{tenant:uuid}/pos/customers', [PosController::class, 'customers']);
+            Route::post('/tenants/{tenant:uuid}/pos/customers', [PosController::class, 'storeCustomer']);
+            Route::patch('/tenants/{tenant:uuid}/pos/customers/{customer:uuid}', [PosController::class, 'updateCustomer']);
+            Route::get('/tenants/{tenant:uuid}/pos/returns', [PosController::class, 'returns']);
+            Route::post('/tenants/{tenant:uuid}/pos/returns', [PosController::class, 'storeReturn']);
+            Route::get('/tenants/{tenant:uuid}/pos/transfers', [PosController::class, 'transfers']);
+            Route::post('/tenants/{tenant:uuid}/pos/transfers', [PosController::class, 'storeTransfer']);
+            Route::post('/tenants/{tenant:uuid}/pos/transfers/{transfer:uuid}/receive', [PosController::class, 'receiveTransfer']);
+            Route::get('/tenants/{tenant:uuid}/pos/discount-policies', [PosDiscountController::class, 'policies']);
+            Route::post('/tenants/{tenant:uuid}/pos/discount-policies', [PosDiscountController::class, 'storePolicy']);
+            Route::patch('/tenants/{tenant:uuid}/pos/discount-policies/{discountPolicy:uuid}', [PosDiscountController::class, 'updatePolicy']);
+            Route::get('/tenants/{tenant:uuid}/pos/discount-allowance', [PosDiscountController::class, 'allowance']);
+            Route::get('/tenants/{tenant:uuid}/pos/discount-requests', [PosDiscountController::class, 'requests']);
+            Route::post('/tenants/{tenant:uuid}/pos/discount-requests', [PosDiscountController::class, 'store']);
+            Route::post('/tenants/{tenant:uuid}/pos/discount-requests/{discountRequest:uuid}/approve', [PosDiscountController::class, 'approve']);
+            Route::post('/tenants/{tenant:uuid}/pos/discount-requests/{discountRequest:uuid}/reject', [PosDiscountController::class, 'reject']);
+            Route::post('/tenants/{tenant:uuid}/pos/discount-requests/{discountRequest:uuid}/cancel', [PosDiscountController::class, 'cancel']);
+        });
 
         // Phase 18 — external POS/ERP integrations
         Route::prefix('tenants/{tenant:uuid}/integrations')->group(function (): void {

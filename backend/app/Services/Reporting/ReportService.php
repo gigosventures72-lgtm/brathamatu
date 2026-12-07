@@ -6,6 +6,7 @@ use App\Models\ReportRun;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
+use App\Services\Capabilities\EntitlementService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -25,11 +26,26 @@ final class ReportService
         'platform_revenue',
     ];
 
-    public function __construct(private readonly AuditLogger $audit) {}
+    public function __construct(
+        private readonly AuditLogger $audit,
+        private readonly EntitlementService $entitlements,
+    ) {}
 
-    public function availableReports(string $scope): array
+    /**
+     * @return array<int, string>
+     */
+    public function availableReports(string $scope, ?Tenant $tenant = null): array
     {
-        return $scope === 'platform' ? self::PLATFORM_REPORTS : self::TENANT_REPORTS;
+        if ($scope === 'platform') {
+            return self::PLATFORM_REPORTS;
+        }
+
+        $reports = self::TENANT_REPORTS;
+        if ($tenant !== null && ! $this->entitlements->isGranted($tenant, 'pos.sales')) {
+            $reports = array_values(array_diff($reports, ['pos_sales']));
+        }
+
+        return $reports;
     }
 
     /**
@@ -37,7 +53,7 @@ final class ReportService
      */
     public function generate(string $scope, string $type, ?Tenant $tenant, array $filters, ?User $user, string $format = 'json'): array
     {
-        $allowed = $this->availableReports($scope);
+        $allowed = $this->availableReports($scope, $tenant);
         if (! in_array($type, $allowed, true)) {
             throw ValidationException::withMessages(['type' => 'Unknown report type.']);
         }

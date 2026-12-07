@@ -1,35 +1,43 @@
-import { Link } from '@tanstack/react-router'
+import { Link } from "@tanstack/react-router";
 import {
+  ArrowLeftRight,
   BarChart3,
   Briefcase,
   CalendarClock,
   Check,
   ClipboardCheck,
   Coins,
+  CreditCard,
   LifeBuoy,
   MailPlus,
   Package,
+  Receipt,
   Settings,
+  ShoppingBag,
+  ShoppingCart,
   Store,
   Tags,
+  Timer,
+  Truck,
   User,
   Users,
-} from 'lucide-react'
-import { Alert, Badge, EmptyState, PageHeader, PageLoader, StatCard } from '../../components/ui'
+} from "lucide-react";
+import { Alert, Badge, EmptyState, PageHeader, PageLoader, StatCard } from "../../components/ui";
 import {
   useCurrentUser,
   useDashboard,
   useTenantOnboarding,
   useUpdateTenantOnboarding,
-} from '../../lib/auth/hooks'
-import { TENANT_STOCKTAKE_VIEW_PERMISSIONS } from '../../lib/auth/permissions'
-import { useAnalytics } from '../../lib/reporting/hooks'
-import { useTenantStocktakeJobs } from '../../lib/stocktake/hooks'
-import { useWorkforceAssignments } from '../../lib/workforce/hooks'
-import { formatDate, formatOperatingMode, formatStatusLabel } from '../../lib/formatting'
-import type { ReactNode } from 'react'
-import { StatusBadge } from '../stocktake/shared'
-import { PlatformDashboard } from './PlatformDashboard'
+} from "../../lib/auth/hooks";
+import { TENANT_STOCKTAKE_VIEW_PERMISSIONS } from "../../lib/auth/permissions";
+import { useAnalytics } from "../../lib/reporting/hooks";
+import { useTenantStocktakeJobs } from "../../lib/stocktake/hooks";
+import { usePosSales, usePosShifts } from "../../lib/pos/hooks";
+import { useWorkforceAssignments } from "../../lib/workforce/hooks";
+import { formatDate, formatOperatingMode, formatStatusLabel } from "../../lib/formatting";
+import type { ReactNode } from "react";
+import { StatusBadge } from "../stocktake/shared";
+import { PlatformDashboard } from "./PlatformDashboard";
 import {
   AnalyticsSection,
   JobStatusPanel,
@@ -38,83 +46,91 @@ import {
   QuickActions,
   RecentJobsTable,
   type QuickAction,
-} from './widgets'
+} from "./widgets";
 
 const guidedSetupSteps = [
-  'business-profile',
-  'branches',
-  'locations',
-  'catalogue',
-  'stocktake-readiness',
-]
+  "business-profile",
+  "branches",
+  "locations",
+  "catalogue",
+  "stocktake-readiness",
+];
 function ChecklistItem({ done, title, detail }: { done: boolean; title: string; detail?: string }) {
   return (
     <li className="flex gap-3">
       <span
         className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[11px] font-bold ${
           done
-            ? 'border-ws-gold/40 bg-ws-gold-soft text-ws-gold'
-            : 'border-ws-line-strong bg-ws-raised text-ws-faint'
+            ? "border-ws-gold/40 bg-ws-gold-soft text-ws-gold"
+            : "border-ws-line-strong bg-ws-raised text-ws-faint"
         }`}
         aria-hidden
       >
-        {done ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : '•'}
+        {done ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : "•"}
       </span>
       <div>
-        <p className={`text-sm font-medium ${done ? 'text-ws-text' : 'text-ws-muted'}`}>{title}</p>
+        <p className={`text-sm font-medium ${done ? "text-ws-text" : "text-ws-muted"}`}>{title}</p>
         {detail && <p className="text-xs text-ws-faint">{detail}</p>}
       </div>
     </li>
-  )
+  );
 }
 
 const primaryLink =
-  'inline-flex items-center rounded-full bg-ws-gold px-4 py-2 text-sm font-medium text-ws-gold-ink shadow-[inset_0_1px_0_oklch(1_0_0/0.35)] hover:brightness-105'
+  "inline-flex items-center rounded-full bg-ws-gold px-4 py-2 text-sm font-medium text-ws-gold-ink shadow-[inset_0_1px_0_oklch(1_0_0/0.35)] hover:brightness-105";
 
 export function DashboardPage() {
-  const { data: user, isLoading } = useCurrentUser()
-  const { data: dashboard } = useDashboard()
-  const workspace = dashboard?.workspace ?? 'onboarding'
-  const tenant = dashboard?.tenant ?? null
-  const permissions = new Set(user?.permissions ?? [])
-  const can = (permission: string) => permissions.has(permission)
-  const canAny = (...required: string[]) => required.some(can)
-  const canViewTenant = workspace === 'tenant' && can('tenant.view')
-  const canManageSetup = workspace === 'tenant' && can('tenant.update')
-  const canViewStocktake = workspace === 'tenant' && TENANT_STOCKTAKE_VIEW_PERMISSIONS.some(can)
-  const canViewBranches = can('branch.view')
-  const canViewCatalogue = can('catalogue.view')
-  const canManageTeam = can('tenant.users.manage')
-  const setup = useTenantOnboarding(canViewTenant ? tenant?.id : null)
-  const updateSetup = useUpdateTenantOnboarding(canManageSetup ? tenant?.id : undefined)
-  const stocktakeJobs = useTenantStocktakeJobs(canViewStocktake ? tenant?.id : null, {})
-  const analytics = useAnalytics(workspace === 'tenant' && can('report.view') ? tenant?.id : null)
-  const assignments = useWorkforceAssignments(workspace === 'workforce' && can('assignment.view'))
-  const jobCount = stocktakeJobs.data?.pagination.total ?? 0
+  const { data: user, isLoading } = useCurrentUser();
+  const { data: dashboard } = useDashboard();
+  const workspace = dashboard?.workspace ?? "onboarding";
+  const tenant = dashboard?.tenant ?? null;
+  const permissions = new Set(user?.permissions ?? []);
+  const can = (permission: string) => permissions.has(permission);
+  const canAny = (...required: string[]) => required.some(can);
+  const canViewTenant = workspace === "tenant" && can("tenant.view");
+  const canManageSetup = workspace === "tenant" && can("tenant.update");
+  const canViewStocktake = workspace === "tenant" && TENANT_STOCKTAKE_VIEW_PERMISSIONS.some(can);
+  const isPosTenant = tenant?.operating_mode === "brathamatu_pos";
+  const canViewPos = isPosTenant && canAny("pos.sales.create", "pos.manage");
+  const canViewBranches = can("branch.view");
+  const canViewCatalogue = can("catalogue.view");
+  const canManageTeam = can("tenant.users.manage");
+  const setup = useTenantOnboarding(canViewTenant ? tenant?.id : null);
+  const updateSetup = useUpdateTenantOnboarding(canManageSetup ? tenant?.id : undefined);
+  const stocktakeJobs = useTenantStocktakeJobs(canViewStocktake ? tenant?.id : null, {});
+  const analytics = useAnalytics(workspace === "tenant" && can("report.view") ? tenant?.id : null);
+  const assignments = useWorkforceAssignments(workspace === "workforce" && can("assignment.view"));
+  const today = new Date().toISOString().slice(0, 10);
+  const posSalesToday = usePosSales(canViewPos ? tenant?.id : null, {
+    from: today,
+    to: today,
+  });
+  const posShifts = usePosShifts(canViewPos ? tenant?.id : null);
+  const jobCount = stocktakeJobs.data?.pagination.total ?? 0;
   const setupSteps = setup.data
     ? guidedSetupSteps.flatMap((id) => setup.data.steps.filter((item) => item.id === id))
-    : []
-  const completedSetupSteps = setupSteps.filter((step) => step.status === 'completed').length
+    : [];
+  const completedSetupSteps = setupSteps.filter((step) => step.status === "completed").length;
 
   function openSetupStep(step: (typeof setupSteps)[number]) {
     updateSetup.mutate(
-      { step: step.id, action: 'continue' },
+      { step: step.id, action: "continue" },
       {
         onSuccess: () => window.location.assign(step.href),
       },
-    )
+    );
   }
 
-  if (isLoading) return <PageLoader label="Loading your workspace…" />
-  if (!user) return null
+  if (isLoading) return <PageLoader label="Loading your workspace…" />;
+  if (!user) return null;
 
   const tenantActions: QuickAction[] = [
     ...(canManageSetup
       ? [
           {
-            to: '/business/onboarding',
-            label: 'Business setup',
-            description: 'Profile, branches and readiness',
+            to: "/business/onboarding",
+            label: "Business setup",
+            description: "Profile, branches and readiness",
             icon: <Settings />,
           },
         ]
@@ -122,19 +138,19 @@ export function DashboardPage() {
     ...(canViewCatalogue
       ? [
           {
-            to: '/business/catalogue',
-            label: 'Catalogue',
-            description: 'Products, units and barcodes',
+            to: "/business/catalogue",
+            label: "Catalogue",
+            description: "Products, units and barcodes",
             icon: <Tags />,
           },
         ]
       : []),
-    ...(can('inventory.view')
+    ...(can("inventory.view")
       ? [
           {
-            to: '/business/inventory',
-            label: 'Inventory',
-            description: 'Stock levels and movements',
+            to: "/business/inventory",
+            label: "Inventory",
+            description: "Stock levels and movements",
             icon: <Package />,
           },
         ]
@@ -142,9 +158,9 @@ export function DashboardPage() {
     ...(canViewStocktake
       ? [
           {
-            to: '/business/stocktaking',
-            label: 'Stock-taking requests',
-            description: 'Quotes, deposits and results',
+            to: "/business/stocktaking",
+            label: "Stock-taking requests",
+            description: "Quotes, deposits and results",
             icon: <ClipboardCheck />,
           },
         ]
@@ -152,69 +168,122 @@ export function DashboardPage() {
     ...(canManageTeam
       ? [
           {
-            to: '/business/team',
-            label: 'Team members',
-            description: 'Invite and manage access',
+            to: "/business/team",
+            label: "Team members",
+            description: "Invite and manage access",
             icon: <Users />,
           },
         ]
       : []),
-    ...(canAny('stocktake.schedule.manage', 'stocktake.request.create')
+    ...(canAny("stocktake.schedule.manage", "stocktake.request.create")
       ? [
           {
-            to: '/business/schedules',
-            label: 'Schedules',
-            description: 'Recurring stock-takes',
+            to: "/business/schedules",
+            label: "Schedules",
+            description: "Recurring stock-takes",
             icon: <CalendarClock />,
           },
         ]
       : []),
-    ...(can('tenant.update')
+    ...(can("tenant.update")
       ? [
           {
-            to: '/settings',
-            label: 'Organisation settings',
-            description: 'Operating mode and details',
+            to: "/settings",
+            label: "Organisation settings",
+            description: "Operating mode and details",
             icon: <Store />,
           },
         ]
       : []),
-    ...(can('support.request')
+    ...(can("support.request")
       ? [
           {
-            to: '/support',
-            label: 'Contact support',
-            description: 'Raise and track requests',
+            to: "/support",
+            label: "Contact support",
+            description: "Raise and track requests",
             icon: <LifeBuoy />,
           },
         ]
       : []),
-    ...(can('report.view')
+    ...(can("report.view")
       ? [
           {
-            to: '/business/reports',
-            label: 'Reports & analytics',
-            description: 'Generate and export reports',
+            to: "/business/reports",
+            label: "Reports & analytics",
+            description: "Generate and export reports",
             icon: <BarChart3 />,
           },
         ]
       : []),
-    ...(can('pos.sales.create')
-      ? [{ to: '/pos', label: 'POS terminal', description: 'Process a sale', icon: <Store /> }]
+    ...(isPosTenant && can("pos.sales.create")
+      ? [
+          {
+            to: "/pos/terminal",
+            label: "POS terminal",
+            description: "Process a sale",
+            icon: <Store />,
+          },
+        ]
       : []),
-  ]
+    ...(isPosTenant && canAny("pos.sales.create", "pos.manage", "pos.refund.create")
+      ? [
+          {
+            to: "/pos/back-office",
+            label: "POS back office",
+            description: "Shifts, returns and discount approvals",
+            icon: <CreditCard />,
+          },
+        ]
+      : []),
+    ...(isPosTenant && canAny("pos.sales.create", "pos.manage")
+      ? [
+          {
+            to: "/pos/customers",
+            label: "Customers",
+            description: "Directory, contact details and loyalty references",
+            icon: <Users />,
+          },
+        ]
+      : []),
+    ...(isPosTenant && can("pos.manage")
+      ? [
+          {
+            to: "/pos/suppliers",
+            label: "Suppliers",
+            description: "Supplier records and purchase contacts",
+            icon: <Truck />,
+          },
+          {
+            to: "/pos/purchases",
+            label: "Purchases",
+            description: "Purchase records, totals and receiving history",
+            icon: <ShoppingBag />,
+          },
+        ]
+      : []),
+    ...(isPosTenant && canAny("pos.manage", "inventory.movement.create")
+      ? [
+          {
+            to: "/pos/transfers",
+            label: "Stock transfers",
+            description: "Branch-to-branch transfers and receipts",
+            icon: <ArrowLeftRight />,
+          },
+        ]
+      : []),
+  ];
 
-  const assignmentList = assignments.data ?? []
-  const offered = assignmentList.filter((item) => item.status === 'offered').length
-  const accepted = assignmentList.filter((item) => item.status === 'accepted').length
-  const tenantStats: ReactNode[] = []
+  const assignmentList = assignments.data ?? [];
+  const offered = assignmentList.filter((item) => item.status === "offered").length;
+  const accepted = assignmentList.filter((item) => item.status === "accepted").length;
+  const tenantStats: ReactNode[] = [];
 
   if (canViewStocktake) {
     tenantStats.push(
       <StatCard
         key="stocktaking"
         label="Stock-taking jobs"
-        value={stocktakeJobs.isLoading ? '—' : jobCount.toLocaleString('en-KE')}
+        value={stocktakeJobs.isLoading ? "—" : jobCount.toLocaleString("en-KE")}
         hint={
           stocktakeJobs.data
             ? `${stocktakeJobs.data.buckets.awaiting_deposit} awaiting deposit`
@@ -224,29 +293,69 @@ export function DashboardPage() {
         accent
         loading={stocktakeJobs.isLoading}
       />,
-    )
+    );
+  }
+  if (canViewPos) {
+    const todaysSales = posSalesToday.data ?? [];
+    const salesTotal = todaysSales.reduce((sum, sale) => sum + sale.total_amount, 0);
+    const currency = todaysSales[0]?.currency ?? "KES";
+    const openShifts = (posShifts.data ?? []).filter((shift) => shift.status === "open");
+    tenantStats.push(
+      <StatCard
+        key="pos-sales-today"
+        label="Sales today"
+        value={posSalesToday.isLoading ? "—" : salesTotal.toLocaleString("en-KE")}
+        hint={`${todaysSales.length} transaction${todaysSales.length === 1 ? "" : "s"} · ${currency}`}
+        icon={<Receipt />}
+        accent
+        loading={posSalesToday.isLoading}
+      />,
+      <StatCard
+        key="pos-open-shifts"
+        label="Open shifts"
+        value={posShifts.isLoading ? "—" : openShifts.length.toLocaleString("en-KE")}
+        hint={
+          openShifts.length > 0
+            ? `${openShifts[0]?.terminal_name ?? "Till"} trading now`
+            : "No shifts currently open"
+        }
+        icon={<Timer />}
+        loading={posShifts.isLoading}
+      />,
+      <StatCard
+        key="pos-terminal"
+        label="POS terminal"
+        value={
+          <Link to="/pos/terminal" className="text-brand-700 hover:underline">
+            Open till
+          </Link>
+        }
+        hint="Process a sale at the terminal"
+        icon={<ShoppingCart />}
+      />,
+    );
   }
   if (canViewCatalogue) {
     tenantStats.push(
       <StatCard
         key="catalogue"
         label="Catalogue products"
-        value={dashboard?.stats.catalogue_products.toLocaleString('en-KE') ?? '—'}
+        value={dashboard?.stats.catalogue_products.toLocaleString("en-KE") ?? "—"}
         hint={canViewBranches ? `${dashboard?.stats.branches ?? 0} branches configured` : undefined}
         icon={<Tags />}
       />,
-    )
+    );
   }
   if (canManageTeam) {
     tenantStats.push(
       <StatCard
         key="team"
         label="Team members"
-        value={dashboard?.stats.tenant_members.toLocaleString('en-KE') ?? '—'}
+        value={dashboard?.stats.tenant_members.toLocaleString("en-KE") ?? "—"}
         hint={`${dashboard?.stats.pending_invitations ?? 0} pending invitations`}
         icon={<Users />}
       />,
-    )
+    );
   }
   if (canViewTenant && tenant) {
     tenantStats.push(
@@ -254,44 +363,44 @@ export function DashboardPage() {
         key="operating-mode"
         label="Operating mode"
         value={
-          <span className="text-lg">{formatOperatingMode(tenant?.operating_mode ?? 'manual')}</span>
+          <span className="text-lg">{formatOperatingMode(tenant?.operating_mode ?? "manual")}</span>
         }
         hint={
-          tenant?.status === 'active' ? 'Tenant approved' : formatStatusLabel(tenant?.status ?? '')
+          tenant?.status === "active" ? "Tenant approved" : formatStatusLabel(tenant?.status ?? "")
         }
         icon={<Store />}
       />,
-    )
+    );
   }
 
   return (
     <div className="space-y-6">
       <PageHeader
         eyebrow={
-          workspace === 'platform'
-            ? 'BrathaMatu operations'
-            : workspace === 'tenant'
-              ? (tenant?.name ?? 'Your business')
-              : workspace === 'workforce'
-                ? 'Workforce'
-                : 'Getting started'
+          workspace === "platform"
+            ? "BrathaMatu operations"
+            : workspace === "tenant"
+              ? (tenant?.name ?? "Your business")
+              : workspace === "workforce"
+                ? "Workforce"
+                : "Getting started"
         }
-        title={`Welcome, ${user.name.split(' ')[0]}`}
+        title={`Welcome, ${user.name.split(" ")[0]}`}
         description={
-          workspace === 'platform'
-            ? 'BrathaMatu platform operations — tenant pipeline, audits and marketplace oversight.'
-            : workspace === 'tenant'
-              ? `${tenant?.name ?? 'Your business'} — stock-taking readiness and team overview.`
-              : workspace === 'workforce'
-                ? 'Your stock-taking workforce workspace.'
-                : 'Finish setting up your organisation to commission stock-taking work.'
+          workspace === "platform"
+            ? "BrathaMatu platform operations — tenant pipeline, audits and marketplace oversight."
+            : workspace === "tenant"
+              ? `${tenant?.name ?? "Your business"} — stock-taking readiness and team overview.`
+              : workspace === "workforce"
+                ? "Your stock-taking workforce workspace."
+                : "Finish setting up your organisation to commission stock-taking work."
         }
         actions={
-          workspace === 'onboarding' ? (
+          workspace === "onboarding" ? (
             <Link to="/onboarding" className={primaryLink}>
               Create organisation
             </Link>
-          ) : workspace === 'tenant' && can('stocktake.request.create') ? (
+          ) : workspace === "tenant" && can("stocktake.request.create") ? (
             <Link to="/business/stocktaking/new" className={primaryLink}>
               New stock-take request
             </Link>
@@ -301,10 +410,10 @@ export function DashboardPage() {
 
       {!dashboard?.onboarding.email_verified && (
         <Alert kind="info">
-          Your email is not verified yet.{' '}
+          Your email is not verified yet.{" "}
           <Link to="/verify" className="font-medium underline">
             Verify it now
-          </Link>{' '}
+          </Link>{" "}
           to unlock payment and job approval flows in later phases.
         </Alert>
       )}
@@ -333,7 +442,7 @@ export function DashboardPage() {
           </div>
           <ol className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
             {setupSteps.map((step, index) => {
-              const done = step.status === 'completed'
+              const done = step.status === "completed";
               return (
                 <li key={step.id}>
                   <button
@@ -345,21 +454,21 @@ export function DashboardPage() {
                     <span
                       className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
                         done
-                          ? 'bg-ws-gold text-ws-gold-ink'
-                          : 'border border-ws-line-strong bg-ws-raised text-ws-muted'
+                          ? "bg-ws-gold text-ws-gold-ink"
+                          : "border border-ws-line-strong bg-ws-raised text-ws-muted"
                       }`}
                     >
-                      {done ? '✓' : index + 1}
+                      {done ? "✓" : index + 1}
                     </span>
                     <span>
                       <span className="block text-sm font-medium text-ws-text">{step.title}</span>
                       <span className="mt-1 block text-xs text-ws-faint">
-                        {done ? 'Complete · review' : 'Open this setup step'}
+                        {done ? "Complete · review" : "Open this setup step"}
                       </span>
                     </span>
                   </button>
                 </li>
-              )
+              );
             })}
           </ol>
           {updateSetup.isError && (
@@ -370,7 +479,7 @@ export function DashboardPage() {
         </Panel>
       )}
 
-      {workspace === 'onboarding' && (
+      {workspace === "onboarding" && (
         <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
           <Panel
             title="Start your stock-taking account"
@@ -378,10 +487,10 @@ export function DashboardPage() {
           >
             <ol className="grid gap-3 sm:grid-cols-2">
               {[
-                'Create your organisation profile and operating mode.',
-                'Add branches, warehouses and stock locations.',
-                'Upload your catalogue and confirm it is accurate.',
-                'Request a stock take or set up a recurring schedule.',
+                "Create your organisation profile and operating mode.",
+                "Add branches, warehouses and stock locations.",
+                "Upload your catalogue and confirm it is accurate.",
+                "Request a stock take or set up a recurring schedule.",
               ].map((text, index) => (
                 <li
                   key={text}
@@ -412,9 +521,9 @@ export function DashboardPage() {
         </div>
       )}
 
-      {workspace === 'platform' && <PlatformDashboard />}
+      {workspace === "platform" && <PlatformDashboard />}
 
-      {workspace === 'tenant' && tenant && (
+      {workspace === "tenant" && tenant && (
         <>
           {tenantStats.length > 0 && (
             <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">{tenantStats}</div>
@@ -433,14 +542,14 @@ export function DashboardPage() {
                 loading={stocktakeJobs.isLoading}
                 viewAllTo="/business/stocktaking"
                 jobLink={(job) => ({
-                  to: '/business/stocktaking/$jobId',
+                  to: "/business/stocktaking/$jobId",
                   params: { jobId: job.id },
                 })}
               />
             </div>
           )}
 
-          {can('report.view') && (
+          {can("report.view") && (
             <section aria-labelledby="business-analytics" className="space-y-4">
               <h2
                 id="business-analytics"
@@ -457,10 +566,10 @@ export function DashboardPage() {
               <Panel
                 title="Stock-taking readiness"
                 actions={
-                  <Badge tone={dashboard?.onboarding.email_verified ? 'green' : 'amber'}>
+                  <Badge tone={dashboard?.onboarding.email_verified ? "green" : "amber"}>
                     {dashboard?.onboarding.email_verified
-                      ? 'Account verified'
-                      : 'Verification needed'}
+                      ? "Account verified"
+                      : "Verification needed"}
                   </Badge>
                 }
               >
@@ -481,7 +590,7 @@ export function DashboardPage() {
                       detail={
                         (dashboard?.stats.branches ?? 0) > 0
                           ? `${dashboard?.stats.branches} branches configured`
-                          : 'Add at least one counting site'
+                          : "Add at least one counting site"
                       }
                     />
                   )}
@@ -492,7 +601,7 @@ export function DashboardPage() {
                       detail={
                         dashboard?.onboarding.catalogue_ready
                           ? `${dashboard?.stats.catalogue_products ?? 0} active products available`
-                          : 'Add or import active products; declarations are request-specific'
+                          : "Add or import active products; declarations are request-specific"
                       }
                     />
                   )}
@@ -502,8 +611,8 @@ export function DashboardPage() {
                       title="First stock-taking request"
                       detail={
                         jobCount > 0
-                          ? `${jobCount} request${jobCount === 1 ? '' : 's'} created — track quotes and deposits`
-                          : 'Create a request to receive a provisional estimate and deposit'
+                          ? `${jobCount} request${jobCount === 1 ? "" : "s"} created — track quotes and deposits`
+                          : "Create a request to receive a provisional estimate and deposit"
                       }
                     />
                   )}
@@ -514,7 +623,7 @@ export function DashboardPage() {
                     <div className="flex flex-wrap gap-2">
                       {dashboard.tenant_roles.map((role) => (
                         <Badge key={role} tone="green">
-                          {role.replaceAll('-', ' ')}
+                          {role.replaceAll("-", " ")}
                         </Badge>
                       ))}
                     </div>
@@ -533,16 +642,16 @@ export function DashboardPage() {
         </>
       )}
 
-      {workspace === 'workforce' && (
+      {workspace === "workforce" && (
         <>
           <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
             <StatCard
               label="Assignment offers"
-              value={can('assignment.view') ? offered : '—'}
+              value={can("assignment.view") ? offered : "—"}
               hint={
-                can('assignment.view')
-                  ? 'Waiting for your response'
-                  : 'Available after verification'
+                can("assignment.view")
+                  ? "Waiting for your response"
+                  : "Available after verification"
               }
               icon={<MailPlus />}
               accent
@@ -550,7 +659,7 @@ export function DashboardPage() {
             />
             <StatCard
               label="Accepted assignments"
-              value={can('assignment.view') ? accepted : '—'}
+              value={can("assignment.view") ? accepted : "—"}
               hint="Jobs you have committed to"
               icon={<Briefcase />}
               loading={assignments.isLoading}
@@ -559,8 +668,8 @@ export function DashboardPage() {
               label="Workforce roles"
               value={
                 <span className="text-lg capitalize">
-                  {dashboard?.worker_roles.map((role) => role.replaceAll('-', ' ')).join(', ') ||
-                    '—'}
+                  {dashboard?.worker_roles.map((role) => role.replaceAll("-", " ")).join(", ") ||
+                    "—"}
                 </span>
               }
               icon={<User />}
@@ -569,7 +678,7 @@ export function DashboardPage() {
               label="Email verification"
               value={
                 <span className="text-lg">
-                  {dashboard?.onboarding.email_verified ? 'Verified' : 'Pending'}
+                  {dashboard?.onboarding.email_verified ? "Verified" : "Pending"}
                 </span>
               }
               icon={<Check />}
@@ -581,12 +690,12 @@ export function DashboardPage() {
               title="My assignments"
               description="Offers and accepted stock-taking jobs"
               actions={
-                can('assignment.view') ? (
+                can("assignment.view") ? (
                   <PanelLink to="/workforce/assignments">View all</PanelLink>
                 ) : undefined
               }
             >
-              {!can('assignment.view') ? (
+              {!can("assignment.view") ? (
                 <EmptyState
                   title="Assignments unlock after verification"
                   description="Assignment offers and earnings appear after your workforce profile is verified and required training is complete."
@@ -602,7 +711,7 @@ export function DashboardPage() {
                     >
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium text-ws-text">
-                          {assignment.job?.title ?? 'Stock-taking job'}
+                          {assignment.job?.title ?? "Stock-taking job"}
                         </p>
                         <p className="truncate text-xs text-ws-faint">
                           {[
@@ -613,7 +722,7 @@ export function DashboardPage() {
                               : null,
                           ]
                             .filter(Boolean)
-                            .join(' · ')}
+                            .join(" · ")}
                         </p>
                       </div>
                       <StatusBadge status={assignment.status} />
@@ -626,35 +735,35 @@ export function DashboardPage() {
               title="Shortcuts"
               actions={[
                 {
-                  to: '/workforce/profile',
-                  label: 'Workforce profile',
-                  description: 'Skills, areas and availability',
+                  to: "/workforce/profile",
+                  label: "Workforce profile",
+                  description: "Skills, areas and availability",
                   icon: <User />,
                 },
-                ...(can('assignment.view')
+                ...(can("assignment.view")
                   ? [
                       {
-                        to: '/workforce/assignments',
-                        label: 'Assignment offers',
-                        description: 'Accept or decline jobs',
+                        to: "/workforce/assignments",
+                        label: "Assignment offers",
+                        description: "Accept or decline jobs",
                         icon: <Briefcase />,
                       },
                     ]
                   : []),
-                ...(can('earnings.view')
+                ...(can("earnings.view")
                   ? [
                       {
-                        to: '/workforce/earnings',
-                        label: 'Earnings',
-                        description: 'Payouts and statements',
+                        to: "/workforce/earnings",
+                        label: "Earnings",
+                        description: "Payouts and statements",
                         icon: <Coins />,
                       },
                     ]
                   : []),
                 {
-                  to: '/support',
-                  label: 'Support',
-                  description: 'Get help with a job',
+                  to: "/support",
+                  label: "Support",
+                  description: "Get help with a job",
                   icon: <LifeBuoy />,
                 },
               ]}
@@ -663,5 +772,5 @@ export function DashboardPage() {
         </>
       )}
     </div>
-  )
+  );
 }

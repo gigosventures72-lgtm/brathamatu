@@ -29,6 +29,12 @@ final class DomainNameNormalizer
     {
         $slug = strtolower(trim($slug));
 
+        // Path-based workspaces live at /{slug}/..., so platform and SPA route
+        // segments can never be tenant slugs.
+        if (in_array($slug, config('tenancy.reserved_paths', []), true)) {
+            return true;
+        }
+
         return ReservedDomainName::query()
             ->where('slug', $slug)
             ->where('blocked', true)

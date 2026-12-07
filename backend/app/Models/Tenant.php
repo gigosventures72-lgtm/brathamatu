@@ -6,6 +6,7 @@ use App\Models\Concerns\HasPublicId;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Tenant extends Model
 {
@@ -50,6 +51,11 @@ class Tenant extends Model
     public function settings(): HasMany
     {
         return $this->hasMany(TenantSetting::class);
+    }
+
+    public function paymentSettings(): HasOne
+    {
+        return $this->hasOne(TenantPaymentSetting::class);
     }
 
     public function invitations(): HasMany
@@ -152,6 +158,22 @@ class Tenant extends Model
         return $this->hasMany(PosSale::class);
     }
 
+    /**
+     * Named for nested route model binding (/tenants/{tenant}/pos/discount-requests/{discountRequest}).
+     */
+    public function discountRequests(): HasMany
+    {
+        return $this->hasMany(PosDiscountRequest::class);
+    }
+
+    /**
+     * Named for nested route model binding (/tenants/{tenant}/pos/discount-policies/{discountPolicy}).
+     */
+    public function discountPolicies(): HasMany
+    {
+        return $this->hasMany(DiscountPolicy::class);
+    }
+
     public function schedules(): HasMany
     {
         return $this->hasMany(StocktakeSchedule::class, 'tenant_id');
@@ -165,5 +187,29 @@ class Tenant extends Model
     public function connections(): HasMany
     {
         return $this->hasMany(IntegrationConnection::class);
+    }
+
+    public function domains(): HasMany
+    {
+        return $this->hasMany(TenantDomain::class);
+    }
+
+    /**
+     * Tenant-scoped routes bind {tenant:uuid}; workspace URLs also carry the
+     * tenant slug as the first path segment, so slug values resolve here too.
+     */
+    public function resolveRouteBinding($value, $field = null): ?self
+    {
+        $tenant = parent::resolveRouteBinding($value, $field);
+        if ($tenant !== null || $field !== 'uuid') {
+            return $tenant;
+        }
+
+        $domain = TenantDomain::query()
+            ->where('slug', strtolower((string) $value))
+            ->where('status', 'allocated')
+            ->first();
+
+        return $domain?->tenant;
     }
 }

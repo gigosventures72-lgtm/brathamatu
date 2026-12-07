@@ -10,6 +10,7 @@ use App\Models\Tenant;
 use App\Models\Warehouse;
 use App\Services\Audit\AuditLogger;
 use App\Services\Tenancy\DefaultHeadOfficeProvisioner;
+use App\Services\Tenancy\TenantStructureDeactivationGuard;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -128,6 +129,7 @@ final class StockLocationController extends Controller
         StockLocation $stockLocation,
         AuditLogger $audit,
         DefaultHeadOfficeProvisioner $headOffice,
+        TenantStructureDeactivationGuard $guard,
     ): JsonResponse {
         $this->assertCan($request, $tenant, 'branch.update');
         $this->assertBelongsToTenant($tenant, $stockLocation);
@@ -151,6 +153,10 @@ final class StockLocationController extends Controller
             throw ValidationException::withMessages([
                 'status' => ['Choose another default stock location before deactivating this one.'],
             ]);
+        }
+
+        if (($data['status'] ?? null) === 'inactive' && $stockLocation->status !== 'inactive') {
+            $guard->assertStockLocationCanDeactivate($tenant, $stockLocation);
         }
 
         $wasDefault = (bool) $stockLocation->is_default;
@@ -186,8 +192,13 @@ final class StockLocationController extends Controller
         ]);
     }
 
-    public function destroy(Request $request, Tenant $tenant, StockLocation $stockLocation, AuditLogger $audit): JsonResponse
-    {
+    public function destroy(
+        Request $request,
+        Tenant $tenant,
+        StockLocation $stockLocation,
+        AuditLogger $audit,
+        TenantStructureDeactivationGuard $guard,
+    ): JsonResponse {
         $this->assertCan($request, $tenant, 'branch.update');
         $this->assertBelongsToTenant($tenant, $stockLocation);
 
@@ -196,6 +207,8 @@ final class StockLocationController extends Controller
                 'stock_location' => ['Choose another default stock location before deactivating this one.'],
             ]);
         }
+
+        $guard->assertStockLocationCanDeactivate($tenant, $stockLocation);
 
         $stockLocation->update(['status' => 'inactive']);
         $audit->log('stock_location.deactivated', $stockLocation, null, null, ['status' => 'inactive'], $tenant->id);

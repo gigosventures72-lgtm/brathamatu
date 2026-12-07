@@ -11,7 +11,11 @@ class TenantMembership extends Model
 
     protected function casts(): array
     {
-        return ['joined_at' => 'datetime'];
+        return [
+            'joined_at' => 'datetime',
+            'archived_at' => 'datetime',
+            'archive_snapshot' => 'array',
+        ];
     }
 
     public function tenant(): BelongsTo

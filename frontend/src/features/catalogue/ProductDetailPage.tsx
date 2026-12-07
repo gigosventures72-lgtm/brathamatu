@@ -122,6 +122,7 @@ function EditProductForm({ tenantId, product }: { tenantId: string; product: Pro
     base_unit: product.base_unit ?? '',
     packaging_unit: product.packaging_unit ?? '',
     packaging_factor: product.packaging_factor ? String(product.packaging_factor) : '',
+    reorder_level: product.reorder_level ? String(product.reorder_level) : '',
     tracking_mode: product.tracking_mode,
     status: product.status,
     supplier_ref: product.supplier_ref ?? '',
@@ -155,6 +156,7 @@ function EditProductForm({ tenantId, product }: { tenantId: string; product: Pro
           base_unit: values.base_unit || null,
           packaging_unit: values.packaging_unit || null,
           packaging_factor: values.packaging_factor ? Number(values.packaging_factor) : null,
+          reorder_level: values.reorder_level ? Number(values.reorder_level) : null,
           tracking_mode: values.tracking_mode,
           status: values.status,
           supplier_ref: values.supplier_ref || null,
@@ -184,6 +186,7 @@ function EditProductForm({ tenantId, product }: { tenantId: string; product: Pro
           <Field label="Base unit" name="edit_base_unit" value={values.base_unit} onChange={(e) => set('base_unit', e.target.value)} />
           <Field label="Packaging unit" name="edit_packaging_unit" value={values.packaging_unit} onChange={(e) => set('packaging_unit', e.target.value)} />
           <Field label="Base units per pack" name="edit_packaging_factor" type="number" min="0" step="any" value={values.packaging_factor} onChange={(e) => set('packaging_factor', e.target.value)} />
+          <Field label="Reorder level" name="edit_reorder_level" type="number" min="0" step="any" value={values.reorder_level} onChange={(e) => set('reorder_level', e.target.value)} hint="Flag as low stock in inventory at or below this level (base units)" />
           <Select label="Tracking mode" name="edit_tracking_mode" value={values.tracking_mode} onChange={(e) => set('tracking_mode', e.target.value)}>
             <option value="quantity">Quantity</option>
             <option value="batch">Batch</option>

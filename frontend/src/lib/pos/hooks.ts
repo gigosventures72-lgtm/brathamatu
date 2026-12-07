@@ -1,7 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  approvePosDiscountRequest,
+  cancelPosDiscountRequest,
   closePosShift,
   createPosCustomer,
+  createPosDiscountPolicy,
+  createPosDiscountRequest,
   createPosPurchase,
   createPosReturn,
   createPosSale,
@@ -10,6 +14,10 @@ import {
   createPosTransfer,
   fetchPosCustomers,
   fetchPosCategories,
+  fetchPosActivities,
+  fetchPosDiscountAllowance,
+  fetchPosDiscountPolicies,
+  fetchPosDiscountRequests,
   fetchPosPurchases,
   fetchPosReturns,
   fetchPosSale,
@@ -22,10 +30,13 @@ import {
   fetchPosTransfers,
   openPosShift,
   receivePosTransfer,
+  rejectPosDiscountRequest,
   reconcilePosShift,
+  updatePosDiscountPolicy,
   updatePosTerminal,
   type CloseShiftInput,
   type CreateCustomerInput,
+  type CreateDiscountRequestInput,
   type CreatePurchaseInput,
   type CreateReturnInput,
   type CreateSaleInput,
@@ -33,7 +44,9 @@ import {
   type CreateTerminalInput,
   type CreateTransferInput,
   type OpenShiftInput,
+  type PosActivityList,
   type PosProductSearch,
+  type SaveDiscountPolicyInput,
 } from '../api/pos'
 
 export function usePosTerminals(tenantId: string | null | undefined, enabled = true) {
@@ -100,6 +113,9 @@ export function useOpenPosShift(
       void queryClient.invalidateQueries({
         queryKey: ['tenants', tenantId, 'pos', 'terminals'],
       })
+      void queryClient.invalidateQueries({
+        queryKey: ['tenants', tenantId, 'pos', 'discount-allowance'],
+      })
     },
   })
 }
@@ -115,6 +131,9 @@ export function useClosePosShift(tenantId: string | undefined) {
       })
       void queryClient.invalidateQueries({
         queryKey: ['tenants', tenantId, 'pos', 'terminals'],
+      })
+      void queryClient.invalidateQueries({
+        queryKey: ['tenants', tenantId, 'pos', 'discount-allowance'],
       })
     },
   })
@@ -161,6 +180,7 @@ export function usePosSales(tenantId: string | null | undefined, filters: {
 
 export function usePosProducts(tenantId: string | null | undefined, filters: {
   terminalId: string
+  activityId?: string
   search?: string
   brand?: string
   category?: string
@@ -172,6 +192,20 @@ export function usePosProducts(tenantId: string | null | undefined, filters: {
     queryKey: ['tenants', tenantId, 'pos', 'products', filters],
     queryFn: (): Promise<PosProductSearch> => fetchPosProducts(tenantId as string, filters),
     enabled: Boolean(tenantId && filters.terminalId && enabled),
+    retry: false,
+  })
+}
+
+export function usePosActivities(
+  tenantId: string | null | undefined,
+  terminalId: string | null | undefined,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: ['tenants', tenantId, 'pos', 'activities', terminalId],
+    queryFn: (): Promise<PosActivityList> =>
+      fetchPosActivities(tenantId as string, terminalId as string),
+    enabled: Boolean(tenantId && terminalId && enabled),
     retry: false,
   })
 }
@@ -196,6 +230,9 @@ export function useCreatePosSale(tenantId: string | undefined) {
       })
       void queryClient.invalidateQueries({
         queryKey: ['tenants', tenantId, 'pos', 'shifts'],
+      })
+      void queryClient.invalidateQueries({
+        queryKey: ['tenants', tenantId, 'pos', 'discount-allowance'],
       })
     },
   })
@@ -321,5 +358,108 @@ export function useReceivePosTransfer(tenantId: string | undefined) {
       void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'pos', 'transfers'] })
       void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'inventory'] })
     },
+  })
+}
+
+function invalidateDiscountQueries(
+  queryClient: ReturnType<typeof useQueryClient>,
+  tenantId: string | undefined,
+) {
+  void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'pos', 'discount-requests'] })
+  void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'pos', 'discount-policies'] })
+  void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'pos', 'discount-allowance'] })
+  void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'pos', 'sales'] })
+}
+
+export function usePosDiscountAllowance(
+  tenantId: string | null | undefined,
+  terminalId: string | null | undefined,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: ['tenants', tenantId, 'pos', 'discount-allowance', terminalId],
+    queryFn: () => fetchPosDiscountAllowance(tenantId as string, terminalId as string),
+    enabled: Boolean(tenantId && terminalId && enabled),
+    retry: false,
+  })
+}
+
+export function usePosDiscountRequests(
+  tenantId: string | null | undefined,
+  filters: { status?: string; scope?: string; terminal_id?: string } = {},
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: ['tenants', tenantId, 'pos', 'discount-requests', filters],
+    queryFn: () => fetchPosDiscountRequests(tenantId as string, filters),
+    enabled: Boolean(tenantId && enabled),
+    retry: false,
+  })
+}
+
+export function usePosDiscountPolicies(tenantId: string | null | undefined, enabled = true) {
+  return useQuery({
+    queryKey: ['tenants', tenantId, 'pos', 'discount-policies'],
+    queryFn: () => fetchPosDiscountPolicies(tenantId as string),
+    enabled: Boolean(tenantId && enabled),
+    retry: false,
+  })
+}
+
+export function useCreatePosDiscountRequest(tenantId: string | undefined) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: CreateDiscountRequestInput) =>
+      createPosDiscountRequest(tenantId as string, input),
+    onSuccess: () => invalidateDiscountQueries(queryClient, tenantId),
+  })
+}
+
+export function useApprovePosDiscountRequest(tenantId: string | undefined) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (requestId: string) =>
+      approvePosDiscountRequest(tenantId as string, requestId),
+    onSuccess: () => invalidateDiscountQueries(queryClient, tenantId),
+  })
+}
+
+export function useRejectPosDiscountRequest(tenantId: string | undefined) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ requestId, reason }: { requestId: string; reason?: string }) =>
+      rejectPosDiscountRequest(tenantId as string, requestId, reason),
+    onSuccess: () => invalidateDiscountQueries(queryClient, tenantId),
+  })
+}
+
+export function useCancelPosDiscountRequest(tenantId: string | undefined) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (requestId: string) => cancelPosDiscountRequest(tenantId as string, requestId),
+    onSuccess: () => invalidateDiscountQueries(queryClient, tenantId),
+  })
+}
+
+export function useCreatePosDiscountPolicy(tenantId: string | undefined) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: SaveDiscountPolicyInput) =>
+      createPosDiscountPolicy(tenantId as string, input),
+    onSuccess: () => invalidateDiscountQueries(queryClient, tenantId),
+  })
+}
+
+export function useUpdatePosDiscountPolicy(tenantId: string | undefined) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      policyId,
+      input,
+    }: {
+      policyId: string
+      input: Partial<SaveDiscountPolicyInput> & { status?: 'active' | 'inactive' }
+    }) => updatePosDiscountPolicy(tenantId as string, policyId, input),
+    onSuccess: () => invalidateDiscountQueries(queryClient, tenantId),
   })
 }

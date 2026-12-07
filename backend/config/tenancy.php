@@ -3,6 +3,17 @@
 return [
     'base_domain' => env('TENANT_BASE_DOMAIN', 'communitygroup.co.ke'),
     'platform_subdomains' => ['www', 'api', 'app', 'admin', 'mail', 'support', 'status'],
+    // First URL path segments that can never be tenant workspace slugs. Tenant
+    // workspaces live at /{slug}/... on the application domain, so these
+    // segments (platform routes, marketing pages and SPA routes) are reserved.
+    'reserved_paths' => [
+        'api', 'up', 'tenants', 'auth', 'login', 'logout', 'register', 'signup',
+        'verify', 'verification', 'forgot-password', 'reset-password',
+        'change-initial-password', 'onboarding', 'app', 'dashboard', 'platform',
+        'business', 'workforce', 'invitations', 'pos', 'profile', 'settings',
+        'notifications', 'support', 'resources', 'forms', 'media', 'download',
+        'pwa-install', 'robots.txt', 'sitemap.xml', 'rss.xml', 'storage',
+    ],
     'domain_reservation_minutes' => (int) env('DOMAIN_RESERVATION_MINUTES', 30),
     'minimum_slug_length' => (int) env('TENANT_SLUG_MIN_LENGTH', 2),
     'maximum_slug_length' => (int) env('TENANT_SLUG_MAX_LENGTH', 63),

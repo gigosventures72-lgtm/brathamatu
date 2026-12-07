@@ -78,6 +78,92 @@ class TenantRegistrationTest extends TestCase
         ]);
     }
 
+    public function test_registration_accepts_the_single_suggested_address(): void
+    {
+        Mail::fake();
+
+        $slug = $this->getJson('/api/v1/public/domains/suggestion?business_name=Green%20Valley%20Supermarket')
+            ->assertOk()
+            ->json('data.suggestion.slug');
+
+        $this->assertSame('greenvalley', $slug);
+
+        $this->postJson('/api/v1/public/registration', [
+            'business_name' => 'Green Valley Supermarket',
+            'operating_mode' => 'manual',
+            'owner_name' => 'Owner Name',
+            'owner_email' => 'suggested@example.com',
+            'slug' => $slug,
+            'domain_accepted' => true,
+            'password' => 'StrongPass1!',
+            'password_confirmation' => 'StrongPass1!',
+        ])->assertCreated()
+            ->assertJsonPath('data.slug', 'greenvalley')
+            ->assertJsonPath('data.subdomain', 'greenvalley.communitygroup.co.ke');
+    }
+
+    public function test_a_domain_reserved_through_check_can_be_registered(): void
+    {
+        Mail::fake();
+
+        $this->postJson('/api/v1/public/domains/check', [
+            'business_name' => 'Green Valley Supermarket',
+            'slug' => 'greenvalley2',
+        ])->assertOk()
+            ->assertJsonPath('data.reserved', true);
+
+        $this->postJson('/api/v1/public/registration', [
+            'business_name' => 'Green Valley Supermarket',
+            'operating_mode' => 'manual',
+            'owner_name' => 'Owner Name',
+            'owner_email' => 'adopted@example.com',
+            'slug' => 'greenvalley2',
+            'domain_accepted' => true,
+            'password' => 'StrongPass1!',
+            'password_confirmation' => 'StrongPass1!',
+        ])->assertCreated()
+            ->assertJsonPath('data.slug', 'greenvalley2');
+
+        $attemptUuid = RegistrationAttempt::where('owner_email', 'adopted@example.com')->firstOrFail()->uuid;
+        $this->assertDatabaseHas('domain_reservations', [
+            'slug' => 'greenvalley2',
+            'status' => 'reserved',
+            'registration_attempt_uuid' => $attemptUuid,
+        ]);
+    }
+
+    public function test_location_aware_suggestions_stay_registrable_with_the_same_location(): void
+    {
+        Mail::fake();
+
+        // 'greenvalleynairobi' is only generated when the location hint is supplied.
+        $this->postJson('/api/v1/public/registration', [
+            'business_name' => 'Green Valley Supermarket',
+            'operating_mode' => 'manual',
+            'owner_name' => 'Owner Name',
+            'owner_email' => 'nolocation@example.com',
+            'county' => null,
+            'slug' => 'greenvalleynairobi',
+            'domain_accepted' => true,
+            'password' => 'StrongPass1!',
+            'password_confirmation' => 'StrongPass1!',
+        ])->assertUnprocessable()
+            ->assertJsonPath('error.details.slug.0', 'Choose one of the workspace addresses generated for your business.');
+
+        $this->postJson('/api/v1/public/registration', [
+            'business_name' => 'Green Valley Supermarket',
+            'operating_mode' => 'manual',
+            'county' => 'Nairobi',
+            'owner_name' => 'Owner Name',
+            'owner_email' => 'withlocation@example.com',
+            'slug' => 'greenvalleynairobi',
+            'domain_accepted' => true,
+            'password' => 'StrongPass1!',
+            'password_confirmation' => 'StrongPass1!',
+        ])->assertCreated()
+            ->assertJsonPath('data.slug', 'greenvalleynairobi');
+    }
+
     public function test_duplicate_owner_email_is_rejected(): void
     {
         Mail::fake();

@@ -50,6 +50,8 @@ final class UnitController extends Controller
             'dimension' => ['nullable', Rule::in(['count', 'weight', 'volume', 'length', 'other'])],
             'factor_to_base' => ['nullable', 'numeric', 'gt:0'],
             'is_base' => ['nullable', 'boolean'],
+            'description' => ['nullable', 'string', 'max:1000'],
+            'example' => ['nullable', 'string', 'max:200'],
         ]);
 
         $code = $units->normaliseCode($data['code']);
@@ -66,6 +68,8 @@ final class UnitController extends Controller
             'tenant_id' => $tenant->id,
             'code' => $code,
             'name' => $data['name'],
+            'description' => $data['description'] ?? null,
+            'example' => $data['example'] ?? null,
             'dimension' => $data['dimension'] ?? 'count',
             'factor_to_base' => $data['factor_to_base'] ?? 1,
             'is_base' => $data['is_base'] ?? false,
@@ -82,6 +86,7 @@ final class UnitController extends Controller
             'factor_to_base' => (float) $unit->factor_to_base,
             'is_base' => (bool) $unit->is_base,
             'custom' => true,
+            ...$units->describeRecord($unit),
         ], 201);
     }
 

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Payments;
 
 use App\Http\Controllers\Controller;
 use App\Services\Payments\PaymentService;
+use App\Services\Pos\PosMpesaService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,8 +15,18 @@ use Illuminate\Http\Request;
  */
 final class PaymentCallbackController extends Controller
 {
-    public function mpesa(Request $request, PaymentService $payments): JsonResponse
+    public function mpesa(Request $request, PaymentService $payments, PosMpesaService $posMpesa): JsonResponse
     {
+        $payload = json_decode($request->getContent(), true);
+
+        // Real Daraja callbacks carry Body.stkCallback and no HMAC signature.
+        if (is_array($payload) && isset($payload['Body']['stkCallback'])) {
+            $posMpesa->handleDarajaCallback($payload);
+
+            return response()->json(['ResultCode' => 0, 'ResultDesc' => 'Accepted'], 200)
+                ->header('Content-Type', 'application/json');
+        }
+
         return $this->handle('mpesa_sandbox', $request, $payments);
     }
 

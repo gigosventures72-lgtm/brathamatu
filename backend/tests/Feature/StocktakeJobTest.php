@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\BusinessCapability;
 use App\Models\Payment;
 use App\Models\StocktakeJob;
 use App\Models\Tenant;
+use App\Models\TenantEntitlement;
 use App\Models\TenantSetting;
 use App\Models\User;
 use Database\Seeders\RbacSeeder;
@@ -79,6 +81,17 @@ class StocktakeJobTest extends TestCase
     {
         $tenant = Tenant::create(['name' => 'Acme Retail', 'status' => 'active']);
         $owner = $this->memberOf($tenant);
+
+        // Grant stocktaking capability for testing
+        $capability = BusinessCapability::query()->where('slug', 'stocktaking.core')->first();
+        if ($capability) {
+            TenantEntitlement::query()->create([
+                'tenant_id' => $tenant->id,
+                'capability_entitlement_id' => $capability->entitlement->id,
+                'status' => 'active',
+                'value' => true,
+            ]);
+        }
 
         $branch = $this->as($owner, $tenant)->postJson("/api/v1/tenants/{$tenant->uuid}/branches", [
             'name' => 'Nairobi HQ',
@@ -339,6 +352,18 @@ class StocktakeJobTest extends TestCase
 
         $tenantWithoutOverride = Tenant::create(['name' => 'Beta Traders', 'status' => 'active']);
         $betaOwner = $this->memberOf($tenantWithoutOverride);
+
+        // Grant stocktaking capability to other tenant for testing
+        $capability = BusinessCapability::query()->where('slug', 'stocktaking.core')->first();
+        if ($capability) {
+            TenantEntitlement::query()->create([
+                'tenant_id' => $tenantWithoutOverride->id,
+                'capability_entitlement_id' => $capability->entitlement->id,
+                'status' => 'active',
+                'value' => true,
+            ]);
+        }
+
         $betaBranch = $this->as($betaOwner, $tenantWithoutOverride)
             ->postJson("/api/v1/tenants/{$tenantWithoutOverride->uuid}/branches", ['name' => 'Beta HQ'])
             ->assertCreated()->json('data');
@@ -370,6 +395,17 @@ class StocktakeJobTest extends TestCase
 
         $otherTenant = Tenant::create(['name' => 'Other Co', 'status' => 'active']);
         $otherOwner = $this->memberOf($otherTenant);
+
+        // Grant stocktaking capability to other tenant for testing
+        $capability = BusinessCapability::query()->where('slug', 'stocktaking.core')->first();
+        if ($capability) {
+            TenantEntitlement::query()->create([
+                'tenant_id' => $otherTenant->id,
+                'capability_entitlement_id' => $capability->entitlement->id,
+                'status' => 'active',
+                'value' => true,
+            ]);
+        }
 
         $this->as($otherOwner, $otherTenant)
             ->getJson("/api/v1/tenants/{$otherTenant->uuid}/stocktake-jobs/{$job['id']}")

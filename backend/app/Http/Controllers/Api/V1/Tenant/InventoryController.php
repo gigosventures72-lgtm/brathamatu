@@ -124,13 +124,17 @@ final class InventoryController extends Controller
             'category' => ['nullable', 'string', 'max:120'],
             'brand' => ['nullable', 'string', 'max:120'],
             'stock_status' => ['nullable', Rule::in(['in_stock', 'out_of_stock'])],
+            'stock_alert' => ['nullable', Rule::in(['low'])],
+            'expiry' => ['nullable', Rule::in(['expired', 'expiring_soon', 'no_expiry', 'tracked'])],
+            'expires_from' => ['nullable', 'date'],
+            'expires_to' => ['nullable', 'date', 'after_or_equal:expires_from'],
             'in_stock' => ['nullable', 'boolean'],
             'page' => ['nullable', 'integer', 'min:1'],
         ]);
 
         $query = InventoryBalance::query()
             ->where('inventory_balances.tenant_id', $tenant->id)
-            ->with(['variant.product', 'variant.baseUnit', 'location', 'batch'])
+            ->with(['variant.product', 'variant.baseUnit', 'location.branch', 'batch'])
             ->when($filters['stock_location'] ?? null, fn ($query, $location) => $query->whereHas(
                 'location',
                 fn ($inner) => $inner->where('uuid', $location),
@@ -193,6 +197,38 @@ final class InventoryController extends Controller
             ->when(($filters['stock_status'] ?? null) === 'in_stock', fn ($query) => $query->where('quantity', '>', 0))
             ->when(($filters['stock_status'] ?? null) === 'out_of_stock', fn ($query) => $query->where('quantity', '<=', 0))
             ->when((bool) ($filters['in_stock'] ?? false), fn ($query) => $query->where('quantity', '>', 0))
+            ->when(($filters['stock_alert'] ?? null) === 'low', fn ($query) => $query->whereHas(
+                'variant',
+                fn ($variant) => $variant
+                    ->whereNotNull('reorder_level')
+                    ->whereColumn('inventory_balances.quantity', '<=', 'product_variants.reorder_level'),
+            ))
+            ->when(($filters['expiry'] ?? null) === 'expired', fn ($query) => $query->whereHas(
+                'batch',
+                fn ($batch) => $batch->whereNotNull('expires_on')->where('expires_on', '<', today()->toDateString()),
+            ))
+            ->when(($filters['expiry'] ?? null) === 'expiring_soon', fn ($query) => $query->whereHas(
+                'batch',
+                fn ($batch) => $batch->whereNotNull('expires_on')
+                    ->whereBetween('expires_on', [today()->toDateString(), today()->addDays(30)->toDateString()]),
+            ))
+            ->when(($filters['expiry'] ?? null) === 'no_expiry', fn ($query) => $query->where(
+                fn ($inner) => $inner
+                    ->whereNull('batch_id')
+                    ->orWhereHas('batch', fn ($batch) => $batch->whereNull('expires_on')),
+            ))
+            ->when(($filters['expiry'] ?? null) === 'tracked', fn ($query) => $query->whereHas(
+                'variant.product',
+                fn ($product) => $product->whereIn('tracking_mode', ['batch', 'expiry', 'combination']),
+            ))
+            ->when($filters['expires_from'] ?? null, fn ($query, $from) => $query->whereHas(
+                'batch',
+                fn ($batch) => $batch->where('expires_on', '>=', $from),
+            ))
+            ->when($filters['expires_to'] ?? null, fn ($query, $to) => $query->whereHas(
+                'batch',
+                fn ($batch) => $batch->where('expires_on', '<=', $to),
+            ))
             ->orderBy('inventory_balances.id');
 
         $page = $query->paginate(50);
@@ -336,6 +372,10 @@ final class InventoryController extends Controller
                 'id' => $balance->location->uuid,
                 'name' => $balance->location->name,
             ] : null,
+            'branch' => $balance->location?->branch ? [
+                'id' => $balance->location->branch->uuid,
+                'name' => $balance->location->branch->name,
+            ] : null,
             'variant_id' => $variant?->uuid,
             'sku' => $variant?->sku,
             'product_name' => $variant?->product?->name,
@@ -344,6 +384,10 @@ final class InventoryController extends Controller
             'tracking_mode' => $variant?->product?->tracking_mode,
             'batch_number' => $balance->batch?->batch_number ?? ($balance->batch_key !== '' ? $balance->batch_key : null),
             'expires_on' => $balance->batch?->expires_on?->toDateString(),
+            'days_to_expiry' => $balance->batch?->expires_on !== null
+                ? (int) today()->diffInDays($balance->batch->expires_on, false)
+                : null,
+            'reorder_level' => $variant?->reorder_level !== null ? (float) $variant->reorder_level : null,
             'quantity' => round((float) $balance->quantity, 3),
             'reserved_quantity' => round((float) $balance->reserved_quantity, 3),
             'available_quantity' => round((float) $balance->quantity - (float) $balance->reserved_quantity, 3),

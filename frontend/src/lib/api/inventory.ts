@@ -88,6 +88,7 @@ export type InventoryCutoff = z.infer<typeof inventoryCutoffSchema>
 export const inventoryBalanceSchema = z.object({
   id: z.string(),
   stock_location: inventoryLocationSchema.nullable(),
+  branch: inventoryLocationSchema.nullable().optional(),
   variant_id: z.string().nullable().optional(),
   sku: z.string().nullable().optional(),
   product_name: z.string().nullable().optional(),
@@ -96,6 +97,8 @@ export const inventoryBalanceSchema = z.object({
   tracking_mode: z.string().nullable().optional(),
   batch_number: z.string().nullable().optional(),
   expires_on: z.string().nullable().optional(),
+  days_to_expiry: z.number().nullable().optional(),
+  reorder_level: z.number().nullable().optional(),
   quantity: z.number(),
   reserved_quantity: z.number(),
   available_quantity: z.number(),

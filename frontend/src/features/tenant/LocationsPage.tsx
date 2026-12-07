@@ -232,6 +232,25 @@ function BranchesSection({
                           Make default
                         </Button>
                       )}
+                      {branch.status === 'inactive' && (
+                        <Button
+                          variant="secondary"
+                          loading={update.isPending && update.variables?.branchId === branch.id}
+                          onClick={() => {
+                            setError(null)
+                            setNotice(null)
+                            update.mutate(
+                              { branchId: branch.id, input: { status: 'active' } },
+                              {
+                                onSuccess: () => setNotice(`${branch.name} is active again.`),
+                                onError: (err) => setError(describeError(err)),
+                              },
+                            )
+                          }}
+                        >
+                          Activate
+                        </Button>
+                      )}
                       {branch.status === 'active' && !branch.is_default && (
                         <Button
                           variant="danger"
@@ -422,6 +441,21 @@ function DepartmentsSection({
                   {canUpdate && (
                     <div className="flex justify-end gap-2">
                       <Button variant="secondary" onClick={() => setEditing(department)}>Edit</Button>
+                      {department.status === 'inactive' && (
+                        <Button
+                          variant="secondary"
+                          loading={update.isPending && update.variables?.departmentId === department.id}
+                          onClick={() => {
+                            setError(null)
+                            update.mutate(
+                              { departmentId: department.id, input: { status: 'active' } },
+                              { onError: (err) => setError(describeError(err)) },
+                            )
+                          }}
+                        >
+                          Activate
+                        </Button>
+                      )}
                       {department.status === 'active' && (
                     <Button
                       variant="secondary"
@@ -620,6 +654,21 @@ function WarehousesSection({
                   {canUpdate && (
                     <div className="flex justify-end gap-2">
                       <Button variant="secondary" onClick={() => setEditing(warehouse)}>Edit</Button>
+                      {warehouse.status === 'inactive' && (
+                        <Button
+                          variant="secondary"
+                          loading={update.isPending && update.variables?.warehouseId === warehouse.id}
+                          onClick={() => {
+                            setError(null)
+                            update.mutate(
+                              { warehouseId: warehouse.id, input: { status: 'active' } },
+                              { onError: (err) => setError(describeError(err)) },
+                            )
+                          }}
+                        >
+                          Activate
+                        </Button>
+                      )}
                       {warehouse.status === 'active' && (
                     <Button
                       variant="secondary"
@@ -885,6 +934,21 @@ function LocationsSection({
                           }}
                         >
                           Make default
+                        </Button>
+                      )}
+                      {canUpdate && location.status === 'inactive' && (
+                        <Button
+                          variant="secondary"
+                          loading={update.isPending && update.variables?.locationId === location.id}
+                          onClick={() => {
+                            setError(null)
+                            update.mutate(
+                              { locationId: location.id, input: { status: 'active' } },
+                              { onError: (err) => setError(describeError(err)) },
+                            )
+                          }}
+                        >
+                          Activate
                         </Button>
                       )}
                       {canUpdate && location.status === 'active' && !location.is_default && (

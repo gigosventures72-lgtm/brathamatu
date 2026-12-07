@@ -1,9 +1,14 @@
 import { useState } from 'react'
 import { Alert, Badge, Button, Card, Field, PageHeader, Select, Table } from '../../components/ui'
 import { useQuery } from '@tanstack/react-query'
-import { useCurrentUser } from '../../lib/auth/hooks'
+import {
+  useAssignActivityTerminal,
+  useCurrentUser,
+  useUnassignActivityTerminal,
+} from '../../lib/auth/hooks'
 import { ApiError } from '../../lib/api/client'
 import { api } from '../../lib/api/client'
+import type { PosTerminal } from '../../lib/api/pos'
 import { industryTaxonomySchema } from '../../lib/api/schemas'
 import {
   useCreatePosTerminal,
@@ -11,6 +16,99 @@ import {
   usePosTerminals,
   useUpdatePosTerminal,
 } from '../../lib/pos/hooks'
+
+function TerminalActivitiesCell({
+  tenantId,
+  terminal,
+  canManage,
+}: {
+  tenantId: string | undefined
+  terminal: PosTerminal
+  canManage: boolean
+}) {
+  const [pendingActivityId, setPendingActivityId] = useState('')
+  const assign = useAssignActivityTerminal(tenantId)
+  const unassign = useUnassignActivityTerminal(tenantId)
+  const activities = terminal.activities ?? []
+  const assigned = activities.filter((activity) => activity.assigned)
+  const unassigned = activities.filter((activity) => !activity.assigned)
+  const busy = assign.isPending || unassign.isPending
+
+  function handleAssign(activityId: string) {
+    if (!tenantId || activityId === '') return
+    assign.mutate(
+      { activityId, terminalId: terminal.id },
+      {
+        onSettled: () => setPendingActivityId(''),
+      },
+    )
+  }
+
+  function handleUnassign(activityId: string) {
+    if (!tenantId) return
+    unassign.mutate({ activityId, terminalId: terminal.id })
+  }
+
+  if (activities.length === 0) {
+    return <span className="text-xs text-gray-400">No activities</span>
+  }
+
+  const mutationError = assign.error ?? unassign.error
+
+  return (
+    <div className="space-y-1.5">
+      {mutationError && (
+        <p role="alert" className="text-xs text-red-600">
+          {mutationError instanceof ApiError ? mutationError.message : 'Could not update activity assignments.'}
+        </p>
+      )}
+      {assigned.length === 0 && (
+        <p className="text-xs font-medium text-amber-600">
+          Unassigned — POS sales are blocked until an activity is assigned.
+        </p>
+      )}
+      <div className="flex flex-wrap gap-1">
+        {assigned.map((activity) => (
+          <Badge key={activity.id} tone="green">
+            {activity.name}
+            {canManage && (
+              <button
+                type="button"
+                aria-label={`Remove ${activity.name} from ${terminal.name}`}
+                className="ml-1 rounded-full px-1 text-green-700 hover:bg-green-100"
+                disabled={busy}
+                onClick={() => handleUnassign(activity.id)}
+              >
+                ×
+              </button>
+            )}
+          </Badge>
+        ))}
+      </div>
+      {canManage && unassigned.length > 0 && (
+        <Select
+          label=""
+          aria-label={`Assign activity to ${terminal.name}`}
+          value={pendingActivityId}
+          disabled={busy}
+          onChange={(event) => {
+            const value = event.target.value
+            setPendingActivityId(value)
+            if (value !== '') handleAssign(value)
+          }}
+          className="w-44"
+        >
+          <option value="">Assign activity…</option>
+          {unassigned.map((activity) => (
+            <option key={activity.id} value={activity.id}>
+              {activity.name}
+            </option>
+          ))}
+        </Select>
+      )}
+    </div>
+  )
+}
 
 export function PosTerminalsPage() {
   const { data: user } = useCurrentUser()
@@ -34,6 +132,7 @@ export function PosTerminalsPage() {
 
   const terminals = terminalsQuery.data ?? []
   const categories = taxonomyQuery.data?.categories ?? []
+  const canManageActivities = (user?.permissions ?? []).includes('tenant.update')
   const selectedCategory = categories.find((category) => category.slug === industryCategorySlug)
   const openShifts = (shiftsQuery.data ?? []).filter((shift) => shift.status === 'open')
 
@@ -164,7 +263,7 @@ export function PosTerminalsPage() {
                 No terminals yet — create one to start selling.
               </p>
             ) : (
-              <Table headers={['Terminal', 'Profile', 'Device', 'Status', 'Shift', 'Actions']}>
+              <Table headers={['Terminal', 'Profile', 'Device', 'Status', 'Shift', 'Activities', 'Actions']}>
                 {terminals.map((terminal) => {
                   const shift = openShifts.find((candidate) => candidate.terminal_id === terminal.id)
                   return (
@@ -202,6 +301,13 @@ export function PosTerminalsPage() {
                         ) : (
                           <span className="text-gray-500">closed</span>
                         )}
+                      </td>
+                      <td className="px-4 py-3">
+                        <TerminalActivitiesCell
+                          tenantId={tenantId}
+                          terminal={terminal}
+                          canManage={canManageActivities}
+                        />
                       </td>
                       <td className="px-4 py-3">
                         <Select

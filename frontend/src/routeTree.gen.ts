@@ -51,16 +51,27 @@ import { Route as platformSupportRouteImport } from './routes/platform/support'
 import { Route as platformTenantsRouteImport } from './routes/platform/tenants'
 import { Route as platformWorkforceRouteImport } from './routes/platform/workforce'
 import { Route as posBackOfficeRouteImport } from './routes/pos/back-office'
+import { Route as posConfigurationRouteImport } from './routes/pos/configuration'
+import { Route as posCustomersRouteImport } from './routes/pos/customers'
+import { Route as posPurchasesRouteImport } from './routes/pos/purchases'
+import { Route as posSalesRouteImport } from './routes/pos/sales'
 import { Route as posShiftsRouteImport } from './routes/pos/shifts'
 import { Route as posStocktakeRouteImport } from './routes/pos/stocktake'
+import { Route as posSuppliersRouteImport } from './routes/pos/suppliers'
+import { Route as posTerminalRouteImport } from './routes/pos/terminal'
 import { Route as posTerminalsRouteImport } from './routes/pos/terminals'
+import { Route as posTransfersRouteImport } from './routes/pos/transfers'
 import { Route as workforceAssignmentsRouteImport } from './routes/workforce/assignments'
 import { Route as workforceEarningsRouteImport } from './routes/workforce/earnings'
 import { Route as workforceProfileRouteImport } from './routes/workforce/profile'
 import { Route as workforceRegisterRouteImport } from './routes/workforce/register'
+import { Route as businessInventoryAlertsRouteImport } from './routes/business/inventory/alerts'
 import { Route as businessSchedulesScheduleIdRouteImport } from './routes/business/schedules/$scheduleId'
 import { Route as businessStocktakingJobIdRouteImport } from './routes/business/stocktaking/$jobId'
+import { Route as businessStocktakingAssignmentsRouteImport } from './routes/business/stocktaking/assignments'
+import { Route as businessStocktakingCountsRouteImport } from './routes/business/stocktaking/counts'
 import { Route as businessStocktakingNewRouteImport } from './routes/business/stocktaking/new'
+import { Route as businessStocktakingReviewsRouteImport } from './routes/business/stocktaking/reviews'
 import { Route as platformMarketingAnalyticsRouteImport } from './routes/platform/marketing/analytics'
 import { Route as platformMarketingAutomationRouteImport } from './routes/platform/marketing/automation'
 import { Route as platformMarketingBlogRouteImport } from './routes/platform/marketing/blog'
@@ -298,6 +309,26 @@ const posBackOfficeRoute = posBackOfficeRouteImport.update({
   path: '/pos/back-office',
   getParentRoute: () => rootRouteImport,
 } as any)
+const posConfigurationRoute = posConfigurationRouteImport.update({
+  id: '/pos/configuration',
+  path: '/pos/configuration',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const posCustomersRoute = posCustomersRouteImport.update({
+  id: '/pos/customers',
+  path: '/pos/customers',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const posPurchasesRoute = posPurchasesRouteImport.update({
+  id: '/pos/purchases',
+  path: '/pos/purchases',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const posSalesRoute = posSalesRouteImport.update({
+  id: '/pos/sales',
+  path: '/pos/sales',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const posShiftsRoute = posShiftsRouteImport.update({
   id: '/pos/shifts',
   path: '/pos/shifts',
@@ -308,9 +339,24 @@ const posStocktakeRoute = posStocktakeRouteImport.update({
   path: '/pos/stocktake',
   getParentRoute: () => rootRouteImport,
 } as any)
+const posSuppliersRoute = posSuppliersRouteImport.update({
+  id: '/pos/suppliers',
+  path: '/pos/suppliers',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const posTerminalRoute = posTerminalRouteImport.update({
+  id: '/pos/terminal',
+  path: '/pos/terminal',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const posTerminalsRoute = posTerminalsRouteImport.update({
   id: '/pos/terminals',
   path: '/pos/terminals',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const posTransfersRoute = posTransfersRouteImport.update({
+  id: '/pos/transfers',
+  path: '/pos/transfers',
   getParentRoute: () => rootRouteImport,
 } as any)
 const workforceAssignmentsRoute = workforceAssignmentsRouteImport.update({
@@ -333,6 +379,11 @@ const workforceRegisterRoute = workforceRegisterRouteImport.update({
   path: '/workforce/register',
   getParentRoute: () => rootRouteImport,
 } as any)
+const businessInventoryAlertsRoute = businessInventoryAlertsRouteImport.update({
+  id: '/business/inventory/alerts',
+  path: '/business/inventory/alerts',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const businessSchedulesScheduleIdRoute =
   businessSchedulesScheduleIdRouteImport.update({
     id: '/business/schedules/$scheduleId',
@@ -345,11 +396,29 @@ const businessStocktakingJobIdRoute =
     path: '/business/stocktaking/$jobId',
     getParentRoute: () => rootRouteImport,
   } as any)
+const businessStocktakingAssignmentsRoute =
+  businessStocktakingAssignmentsRouteImport.update({
+    id: '/business/stocktaking/assignments',
+    path: '/business/stocktaking/assignments',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const businessStocktakingCountsRoute =
+  businessStocktakingCountsRouteImport.update({
+    id: '/business/stocktaking/counts',
+    path: '/business/stocktaking/counts',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const businessStocktakingNewRoute = businessStocktakingNewRouteImport.update({
   id: '/business/stocktaking/new',
   path: '/business/stocktaking/new',
   getParentRoute: () => rootRouteImport,
 } as any)
+const businessStocktakingReviewsRoute =
+  businessStocktakingReviewsRouteImport.update({
+    id: '/business/stocktaking/reviews',
+    path: '/business/stocktaking/reviews',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const platformMarketingAnalyticsRoute =
   platformMarketingAnalyticsRouteImport.update({
     id: '/platform/marketing/analytics',
@@ -537,16 +606,27 @@ export interface FileRoutesByFullPath {
   '/platform/tenants': typeof platformTenantsRoute
   '/platform/workforce': typeof platformWorkforceRoute
   '/pos/back-office': typeof posBackOfficeRoute
+  '/pos/configuration': typeof posConfigurationRoute
+  '/pos/customers': typeof posCustomersRoute
+  '/pos/purchases': typeof posPurchasesRoute
+  '/pos/sales': typeof posSalesRoute
   '/pos/shifts': typeof posShiftsRoute
   '/pos/stocktake': typeof posStocktakeRoute
+  '/pos/suppliers': typeof posSuppliersRoute
+  '/pos/terminal': typeof posTerminalRoute
   '/pos/terminals': typeof posTerminalsRoute
+  '/pos/transfers': typeof posTransfersRoute
   '/workforce/assignments': typeof workforceAssignmentsRoute
   '/workforce/earnings': typeof workforceEarningsRoute
   '/workforce/profile': typeof workforceProfileRoute
   '/workforce/register': typeof workforceRegisterRoute
+  '/business/inventory/alerts': typeof businessInventoryAlertsRoute
   '/business/schedules/$scheduleId': typeof businessSchedulesScheduleIdRoute
   '/business/stocktaking/$jobId': typeof businessStocktakingJobIdRoute
+  '/business/stocktaking/assignments': typeof businessStocktakingAssignmentsRoute
+  '/business/stocktaking/counts': typeof businessStocktakingCountsRoute
   '/business/stocktaking/new': typeof businessStocktakingNewRoute
+  '/business/stocktaking/reviews': typeof businessStocktakingReviewsRoute
   '/platform/marketing/analytics': typeof platformMarketingAnalyticsRoute
   '/platform/marketing/automation': typeof platformMarketingAutomationRoute
   '/platform/marketing/blog': typeof platformMarketingBlogRoute
@@ -616,16 +696,27 @@ export interface FileRoutesByTo {
   '/platform/tenants': typeof platformTenantsRoute
   '/platform/workforce': typeof platformWorkforceRoute
   '/pos/back-office': typeof posBackOfficeRoute
+  '/pos/configuration': typeof posConfigurationRoute
+  '/pos/customers': typeof posCustomersRoute
+  '/pos/purchases': typeof posPurchasesRoute
+  '/pos/sales': typeof posSalesRoute
   '/pos/shifts': typeof posShiftsRoute
   '/pos/stocktake': typeof posStocktakeRoute
+  '/pos/suppliers': typeof posSuppliersRoute
+  '/pos/terminal': typeof posTerminalRoute
   '/pos/terminals': typeof posTerminalsRoute
+  '/pos/transfers': typeof posTransfersRoute
   '/workforce/assignments': typeof workforceAssignmentsRoute
   '/workforce/earnings': typeof workforceEarningsRoute
   '/workforce/profile': typeof workforceProfileRoute
   '/workforce/register': typeof workforceRegisterRoute
+  '/business/inventory/alerts': typeof businessInventoryAlertsRoute
   '/business/schedules/$scheduleId': typeof businessSchedulesScheduleIdRoute
   '/business/stocktaking/$jobId': typeof businessStocktakingJobIdRoute
+  '/business/stocktaking/assignments': typeof businessStocktakingAssignmentsRoute
+  '/business/stocktaking/counts': typeof businessStocktakingCountsRoute
   '/business/stocktaking/new': typeof businessStocktakingNewRoute
+  '/business/stocktaking/reviews': typeof businessStocktakingReviewsRoute
   '/platform/marketing/analytics': typeof platformMarketingAnalyticsRoute
   '/platform/marketing/automation': typeof platformMarketingAutomationRoute
   '/platform/marketing/blog': typeof platformMarketingBlogRoute
@@ -696,16 +787,27 @@ export interface FileRoutesById {
   '/platform/tenants': typeof platformTenantsRoute
   '/platform/workforce': typeof platformWorkforceRoute
   '/pos/back-office': typeof posBackOfficeRoute
+  '/pos/configuration': typeof posConfigurationRoute
+  '/pos/customers': typeof posCustomersRoute
+  '/pos/purchases': typeof posPurchasesRoute
+  '/pos/sales': typeof posSalesRoute
   '/pos/shifts': typeof posShiftsRoute
   '/pos/stocktake': typeof posStocktakeRoute
+  '/pos/suppliers': typeof posSuppliersRoute
+  '/pos/terminal': typeof posTerminalRoute
   '/pos/terminals': typeof posTerminalsRoute
+  '/pos/transfers': typeof posTransfersRoute
   '/workforce/assignments': typeof workforceAssignmentsRoute
   '/workforce/earnings': typeof workforceEarningsRoute
   '/workforce/profile': typeof workforceProfileRoute
   '/workforce/register': typeof workforceRegisterRoute
+  '/business/inventory/alerts': typeof businessInventoryAlertsRoute
   '/business/schedules/$scheduleId': typeof businessSchedulesScheduleIdRoute
   '/business/stocktaking/$jobId': typeof businessStocktakingJobIdRoute
+  '/business/stocktaking/assignments': typeof businessStocktakingAssignmentsRoute
+  '/business/stocktaking/counts': typeof businessStocktakingCountsRoute
   '/business/stocktaking/new': typeof businessStocktakingNewRoute
+  '/business/stocktaking/reviews': typeof businessStocktakingReviewsRoute
   '/platform/marketing/analytics': typeof platformMarketingAnalyticsRoute
   '/platform/marketing/automation': typeof platformMarketingAutomationRoute
   '/platform/marketing/blog': typeof platformMarketingBlogRoute
@@ -777,16 +879,27 @@ export interface FileRouteTypes {
     | '/platform/tenants'
     | '/platform/workforce'
     | '/pos/back-office'
+    | '/pos/configuration'
+    | '/pos/customers'
+    | '/pos/purchases'
+    | '/pos/sales'
     | '/pos/shifts'
     | '/pos/stocktake'
+    | '/pos/suppliers'
+    | '/pos/terminal'
     | '/pos/terminals'
+    | '/pos/transfers'
     | '/workforce/assignments'
     | '/workforce/earnings'
     | '/workforce/profile'
     | '/workforce/register'
+    | '/business/inventory/alerts'
     | '/business/schedules/$scheduleId'
     | '/business/stocktaking/$jobId'
+    | '/business/stocktaking/assignments'
+    | '/business/stocktaking/counts'
     | '/business/stocktaking/new'
+    | '/business/stocktaking/reviews'
     | '/platform/marketing/analytics'
     | '/platform/marketing/automation'
     | '/platform/marketing/blog'
@@ -856,16 +969,27 @@ export interface FileRouteTypes {
     | '/platform/tenants'
     | '/platform/workforce'
     | '/pos/back-office'
+    | '/pos/configuration'
+    | '/pos/customers'
+    | '/pos/purchases'
+    | '/pos/sales'
     | '/pos/shifts'
     | '/pos/stocktake'
+    | '/pos/suppliers'
+    | '/pos/terminal'
     | '/pos/terminals'
+    | '/pos/transfers'
     | '/workforce/assignments'
     | '/workforce/earnings'
     | '/workforce/profile'
     | '/workforce/register'
+    | '/business/inventory/alerts'
     | '/business/schedules/$scheduleId'
     | '/business/stocktaking/$jobId'
+    | '/business/stocktaking/assignments'
+    | '/business/stocktaking/counts'
     | '/business/stocktaking/new'
+    | '/business/stocktaking/reviews'
     | '/platform/marketing/analytics'
     | '/platform/marketing/automation'
     | '/platform/marketing/blog'
@@ -935,16 +1059,27 @@ export interface FileRouteTypes {
     | '/platform/tenants'
     | '/platform/workforce'
     | '/pos/back-office'
+    | '/pos/configuration'
+    | '/pos/customers'
+    | '/pos/purchases'
+    | '/pos/sales'
     | '/pos/shifts'
     | '/pos/stocktake'
+    | '/pos/suppliers'
+    | '/pos/terminal'
     | '/pos/terminals'
+    | '/pos/transfers'
     | '/workforce/assignments'
     | '/workforce/earnings'
     | '/workforce/profile'
     | '/workforce/register'
+    | '/business/inventory/alerts'
     | '/business/schedules/$scheduleId'
     | '/business/stocktaking/$jobId'
+    | '/business/stocktaking/assignments'
+    | '/business/stocktaking/counts'
     | '/business/stocktaking/new'
+    | '/business/stocktaking/reviews'
     | '/platform/marketing/analytics'
     | '/platform/marketing/automation'
     | '/platform/marketing/blog'
@@ -1015,16 +1150,27 @@ export interface RootRouteChildren {
   platformTenantsRoute: typeof platformTenantsRoute
   platformWorkforceRoute: typeof platformWorkforceRoute
   posBackOfficeRoute: typeof posBackOfficeRoute
+  posConfigurationRoute: typeof posConfigurationRoute
+  posCustomersRoute: typeof posCustomersRoute
+  posPurchasesRoute: typeof posPurchasesRoute
+  posSalesRoute: typeof posSalesRoute
   posShiftsRoute: typeof posShiftsRoute
   posStocktakeRoute: typeof posStocktakeRoute
+  posSuppliersRoute: typeof posSuppliersRoute
+  posTerminalRoute: typeof posTerminalRoute
   posTerminalsRoute: typeof posTerminalsRoute
+  posTransfersRoute: typeof posTransfersRoute
   workforceAssignmentsRoute: typeof workforceAssignmentsRoute
   workforceEarningsRoute: typeof workforceEarningsRoute
   workforceProfileRoute: typeof workforceProfileRoute
   workforceRegisterRoute: typeof workforceRegisterRoute
+  businessInventoryAlertsRoute: typeof businessInventoryAlertsRoute
   businessSchedulesScheduleIdRoute: typeof businessSchedulesScheduleIdRoute
   businessStocktakingJobIdRoute: typeof businessStocktakingJobIdRoute
+  businessStocktakingAssignmentsRoute: typeof businessStocktakingAssignmentsRoute
+  businessStocktakingCountsRoute: typeof businessStocktakingCountsRoute
   businessStocktakingNewRoute: typeof businessStocktakingNewRoute
+  businessStocktakingReviewsRoute: typeof businessStocktakingReviewsRoute
   platformMarketingAnalyticsRoute: typeof platformMarketingAnalyticsRoute
   platformMarketingAutomationRoute: typeof platformMarketingAutomationRoute
   platformMarketingBlogRoute: typeof platformMarketingBlogRoute
@@ -1348,6 +1494,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof posBackOfficeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/pos/configuration': {
+      id: '/pos/configuration'
+      path: '/pos/configuration'
+      fullPath: '/pos/configuration'
+      preLoaderRoute: typeof posConfigurationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pos/customers': {
+      id: '/pos/customers'
+      path: '/pos/customers'
+      fullPath: '/pos/customers'
+      preLoaderRoute: typeof posCustomersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pos/purchases': {
+      id: '/pos/purchases'
+      path: '/pos/purchases'
+      fullPath: '/pos/purchases'
+      preLoaderRoute: typeof posPurchasesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pos/sales': {
+      id: '/pos/sales'
+      path: '/pos/sales'
+      fullPath: '/pos/sales'
+      preLoaderRoute: typeof posSalesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/pos/shifts': {
       id: '/pos/shifts'
       path: '/pos/shifts'
@@ -1362,11 +1536,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof posStocktakeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/pos/suppliers': {
+      id: '/pos/suppliers'
+      path: '/pos/suppliers'
+      fullPath: '/pos/suppliers'
+      preLoaderRoute: typeof posSuppliersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pos/terminal': {
+      id: '/pos/terminal'
+      path: '/pos/terminal'
+      fullPath: '/pos/terminal'
+      preLoaderRoute: typeof posTerminalRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/pos/terminals': {
       id: '/pos/terminals'
       path: '/pos/terminals'
       fullPath: '/pos/terminals'
       preLoaderRoute: typeof posTerminalsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pos/transfers': {
+      id: '/pos/transfers'
+      path: '/pos/transfers'
+      fullPath: '/pos/transfers'
+      preLoaderRoute: typeof posTransfersRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/workforce/assignments': {
@@ -1397,6 +1592,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof workforceRegisterRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/business/inventory/alerts': {
+      id: '/business/inventory/alerts'
+      path: '/business/inventory/alerts'
+      fullPath: '/business/inventory/alerts'
+      preLoaderRoute: typeof businessInventoryAlertsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/business/schedules/$scheduleId': {
       id: '/business/schedules/$scheduleId'
       path: '/business/schedules/$scheduleId'
@@ -1411,11 +1613,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof businessStocktakingJobIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/business/stocktaking/assignments': {
+      id: '/business/stocktaking/assignments'
+      path: '/business/stocktaking/assignments'
+      fullPath: '/business/stocktaking/assignments'
+      preLoaderRoute: typeof businessStocktakingAssignmentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/business/stocktaking/counts': {
+      id: '/business/stocktaking/counts'
+      path: '/business/stocktaking/counts'
+      fullPath: '/business/stocktaking/counts'
+      preLoaderRoute: typeof businessStocktakingCountsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/business/stocktaking/new': {
       id: '/business/stocktaking/new'
       path: '/business/stocktaking/new'
       fullPath: '/business/stocktaking/new'
       preLoaderRoute: typeof businessStocktakingNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/business/stocktaking/reviews': {
+      id: '/business/stocktaking/reviews'
+      path: '/business/stocktaking/reviews'
+      fullPath: '/business/stocktaking/reviews'
+      preLoaderRoute: typeof businessStocktakingReviewsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/platform/marketing/analytics': {
@@ -1639,16 +1862,27 @@ const rootRouteChildren: RootRouteChildren = {
   platformTenantsRoute: platformTenantsRoute,
   platformWorkforceRoute: platformWorkforceRoute,
   posBackOfficeRoute: posBackOfficeRoute,
+  posConfigurationRoute: posConfigurationRoute,
+  posCustomersRoute: posCustomersRoute,
+  posPurchasesRoute: posPurchasesRoute,
+  posSalesRoute: posSalesRoute,
   posShiftsRoute: posShiftsRoute,
   posStocktakeRoute: posStocktakeRoute,
+  posSuppliersRoute: posSuppliersRoute,
+  posTerminalRoute: posTerminalRoute,
   posTerminalsRoute: posTerminalsRoute,
+  posTransfersRoute: posTransfersRoute,
   workforceAssignmentsRoute: workforceAssignmentsRoute,
   workforceEarningsRoute: workforceEarningsRoute,
   workforceProfileRoute: workforceProfileRoute,
   workforceRegisterRoute: workforceRegisterRoute,
+  businessInventoryAlertsRoute: businessInventoryAlertsRoute,
   businessSchedulesScheduleIdRoute: businessSchedulesScheduleIdRoute,
   businessStocktakingJobIdRoute: businessStocktakingJobIdRoute,
+  businessStocktakingAssignmentsRoute: businessStocktakingAssignmentsRoute,
+  businessStocktakingCountsRoute: businessStocktakingCountsRoute,
   businessStocktakingNewRoute: businessStocktakingNewRoute,
+  businessStocktakingReviewsRoute: businessStocktakingReviewsRoute,
   platformMarketingAnalyticsRoute: platformMarketingAnalyticsRoute,
   platformMarketingAutomationRoute: platformMarketingAutomationRoute,
   platformMarketingBlogRoute: platformMarketingBlogRoute,

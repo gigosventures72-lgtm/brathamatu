@@ -4,6 +4,7 @@ namespace App\Services\Tenancy;
 
 use App\Models\DomainAllocationLog;
 use App\Models\DomainReservation;
+use App\Support\TenantUrl;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -33,6 +34,31 @@ final class DomainEngine
         }
 
         return array_values(array_filter($ranked, fn (array $item) => $item['available']));
+    }
+
+    /**
+     * Returns the single best available address generated for a business name.
+     *
+     * @return array{slug: string, subdomain: string, url: string, available: bool}|null
+     */
+    public function suggestion(string $businessName, ?string $location = null): ?array
+    {
+        foreach ($this->generatedSlugs($businessName, $location) as $candidate) {
+            if (! $this->isAvailable($candidate)) {
+                continue;
+            }
+
+            $subdomain = $candidate.'.'.config('tenancy.base_domain', 'communitygroup.co.ke');
+
+            return [
+                'slug' => $candidate,
+                'subdomain' => $subdomain,
+                'url' => TenantUrl::for($candidate),
+                'available' => true,
+            ];
+        }
+
+        return null;
     }
 
     public function isGeneratedSlug(string $slug, string $businessName, ?string $location = null): bool
@@ -178,15 +204,49 @@ final class DomainEngine
                 }
             }
 
-            if (! $this->isAvailable($slug)) {
-                $suggestions = $this->conflictSuggestions($businessName, $slug);
+            $activeReservation = DomainReservation::query()
+                ->where('slug', $slug)
+                ->where('status', 'reserved')
+                ->where('expires_at', '>', now())
+                ->lockForUpdate()
+                ->first();
 
-                return [
-                    'reserved' => false,
-                    'conflict' => true,
-                    'requested_slug' => $slug,
-                    'suggestions' => $suggestions,
-                ];
+            if ($activeReservation !== null) {
+                // Only a real registration attempt may claim an unclaimed
+                // reservation; anonymous re-checks and other attempts conflict.
+                $adoptable = $attemptUuid !== null
+                    && $activeReservation->registration_attempt_uuid === null;
+
+                if (! $adoptable) {
+                    return $this->conflictResult($businessName, $slug);
+                }
+
+                // Unclaimed reservations (for example created through
+                // /public/domains/check) are adopted by the registering attempt.
+                $activeReservation->update([
+                    'business_name' => $businessName,
+                    'owner_email' => $ownerEmail,
+                    'registration_attempt_uuid' => $attemptUuid,
+                    'expires_at' => now()->addMinutes($durationMinutes),
+                    'ip_address' => $ipAddress,
+                ]);
+
+                DomainAllocationLog::create([
+                    'slug' => $slug,
+                    'action' => 'reserved',
+                    'source' => 'registration',
+                    'metadata' => [
+                        'reservation_uuid' => $activeReservation->uuid,
+                        'registration_attempt_uuid' => $attemptUuid,
+                        'adopted' => true,
+                    ],
+                ]);
+
+                return $this->reservationResponse($activeReservation->refresh(), $businessName);
+            }
+
+            if (! $this->isAvailable($slug)) {
+                return $this->conflictResult($businessName, $slug);
             }
 
             try {
@@ -200,14 +260,7 @@ final class DomainEngine
                     'ip_address' => $ipAddress,
                 ]);
             } catch (UniqueConstraintViolationException) {
-                $suggestions = $this->conflictSuggestions($businessName, $slug);
-
-                return [
-                    'reserved' => false,
-                    'conflict' => true,
-                    'requested_slug' => $slug,
-                    'suggestions' => $suggestions,
-                ];
+                return $this->conflictResult($businessName, $slug);
             }
 
             DomainAllocationLog::create([
@@ -251,6 +304,19 @@ final class DomainEngine
         });
     }
 
+    /**
+     * @return array{reserved: bool, conflict: bool, requested_slug: string, suggestions: list<array{slug: string, subdomain: string, available: bool}>}
+     */
+    private function conflictResult(string $businessName, string $requestedSlug): array
+    {
+        return [
+            'reserved' => false,
+            'conflict' => true,
+            'requested_slug' => $requestedSlug,
+            'suggestions' => $this->conflictSuggestions($businessName, $requestedSlug),
+        ];
+    }
+
     private function conflictSuggestions(string $businessName, string $requestedSlug): array
     {
         $suggestions = $this->suggestions($businessName);
@@ -273,6 +339,7 @@ final class DomainEngine
             'conflict' => false,
             'slug' => $reservation->slug,
             'subdomain' => $reservation->slug.'.'.config('tenancy.base_domain', 'communitygroup.co.ke'),
+            'url' => TenantUrl::for($reservation->slug),
             'expires_at' => $reservation->expires_at->toIso8601String(),
             'suggestions' => $this->suggestions($businessName),
         ];

@@ -17,6 +17,11 @@ class PosReturnItem extends Model
         return $this->belongsTo(PosReturn::class, 'return_id');
     }
 
+    public function activity(): BelongsTo
+    {
+        return $this->belongsTo(TenantActivity::class, 'activity_id');
+    }
+
     public function variant(): BelongsTo
     {
         return $this->belongsTo(ProductVariant::class, 'variant_id');

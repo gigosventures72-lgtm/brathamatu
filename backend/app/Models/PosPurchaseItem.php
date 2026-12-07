@@ -35,4 +35,9 @@ class PosPurchaseItem extends Model
     {
         return $this->belongsTo(InventoryBatch::class, 'batch_id');
     }
+
+    public function activity(): BelongsTo
+    {
+        return $this->belongsTo(TenantActivity::class, 'activity_id');
+    }
 }

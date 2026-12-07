@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\BusinessCapability;
 use App\Models\CountEntry;
 use App\Models\CountEntryRevision;
 use App\Models\CountException;
@@ -11,14 +12,15 @@ use App\Models\JobAssignment;
 use App\Models\Product;
 use App\Models\ProductBarcode;
 use App\Models\ProductVariant;
-use App\Models\StocktakeJob;
-use App\Models\StockTakerProfile;
-use App\Models\Tenant;
-use App\Models\UnitOfMeasure;
-use App\Models\UnknownProductReport;
 use App\Models\StocktakeCountProfile;
 use App\Models\StocktakeCountProfileVersion;
+use App\Models\StocktakeJob;
 use App\Models\StocktakeJobCountProfile;
+use App\Models\StockTakerProfile;
+use App\Models\Tenant;
+use App\Models\TenantEntitlement;
+use App\Models\UnitOfMeasure;
+use App\Models\UnknownProductReport;
 use App\Models\User;
 use Database\Seeders\RbacSeeder;
 use Database\Seeders\SopSeeder;
@@ -36,6 +38,17 @@ class CountEngineTest extends TestCase
         parent::setUp();
         $this->seed([RbacSeeder::class, SopSeeder::class]);
         $this->tenant = Tenant::create(['name' => 'Acme Retail', 'status' => 'active']);
+
+        // Grant stocktaking capability for testing
+        $capability = BusinessCapability::query()->where('slug', 'stocktaking.core')->first();
+        if ($capability) {
+            TenantEntitlement::query()->create([
+                'tenant_id' => $this->tenant->id,
+                'capability_entitlement_id' => $capability->entitlement->id,
+                'status' => 'active',
+                'value' => true,
+            ]);
+        }
     }
 
     private function platformUser(string $role = 'supervisor'): User

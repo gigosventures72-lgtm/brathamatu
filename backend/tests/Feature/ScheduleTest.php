@@ -2,9 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\BusinessCapability;
 use App\Models\ScheduleOccurrence;
-use App\Models\StocktakeSchedule;
 use App\Models\Tenant;
+use App\Models\TenantEntitlement;
 use App\Models\User;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -21,12 +22,24 @@ class ScheduleTest extends TestCase
         parent::setUp();
         $this->seed([RbacSeeder::class]);
         $this->tenant = Tenant::create(['name' => 'Acme Retail', 'status' => 'active']);
+
+        // Grant stocktaking capability for testing
+        $capability = BusinessCapability::query()->where('slug', 'stocktaking.core')->first();
+        if ($capability) {
+            TenantEntitlement::query()->create([
+                'tenant_id' => $this->tenant->id,
+                'capability_entitlement_id' => $capability->entitlement->id,
+                'status' => 'active',
+                'value' => true,
+            ]);
+        }
     }
 
     private function as(User $user): static
     {
         $this->app->make('auth')->forgetGuards();
         $this->app->forgetScopedInstances();
+
         return $this->withToken($user->createToken('test')->plainTextToken);
     }
 
@@ -35,6 +48,7 @@ class ScheduleTest extends TestCase
         $user = User::factory()->create();
         $this->tenant->memberships()->create(['user_id' => $user->id, 'status' => 'active', 'joined_at' => now()]);
         $user->assignRole('business-owner', $this->tenant->id);
+
         return $user;
     }
 

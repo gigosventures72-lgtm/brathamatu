@@ -1,18 +1,11 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { requireAuth } from '@/app/routeGuards'
-import { AppShell } from '@/components/AppShell'
-import { RequireTenant } from '@/components/Guards'
-import { PosTerminalPage } from '@/features/pos/PosTerminalPage'
+import { createFileRoute, redirect } from "@tanstack/react-router";
+import { requireAuth } from "@/app/routeGuards";
 
-// Client-only: guards and pages read the stored session from the browser.
-export const Route = createFileRoute('/pos')({
+// /pos is the legacy POS workspace entry — the unified workspace lives at /app.
+export const Route = createFileRoute("/pos")({
   ssr: false,
-  beforeLoad: requireAuth,
-  component: () => (
-    <AppShell immersive>
-      <RequireTenant>
-        <PosTerminalPage />
-      </RequireTenant>
-    </AppShell>
-  ),
-})
+  beforeLoad: () => {
+    requireAuth();
+    throw redirect({ to: "/app", replace: true });
+  },
+});

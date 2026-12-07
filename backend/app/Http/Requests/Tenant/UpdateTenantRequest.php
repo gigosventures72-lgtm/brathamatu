@@ -21,6 +21,8 @@ final class UpdateTenantRequest extends FormRequest
             'name' => ['sometimes', 'string', 'min:2', 'max:160'],
             'legal_name' => ['sometimes', 'nullable', 'string', 'max:200'],
             'business_type' => ['sometimes', 'nullable', 'string', 'max:80'],
+            'registration_number' => ['sometimes', 'nullable', 'string', 'max:80'],
+            'tax_pin' => ['sometimes', 'nullable', 'string', 'max:40'],
             'industry' => ['sometimes', 'nullable', 'string', 'max:120'],
             'email' => ['sometimes', 'nullable', 'string', 'email', 'max:255'],
             'phone' => ['sometimes', 'nullable', 'string', 'max:40'],

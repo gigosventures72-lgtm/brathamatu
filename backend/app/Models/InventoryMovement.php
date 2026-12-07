@@ -38,6 +38,11 @@ class InventoryMovement extends Model
         return $this->belongsTo(Branch::class);
     }
 
+    public function activity(): BelongsTo
+    {
+        return $this->belongsTo(TenantActivity::class, 'activity_id');
+    }
+
     public function cutoff(): BelongsTo
     {
         return $this->belongsTo(InventoryCutoff::class, 'cutoff_id');

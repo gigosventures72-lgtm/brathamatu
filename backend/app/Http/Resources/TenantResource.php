@@ -21,6 +21,8 @@ final class TenantResource extends JsonResource
             'name' => $this->name,
             'legal_name' => $this->legal_name,
             'business_type' => $this->business_type,
+            'registration_number' => $this->registration_number,
+            'tax_pin' => $this->tax_pin,
             'industry' => $this->industry,
             'email' => $this->email,
             'phone' => $this->phone,

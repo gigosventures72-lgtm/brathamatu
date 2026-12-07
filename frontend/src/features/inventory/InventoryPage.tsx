@@ -252,6 +252,10 @@ function BalancesPanel({ tenantId, canViewCost }: { tenantId: string; canViewCos
     category: '',
     brand: '',
     stock_status: 'in_stock' as '' | 'in_stock' | 'out_of_stock',
+    stock_alert: '' as '' | 'low',
+    expiry: '' as '' | 'expired' | 'expiring_soon' | 'no_expiry' | 'tracked',
+    expires_from: '',
+    expires_to: '',
     page: 1,
   })
   const balances = useInventoryBalances(tenantId, {
@@ -264,6 +268,10 @@ function BalancesPanel({ tenantId, canViewCost }: { tenantId: string; canViewCos
     category: filters.category || undefined,
     brand: filters.brand || undefined,
     stock_status: filters.stock_status || undefined,
+    stock_alert: filters.stock_alert || undefined,
+    expiry: filters.expiry || undefined,
+    expires_from: filters.expires_from || undefined,
+    expires_to: filters.expires_to || undefined,
     page: filters.page,
   })
   const branches = useBranches(tenantId)
@@ -281,14 +289,65 @@ function BalancesPanel({ tenantId, canViewCost }: { tenantId: string; canViewCos
       category: '',
       brand: '',
       stock_status: '',
+      stock_alert: '',
+      expiry: '',
+      expires_from: '',
+      expires_to: '',
       page: 1,
     })
   }
+
+  const attentionChips: { key: string; label: string; apply: () => void; active: boolean }[] = [
+    {
+      key: 'low',
+      label: 'Low stock',
+      active: filters.stock_alert === 'low',
+      apply: () => setFilters((c) => ({ ...c, stock_alert: c.stock_alert === 'low' ? '' : 'low', page: 1 })),
+    },
+    {
+      key: 'expired',
+      label: 'Expired',
+      active: filters.expiry === 'expired',
+      apply: () => setFilters((c) => ({ ...c, expiry: c.expiry === 'expired' ? '' : 'expired', page: 1 })),
+    },
+    {
+      key: 'expiring_soon',
+      label: 'Expiring soon (30 days)',
+      active: filters.expiry === 'expiring_soon',
+      apply: () => setFilters((c) => ({ ...c, expiry: c.expiry === 'expiring_soon' ? '' : 'expiring_soon', page: 1 })),
+    },
+    {
+      key: 'no_expiry',
+      label: 'No expiry date',
+      active: filters.expiry === 'no_expiry',
+      apply: () => setFilters((c) => ({ ...c, expiry: c.expiry === 'no_expiry' ? '' : 'no_expiry', page: 1 })),
+    },
+    {
+      key: 'tracked',
+      label: 'Expiry-tracked',
+      active: filters.expiry === 'tracked',
+      apply: () => setFilters((c) => ({ ...c, expiry: c.expiry === 'tracked' ? '' : 'tracked', page: 1 })),
+    },
+  ]
 
   return (
     <div className="space-y-5">
       <Card title="Stock balances">
         <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Stock attention filters">
+            <span className="text-xs font-medium text-gray-500">Attention:</span>
+            {attentionChips.map((chip) => (
+              <Button
+                key={chip.key}
+                variant={chip.active ? 'primary' : 'secondary'}
+                className="px-3 py-1.5 text-xs"
+                aria-pressed={chip.active}
+                onClick={chip.apply}
+              >
+                {chip.label}
+              </Button>
+            ))}
+          </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Field
               label="Search products"
@@ -379,6 +438,53 @@ function BalancesPanel({ tenantId, canViewCost }: { tenantId: string; canViewCos
               <option value="in_stock">In stock</option>
               <option value="out_of_stock">Out of stock</option>
             </Select>
+            <Select
+              label="Reorder threshold"
+              name="balance_stock_alert"
+              value={filters.stock_alert}
+              onChange={(event) =>
+                setFilters((current) => ({
+                  ...current,
+                  stock_alert: event.target.value as typeof current.stock_alert,
+                  page: 1,
+                }))
+              }
+            >
+              <option value="">All reorder states</option>
+              <option value="low">At or below reorder level — needs restock</option>
+            </Select>
+            <Select
+              label="Expiry"
+              name="balance_expiry"
+              value={filters.expiry}
+              onChange={(event) =>
+                setFilters((current) => ({
+                  ...current,
+                  expiry: event.target.value as typeof current.expiry,
+                  page: 1,
+                }))
+              }
+            >
+              <option value="">All expiry states</option>
+              <option value="expired">Expired</option>
+              <option value="expiring_soon">Expiring soon (30 days)</option>
+              <option value="no_expiry">No expiry date</option>
+              <option value="tracked">Expiry-tracked products</option>
+            </Select>
+            <Field
+              label="Expiry from"
+              name="balance_expires_from"
+              type="date"
+              value={filters.expires_from}
+              onChange={(event) => setFilters((current) => ({ ...current, expires_from: event.target.value, page: 1 }))}
+            />
+            <Field
+              label="Expiry to"
+              name="balance_expires_to"
+              type="date"
+              value={filters.expires_to}
+              onChange={(event) => setFilters((current) => ({ ...current, expires_to: event.target.value, page: 1 }))}
+            />
           </div>
           <div className="flex flex-wrap items-center gap-1" aria-label="Filter products by first letter">
             <Button
@@ -415,7 +521,7 @@ function BalancesPanel({ tenantId, canViewCost }: { tenantId: string; canViewCos
           )}
           {balances.data && balances.data.balances.length > 0 && (
             <>
-              <Table headers={['Product', 'SKU', 'Location', 'Batch', 'Qty', 'Reserved', 'Available', ...(canViewCost ? ['Value'] : [])]}>
+              <Table headers={['Product', 'SKU', 'Branch', 'Location', 'Batch', 'Qty', 'Reorder level', 'Status', 'Reserved', 'Available', ...(canViewCost ? ['Value'] : [])]}>
                 {balances.data.balances.map((balance: InventoryBalance) => (
                   <tr key={balance.id} className="hover:bg-gray-50">
                     <td className="px-4 py-3">
@@ -423,13 +529,33 @@ function BalancesPanel({ tenantId, canViewCost }: { tenantId: string; canViewCos
                       <p className="text-xs text-gray-500">{balance.variant_name ?? balance.tracking_mode ?? ''}</p>
                     </td>
                     <td className="px-4 py-3 font-mono text-xs text-gray-600">{balance.sku ?? '—'}</td>
+                    <td className="px-4 py-3 text-gray-600">{balance.branch?.name ?? '—'}</td>
                     <td className="px-4 py-3 text-gray-600">{balance.stock_location?.name ?? '—'}</td>
                     <td className="px-4 py-3 text-gray-600">
                       {balance.batch_number ?? '—'}
-                      {balance.expires_on && <span className="block text-xs text-gray-500">exp {balance.expires_on}</span>}
+                      {balance.expires_on && (
+                        <span className={`block text-xs ${balance.days_to_expiry !== null && balance.days_to_expiry !== undefined && balance.days_to_expiry < 0 ? 'text-red-600' : balance.days_to_expiry !== null && balance.days_to_expiry !== undefined && balance.days_to_expiry <= 30 ? 'text-amber-600' : 'text-gray-500'}`}>
+                          exp {balance.expires_on}
+                          {balance.days_to_expiry !== null && balance.days_to_expiry !== undefined && (
+                            balance.days_to_expiry < 0 ? ' · expired' : ` · ${balance.days_to_expiry}d`
+                          )}
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-3 font-mono text-xs text-gray-900">
                       {quantity(balance.quantity)} {balance.unit ?? ''}
+                    </td>
+                    <td className="px-4 py-3 font-mono text-xs text-gray-600">
+                      {balance.reorder_level !== null && balance.reorder_level !== undefined ? quantity(balance.reorder_level) : '—'}
+                    </td>
+                    <td className="px-4 py-3">
+                      {balance.quantity <= 0 ? (
+                        <Badge tone="red">Out of stock</Badge>
+                      ) : balance.reorder_level !== null && balance.reorder_level !== undefined && balance.quantity <= balance.reorder_level ? (
+                        <Badge tone="amber">Low stock</Badge>
+                      ) : (
+                        <Badge tone="green">In stock</Badge>
+                      )}
                     </td>
                     <td className="px-4 py-3 font-mono text-xs text-gray-500">{quantity(balance.reserved_quantity)}</td>
                     <td className="px-4 py-3 font-mono text-xs text-gray-700">{quantity(balance.available_quantity)}</td>

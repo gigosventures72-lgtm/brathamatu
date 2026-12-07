@@ -2,7 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\BusinessCapability;
+use App\Models\ProductVariant;
 use App\Models\Tenant;
+use App\Models\TenantEntitlement;
 use App\Models\User;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -48,6 +51,17 @@ class PosStocktakeTest extends TestCase
         $tenant = Tenant::create(['name' => 'Acme Retail', 'status' => 'active']);
         $owner = $this->memberOf($tenant);
         $products = [];
+
+        // Grant POS sales capability for testing
+        $capability = BusinessCapability::query()->where('slug', 'pos.sales')->first();
+        if ($capability) {
+            TenantEntitlement::query()->create([
+                'tenant_id' => $tenant->id,
+                'capability_entitlement_id' => $capability->entitlement->id,
+                'status' => 'active',
+                'value' => true,
+            ]);
+        }
 
         for ($i = 1; $i <= $count; $i++) {
             $products[] = $this->as($owner, $tenant)
@@ -182,7 +196,7 @@ class PosStocktakeTest extends TestCase
     {
         ['tenant' => $tenant, 'owner' => $owner, 'products' => $products] = $this->tenantWithProducts(1);
         $variantId = $products[0]['variants'][0]['id'];
-        $variant = \App\Models\ProductVariant::where('uuid', $variantId)->firstOrFail();
+        $variant = ProductVariant::where('uuid', $variantId)->firstOrFail();
         $variant->update(['attributes' => array_merge($variant->attributes ?? [], ['retail_price' => 100])]);
 
         $terminal = $this->as($owner, $tenant)

@@ -1,15 +1,16 @@
 <?php
 
 use App\Http\Middleware\CanonicalHost;
-use App\Http\Middleware\EnsurePasswordChanged;
 use App\Http\Middleware\EnsureCapabilityEntitlement;
+use App\Http\Middleware\EnsurePasswordChanged;
 use App\Http\Middleware\EnsurePermission;
 use App\Http\Middleware\EnsurePlatformRole;
 use App\Http\Middleware\EnsureWorkforceRole;
 use App\Http\Middleware\ForceJsonResponse;
 use App\Http\Middleware\PublicIndexingHeaders;
-use App\Http\Middleware\ResolveTenantHost;
 use App\Http\Middleware\RequestId;
+use App\Http\Middleware\ResolveTenantHost;
+use App\Http\Middleware\ResolveTenantPath;
 use App\Http\Middleware\SecurityHeaders;
 use App\Support\ApiResponse;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -32,7 +33,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->prepend(RequestId::class);
-        $middleware->web(prepend: [ResolveTenantHost::class, CanonicalHost::class]);
+        $middleware->web(prepend: [ResolveTenantHost::class, ResolveTenantPath::class, CanonicalHost::class]);
         $middleware->web(append: [PublicIndexingHeaders::class]);
         $middleware->api(prepend: [ForceJsonResponse::class, ResolveTenantHost::class]);
         $middleware->append(SecurityHeaders::class);

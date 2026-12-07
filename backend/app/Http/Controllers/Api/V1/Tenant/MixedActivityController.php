@@ -52,6 +52,30 @@ final class MixedActivityController extends Controller
         ]);
     }
 
+    public function unassignTerminal(
+        Request $request,
+        Tenant $tenant,
+        TenantActivity $activity,
+        string $terminal,
+        MixedActivityService $mixed,
+    ): JsonResponse {
+        $this->assertCan($request, $tenant, 'tenant.update');
+        abort_unless($activity->tenant_id === $tenant->id, 404);
+        $terminalModel = PosTerminal::query()
+            ->where('tenant_id', $tenant->id)
+            ->where('uuid', $terminal)
+            ->first();
+        abort_if($terminalModel === null, 404);
+
+        $mixed->unassignTerminal($tenant, $activity, $terminalModel);
+
+        return ApiResponse::success([
+            'activity_id' => $activity->uuid,
+            'terminal_id' => $terminalModel->uuid,
+            'status' => 'revoked',
+        ]);
+    }
+
     public function cataloguePolicy(
         Request $request,
         Tenant $tenant,

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Platform;
 use App\Http\Controllers\Controller;
 use App\Models\BusinessCapability;
 use App\Models\CapabilityEntitlement;
+use App\Models\ConfigurationChangeLog;
 use App\Models\ConfigurationPack;
 use App\Models\ConfigurationPackVersion;
 use App\Models\Tenant;
@@ -300,7 +301,7 @@ final class PlatformCapabilityController extends Controller
             'metadata' => ['sometimes', 'nullable', 'array'],
             'relations' => ['sometimes', 'array'],
             'relations.*.slug' => ['required', 'string', 'distinct', 'exists:business_capabilities,slug'],
-            'relations.*.relationship' => ['required', Rule::in(['requires', 'conflicts'])],
+            'relations.*.relationship' => ['required', Rule::in(['requires', 'conflicts', 'includes'])],
         ]);
     }
 
@@ -348,7 +349,7 @@ final class PlatformCapabilityController extends Controller
         ];
     }
 
-    private function changePayload(\App\Models\ConfigurationChangeLog $change): array
+    private function changePayload(ConfigurationChangeLog $change): array
     {
         return [
             'id' => $change->uuid,

@@ -25,6 +25,7 @@ class PosSale extends Model
             'cash_tendered' => 'decimal:2',
             'cash_change' => 'decimal:2',
             'profile_context' => 'array',
+            'activity_resolved_at' => 'datetime',
         ];
     }
 
@@ -43,6 +44,11 @@ class PosSale extends Model
         return $this->belongsTo(PosTerminal::class, 'terminal_id');
     }
 
+    public function activity(): BelongsTo
+    {
+        return $this->belongsTo(TenantActivity::class, 'activity_id');
+    }
+
     public function shift(): BelongsTo
     {
         return $this->belongsTo(PosShift::class, 'shift_id');
@@ -56,6 +62,11 @@ class PosSale extends Model
     public function customer(): BelongsTo
     {
         return $this->belongsTo(PosCustomer::class, 'customer_id');
+    }
+
+    public function discountRequest(): BelongsTo
+    {
+        return $this->belongsTo(PosDiscountRequest::class, 'discount_request_id');
     }
 
     public function items(): HasMany

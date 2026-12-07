@@ -9,6 +9,8 @@ use App\Services\Marketing\MarketingSettings;
 use App\Services\Marketing\PublicChrome;
 use App\Services\Marketing\PublicMenu;
 use App\Services\Marketing\PublicPageResolver;
+use App\Services\Tenancy\Contracts\DomainDnsResolver;
+use App\Services\Tenancy\SystemDomainDnsResolver;
 use App\Services\Tenancy\TenantContext;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -31,6 +33,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->scoped(PublicMenu::class);
         $this->app->scoped(PublicPageResolver::class);
         $this->app->scoped(PublicChrome::class);
+        $this->app->bind(DomainDnsResolver::class, SystemDomainDnsResolver::class);
     }
 
     public function boot(): void

@@ -29,6 +29,11 @@ class PosSaleItem extends Model
         return $this->belongsTo(PosSale::class, 'sale_id');
     }
 
+    public function activity(): BelongsTo
+    {
+        return $this->belongsTo(TenantActivity::class, 'activity_id');
+    }
+
     public function variant(): BelongsTo
     {
         return $this->belongsTo(ProductVariant::class, 'variant_id');

@@ -33,6 +33,11 @@ class PosPurchase extends Model
         return $this->belongsTo(Branch::class, 'branch_id');
     }
 
+    public function activity(): BelongsTo
+    {
+        return $this->belongsTo(TenantActivity::class, 'activity_id');
+    }
+
     public function supplier(): BelongsTo
     {
         return $this->belongsTo(PosSupplier::class, 'supplier_id');

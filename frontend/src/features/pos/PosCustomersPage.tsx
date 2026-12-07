@@ -1,0 +1,195 @@
+import { useEffect, useMemo, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { ArrowLeft, Search, UserPlus, Users } from "lucide-react";
+import {
+  Alert,
+  Badge,
+  Card,
+  EmptyState,
+  Field,
+  PageHeader,
+  PageLoader,
+  StatCard,
+  Table,
+} from "../../components/ui";
+import { ApiError } from "../../lib/api/client";
+import { useCurrentUser } from "../../lib/auth/hooks";
+import { formatDateTime } from "../../lib/formatting";
+import { usePosCustomers } from "../../lib/pos/hooks";
+import { NewCustomerForm } from "./posQuickActions";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export function PosCustomersPage() {
+  const { data: user } = useCurrentUser();
+  const tenantId = user?.current_tenant?.id;
+  const permissions = user?.permissions ?? [];
+  const canView =
+    permissions.includes("pos.sales.create") || permissions.includes("pos.manage");
+
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const customers = usePosCustomers(canView ? tenantId : undefined, debouncedSearch || undefined);
+
+  const rows = useMemo(() => customers.data ?? [], [customers.data]);
+
+  const stats = useMemo(() => {
+    const now = Date.now();
+    const monthAgo = now - 30 * DAY_MS;
+    return {
+      total: rows.length,
+      active: rows.filter((customer) => customer.active).length,
+      recent: rows.filter((customer) => {
+        if (!customer.created_at) return false;
+        const created = new Date(customer.created_at).getTime();
+        return Number.isFinite(created) && created >= monthAgo;
+      }).length,
+    };
+  }, [rows]);
+
+  const sorted = useMemo(
+    () =>
+      [...rows].sort((a, b) => {
+        const aTime = a.created_at ? new Date(a.created_at).getTime() : 0;
+        const bTime = b.created_at ? new Date(b.created_at).getTime() : 0;
+        return bTime - aTime;
+      }),
+    [rows],
+  );
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  if (!canView) {
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          title="Customers"
+          description="Customer records captured at the till, with contact details and loyalty references."
+        />
+        <EmptyState
+          title="No access"
+          description="You do not have permission to view POS customers. Ask a manager for access."
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Point of sale"
+        title="Customers"
+        description="Customer records captured at the till, with contact details and loyalty references."
+        actions={
+          <Link
+            to="/pos/back-office"
+            className="inline-flex items-center gap-2 rounded-full border border-ws-line-strong bg-ws-raised/60 px-4 py-2 text-sm font-medium text-ws-text transition-colors hover:border-ws-gold/40 hover:bg-ws-raised"
+          >
+            <ArrowLeft className="h-4 w-4" /> Back office
+          </Link>
+        }
+      />
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <StatCard
+          label="Total customers"
+          value={stats.total}
+          icon={<Users />}
+          loading={customers.isLoading}
+        />
+        <StatCard
+          label="Active customers"
+          value={stats.active}
+          icon={<Users />}
+          loading={customers.isLoading}
+        />
+        <StatCard
+          label="Added in last 30 days"
+          value={stats.recent}
+          icon={<UserPlus />}
+          loading={customers.isLoading}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="space-y-4 lg:col-span-8">
+          <Card
+            title="Customer directory"
+            description="Search by name, phone or email."
+            actions={
+              <div className="relative w-full sm:w-64">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ws-faint" />
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Search customers…"
+                  aria-label="Search customers"
+                  className="w-full rounded-xl border border-ws-line bg-ws-sunken py-2 pl-9 pr-3 text-sm text-ws-text placeholder:text-ws-faint focus:border-ws-gold/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25"
+                />
+              </div>
+            }
+          >
+            {customers.isLoading ? (
+              <PageLoader label="Loading customers…" />
+            ) : customers.isError ? (
+              <Alert kind="error">
+                {customers.error instanceof ApiError
+                  ? customers.error.message
+                  : "Could not load customers."}
+              </Alert>
+            ) : sorted.length === 0 ? (
+              <EmptyState
+                title={debouncedSearch ? "No matching customers" : "No customers yet"}
+                description={
+                  debouncedSearch
+                    ? "Try a different name, phone number or email."
+                    : "Customers added at the POS terminal or through quick actions will appear here."
+                }
+              />
+            ) : (
+              <Table headers={["Name", "Phone", "Email", "Loyalty", "Added", "Status"]}>
+                {sorted.map((customer) => (
+                  <tr key={customer.id} className="hover:bg-ws-raised/50">
+                    <td className="px-4 py-3 font-medium text-ws-text">{customer.name}</td>
+                    <td className="px-4 py-3 text-ws-muted">{customer.phone ?? "—"}</td>
+                    <td className="px-4 py-3 text-ws-muted">{customer.email ?? "—"}</td>
+                    <td className="px-4 py-3 text-ws-muted">{customer.loyalty_id ?? "—"}</td>
+                    <td className="px-4 py-3 text-ws-muted">
+                      {customer.created_at ? formatDateTime(customer.created_at) : "—"}
+                    </td>
+                    <td className="px-4 py-3">
+                      <Badge tone={customer.active ? "green" : "gray"}>
+                        {customer.active ? "active" : "inactive"}
+                      </Badge>
+                    </td>
+                  </tr>
+                ))}
+              </Table>
+            )}
+          </Card>
+        </div>
+
+        <div className="lg:col-span-4">
+          <Card
+            title="Add customer"
+            description="Create a customer record for the till and directory."
+            icon={<UserPlus />}
+          >
+            {notice && (
+              <div className="mb-4">
+                <Alert kind="success">{notice}</Alert>
+              </div>
+            )}
+            <NewCustomerForm tenantId={tenantId} onSuccess={setNotice} />
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -29,6 +29,11 @@ class PosReturn extends Model
         return $this->belongsTo(PosSale::class, 'sale_id');
     }
 
+    public function activity(): BelongsTo
+    {
+        return $this->belongsTo(TenantActivity::class, 'activity_id');
+    }
+
     public function shift(): BelongsTo
     {
         return $this->belongsTo(PosShift::class, 'shift_id');

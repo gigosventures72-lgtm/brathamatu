@@ -4,15 +4,13 @@ namespace Tests\Feature;
 
 use App\Jobs\ProcessCatalogueImport;
 use App\Models\Catalogue;
-use App\Models\CatalogueImport;
-use App\Models\Product;
-use App\Models\CatalogueRecommendation;
 use App\Models\CatalogueAttributeDefinition;
-use App\Models\ProductVariant;
+use App\Models\CatalogueImport;
+use App\Models\CatalogueRecommendation;
+use App\Models\Product;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\Catalogue\CatalogueImportProcessor;
-use App\Services\Catalogue\CatalogueSpreadsheet;
 use App\Services\Catalogue\TabularFileReader;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -515,5 +513,42 @@ XML;
             'tenant_id' => $tenant->id,
             'attribute_definition_id' => CatalogueAttributeDefinition::where('tenant_id', $tenant->id)->where('key', 'pack_size')->value('id'),
         ]);
+    }
+
+    public function test_custom_unit_accepts_and_returns_description_and_example(): void
+    {
+        $tenant = Tenant::create(['name' => 'Acme Retail', 'status' => 'active']);
+        $owner = $this->memberOf($tenant);
+
+        $created = $this->as($owner, $tenant)->postJson("/api/v1/tenants/{$tenant->uuid}/units", [
+            'code' => 'sachet',
+            'name' => 'Sachet',
+            'dimension' => 'count',
+            'factor_to_base' => 1,
+            'description' => 'A small sealed packet, counted as one item.',
+            'example' => 'a 20 g shampoo sachet',
+        ])->assertCreated()
+            ->assertJsonPath('data.code', 'sachet')
+            ->assertJsonPath('data.description', 'A small sealed packet, counted as one item.')
+            ->assertJsonPath('data.example', 'a 20 g shampoo sachet')
+            ->json('data');
+
+        $this->assertDatabaseHas('units_of_measure', [
+            'tenant_id' => $tenant->id,
+            'code' => 'sachet',
+            'description' => 'A small sealed packet, counted as one item.',
+        ]);
+
+        $directory = $this->as($owner, $tenant)->getJson("/api/v1/tenants/{$tenant->uuid}/units")
+            ->assertOk()
+            ->json('data.units');
+
+        $unit = collect($directory)->firstWhere('code', 'sachet');
+        $this->assertSame('A small sealed packet, counted as one item.', $unit['description']);
+        $this->assertSame('a 20 g shampoo sachet', $unit['example']);
+
+        $piece = collect($directory)->firstWhere('code', 'piece');
+        $this->assertNotEmpty($piece['description']);
+        $this->assertNotEmpty($piece['example']);
     }
 }

@@ -19,6 +19,7 @@ class ProductVariant extends Model
         return [
             'attributes' => 'array',
             'packaging_factor' => 'decimal:6',
+            'reorder_level' => 'decimal:3',
         ];
     }
 

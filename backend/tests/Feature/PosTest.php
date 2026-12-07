@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Branch;
+use App\Models\BusinessCapability;
 use App\Models\IndustryCategory;
 use App\Models\InventoryBalance;
 use App\Models\InventoryMovement;
@@ -14,6 +15,7 @@ use App\Models\ProductCategory;
 use App\Models\ProductVariant;
 use App\Models\StockLocation;
 use App\Models\Tenant;
+use App\Models\TenantEntitlement;
 use App\Models\User;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -60,6 +62,17 @@ class PosTest extends TestCase
     {
         $tenant = Tenant::create(['name' => 'Acme Retail', 'status' => 'active']);
         $owner = $this->memberOf($tenant);
+
+        // Grant POS sales capability for testing
+        $capability = BusinessCapability::query()->where('slug', 'pos.sales')->first();
+        if ($capability) {
+            TenantEntitlement::query()->create([
+                'tenant_id' => $tenant->id,
+                'capability_entitlement_id' => $capability->entitlement->id,
+                'status' => 'active',
+                'value' => true,
+            ]);
+        }
 
         $product = $this->as($owner, $tenant)
             ->postJson("/api/v1/tenants/{$tenant->uuid}/products", [
@@ -234,6 +247,18 @@ class PosTest extends TestCase
 
         $otherTenant = Tenant::create(['name' => 'Other Retail', 'status' => 'active']);
         $otherOwner = $this->memberOf($otherTenant);
+
+        // Grant POS sales capability to other tenant for testing
+        $capability = BusinessCapability::query()->where('slug', 'pos.sales')->first();
+        if ($capability) {
+            TenantEntitlement::query()->create([
+                'tenant_id' => $otherTenant->id,
+                'capability_entitlement_id' => $capability->entitlement->id,
+                'status' => 'active',
+                'value' => true,
+            ]);
+        }
+
         $otherTerminal = $this->as($otherOwner, $otherTenant)
             ->postJson("/api/v1/tenants/{$otherTenant->uuid}/pos/terminals", ['name' => 'Other Till'])
             ->assertCreated()

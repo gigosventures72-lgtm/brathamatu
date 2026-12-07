@@ -8,6 +8,8 @@ use App\Models\TenantDomain;
 use App\Models\User;
 use App\Services\Tenancy\DomainEngine;
 use App\Services\Tenancy\TenantContext;
+use App\Support\TenantUrl;
+use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Tests\TestCase;
@@ -25,6 +27,45 @@ class DomainEngineTest extends TestCase
             ->assertJsonFragment(['slug' => 'greenvalleysupermarket'])
             ->assertJsonFragment(['slug' => 'greenvalleyshop'])
             ->assertJsonFragment(['slug' => 'greenvalley2']);
+    }
+
+    public function test_single_suggestion_returns_only_the_first_available_address(): void
+    {
+        $response = $this->getJson('/api/v1/public/domains/suggestion?business_name=Green%20Valley%20Supermarket&location=Nairobi');
+
+        $response->assertOk()
+            ->assertJsonPath('data.suggestion.slug', 'greenvalley')
+            ->assertJsonPath('data.suggestion.subdomain', 'greenvalley.communitygroup.co.ke')
+            ->assertJsonPath('data.suggestion.url', TenantUrl::for('greenvalley'))
+            ->assertJsonPath('data.suggestion.available', true)
+            ->assertJsonMissingPath('data.suggestions');
+    }
+
+    public function test_single_suggestion_skips_taken_addresses(): void
+    {
+        Tenant::create(['name' => 'Green Valley', 'slug' => 'greenvalley', 'status' => 'active']);
+
+        $this->getJson('/api/v1/public/domains/suggestion?business_name=Green%20Valley%20Supermarket')
+            ->assertOk()
+            ->assertJsonPath('data.suggestion.slug', 'greenvalleysupermarket')
+            ->assertJsonPath('data.suggestion.available', true);
+    }
+
+    public function test_availability_reports_whether_a_slug_is_generated_for_the_business(): void
+    {
+        $this->postJson('/api/v1/public/domains/availability', [
+            'slug' => 'greenvalley2',
+            'business_name' => 'Green Valley Supermarket',
+        ])->assertOk()
+            ->assertJsonPath('data.available', true)
+            ->assertJsonPath('data.generated', true);
+
+        $this->postJson('/api/v1/public/domains/availability', [
+            'slug' => 'myrealbusinessdomain',
+            'business_name' => 'Green Valley Supermarket',
+        ])->assertOk()
+            ->assertJsonPath('data.available', false)
+            ->assertJsonPath('data.generated', false);
     }
 
     public function test_reserved_and_existing_names_are_unavailable(): void
@@ -65,18 +106,57 @@ class DomainEngineTest extends TestCase
             ->assertJsonStructure(['error' => ['details' => ['slug']]]);
     }
 
-    public function test_domain_check_rejects_addresses_not_generated_for_the_business(): void
+    public function test_domain_check_rejects_slugs_not_generated_for_the_business(): void
     {
         $this->postJson('/api/v1/public/domains/check', [
             'business_name' => 'Green Valley Supermarket',
             'slug' => 'myrealbusinessdomain',
         ])->assertUnprocessable()
             ->assertJsonPath('error.details.slug.0', 'Choose one of the workspace addresses generated for your business.');
+
+        $this->assertDatabaseCount('domain_reservations', 0);
+    }
+
+    public function test_domain_check_reserves_a_generated_slug_exactly_once(): void
+    {
+        $suggested = $this->getJson('/api/v1/public/domains/suggestion?business_name=Green%20Valley%20Supermarket')
+            ->assertOk()
+            ->json('data.suggestion.slug');
+
+        $this->postJson('/api/v1/public/domains/check', [
+            'business_name' => 'Green Valley Supermarket',
+            'slug' => $suggested,
+            'registration_attempt_uuid' => '01J9Z0000000000000000000A1',
+        ])->assertOk()
+            ->assertJsonPath('data.reserved', true)
+            ->assertJsonPath('data.slug', 'greenvalley');
+
+        // A reservation owned by a different registration attempt cannot be claimed.
+        $this->postJson('/api/v1/public/domains/check', [
+            'business_name' => 'Green Valley Supermarket',
+            'slug' => $suggested,
+            'owner_email' => 'other@example.com',
+            'registration_attempt_uuid' => '01J9Z0000000000000000000B2',
+        ])->assertStatus(409)
+            ->assertJsonPath('error.code', 'DOMAIN_CONFLICT');
+
+        $this->assertSame(1, DomainReservation::where('slug', 'greenvalley')->count());
+    }
+
+    public function test_domain_check_rejects_a_taken_generated_slug(): void
+    {
+        Tenant::create(['name' => 'Green Valley', 'slug' => 'greenvalley', 'status' => 'active']);
+
+        $this->postJson('/api/v1/public/domains/check', [
+            'business_name' => 'Green Valley Supermarket',
+            'slug' => 'greenvalley',
+        ])->assertStatus(409)
+            ->assertJsonPath('error.code', 'DOMAIN_CONFLICT');
     }
 
     public function test_platform_cannot_override_the_configured_platform_domain(): void
     {
-        $this->seed(\Database\Seeders\RbacSeeder::class);
+        $this->seed(RbacSeeder::class);
         $admin = User::factory()->create();
         $admin->assignRole('super-admin');
 
@@ -90,7 +170,7 @@ class DomainEngineTest extends TestCase
 
     public function test_platform_allocation_rejects_addresses_not_generated_for_the_tenant(): void
     {
-        $this->seed(\Database\Seeders\RbacSeeder::class);
+        $this->seed(RbacSeeder::class);
         $admin = User::factory()->create();
         $admin->assignRole('super-admin');
         $tenant = Tenant::create(['name' => 'Green Valley', 'status' => 'active']);

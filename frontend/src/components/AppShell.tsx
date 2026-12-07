@@ -1,5 +1,6 @@
 import { Link, useRouter, useRouterState } from "@tanstack/react-router";
 import {
+  ArrowLeftRight,
   BarChart3,
   Bell,
   BookOpen,
@@ -30,16 +31,20 @@ import {
   Menu,
   MonitorSmartphone,
   Package,
+  PackageSearch,
   Plug,
+  Receipt,
   Search,
   Settings,
   Share2,
   ShieldCheck,
+  ShoppingBag,
   ShoppingCart,
   SlidersHorizontal,
   Store,
   Tags,
   Timer,
+  Truck,
   User,
   UserCheck,
   Users,
@@ -57,13 +62,14 @@ import { useNotifications } from "../lib/reporting/hooks";
 import { Badge, PageLoader } from "./ui";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "./ui/dialog";
 import { AppShellNavigationMenuContext } from "./AppShellNavigationMenu";
+import "../lib/pwa-installation";
 
 /* ------------------------------------------------------------------ */
 /* Navigation model — visibility rules mirror the original shell.       */
 /* ------------------------------------------------------------------ */
 
-type NavLink = { to: string; label: string; icon: LucideIcon; external?: boolean };
-type NavSection = { id: string; label: string; items: NavLink[] };
+export type NavLink = { to: string; label: string; icon: LucideIcon; external?: boolean };
+export type NavSection = { id: string; label: string; items: NavLink[] };
 
 function initials(name: string): string {
   return name
@@ -214,7 +220,180 @@ function useNavigation() {
       }
     }
 
-    if (currentTenant) {
+    if (currentTenant && currentTenant.operating_mode === "brathamatu_pos") {
+      // Unified Business Operations workspace: POS + stocktaking tenants get a
+      // single sidebar covering selling, stock and business administration.
+      sections.push(
+        {
+          id: "overview",
+          label: "Overview",
+          items: add([{ to: "/app", label: "Business dashboard", icon: LayoutDashboard }]),
+        },
+        {
+          id: "point-of-sale",
+          label: "Point of sale",
+          items: add([
+            can("pos.sales.create") && {
+              to: "/pos/terminal",
+              label: "POS Terminal",
+              icon: ShoppingCart,
+            },
+            can("pos.sales.create") && {
+              to: "/pos/sales",
+              label: "Sales history",
+              icon: Receipt,
+            },
+            canAny("pos.sales.create", "pos.manage", "pos.refund.create") && {
+              to: "/pos/back-office",
+              label: "Back office",
+              icon: CreditCard,
+            },
+            canAny("pos.shift.open", "pos.shift.close") && {
+              to: "/pos/shifts",
+              label: "Shifts",
+              icon: Timer,
+            },
+            can("pos.manage") && {
+              to: "/pos/terminals",
+              label: "Terminals",
+              icon: MonitorSmartphone,
+            },
+          ]),
+        },
+        {
+          id: "stocktaking",
+          label: "Stocktaking",
+          items: add([
+            TENANT_STOCKTAKE_VIEW_PERMISSIONS.some(can) && {
+              to: "/business/stocktaking",
+              label: "Stocktaking jobs",
+              icon: ClipboardCheck,
+            },
+            TENANT_STOCKTAKE_VIEW_PERMISSIONS.some(can) && {
+              to: "/business/stocktaking/assignments",
+              label: "Assignments",
+              icon: UserCheck,
+            },
+            TENANT_STOCKTAKE_VIEW_PERMISSIONS.some(can) && {
+              to: "/business/stocktaking/counts",
+              label: "Physical counts",
+              icon: PackageSearch,
+            },
+            canAny(
+              "stocktake.results.review",
+              "stocktake.results.accept",
+              "stocktake.dispute.create",
+              "stocktake.count.recount.request",
+            ) && {
+              to: "/business/stocktaking/reviews",
+              label: "Reviews & approvals",
+              icon: ClipboardList,
+            },
+            canAny(...TENANT_STOCKTAKE_VIEW_PERMISSIONS, "pos.manage") && {
+              to: "/pos/stocktake",
+              label: "Commission stock-take",
+              icon: ClipboardList,
+            },
+            canAny("stocktake.schedule.manage", "stocktake.request.create") && {
+              to: "/business/schedules",
+              label: "Schedules",
+              icon: CalendarClock,
+            },
+          ]),
+        },
+        {
+          id: "products-inventory",
+          label: "Products & inventory",
+          items: add([
+            can("catalogue.view") && {
+              to: "/business/catalogue",
+              label: "Catalogue",
+              icon: Tags,
+            },
+            can("inventory.view") && {
+              to: "/business/inventory",
+              label: "Inventory",
+              icon: Package,
+            },
+            canAny("pos.sales.create", "pos.manage") && {
+              to: "/pos/transfers",
+              label: "Stock transfers",
+              icon: ArrowLeftRight,
+            },
+            canAny("pos.sales.create", "pos.manage") && {
+              to: "/pos/purchases",
+              label: "Purchases",
+              icon: ShoppingBag,
+            },
+            canAny("pos.sales.create", "pos.manage") && {
+              to: "/pos/suppliers",
+              label: "Suppliers",
+              icon: Truck,
+            },
+          ]),
+        },
+        {
+          id: "business-management",
+          label: "Business management",
+          items: add([
+            can("branch.view") && {
+              to: "/business/locations",
+              label: "Branches, warehouses & locations",
+              icon: Store,
+            },
+            can("tenant.users.manage") && {
+              to: "/business/team",
+              label: "Team members",
+              icon: Users,
+            },
+            canAny("pos.sales.create", "pos.manage") && {
+              to: "/pos/customers",
+              label: "Customers",
+              icon: Users,
+            },
+          ]),
+        },
+        {
+          id: "intelligence",
+          label: "Intelligence",
+          items: add([
+            can("report.view") && {
+              to: "/business/reports",
+              label: "Reports & analytics",
+              icon: BarChart3,
+            },
+            can("inventory.view") && {
+              to: "/business/inventory/alerts",
+              label: "Inventory alerts",
+              icon: Bell,
+            },
+          ]),
+        },
+        {
+          id: "connections",
+          label: "Connections",
+          items: add([
+            can("integration.manage") && {
+              to: "/business/integrations",
+              label: "Integrations",
+              icon: Plug,
+            },
+          ]),
+        },
+        {
+          id: "administration",
+          label: "Administration",
+          items: add([
+            can("tenant.update") && { to: "/settings", label: "Business settings", icon: Settings },
+            canAny("pos.manage", "tenant.update") && {
+              to: "/pos/configuration",
+              label: "POS configuration",
+              icon: SlidersHorizontal,
+            },
+          ]),
+        },
+      );
+    } else if (currentTenant) {
       sections.push({
         id: "business",
         label: "Business",
@@ -235,6 +414,11 @@ function useNavigation() {
             label: "Inventory",
             icon: Package,
           },
+          can("inventory.view") && {
+            to: "/business/inventory/alerts",
+            label: "Inventory alerts",
+            icon: Bell,
+          },
           can("integration.manage") && {
             to: "/business/integrations",
             label: "Integrations",
@@ -244,6 +428,26 @@ function useNavigation() {
             to: "/business/stocktaking",
             label: "Stock-taking jobs",
             icon: ClipboardCheck,
+          },
+          TENANT_STOCKTAKE_VIEW_PERMISSIONS.some(can) && {
+            to: "/business/stocktaking/assignments",
+            label: "Assignments",
+            icon: UserCheck,
+          },
+          TENANT_STOCKTAKE_VIEW_PERMISSIONS.some(can) && {
+            to: "/business/stocktaking/counts",
+            label: "Physical counts",
+            icon: PackageSearch,
+          },
+          canAny(
+            "stocktake.results.review",
+            "stocktake.results.accept",
+            "stocktake.dispute.create",
+            "stocktake.count.recount.request",
+          ) && {
+            to: "/business/stocktaking/reviews",
+            label: "Reviews & approvals",
+            icon: ClipboardList,
           },
           can("tenant.users.manage") && {
             to: "/business/team",
@@ -280,27 +484,6 @@ function useNavigation() {
           can("earnings.view") && { to: "/workforce/earnings", label: "Earnings", icon: Coins },
         ]),
       });
-    }
-
-    if (currentTenant && currentTenant.operating_mode === "brathamatu_pos") {
-      const posItems = add([
-        can("pos.sales.create") && { to: "/pos", label: "POS Terminal", icon: ShoppingCart },
-        canAny("pos.sales.create", "pos.manage") && {
-          to: "/pos/back-office",
-          label: "Back office",
-          icon: CreditCard,
-        },
-        canAny("pos.shift.open", "pos.shift.close") && {
-          to: "/pos/shifts",
-          label: "Shifts",
-          icon: Timer,
-        },
-        can("pos.manage") && { to: "/pos/terminals", label: "Terminals", icon: MonitorSmartphone },
-        can("pos.manage") && { to: "/pos/stocktake", label: "Stock-taking", icon: ClipboardCheck },
-      ]);
-      if (posItems.length > 0) {
-        sections.push({ id: "pos", label: "BrathaMatu POS", items: posItems });
-      }
     }
 
     sections.push({
@@ -435,7 +618,7 @@ function BrandLockup({ collapsed }: { collapsed: boolean }) {
   );
 }
 
-function Sidebar({
+export function Sidebar({
   sections,
   pathname,
   collapsed,
@@ -935,7 +1118,7 @@ export function AppShell({
         <AppShellNavigationMenuContext.Provider
           value={{ isOpen: mobileOpen, open: () => setMobileOpen(true) }}
         >
-          <div className="min-h-screen">
+          <div className="h-screen supports-[height:100dvh]:h-dvh">
             {children}
             <DialogContent
               id="app-navigation-drawer"

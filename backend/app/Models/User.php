@@ -62,6 +62,16 @@ class User extends Authenticatable
         return $this->hasMany(UserBranchScope::class);
     }
 
+    public function activityScopes(): HasMany
+    {
+        return $this->hasMany(UserActivityScope::class);
+    }
+
+    public function departmentScopes(): HasMany
+    {
+        return $this->hasMany(UserDepartmentScope::class);
+    }
+
     /**
      * Null means unscoped (all tenant branches); otherwise the allowed branch IDs.
      *

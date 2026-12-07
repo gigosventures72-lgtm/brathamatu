@@ -5,14 +5,17 @@ namespace App\Http\Controllers\Api\V1\Tenant;
 use App\Http\Controllers\Api\V1\Tenant\Concerns\ChecksTenantAccess;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
+use App\Models\Department;
 use App\Models\Role;
 use App\Models\Tenant;
+use App\Models\TenantActivity;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 final class TenantMemberController extends Controller
 {
@@ -23,13 +26,28 @@ final class TenantMemberController extends Controller
         $this->assertCan($request, $tenant, 'tenant.users.manage');
 
         $branches = Branch::where('tenant_id', $tenant->id)->get(['id', 'uuid', 'name'])->keyBy('id');
+        $activities = TenantActivity::where('tenant_id', $tenant->id)->get(['id', 'uuid', 'name'])->keyBy('id');
+        $departments = Department::where('tenant_id', $tenant->id)->get(['id', 'uuid', 'name'])->keyBy('id');
         $manageable = $request->user()->hasPermission('tenant.users.manage', $tenant->id);
+        $view = $request->query('view', 'active') === 'archived' ? 'archived' : 'active';
 
-        $members = $tenant->memberships()
+        $memberships = $tenant->memberships()
             ->with('user')
-            ->where('status', 'active')
-            ->get()
-            ->map(function ($membership) use ($tenant, $branches): array {
+            ->where('status', $view === 'archived' ? 'archived' : 'active')
+            ->get();
+
+        $archivedByUsers = $view === 'archived'
+            ? User::whereIn('id', $memberships->pluck('archived_by')->filter()->all())->get()->keyBy('id')
+            : collect();
+
+        $archivedRoleNames = $view === 'archived'
+            ? Role::whereIn('slug', $memberships->flatMap(
+                fn ($membership) => $membership->archive_snapshot['roles'] ?? []
+            )->unique()->all())->pluck('name', 'slug')
+            : collect();
+
+        $members = $memberships
+            ->map(function ($membership) use ($tenant, $branches, $activities, $departments, $view, $archivedByUsers, $archivedRoleNames): array {
                 $user = $membership->user;
 
                 return [
@@ -38,11 +56,19 @@ final class TenantMemberController extends Controller
                     'email' => $user->email,
                     'status' => $membership->status,
                     'joined_at' => $membership->joined_at?->toIso8601String(),
-                    'roles' => $user->roles()
-                        ->wherePivot('tenant_id', $tenant->id)
-                        ->get()
-                        ->map(fn ($role) => ['slug' => $role->slug, 'name' => $role->name])
-                        ->values(),
+                    'roles' => $view === 'archived'
+                        ? collect($membership->archive_snapshot['roles'] ?? [])->map(fn (string $slug) => ['slug' => $slug, 'name' => $archivedRoleNames->get($slug, $slug)])->values()
+                        : $user->roles()
+                            ->wherePivot('tenant_id', $tenant->id)
+                            ->get()
+                            ->map(fn ($role) => ['slug' => $role->slug, 'name' => $role->name])
+                            ->values(),
+                    'archived_at' => $membership->archived_at?->toIso8601String(),
+                    'archive_reason' => $membership->archive_reason,
+                    'archived_by' => $view === 'archived' && $membership->archived_by
+                        ? ($archivedByUsers->get($membership->archived_by)?->name)
+                        : null,
+                    'previous_scopes' => $view === 'archived' ? ($membership->archive_snapshot['scopes'] ?? null) : null,
                     'branch_scopes' => $user->branchScopes()
                         ->where('tenant_id', $tenant->id)
                         ->get()
@@ -53,11 +79,31 @@ final class TenantMemberController extends Controller
                         })
                         ->filter()
                         ->values(),
+                    'activity_scopes' => $user->activityScopes()
+                        ->where('tenant_id', $tenant->id)
+                        ->get()
+                        ->map(function ($scope) use ($activities): ?array {
+                            $activity = $activities->get($scope->tenant_activity_id);
+
+                            return $activity ? ['id' => $activity->uuid, 'name' => $activity->name] : null;
+                        })
+                        ->filter()
+                        ->values(),
+                    'department_scopes' => $user->departmentScopes()
+                        ->where('tenant_id', $tenant->id)
+                        ->get()
+                        ->map(function ($scope) use ($departments): ?array {
+                            $department = $departments->get($scope->department_id);
+
+                            return $department ? ['id' => $department->uuid, 'name' => $department->name] : null;
+                        })
+                        ->filter()
+                        ->values(),
                 ];
             })
             ->values();
 
-        return ApiResponse::success($members, 200, ['can_manage' => $manageable]);
+        return ApiResponse::success($members, 200, ['can_manage' => $manageable, 'view' => $view]);
     }
 
     public function update(Request $request, Tenant $tenant, User $user, AuditLogger $audit): JsonResponse
@@ -70,7 +116,17 @@ final class TenantMemberController extends Controller
             'roles.*' => ['string'],
             'branch_ids' => ['sometimes', 'nullable', 'array'],
             'branch_ids.*' => ['string'],
+            'activity_ids' => ['sometimes', 'nullable', 'array'],
+            'activity_ids.*' => ['string'],
+            'department_ids' => ['sometimes', 'nullable', 'array'],
+            'department_ids.*' => ['string'],
         ]);
+
+        abort_if(
+            $user->id === $request->user()->id && array_key_exists('roles', $data),
+            403,
+            'You cannot change your own role assignments.'
+        );
 
         $roles = null;
         if (array_key_exists('roles', $data)) {
@@ -107,12 +163,26 @@ final class TenantMemberController extends Controller
 
         $branchIds = null;
         if (array_key_exists('branch_ids', $data)) {
-            $uuids = $data['branch_ids'] ?? [];
+            $uuids = array_values(array_unique($data['branch_ids'] ?? []));
             $branchIds = Branch::where('tenant_id', $tenant->id)->whereIn('uuid', $uuids)->pluck('id')->all();
-            abort_if(count($branchIds) !== count(array_unique($uuids)), 422, 'One or more branches do not belong to this organisation.');
+            abort_if(count($branchIds) !== count($uuids), 422, 'One or more branches do not belong to this organisation.');
         }
 
-        DB::transaction(function () use ($tenant, $user, $roles, $branchIds): void {
+        $activityScopeIds = null;
+        if (array_key_exists('activity_ids', $data)) {
+            $uuids = array_values(array_unique($data['activity_ids'] ?? []));
+            $activityScopeIds = TenantActivity::where('tenant_id', $tenant->id)->whereIn('uuid', $uuids)->pluck('id')->all();
+            abort_if(count($activityScopeIds) !== count($uuids), 422, 'One or more activities do not belong to this organisation.');
+        }
+
+        $departmentScopeIds = null;
+        if (array_key_exists('department_ids', $data)) {
+            $uuids = array_values(array_unique($data['department_ids'] ?? []));
+            $departmentScopeIds = Department::where('tenant_id', $tenant->id)->whereIn('uuid', $uuids)->pluck('id')->all();
+            abort_if(count($departmentScopeIds) !== count($uuids), 422, 'One or more departments do not belong to this organisation.');
+        }
+
+        DB::transaction(function () use ($tenant, $user, $roles, $branchIds, $activityScopeIds, $departmentScopeIds): void {
             if ($roles !== null) {
                 DB::table('user_roles')->where('user_id', $user->id)->where('tenant_id', $tenant->id)->delete();
                 foreach ($roles as $role) {
@@ -138,6 +208,32 @@ final class TenantMemberController extends Controller
                     ]);
                 }
             }
+
+            if ($activityScopeIds !== null) {
+                DB::table('user_activity_scopes')->where('tenant_id', $tenant->id)->where('user_id', $user->id)->delete();
+                foreach ($activityScopeIds as $activityId) {
+                    DB::table('user_activity_scopes')->insertOrIgnore([
+                        'tenant_id' => $tenant->id,
+                        'user_id' => $user->id,
+                        'tenant_activity_id' => $activityId,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
+            }
+
+            if ($departmentScopeIds !== null) {
+                DB::table('user_department_scopes')->where('tenant_id', $tenant->id)->where('user_id', $user->id)->delete();
+                foreach ($departmentScopeIds as $departmentId) {
+                    DB::table('user_department_scopes')->insertOrIgnore([
+                        'tenant_id' => $tenant->id,
+                        'user_id' => $user->id,
+                        'department_id' => $departmentId,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
+            }
         });
 
         if ($roles !== null) {
@@ -148,6 +244,14 @@ final class TenantMemberController extends Controller
             $audit->log('member.scopes_updated', $user, null, null, ['branch_count' => count($branchIds)], $tenant->id);
         }
 
+        if ($activityScopeIds !== null) {
+            $audit->log('member.activity_scopes_updated', $user, null, null, ['activity_count' => count($activityScopeIds)], $tenant->id);
+        }
+
+        if ($departmentScopeIds !== null) {
+            $audit->log('member.department_scopes_updated', $user, null, null, ['department_count' => count($departmentScopeIds)], $tenant->id);
+        }
+
         return ApiResponse::success($this->memberPayload($tenant, $user));
     }
 
@@ -156,14 +260,129 @@ final class TenantMemberController extends Controller
         $this->assertCan($request, $tenant, 'tenant.users.manage');
         $this->assertActiveMember($tenant, $user);
         abort_if($user->id === $request->user()->id, 422, 'You cannot remove your own membership.');
+        abort_if(
+            $this->hasFinancialHistory($tenant, $user),
+            422,
+            'This member has financial transaction history and cannot be removed. Archive the member instead to preserve their records.'
+        );
 
         $tenant->memberships()->where('user_id', $user->id)->update(['status' => 'removed']);
         DB::table('user_roles')->where('user_id', $user->id)->where('tenant_id', $tenant->id)->delete();
         DB::table('user_branch_scopes')->where('user_id', $user->id)->where('tenant_id', $tenant->id)->delete();
+        DB::table('user_activity_scopes')->where('user_id', $user->id)->where('tenant_id', $tenant->id)->delete();
+        DB::table('user_department_scopes')->where('user_id', $user->id)->where('tenant_id', $tenant->id)->delete();
 
         $audit->log('member.removed', $user, null, null, ['email' => $user->email], $tenant->id);
 
         return ApiResponse::success(['status' => 'removed']);
+    }
+
+    public function archive(Request $request, Tenant $tenant, User $user, AuditLogger $audit): JsonResponse
+    {
+        $this->assertCan($request, $tenant, 'tenant.users.manage');
+        $this->assertActiveMember($tenant, $user);
+        abort_if($user->id === $request->user()->id, 422, 'You cannot archive your own membership.');
+
+        $data = $request->validate([
+            'reason' => ['sometimes', 'nullable', 'string', 'max:500'],
+        ]);
+
+        $membership = $tenant->memberships()->where('user_id', $user->id)->where('status', 'active')->firstOrFail();
+
+        $snapshot = [
+            'roles' => $user->roles()->wherePivot('tenant_id', $tenant->id)->pluck('slug')->all(),
+            'scopes' => [
+                'branch_ids' => $user->branchScopes()->where('tenant_id', $tenant->id)->pluck('branch_id')->all(),
+                'activity_ids' => $user->activityScopes()->where('tenant_id', $tenant->id)->pluck('tenant_activity_id')->all(),
+                'department_ids' => $user->departmentScopes()->where('tenant_id', $tenant->id)->pluck('department_id')->all(),
+            ],
+        ];
+
+        DB::transaction(function () use ($tenant, $user, $membership, $data, $snapshot): void {
+            $membership->update([
+                'status' => 'archived',
+                'archived_at' => now(),
+                'archived_by' => auth()->id(),
+                'archive_reason' => $data['reason'] ?? null,
+                'archive_snapshot' => $snapshot,
+            ]);
+
+            DB::table('user_roles')->where('user_id', $user->id)->where('tenant_id', $tenant->id)->delete();
+            DB::table('user_branch_scopes')->where('user_id', $user->id)->where('tenant_id', $tenant->id)->delete();
+            DB::table('user_activity_scopes')->where('user_id', $user->id)->where('tenant_id', $tenant->id)->delete();
+            DB::table('user_department_scopes')->where('user_id', $user->id)->where('tenant_id', $tenant->id)->delete();
+            DB::table('user_permission_overrides')->where('user_id', $user->id)->where('tenant_id', $tenant->id)->delete();
+        });
+
+        $audit->log('member.archived', $user, null, null, [
+            'email' => $user->email,
+            'reason' => $data['reason'] ?? null,
+            'roles' => $snapshot['roles'],
+        ], $tenant->id);
+
+        return ApiResponse::success(['status' => 'archived']);
+    }
+
+    public function restore(Request $request, Tenant $tenant, User $user, AuditLogger $audit): JsonResponse
+    {
+        $this->assertCan($request, $tenant, 'tenant.users.manage');
+
+        $membership = $tenant->memberships()->where('user_id', $user->id)->where('status', 'archived')->first();
+        abort_if($membership === null, 404, 'This member is not archived.');
+
+        $membership->update([
+            'status' => 'active',
+            'archived_at' => null,
+            'archived_by' => null,
+            'archive_reason' => null,
+            'archive_snapshot' => null,
+        ]);
+
+        $audit->log('member.restored', $user, null, null, ['email' => $user->email], $tenant->id);
+
+        return ApiResponse::success($this->memberPayload($tenant, $user));
+    }
+
+    private function hasFinancialHistory(Tenant $tenant, User $user): bool
+    {
+        $checks = [
+            ['pos_sales', ['user_id']],
+            ['pos_shifts', ['opened_by', 'closed_by']],
+            ['pos_purchases', ['user_id']],
+            ['pos_returns', ['user_id']],
+            ['pos_transfers', ['user_id']],
+            ['payments', ['initiated_by']],
+            ['refunds', ['requested_by', 'approved_by']],
+            ['financial_journals', ['actor_id']],
+            ['financial_reconciliations', ['created_by']],
+            ['pos_discount_requests', ['requested_by', 'approved_by', 'rejected_by']],
+            ['pos_stocktake_requests', ['authorised_by']],
+            ['stocktake_deposit_payments', ['recorded_by', 'confirmed_by']],
+            ['stocktake_job_amendments', ['requested_by', 'decided_by']],
+        ];
+
+        foreach ($checks as [$table, $columns]) {
+            if (! Schema::hasTable($table)) {
+                continue;
+            }
+
+            foreach ($columns as $column) {
+                if (! Schema::hasColumn($table, $column)) {
+                    continue;
+                }
+
+                $query = DB::table($table)->where($column, $user->id);
+                if (Schema::hasColumn($table, 'tenant_id')) {
+                    $query->where('tenant_id', $tenant->id);
+                }
+
+                if ($query->exists()) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     private function assertActiveMember(Tenant $tenant, User $user): void
@@ -187,6 +406,16 @@ final class TenantMemberController extends Controller
                 $branch = Branch::find($scope->branch_id);
 
                 return $branch ? ['id' => $branch->uuid, 'name' => $branch->name] : null;
+            })->filter()->values(),
+            'activity_scopes' => $user->activityScopes()->where('tenant_id', $tenant->id)->get()->map(function ($scope): ?array {
+                $activity = TenantActivity::find($scope->tenant_activity_id);
+
+                return $activity ? ['id' => $activity->uuid, 'name' => $activity->name] : null;
+            })->filter()->values(),
+            'department_scopes' => $user->departmentScopes()->where('tenant_id', $tenant->id)->get()->map(function ($scope): ?array {
+                $department = Department::find($scope->department_id);
+
+                return $department ? ['id' => $department->uuid, 'name' => $department->name] : null;
             })->filter()->values(),
         ];
     }

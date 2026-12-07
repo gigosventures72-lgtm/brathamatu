@@ -2,11 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Models\BusinessCapability;
 use App\Models\JobAssignment;
 use App\Models\JobAttendance;
 use App\Models\StocktakeJob;
 use App\Models\StockTakerProfile;
 use App\Models\Tenant;
+use App\Models\TenantEntitlement;
 use App\Models\User;
 use App\Services\Operations\JobOperationsService;
 use Database\Seeders\RbacSeeder;
@@ -26,6 +28,17 @@ class JobOperationsTest extends TestCase
         parent::setUp();
         $this->seed([RbacSeeder::class, SopSeeder::class]);
         $this->tenant = Tenant::create(['name' => 'Acme Retail', 'status' => 'active']);
+
+        // Grant stocktaking capability for testing
+        $capability = BusinessCapability::query()->where('slug', 'stocktaking.core')->first();
+        if ($capability) {
+            TenantEntitlement::query()->create([
+                'tenant_id' => $this->tenant->id,
+                'capability_entitlement_id' => $capability->entitlement->id,
+                'status' => 'active',
+                'value' => true,
+            ]);
+        }
     }
 
     private function platformUser(string $role = 'workforce-manager'): User

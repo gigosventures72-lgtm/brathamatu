@@ -6,6 +6,7 @@ import {
   EmptyState,
   PageHeader,
   PageLoader,
+  Select,
   StatCard,
   Table,
 } from '../../components/ui'
@@ -72,46 +73,36 @@ export function PlatformStocktakeJobsPage() {
             className="mt-1 rounded-lg border border-gray-300 px-3 py-2 text-sm"
           />
         </div>
-        <div>
-          <label htmlFor="platform-job-status" className="block text-xs font-medium text-gray-500">
-            Status
-          </label>
-          <select
-            id="platform-job-status"
-            value={status}
-            onChange={(event) => {
-              setStatus(event.target.value)
-              setPage(1)
-            }}
-            className="mt-1 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
-          >
-            {STATUS_OPTIONS.map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="platform-job-priority" className="block text-xs font-medium text-gray-500">
-            Priority
-          </label>
-          <select
-            id="platform-job-priority"
-            value={priority}
-            onChange={(event) => {
-              setPriority(event.target.value)
-              setPage(1)
-            }}
-            className="mt-1 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
-          >
-            <option value="">All priorities</option>
-            <option value="low">Low</option>
-            <option value="normal">Normal</option>
-            <option value="high">High</option>
-            <option value="critical">Critical</option>
-          </select>
-        </div>
+        <Select
+          label="Status"
+          name="platform-job-status"
+          value={status}
+          onChange={(event) => {
+            setStatus(event.target.value)
+            setPage(1)
+          }}
+        >
+          {STATUS_OPTIONS.map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </Select>
+        <Select
+          label="Priority"
+          name="platform-job-priority"
+          value={priority}
+          onChange={(event) => {
+            setPriority(event.target.value)
+            setPage(1)
+          }}
+        >
+          <option value="">All priorities</option>
+          <option value="low">Low</option>
+          <option value="normal">Normal</option>
+          <option value="high">High</option>
+          <option value="critical">Critical</option>
+        </Select>
         <Button
           variant="secondary"
           onClick={() => {

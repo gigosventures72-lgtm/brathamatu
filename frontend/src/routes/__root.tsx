@@ -6,6 +6,7 @@ import {
   useRouter,
   HeadContent,
   Scripts,
+  redirect,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
@@ -15,6 +16,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { PwaLifecycle } from "../components/PwaLifecycle";
 import { hasUnsyncedOfflineWork, OFFLINE_QUEUE_CHANGE_EVENT } from "../lib/offline/db";
+import { enterWorkspace } from "../lib/tenant-path";
 
 function NotFoundComponent() {
   return (
@@ -117,6 +119,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   component: RootComponent,
   notFoundComponent: NotFoundComponent,
   errorComponent: ErrorComponent,
+  beforeLoad: async ({ location }) => {
+    // Path-based tenant workspaces: /{slug}/... resolves the workspace and
+    // continues inside the app with the tenant scoped for API calls.
+    const inner = await enterWorkspace(location.pathname);
+    if (inner !== null) {
+      throw redirect({ to: inner as "/app", replace: true });
+    }
+  },
 });
 
 function RootShell({ children }: { children: ReactNode }) {

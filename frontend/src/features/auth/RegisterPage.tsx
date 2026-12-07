@@ -1,92 +1,188 @@
-import { useQuery } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
-import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
-import { z } from 'zod'
-import { Alert, Button, Field, Select } from '../../components/ui'
-import { IndustryActivitySelector } from '../../components/IndustryActivitySelector'
-import { ApiError, api } from '../../lib/api/client'
-import { industryTaxonomySchema } from '../../lib/api/schemas'
-import { AuthLayout } from './LoginPage'
-import { CollapsibleForm } from '../../components/ui'
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { z } from "zod";
+import { Alert, Button, Field, Select } from "../../components/ui";
+import { IndustryActivitySelector } from "../../components/IndustryActivitySelector";
+import { ApiError, api, getStoredToken, setStoredTenantId } from "../../lib/api/client";
+import { industryTaxonomySchema, userSchema } from "../../lib/api/schemas";
+import { useGoogleSignIn } from "../../lib/auth/hooks";
+import { AuthLayout, GoogleIcon } from "./LoginPage";
+import { Check, Globe, Loader2 } from "lucide-react";
 
-const detailsSchema = z.object({
-  business_name: z.string().trim().min(2, 'Business name must be at least 2 characters.').max(120),
+const detailsBaseSchema = z.object({
+  business_name: z.string().trim().min(2, "Business name must be at least 2 characters.").max(120),
   display_name: z.string().trim().max(120).optional(),
-  primary_activity_slug: z.string().min(1, 'Select your primary business activity.'),
+  primary_activity_slug: z.string().min(1, "Select your primary business activity."),
   additional_activity_slugs: z.array(z.string()),
-  module_selection: z.enum(['pos', 'stocktaking', 'both']),
-  operating_mode: z.enum(['manual', 'external', 'brathamatu_pos']),
-  country: z.string().length(2, 'Use a two-letter country code.'),
+  module_selection: z.enum(["pos", "stocktaking", "both"]),
+  operating_mode: z.enum(["manual", "external", "brathamatu_pos"]),
+  country: z.string().length(2, "Use a two-letter country code."),
   county: z.string().trim().max(100).optional(),
-  owner_name: z.string().trim().min(2, 'Enter the account owner’s full name.').max(120),
-  owner_email: z.string().trim().email('Enter a valid email address.').max(255),
+  owner_name: z.string().trim().min(2, "Enter the account owner’s full name.").max(120),
+  owner_email: z.string().trim().email("Enter a valid email address.").max(255),
   owner_phone: z.string().trim().max(30).optional(),
-  password: z
-    .string()
-    .min(8, 'Use at least 8 characters.')
-    .regex(/[a-z]/, 'Include a lowercase letter.')
-    .regex(/[A-Z]/, 'Include an uppercase letter.')
-    .regex(/[0-9]/, 'Include a number.')
-    .regex(/[^A-Za-z0-9]/, 'Include a symbol.'),
-  password_confirmation: z.string(),
-}).refine((value) => value.password === value.password_confirmation, {
-  message: 'Passwords do not match.',
-  path: ['password_confirmation'],
-})
+});
+
+const detailsSchema = detailsBaseSchema
+  .extend({
+    password: z
+      .string()
+      .min(8, "Use at least 8 characters.")
+      .regex(/[a-z]/, "Include a lowercase letter.")
+      .regex(/[A-Z]/, "Include an uppercase letter.")
+      .regex(/[0-9]/, "Include a number.")
+      .regex(/[^A-Za-z0-9]/, "Include a symbol."),
+    password_confirmation: z.string(),
+  })
+  .refine((value) => value.password === value.password_confirmation, {
+    message: "Passwords do not match.",
+    path: ["password_confirmation"],
+  });
+
+const googleDetailsSchema = detailsBaseSchema.omit({ owner_email: true });
 
 const registrationSchema = detailsSchema.extend({
   slug: z.string().min(2).max(63),
   domain_accepted: z.literal(true),
-})
+});
+
+const googleRegistrationSchema = googleDetailsSchema.extend({
+  slug: z.string().min(2).max(63),
+  domain_accepted: z.literal(true),
+});
 
 const domainSuggestionSchema = z.object({
   slug: z.string(),
   subdomain: z.string(),
+  url: z.string().optional(),
   available: z.boolean(),
-})
+});
 
-type FormValues = z.infer<typeof detailsSchema>
-type DomainSuggestion = z.infer<typeof domainSuggestionSchema>
-type RegistrationStep = 'details' | 'domain' | 'verification' | 'complete'
+const suggestionResponseSchema = z.object({
+  suggestion: domainSuggestionSchema.nullable(),
+  base_domain: z.string(),
+});
+
+const availabilityResponseSchema = z.object({
+  available: z.boolean(),
+  slug: z.string(),
+  generated: z.boolean().nullable().optional(),
+});
+
+type FormValues = z.infer<typeof detailsSchema>;
+type RegistrationStep = "details" | "domain" | "verification" | "complete";
+type SlugStatus = "idle" | "checking" | "available" | "unavailable" | "not-generated" | "error";
 
 const initialValues: FormValues = {
-  business_name: '',
-  display_name: '',
-  primary_activity_slug: '',
+  business_name: "",
+  display_name: "",
+  primary_activity_slug: "",
   additional_activity_slugs: [],
-  module_selection: 'stocktaking',
-  operating_mode: 'manual',
-  country: 'KE',
-  county: '',
-  owner_name: '',
-  owner_email: '',
-  owner_phone: '',
-  password: '',
-  password_confirmation: '',
+  module_selection: "stocktaking",
+  operating_mode: "manual",
+  country: "KE",
+  county: "",
+  owner_name: "",
+  owner_email: "",
+  owner_phone: "",
+  password: "",
+  password_confirmation: "",
+};
+
+function normalizeSlugInput(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "")
+    .slice(0, 63);
+}
+
+function StepIndicator({ current, google }: { current: 1 | 2 | 3; google?: boolean }) {
+  const steps = google ? ["Details", "Address", "Done"] : ["Details", "Address", "Verify"];
+  return (
+    <div className="flex items-center gap-2" aria-label={`Step ${current} of 3`}>
+      {steps.map((label, index) => {
+        const stepNumber = index + 1;
+        const done = stepNumber < current;
+        const active = stepNumber === current;
+        return (
+          <div key={label} className="flex flex-1 items-center gap-2 last:flex-none">
+            <span
+              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold transition-colors ${
+                done
+                  ? "bg-ws-gold text-ws-gold-ink"
+                  : active
+                    ? "bg-ws-gold-soft text-ws-gold ring-1 ring-ws-gold/40"
+                    : "bg-ws-sunken text-ws-faint"
+              }`}
+              aria-current={active ? "step" : undefined}
+            >
+              {done ? <Check className="h-3.5 w-3.5" /> : stepNumber}
+            </span>
+            <span className={`text-xs ${active ? "font-medium text-ws-text" : "text-ws-faint"}`}>
+              {label}
+            </span>
+            {index < steps.length - 1 && (
+              <span className={`h-px flex-1 ${done ? "bg-ws-gold/50" : "bg-ws-line"}`} />
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
 export function RegisterPage() {
-  const [values, setValues] = useState(initialValues)
-  const [step, setStep] = useState<RegistrationStep>('details')
-  const [selectedCategorySlug, setSelectedCategorySlug] = useState('')
-  const [selectedSlug, setSelectedSlug] = useState('')
-  const [acceptedDomain, setAcceptedDomain] = useState(false)
-  const [errors, setErrors] = useState<Record<string, string>>({})
-  const [suggestionOverride, setSuggestionOverride] = useState<DomainSuggestion[] | null>(null)
-  const [attemptUuid, setAttemptUuid] = useState('')
-  const [idempotencyKey] = useState(() => crypto.randomUUID())
-  const [verificationExpiry, setVerificationExpiry] = useState('')
-  const [resendAvailableAt, setResendAvailableAt] = useState(0)
-  const [now, setNow] = useState(Date.now())
-  const [submitting, setSubmitting] = useState(false)
+  const queryClient = useQueryClient();
+  const googleSignIn = useGoogleSignIn("register");
+  const [values, setValues] = useState(initialValues);
+  const [googleMode, setGoogleMode] = useState(false);
+  const [googleEmail, setGoogleEmail] = useState("");
+  const googleHandoffChecked = useRef(false);
+  const [step, setStep] = useState<RegistrationStep>("details");
+  const [selectedCategorySlug, setSelectedCategorySlug] = useState("");
+  const [slugInput, setSlugInput] = useState("");
+  const [slugEdited, setSlugEdited] = useState(false);
+  const [slugStatus, setSlugStatus] = useState<SlugStatus>("idle");
+  const [registeredAddress, setRegisteredAddress] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [attemptUuid, setAttemptUuid] = useState("");
+  const [idempotencyKey] = useState(() => crypto.randomUUID());
+  const [verificationExpiry, setVerificationExpiry] = useState("");
+  const [resendAvailableAt, setResendAvailableAt] = useState(0);
+  const [now, setNow] = useState(Date.now());
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (googleHandoffChecked.current) return;
+    if (sessionStorage.getItem("brathamatu.google_register") !== "1" || !getStoredToken()) return;
+    googleHandoffChecked.current = true;
+    sessionStorage.removeItem("brathamatu.google_register");
+
+    api
+      .get("/me")
+      .then((me) => {
+        const user = userSchema.parse(me);
+        setGoogleEmail(user.email);
+        setValues((current) => ({ ...current, owner_name: user.name, owner_email: user.email }));
+        setGoogleMode(true);
+        queryClient.setQueryData(["me"], user);
+      })
+      .catch(() => {
+        setErrors({
+          form: "Your Google session could not be verified. Please try signing in with Google again.",
+        });
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const taxonomyQuery = useQuery({
-    queryKey: ['industry-taxonomy'],
-    queryFn: async () => industryTaxonomySchema.parse(await api.get('/public/industry-taxonomy')),
+    queryKey: ["industry-taxonomy"],
+    queryFn: async () => industryTaxonomySchema.parse(await api.get("/public/industry-taxonomy")),
     retry: false,
-  })
-  const categories = taxonomyQuery.data?.categories ?? []
-  const categoryNames = new Map(categories.map((category) => [category.slug, category.name]))
+  });
+  const categories = taxonomyQuery.data?.categories ?? [];
+  const categoryNames = new Map(categories.map((category) => [category.slug, category.name]));
   const categoryLabels = new Map(
     categories.map((category) => [
       category.slug,
@@ -94,252 +190,371 @@ export function RegisterPage() {
         ? `${categoryNames.get(category.parent_slug)} / ${category.name}`
         : category.name,
     ]),
-  )
+  );
 
-  const suggestionsQuery = useQuery({
-    queryKey: ['public-domain-suggestions', values.business_name, values.county],
-    queryFn: async () => {
-      const params = new URLSearchParams({ business_name: values.business_name })
-      if (values.county) params.set('location', values.county)
-      const result = await api.get<{
-        suggestions: DomainSuggestion[]
-        base_domain: string
-      }>(`/public/domains/suggestions?${params.toString()}`)
-      return {
-        ...result,
-        suggestions: z.array(domainSuggestionSchema).parse(result.suggestions),
-      }
-    },
-    enabled: step === 'domain' && values.business_name.trim().length >= 2,
+  const suggestionParams = new URLSearchParams({ business_name: values.business_name });
+  if (values.county) suggestionParams.set("location", values.county);
+
+  const suggestionQuery = useQuery({
+    queryKey: ["public-domain-suggestion", values.business_name, values.county],
+    queryFn: async () =>
+      suggestionResponseSchema.parse(
+        await api.get(`/public/domains/suggestion?${suggestionParams.toString()}`),
+      ),
+    enabled: step === "domain" && values.business_name.trim().length >= 2,
     retry: false,
-  })
+  });
 
-  const suggestions = suggestionOverride ?? suggestionsQuery.data?.suggestions ?? []
-  const baseDomain = suggestionsQuery.data?.base_domain ?? ''
-  const resendSeconds = Math.max(0, Math.ceil((resendAvailableAt - now) / 1000))
-  const codeExpired = verificationExpiry !== '' && new Date(verificationExpiry).getTime() <= now
-
-  useEffect(() => {
-    if (step !== 'verification') return
-    const timer = window.setInterval(() => setNow(Date.now()), 1000)
-    return () => window.clearInterval(timer)
-  }, [step])
+  const autoSlug = suggestionQuery.data?.suggestion?.slug ?? "";
+  const baseDomain = suggestionQuery.data?.base_domain ?? "";
+  const resendSeconds = Math.max(0, Math.ceil((resendAvailableAt - now) / 1000));
+  const codeExpired = verificationExpiry !== "" && new Date(verificationExpiry).getTime() <= now;
 
   useEffect(() => {
-    if (selectedSlug === '' && suggestions.length > 0) {
-      setSelectedSlug(suggestions[0].slug)
+    if (step === "domain" && autoSlug !== "" && !slugEdited) {
+      setSlugInput(autoSlug);
     }
-  }, [selectedSlug, suggestions])
+  }, [step, autoSlug, slugEdited]);
 
-  function updateValue(key: 'business_name' | 'display_name' | 'country' | 'county' | 'owner_name' | 'owner_email' | 'owner_phone' | 'password' | 'password_confirmation') {
+  useEffect(() => {
+    if (step !== "domain") return;
+
+    const slug = slugInput.trim();
+    if (slug.length < 2) {
+      setSlugStatus("idle");
+      return;
+    }
+    if (autoSlug !== "" && slug === autoSlug) {
+      setSlugStatus("available");
+      return;
+    }
+
+    let cancelled = false;
+    setSlugStatus("checking");
+    const timer = window.setTimeout(() => {
+      api
+        .post("/public/domains/availability", {
+          slug,
+          business_name: values.business_name,
+          ...(values.county ? { location: values.county } : {}),
+        })
+        .then((result) => {
+          if (cancelled) return;
+          const availability = availabilityResponseSchema.parse(result);
+          if (!availability.available) {
+            setSlugStatus("unavailable");
+          } else if (availability.generated === false) {
+            setSlugStatus("not-generated");
+          } else {
+            setSlugStatus("available");
+          }
+        })
+        .catch(() => {
+          if (!cancelled) setSlugStatus("error");
+        });
+    }, 450);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [slugInput, step, autoSlug, values.business_name, values.county]);
+
+  useEffect(() => {
+    if (step !== "verification") return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [step]);
+
+  function updateValue(
+    key:
+      | "business_name"
+      | "display_name"
+      | "country"
+      | "county"
+      | "owner_name"
+      | "owner_email"
+      | "owner_phone"
+      | "password"
+      | "password_confirmation",
+  ) {
     return (event: ChangeEvent<HTMLInputElement>) => {
-      setValues((current) => ({ ...current, [key]: event.target.value }))
-      setErrors((current) => ({ ...current, [key]: '' }))
-      if (key === 'business_name' || key === 'county') {
-        setSelectedSlug('')
-        setSuggestionOverride(null)
-        setAcceptedDomain(false)
+      setValues((current) => ({ ...current, [key]: event.target.value }));
+      setErrors((current) => ({ ...current, [key]: "" }));
+      if (key === "business_name" || key === "county") {
+        setSlugInput("");
+        setSlugEdited(false);
+        setSlugStatus("idle");
       }
-    }
+    };
   }
 
   function updateOperatingMode(event: ChangeEvent<HTMLSelectElement>) {
-    const operatingMode = event.target.value
-    if (operatingMode !== 'manual' && operatingMode !== 'external' && operatingMode !== 'brathamatu_pos') {
-      return
+    const operatingMode = event.target.value;
+    if (
+      operatingMode !== "manual" &&
+      operatingMode !== "external" &&
+      operatingMode !== "brathamatu_pos"
+    ) {
+      return;
     }
 
-    setValues((current) => ({ ...current, operating_mode: operatingMode }))
-    setErrors((current) => ({ ...current, operating_mode: '' }))
+    setValues((current) => ({ ...current, operating_mode: operatingMode }));
+    setErrors((current) => ({ ...current, operating_mode: "" }));
   }
 
   function updateModuleSelection(event: ChangeEvent<HTMLSelectElement>) {
-    const selection = event.target.value
-    if (selection !== 'pos' && selection !== 'stocktaking' && selection !== 'both') return
-    setValues((current) => ({ ...current, module_selection: selection }))
-    setErrors((current) => ({ ...current, module_selection: '' }))
+    const selection = event.target.value;
+    if (selection !== "pos" && selection !== "stocktaking" && selection !== "both") return;
+    setValues((current) => ({ ...current, module_selection: selection }));
+    setErrors((current) => ({ ...current, module_selection: "" }));
   }
 
   function updatePrimaryActivity(event: ChangeEvent<HTMLSelectElement>) {
-    const slug = event.target.value
+    const slug = event.target.value;
     setValues((current) => ({
       ...current,
       primary_activity_slug: slug,
       additional_activity_slugs: current.additional_activity_slugs.filter((item) => item !== slug),
-    }))
-    setErrors((current) => ({ ...current, primary_activity_slug: '' }))
+    }));
+    setErrors((current) => ({ ...current, primary_activity_slug: "" }));
   }
 
   function updatePrimaryCategory(slug: string) {
-    const hasSubcategories = categories.some((category) => category.parent_slug === slug)
-    setSelectedCategorySlug(slug)
+    const hasSubcategories = categories.some((category) => category.parent_slug === slug);
+    setSelectedCategorySlug(slug);
     setValues((current) => ({
       ...current,
-      primary_activity_slug: slug && !hasSubcategories ? slug : '',
+      primary_activity_slug: slug && !hasSubcategories ? slug : "",
       additional_activity_slugs: current.additional_activity_slugs.filter(
-        (item) => item !== (slug && !hasSubcategories ? slug : ''),
+        (item) => item !== (slug && !hasSubcategories ? slug : ""),
       ),
-    }))
-    setErrors((current) => ({ ...current, business_category: '', primary_activity_slug: '' }))
+    }));
+    setErrors((current) => ({ ...current, business_category: "", primary_activity_slug: "" }));
   }
 
   function applyValidationErrors(error: z.ZodError) {
-    const next: Record<string, string> = {}
+    const next: Record<string, string> = {};
     for (const issue of error.issues) {
-      const field = String(issue.path[0] ?? 'form')
-      next[field] ??= issue.message
+      const field = String(issue.path[0] ?? "form");
+      next[field] ??= issue.message;
     }
-    setErrors(next)
+    setErrors(next);
   }
 
   function applyApiError(error: unknown) {
     if (!(error instanceof ApiError)) {
-      setErrors({ form: 'We could not reach the service. Please try again.' })
-      return
+      setErrors({ form: "We could not reach the service. Please try again." });
+      return;
     }
 
-    const next: Record<string, string> = {}
+    const next: Record<string, string> = {};
     for (const [field, messages] of Object.entries(error.details)) {
-      if (Array.isArray(messages) && typeof messages[0] === 'string') {
-        next[field] = messages[0]
+      if (Array.isArray(messages) && typeof messages[0] === "string") {
+        next[field] = messages[0];
       }
     }
 
-    if (error.code === 'DOMAIN_CONFLICT') {
-      const refreshed = z.array(domainSuggestionSchema).safeParse(error.details.suggestions)
-      if (refreshed.success) {
-        setSuggestionOverride(refreshed.data)
-        setSelectedSlug(refreshed.data[0]?.slug ?? '')
-        setAcceptedDomain(false)
-        setErrors({
-          form: 'That address was just claimed. Review and accept one of the refreshed suggestions.',
-        })
-        return
-      }
-    }
-
-    setErrors({ ...next, form: error.message })
+    setErrors({ ...next, form: error.message });
   }
 
   function continueToDomains(event: FormEvent) {
-    event.preventDefault()
+    event.preventDefault();
     if (!selectedCategorySlug) {
-      setErrors({ business_category: 'Select your business category first.' })
-      return
+      setErrors({ business_category: "Select your business category first." });
+      return;
     }
     if (
-      categories.some((category) => category.parent_slug === selectedCategorySlug)
-      && !values.primary_activity_slug
+      categories.some((category) => category.parent_slug === selectedCategorySlug) &&
+      !values.primary_activity_slug
     ) {
-      setErrors({ primary_activity_slug: 'Select a subcategory for this business category.' })
-      return
+      setErrors({ primary_activity_slug: "Select a subcategory for this business category." });
+      return;
     }
-    const parsed = detailsSchema.safeParse(values)
+    const parsed = (googleMode ? googleDetailsSchema : detailsSchema).safeParse(values);
     if (!parsed.success) {
-      applyValidationErrors(parsed.error)
-      return
+      applyValidationErrors(parsed.error);
+      return;
     }
 
-    setErrors({})
-    setSuggestionOverride(null)
-    setSelectedSlug('')
-    setStep('domain')
+    setErrors({});
+    setSlugInput("");
+    setSlugEdited(false);
+    setSlugStatus("idle");
+    setStep("domain");
+  }
+
+  function handleSlugChange(event: ChangeEvent<HTMLInputElement>) {
+    setSlugInput(normalizeSlugInput(event.target.value));
+    setSlugEdited(true);
+    setErrors((current) => {
+      const next = { ...current };
+      delete next.slug;
+      delete next.form;
+      return next;
+    });
   }
 
   async function submitRegistration(event: FormEvent) {
-    event.preventDefault()
-    if (!acceptedDomain) {
-      setErrors({ form: 'Please confirm that you accept the selected business address.' })
-      return
+    event.preventDefault();
+
+    if (slugInput.length < 2) {
+      setErrors({ slug: "Choose a workspace address to continue." });
+      return;
+    }
+    if (slugStatus !== "available") {
+      setErrors({
+        form: "Please wait for the address check to finish, or choose a different address.",
+      });
+      return;
     }
 
-    const parsed = registrationSchema.safeParse({
+    const parsed = (googleMode ? googleRegistrationSchema : registrationSchema).safeParse({
       ...values,
-      slug: selectedSlug,
+      slug: slugInput,
       domain_accepted: true,
-    })
+    });
     if (!parsed.success) {
-      applyValidationErrors(parsed.error)
-      return
+      applyValidationErrors(parsed.error);
+      return;
     }
 
-    setSubmitting(true)
-    setErrors({})
+    setSubmitting(true);
+    setErrors({});
     try {
-      const { primary_activity_slug, additional_activity_slugs, ...registration } = parsed.data
-      const primaryActivity = taxonomyQuery.data?.categories.find((category) => category.slug === primary_activity_slug)
+      const { primary_activity_slug, additional_activity_slugs, ...registration } = parsed.data;
+      const primaryActivity = taxonomyQuery.data?.categories.find(
+        (category) => category.slug === primary_activity_slug,
+      );
+
+      if (googleMode) {
+        const googlePayload = { ...(registration as Record<string, unknown>) };
+        delete googlePayload.owner_name;
+        const result = await api.post<{
+          completed: boolean;
+          tenant_uuid: string;
+          slug: string;
+          url: string;
+        }>("/workspace-registrations", {
+          ...googlePayload,
+          industry: primaryActivity?.name,
+          activity_category_slugs: [primary_activity_slug, ...additional_activity_slugs],
+        });
+        setStoredTenantId(result.tenant_uuid);
+        void queryClient.invalidateQueries({ queryKey: ["me"] });
+        void queryClient.invalidateQueries({ queryKey: ["tenants"] });
+        setRegisteredAddress(result.url);
+        setStep("complete");
+        return;
+      }
+
       const result = await api.postWithHeaders<{
-        attempt_uuid: string
-        slug?: string
-        expires_at?: string | null
-        completed?: boolean
-      }>('/public/registration', {
-        ...registration,
-        industry: primaryActivity?.name,
-        activity_category_slugs: [primary_activity_slug, ...additional_activity_slugs],
-      }, { 'Idempotency-Key': idempotencyKey })
-      setAttemptUuid(result.attempt_uuid)
-      setVerificationExpiry(result.expires_at ?? '')
-      setResendAvailableAt(Date.now() + 60_000)
-      setStep(result.completed ? 'complete' : 'verification')
+        attempt_uuid: string;
+        slug?: string;
+        subdomain?: string;
+        url?: string;
+        expires_at?: string | null;
+        completed?: boolean;
+      }>(
+        "/public/registration",
+        {
+          ...registration,
+          industry: primaryActivity?.name,
+          activity_category_slugs: [primary_activity_slug, ...additional_activity_slugs],
+        },
+        { "Idempotency-Key": idempotencyKey },
+      );
+      setAttemptUuid(result.attempt_uuid);
+      setVerificationExpiry(result.expires_at ?? "");
+      setResendAvailableAt(Date.now() + 60_000);
+      setRegisteredAddress(
+        result.url
+          ? result.url
+          : result.subdomain
+            ? `https://${result.subdomain}`
+            : result.slug && baseDomain
+              ? `https://${result.slug}.${baseDomain}`
+              : "",
+      );
+      setStep(result.completed ? "complete" : "verification");
     } catch (error) {
-      applyApiError(error)
+      if (error instanceof ApiError && error.code === "DOMAIN_CONFLICT") {
+        setSlugEdited(false);
+        const refreshed = await suggestionQuery.refetch();
+        const nextSlug = refreshed.data?.suggestion?.slug;
+        if (nextSlug) {
+          setSlugInput(nextSlug);
+          setSlugStatus("available");
+        }
+        setErrors({
+          form: "That address was just taken, so we found you another available one. Please review it and continue.",
+        });
+        return;
+      }
+      applyApiError(error);
     } finally {
-      setSubmitting(false)
+      setSubmitting(false);
     }
   }
 
   async function verifyEmail(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const formData = new FormData(event.currentTarget)
-    const code = String(formData.get('verification_code') ?? '').trim()
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    const code = String(formData.get("verification_code") ?? "").trim();
     if (!/^\d{6}$/.test(code)) {
-      setErrors({ code: 'Enter the six-digit code sent to your email.' })
-      return
+      setErrors({ code: "Enter the six-digit code sent to your email." });
+      return;
     }
 
-    setSubmitting(true)
-    setErrors({})
+    setSubmitting(true);
+    setErrors({});
     try {
-      await api.post('/public/registration/verify', { attempt_uuid: attemptUuid, code })
-      setStep('complete')
+      await api.post("/public/registration/verify", { attempt_uuid: attemptUuid, code });
+      setStep("complete");
     } catch (error) {
-      applyApiError(error)
+      applyApiError(error);
     } finally {
-      setSubmitting(false)
+      setSubmitting(false);
     }
   }
 
   async function resendCode() {
-    setSubmitting(true)
-    setErrors({})
+    setSubmitting(true);
+    setErrors({});
     try {
-      const result = await api.post<{ expires_at?: string | null }>('/public/registration/resend-code', {
-        attempt_uuid: attemptUuid,
-      })
-      setVerificationExpiry(result.expires_at ?? '')
-      setResendAvailableAt(Date.now() + 60_000)
+      const result = await api.post<{ expires_at?: string | null }>(
+        "/public/registration/resend-code",
+        {
+          attempt_uuid: attemptUuid,
+        },
+      );
+      setVerificationExpiry(result.expires_at ?? "");
+      setResendAvailableAt(Date.now() + 60_000);
     } catch (error) {
-      applyApiError(error)
+      applyApiError(error);
     } finally {
-      setSubmitting(false)
+      setSubmitting(false);
     }
   }
 
-  if (step === 'verification') {
+  if (step === "verification") {
     return (
-      <AuthLayout title="Verify your email" subtitle="One last step to create your business workspace">
-        <CollapsibleForm>
-        <form onSubmit={verifyEmail} className="space-y-4" noValidate>
+      <AuthLayout
+        title="Verify your email"
+        subtitle="One last step to create your business workspace"
+      >
+        <StepIndicator current={3} />
+        <form onSubmit={verifyEmail} className="mt-6 space-y-4" noValidate>
           {errors.form && <Alert kind="error">{errors.form}</Alert>}
-          <p className="text-sm text-gray-600">
-            We sent a six-digit verification code to <strong>{values.owner_email}</strong>. The code is
-            single-use and is not shown in this page.
+          <p className="text-sm text-ws-muted">
+            We sent a six-digit verification code to{" "}
+            <strong className="text-ws-text">{values.owner_email}</strong>. The code is single-use
+            and is not shown in this page.
           </p>
           {verificationExpiry && (
-            <p className={`text-sm ${codeExpired ? 'text-red-700' : 'text-gray-500'}`}>
+            <p className={`text-sm ${codeExpired ? "text-ws-danger" : "text-ws-faint"}`}>
               {codeExpired
-                ? 'This code has expired. Request a new code to continue.'
+                ? "This code has expired. Request a new code to continue."
                 : `Code expires at ${new Date(verificationExpiry).toLocaleTimeString()}.`}
             </p>
           )}
@@ -354,8 +569,8 @@ export function RegisterPage() {
             required
             error={errors.code}
             onChange={(event) => {
-              event.target.value = event.target.value.replace(/\D/g, '').slice(0, 6)
-              setErrors((current) => ({ ...current, code: '' }))
+              event.target.value = event.target.value.replace(/\D/g, "").slice(0, 6);
+              setErrors((current) => ({ ...current, code: "" }));
             }}
           />
           <Button type="submit" loading={submitting} className="w-full">
@@ -369,152 +584,258 @@ export function RegisterPage() {
             disabled={resendSeconds > 0}
             onClick={resendCode}
           >
-            {resendSeconds > 0 ? `Resend code in ${resendSeconds}s` : 'Resend verification code'}
+            {resendSeconds > 0 ? `Resend code in ${resendSeconds}s` : "Resend verification code"}
           </Button>
         </form>
-        </CollapsibleForm>
       </AuthLayout>
-    )
+    );
   }
 
-  if (step === 'complete') {
+  if (step === "complete") {
     return (
-      <AuthLayout title="Your workspace is ready" subtitle="Your system-generated workspace address has been allocated">
+      <AuthLayout
+        title="Your workspace is ready"
+        subtitle="Your workspace address has been created"
+      >
         <div className="space-y-4">
           <Alert kind="success">
-            Email verified and workspace created for {values.display_name || values.business_name}.
+            {googleMode
+              ? `Workspace created for ${values.display_name || values.business_name}.`
+              : `Email verified and workspace created for ${values.display_name || values.business_name}.`}
           </Alert>
-          <div className="rounded-lg border border-gray-200 bg-gray-50 p-4">
-            <p className="text-sm text-gray-600">Your BrathaMatu workspace address</p>
-            <p className="mt-1 break-all font-semibold text-gray-900">
-              https://{selectedSlug}.{baseDomain}
+          <div className="rounded-xl border border-ws-line bg-ws-sunken p-4">
+            <p className="text-xs text-ws-muted">Your BrathaMatu workspace address</p>
+            <p className="mt-1.5 flex items-center gap-2 break-all font-mono text-sm font-semibold text-ws-text">
+              <Globe className="h-4 w-4 shrink-0 text-ws-gold" />
+              {registeredAddress || "—"}
             </p>
           </div>
-          <p className="text-sm text-gray-600">
-            Sign in with the email and password you created. If your administrator has not enabled the
-            tenant subdomain yet, use the main sign-in page until it is available.
+          <p className="text-sm text-ws-muted">
+            {googleMode
+              ? "You are signed in with Google. Open your workspace to finish onboarding."
+              : "Sign in with the email and password you created. If your workspace address is not reachable yet, use the main sign-in page until it is activated."}
           </p>
-          <Link
-            to="/login"
-            className="inline-flex w-full justify-center rounded-lg bg-brand-700 px-4 py-2 text-sm font-medium text-white hover:bg-brand-800"
-          >
-            Go to sign in
-          </Link>
+          {googleMode ? (
+            <Link
+              to="/app"
+              className="inline-flex w-full justify-center rounded-full bg-ws-gold px-4 py-2 text-sm font-medium text-ws-gold-ink transition-all hover:brightness-105"
+            >
+              Open your workspace
+            </Link>
+          ) : (
+            <Link
+              to="/login"
+              className="inline-flex w-full justify-center rounded-full bg-ws-gold px-4 py-2 text-sm font-medium text-ws-gold-ink transition-all hover:brightness-105"
+            >
+              Go to sign in
+            </Link>
+          )}
         </div>
       </AuthLayout>
-    )
+    );
   }
 
-  if (step === 'domain') {
+  if (step === "domain") {
+    const registrable = slugInput.length >= 2 && slugStatus === "available";
+    const fullAddress =
+      slugInput.length >= 2 && typeof window !== "undefined"
+        ? `${window.location.origin}/${slugInput}`
+        : "";
+
     return (
-      <AuthLayout title="Choose your generated workspace address" subtitle="Use an address under our platform domain">
-        <CollapsibleForm>
-        <form onSubmit={submitRegistration} className="space-y-4" noValidate>
+      <AuthLayout
+        title="Choose your workspace address"
+        subtitle="This is the link your team will use to sign in"
+      >
+        <StepIndicator current={2} google={googleMode} />
+        <form onSubmit={submitRegistration} className="mt-6 space-y-5" noValidate>
           {errors.form && <Alert kind="error">{errors.form}</Alert>}
-          <p className="text-sm text-gray-600">
-            Suggestions are based on <strong>{values.business_name}</strong>. Your selected address will
-            be reserved when you submit this step. Custom business domains are not supported.
-          </p>
-          {suggestionsQuery.isPending && <p className="text-sm text-gray-500">Checking available names…</p>}
-          {suggestionsQuery.isError && (
-            <Alert kind="error">
-              {suggestionsQuery.error instanceof ApiError
-                ? suggestionsQuery.error.message
-                : 'Could not load domain suggestions. Please try again.'}
+          {errors.slug && <Alert kind="error">{errors.slug}</Alert>}
+
+          {suggestionQuery.isPending && (
+            <div className="flex items-center gap-2 rounded-xl border border-ws-line bg-ws-sunken px-4 py-3 text-sm text-ws-muted">
+              <Loader2 className="h-4 w-4 animate-spin text-ws-gold" />
+              Finding an available address for {values.business_name}…
+            </div>
+          )}
+          {suggestionQuery.isError && (
+            <Alert kind="warning">
+              We could not load a suggested address. You can still enter one below — it will be
+              checked automatically.
             </Alert>
           )}
-          {suggestions.length === 0 && !suggestionsQuery.isPending && !suggestionsQuery.isError && (
-            <Alert kind="error">No available suggestions were found. Edit your business details and try again.</Alert>
+          {suggestionQuery.isSuccess && suggestionQuery.data.suggestion === null && (
+            <Alert kind="warning">
+              We could not find an available address automatically. Please choose a different one
+              below.
+            </Alert>
           )}
-          <div className="space-y-2" role="radiogroup" aria-label="Available generated workspace addresses">
-            {suggestions.map((suggestion) => (
-              <label
-                key={suggestion.slug}
-                className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 ${
-                  selectedSlug === suggestion.slug ? 'border-brand-700 bg-brand-50' : 'border-gray-200'
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="tenant-domain"
-                  value={suggestion.slug}
-                  checked={selectedSlug === suggestion.slug}
-                  onChange={() => {
-                    setSelectedSlug(suggestion.slug)
-                    setAcceptedDomain(false)
-                    setErrors({})
-                  }}
-                  className="mt-1"
-                />
-                <span className="min-w-0">
-                  <span className="block break-all font-medium text-gray-900">
-                    {suggestion.subdomain || `${suggestion.slug}.${baseDomain}`}
-                  </span>
-                  <span className="text-xs text-green-700">Available to reserve</span>
+
+          <div className="space-y-2">
+            <label htmlFor="workspace-slug" className="block text-sm font-medium text-ws-text">
+              Workspace address
+            </label>
+            <div
+              className={`flex items-stretch overflow-hidden rounded-xl border bg-ws-sunken transition-colors focus-within:border-ws-gold/60 focus-within:ring-2 focus-within:ring-ws-gold/25 ${
+                slugStatus === "unavailable" || slugStatus === "not-generated"
+                  ? "border-ws-danger/60"
+                  : slugStatus === "available"
+                    ? "border-ws-success/50"
+                    : "border-ws-line-strong"
+              }`}
+            >
+              <input
+                id="workspace-slug"
+                name="workspace_slug"
+                type="text"
+                value={slugInput}
+                onChange={handleSlugChange}
+                placeholder="yourbusiness"
+                autoComplete="off"
+                spellCheck={false}
+                aria-invalid={
+                  slugStatus === "unavailable" || slugStatus === "not-generated" ? true : undefined
+                }
+                className="min-w-0 flex-1 bg-transparent px-4 py-3 text-sm text-ws-text placeholder:text-ws-faint focus:outline-none"
+              />
+              <span className="flex items-center border-l border-ws-line bg-ws-raised px-3 text-sm text-ws-muted">
+                /
+              </span>
+            </div>
+
+            <div className="flex min-h-5 items-center gap-1.5 text-xs" aria-live="polite">
+              {slugStatus === "checking" && (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-ws-muted" />
+                  <span className="text-ws-muted">Checking availability…</span>
+                </>
+              )}
+              {slugStatus === "available" && (
+                <>
+                  <Check className="h-3.5 w-3.5 text-ws-success" />
+                  <span className="text-ws-success">Available</span>
+                </>
+              )}
+              {slugStatus === "unavailable" && (
+                <span className="text-ws-danger">This address is already taken.</span>
+              )}
+              {slugStatus === "not-generated" && (
+                <span className="text-ws-danger">
+                  Addresses must be based on your business name.
                 </span>
-              </label>
-            ))}
+              )}
+              {slugStatus === "error" && (
+                <span className="text-ws-muted">
+                  We could not check that address — you can still continue.
+                </span>
+              )}
+              {slugStatus === "idle" && slugInput.length < 2 && (
+                <span className="text-ws-faint">Letters and numbers only.</span>
+              )}
+            </div>
           </div>
-          {selectedSlug && (
-            <>
-              <div className="rounded-lg bg-gray-50 p-3 text-sm text-gray-700">
-                Generated address: <strong>{selectedSlug}.{baseDomain}</strong>
+
+          {fullAddress && (
+            <div className="flex items-center gap-3 rounded-xl border border-ws-line bg-ws-sunken px-4 py-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-ws-gold-soft">
+                <Globe className="h-4.5 w-4.5 text-ws-gold" />
               </div>
-              <label className="flex items-start gap-2 text-sm text-gray-700">
-                <input
-                  type="checkbox"
-                  checked={acceptedDomain}
-                  onChange={(event) => setAcceptedDomain(event.target.checked)}
-                  className="mt-1"
-                />
-                <span>I accept this generated workspace address.</span>
-              </label>
-            </>
+              <div className="min-w-0">
+                <p className="text-xs text-ws-muted">Your workspace URL</p>
+                <p className="truncate font-mono text-sm font-medium text-ws-text">{fullAddress}</p>
+              </div>
+            </div>
           )}
-          <Button
-            type="submit"
-            loading={submitting}
-            disabled={!selectedSlug || suggestionsQuery.isPending || suggestionsQuery.isError}
-            className="w-full"
-          >
-            Reserve generated address and send verification code
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            className="w-full"
-            onClick={() => {
-              setStep('details')
-              setErrors({})
-            }}
-          >
-            Back to business details
-          </Button>
+
+          <p className="text-xs leading-relaxed text-ws-faint">
+            We suggest an address from your business name and check that it is available. You can
+            edit it, but it must stay based on your business name.
+          </p>
+
+          <div className="flex gap-3">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                setStep("details");
+                setErrors({});
+              }}
+              className="flex-1"
+            >
+              Back
+            </Button>
+            <Button type="submit" loading={submitting} disabled={!registrable} className="flex-1">
+              Reserve address &amp; continue
+            </Button>
+          </div>
         </form>
-        </CollapsibleForm>
       </AuthLayout>
-    )
+    );
   }
 
   return (
-    <AuthLayout title="Create a business workspace" subtitle="Register your business and receive a generated BrathaMatu workspace address">
-      <CollapsibleForm>
-      <form onSubmit={continueToDomains} className="space-y-4" noValidate>
+    <AuthLayout
+      title="Create a business workspace"
+      subtitle="Register your business and we will suggest a workspace address for you"
+    >
+      <StepIndicator current={1} google={googleMode} />
+      <form onSubmit={continueToDomains} className="mt-6 space-y-4" noValidate>
         {errors.form && <Alert kind="error">{errors.form}</Alert>}
         {taxonomyQuery.isError && (
           <Alert kind="error">
             {taxonomyQuery.error instanceof ApiError
               ? taxonomyQuery.error.message
-              : 'Could not load the industry list. Please try again.'}
+              : "Could not load the industry list. Please try again."}
           </Alert>
         )}
+
+        {!googleMode && (
+          <>
+            <Button
+              type="button"
+              variant="secondary"
+              loading={googleSignIn.isPending}
+              onClick={() => googleSignIn.mutate()}
+              className="h-11 w-full"
+            >
+              <GoogleIcon className="mr-2 h-4 w-4" />
+              Continue with Google
+            </Button>
+            {googleSignIn.isError && (
+              <p role="alert" className="text-center text-xs text-ws-danger">
+                Google sign-up is unavailable right now. Use the form below or try again later.
+              </p>
+            )}
+            <div className="flex items-center gap-3 py-1" aria-hidden="true">
+              <span className="h-px flex-1 bg-ws-line" />
+              <span className="text-[11px] uppercase tracking-[0.16em] text-ws-faint">or</span>
+              <span className="h-px flex-1 bg-ws-line" />
+            </div>
+          </>
+        )}
+
+        {googleMode && (
+          <div className="flex items-center gap-3 rounded-xl border border-ws-line bg-ws-sunken px-4 py-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-ws-gold-soft">
+              <GoogleIcon className="h-4 w-4" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs text-ws-muted">Continuing with Google</p>
+              <p className="truncate text-sm font-medium text-ws-text">{googleEmail}</p>
+            </div>
+          </div>
+        )}
+
+        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ws-faint">
+          Business details
+        </p>
         <Field
           label="Business name"
           name="business_name"
           autoComplete="organization"
           value={values.business_name}
           error={errors.business_name}
-          onChange={updateValue('business_name')}
+          onChange={updateValue("business_name")}
         />
         <Field
           label="Display name (optional)"
@@ -522,7 +843,7 @@ export function RegisterPage() {
           autoComplete="organization"
           value={values.display_name}
           error={errors.display_name}
-          onChange={updateValue('display_name')}
+          onChange={updateValue("display_name")}
         />
         <IndustryActivitySelector
           categories={categories}
@@ -535,21 +856,31 @@ export function RegisterPage() {
           onActivityChange={updatePrimaryActivity}
         />
         <fieldset className="space-y-2">
-          <legend className="text-sm font-medium text-gray-700">Additional business activities (optional)</legend>
-          <div className="max-h-40 space-y-2 overflow-y-auto rounded-lg border border-gray-200 p-3">
+          <legend className="text-sm font-medium text-ws-muted">
+            Additional business activities (optional)
+          </legend>
+          <div className="max-h-40 space-y-2 overflow-y-auto rounded-xl border border-ws-line bg-ws-sunken p-3">
             {categories
               .filter((category) => category.slug !== values.primary_activity_slug)
               .map((category) => (
-                <label key={category.slug} className="flex items-center gap-2 text-sm text-gray-700">
+                <label
+                  key={category.slug}
+                  className="flex items-center gap-2 text-sm text-ws-muted"
+                >
                   <input
                     type="checkbox"
                     checked={values.additional_activity_slugs.includes(category.slug)}
-                    onChange={(event) => setValues((current) => ({
-                      ...current,
-                      additional_activity_slugs: event.target.checked
-                        ? [...current.additional_activity_slugs, category.slug]
-                        : current.additional_activity_slugs.filter((slug) => slug !== category.slug),
-                    }))}
+                    onChange={(event) =>
+                      setValues((current) => ({
+                        ...current,
+                        additional_activity_slugs: event.target.checked
+                          ? [...current.additional_activity_slugs, category.slug]
+                          : current.additional_activity_slugs.filter(
+                              (slug) => slug !== category.slug,
+                            ),
+                      }))
+                    }
+                    className="h-4 w-4 rounded border-ws-line-strong text-ws-gold focus:ring-ws-gold/25"
                   />
                   {categoryLabels.get(category.slug)}
                 </label>
@@ -588,7 +919,7 @@ export function RegisterPage() {
             maxLength={2}
             value={values.country}
             error={errors.country}
-            onChange={updateValue('country')}
+            onChange={updateValue("country")}
           />
           <Field
             label="County / location"
@@ -596,26 +927,37 @@ export function RegisterPage() {
             autoComplete="address-level1"
             value={values.county}
             error={errors.county}
-            onChange={updateValue('county')}
+            onChange={updateValue("county")}
           />
         </div>
+
+        <p className="pt-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-ws-faint">
+          Account owner
+        </p>
         <Field
           label="Owner’s full name"
           name="owner_name"
           autoComplete="name"
           value={values.owner_name}
           error={errors.owner_name}
-          onChange={updateValue('owner_name')}
+          onChange={updateValue("owner_name")}
         />
-        <Field
-          label="Owner’s email"
-          name="owner_email"
-          type="email"
-          autoComplete="email"
-          value={values.owner_email}
-          error={errors.owner_email}
-          onChange={updateValue('owner_email')}
-        />
+        {googleMode ? (
+          <p className="rounded-xl border border-ws-line bg-ws-sunken px-4 py-3 text-sm text-ws-muted">
+            Your account uses the verified Google email{" "}
+            <strong className="text-ws-text">{googleEmail}</strong>. No password is needed.
+          </p>
+        ) : (
+          <Field
+            label="Owner’s email"
+            name="owner_email"
+            type="email"
+            autoComplete="email"
+            value={values.owner_email}
+            error={errors.owner_email}
+            onChange={updateValue("owner_email")}
+          />
+        )}
         <Field
           label="Owner’s phone (optional)"
           name="owner_phone"
@@ -623,44 +965,47 @@ export function RegisterPage() {
           autoComplete="tel"
           value={values.owner_phone}
           error={errors.owner_phone}
-          onChange={updateValue('owner_phone')}
+          onChange={updateValue("owner_phone")}
         />
-        <Field
-          label="Password"
-          name="password"
-          type="password"
-          autoComplete="new-password"
-          hint="At least 8 characters, including upper- and lowercase letters, a number and a symbol."
-          value={values.password}
-          error={errors.password}
-          onChange={updateValue('password')}
-        />
-        <Field
-          label="Confirm password"
-          name="password_confirmation"
-          type="password"
-          autoComplete="new-password"
-          value={values.password_confirmation}
-          error={errors.password_confirmation}
-          onChange={updateValue('password_confirmation')}
-        />
+        {!googleMode && (
+          <>
+            <Field
+              label="Password"
+              name="password"
+              type="password"
+              autoComplete="new-password"
+              hint="At least 8 characters, including upper- and lowercase letters, a number and a symbol."
+              value={values.password}
+              error={errors.password}
+              onChange={updateValue("password")}
+            />
+            <Field
+              label="Confirm password"
+              name="password_confirmation"
+              type="password"
+              autoComplete="new-password"
+              value={values.password_confirmation}
+              error={errors.password_confirmation}
+              onChange={updateValue("password_confirmation")}
+            />
+          </>
+        )}
         <Button type="submit" className="w-full">
-          Continue to business link
+          Continue
         </Button>
       </form>
-      </CollapsibleForm>
-      <p className="mt-6 text-center text-sm text-gray-500">
-        Applying as a stock taker?{' '}
-        <Link to="/workforce/register" className="font-medium text-brand-700 hover:underline">
+      <p className="mt-6 text-center text-sm text-ws-muted">
+        Applying as a stock taker?{" "}
+        <Link to="/workforce/register" className="font-medium text-ws-gold hover:underline">
           Join the workforce
         </Link>
       </p>
-      <p className="mt-2 text-center text-sm text-gray-500">
-        Already registered?{' '}
-        <Link to="/login" className="font-medium text-brand-700 hover:underline">
+      <p className="mt-2 text-center text-sm text-ws-muted">
+        Already registered?{" "}
+        <Link to="/login" className="font-medium text-ws-gold hover:underline">
           Sign in
         </Link>
       </p>
     </AuthLayout>
-  )
+  );
 }

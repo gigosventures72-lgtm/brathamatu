@@ -7,15 +7,18 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\TenantResource;
 use App\Mail\UserInvitationMail;
 use App\Models\Branch;
+use App\Models\Department;
 use App\Models\Invitation;
 use App\Models\Role;
 use App\Models\Tenant;
+use App\Models\TenantActivity;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Email\TransactionalEmailService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -30,7 +33,7 @@ final class InvitationController extends Controller
         $this->assertCan($request, $tenant, 'tenant.users.manage');
 
         $invitations = $tenant->invitations()
-            ->with(['role', 'branch'])
+            ->with(['role', 'branch', 'branchScopes', 'activityScopes', 'departmentScopes'])
             ->latest()
             ->get()
             ->map(fn (Invitation $invitation) => $this->payload($invitation, $tenant));
@@ -51,6 +54,12 @@ final class InvitationController extends Controller
                 Rule::notIn(['business-owner']),
             ],
             'branch_id' => ['nullable', 'string'],
+            'branch_ids' => ['sometimes', 'array', 'max:100'],
+            'branch_ids.*' => ['required', 'string', 'distinct'],
+            'activity_ids' => ['sometimes', 'array', 'max:100'],
+            'activity_ids.*' => ['required', 'string', 'distinct'],
+            'department_ids' => ['sometimes', 'array', 'max:100'],
+            'department_ids.*' => ['required', 'string', 'distinct'],
         ]);
 
         $email = Str::lower($data['email']);
@@ -60,28 +69,43 @@ final class InvitationController extends Controller
             'This person is already a member of the organisation.'
         );
         abort_if(
+            $tenant->memberships()->whereHas('user', fn ($q) => $q->whereRaw('LOWER(email) = ?', [$email]))->where('status', 'archived')->exists(),
+            422,
+            'This person has an archived membership. Restore their membership instead of inviting them again.'
+        );
+        abort_if(
             $tenant->invitations()->where('email', $email)->where('status', 'pending')->where('expires_at', '>', now())->exists(),
             422,
             'A pending invitation already exists for this email.'
         );
 
-        $branch = $this->resolveBranch($tenant, $data['branch_id'] ?? null);
+        $branchIds = array_key_exists('branch_ids', $data)
+            ? $this->resolveBranchIds($tenant, $data['branch_ids'] ?? [])
+            : array_filter([$this->resolveBranch($tenant, $data['branch_id'] ?? null)?->id]);
+        $activityIds = $this->resolveActivityIds($tenant, $data['activity_ids'] ?? []);
+        $departmentIds = $this->resolveDepartmentIds($tenant, $data['department_ids'] ?? []);
         $role = Role::where('slug', $data['role'])->where('scope', 'tenant')->firstOrFail();
         $token = Str::random(48);
         $temporaryPassword = User::whereRaw('LOWER(email) = ?', [$email])->exists()
             ? null
             : Str::password(24);
 
-        $invitation = $tenant->invitations()->create([
-            'email' => $email,
-            'role_id' => $role->id,
-            'branch_id' => $branch?->id,
-            'token_hash' => hash('sha256', $token),
-            'initial_password_hash' => $temporaryPassword === null ? null : Hash::make($temporaryPassword),
-            'invited_by' => $request->user()->id,
-            'status' => 'pending',
-            'expires_at' => now()->addDays(7),
-        ]);
+        $invitation = DB::transaction(function () use ($tenant, $email, $role, $branchIds, $activityIds, $departmentIds, $token, $temporaryPassword, $request): Invitation {
+            $invitation = $tenant->invitations()->create([
+                'email' => $email,
+                'role_id' => $role->id,
+                'branch_id' => count($branchIds) === 1 ? $branchIds[0] : null,
+                'token_hash' => hash('sha256', $token),
+                'initial_password_hash' => $temporaryPassword === null ? null : Hash::make($temporaryPassword),
+                'invited_by' => $request->user()->id,
+                'status' => 'pending',
+                'expires_at' => now()->addDays(7),
+            ]);
+
+            $this->syncScopes($invitation, $branchIds, $activityIds, $departmentIds);
+
+            return $invitation;
+        });
 
         $acceptUrl = rtrim((string) config('marketing.app_url'), '/').'/invitations/accept?token='.$token;
         $delivery = $emails->queue(
@@ -109,11 +133,13 @@ final class InvitationController extends Controller
         $audit->log('invitation.created', $invitation, null, null, [
             'email' => $invitation->email,
             'role' => $role->slug,
-            'branch_id' => $branch?->uuid,
+            'branch_ids' => $invitation->branchScopes()->pluck('uuid')->all(),
+            'activity_ids' => $invitation->activityScopes()->pluck('uuid')->all(),
+            'department_ids' => $invitation->departmentScopes()->pluck('uuid')->all(),
         ], $tenant->id);
 
         return ApiResponse::success([
-            ...$this->payload($invitation->load(['role', 'branch']), $tenant),
+            ...$this->payload($invitation->load(['role', 'branch', 'branchScopes', 'activityScopes', 'departmentScopes']), $tenant),
             'email_status' => $delivery->status,
         ], 201);
     }
@@ -134,27 +160,54 @@ final class InvitationController extends Controller
                 Rule::exists('roles', 'slug')->where('scope', 'tenant'),
                 Rule::notIn(['business-owner']),
             ],
-            'branch_id' => ['present', 'nullable', 'string'],
+            'branch_id' => ['sometimes', 'nullable', 'string'],
+            'branch_ids' => ['sometimes', 'array', 'max:100'],
+            'branch_ids.*' => ['required', 'string', 'distinct'],
+            'activity_ids' => ['sometimes', 'array', 'max:100'],
+            'activity_ids.*' => ['required', 'string', 'distinct'],
+            'department_ids' => ['sometimes', 'array', 'max:100'],
+            'department_ids.*' => ['required', 'string', 'distinct'],
         ]);
 
         abort_unless($invitation->isPending(), 422, 'Only active pending invitations can be edited.');
 
         $role = Role::where('slug', $data['role'])->where('scope', 'tenant')->firstOrFail();
-        $branch = $this->resolveBranch($tenant, $data['branch_id'] ?? null);
+        $branchIds = null;
+        if (array_key_exists('branch_ids', $data)) {
+            $branchIds = $this->resolveBranchIds($tenant, $data['branch_ids'] ?? []);
+        } elseif (array_key_exists('branch_id', $data)) {
+            $branchIds = array_filter([$this->resolveBranch($tenant, $data['branch_id'] ?? null)?->id]);
+        }
+        $activityIds = array_key_exists('activity_ids', $data)
+            ? $this->resolveActivityIds($tenant, $data['activity_ids'] ?? [])
+            : null;
+        $departmentIds = array_key_exists('department_ids', $data)
+            ? $this->resolveDepartmentIds($tenant, $data['department_ids'] ?? [])
+            : null;
+
+        $invitation->load(['branchScopes', 'activityScopes', 'departmentScopes']);
         $previous = [
             'role' => $invitation->role?->slug,
-            'branch_id' => $invitation->branch?->uuid,
+            'branch_ids' => $invitation->branchScopes->pluck('uuid')->values()->all(),
+            'activity_ids' => $invitation->activityScopes->pluck('uuid')->values()->all(),
+            'department_ids' => $invitation->departmentScopes->pluck('uuid')->values()->all(),
         ];
 
-        $invitation->forceFill([
-            'role_id' => $role->id,
-            'branch_id' => $branch?->id,
-        ])->save();
-        $invitation->load(['role', 'branch']);
+        DB::transaction(function () use ($invitation, $role, $branchIds, $activityIds, $departmentIds): void {
+            $invitation->forceFill([
+                'role_id' => $role->id,
+                ...($branchIds !== null ? ['branch_id' => count($branchIds) === 1 ? $branchIds[0] : null] : []),
+            ])->save();
+
+            $this->syncScopes($invitation, $branchIds, $activityIds, $departmentIds);
+        });
+        $invitation->load(['role', 'branch', 'branchScopes', 'activityScopes', 'departmentScopes']);
 
         $audit->log('invitation.updated', $invitation, null, $previous, [
             'role' => $role->slug,
-            'branch_id' => $branch?->uuid,
+            'branch_ids' => $invitation->branchScopes->pluck('uuid')->values()->all(),
+            'activity_ids' => $invitation->activityScopes->pluck('uuid')->values()->all(),
+            'department_ids' => $invitation->departmentScopes->pluck('uuid')->values()->all(),
         ], $tenant->id);
 
         return ApiResponse::success($this->payload($invitation, $tenant));
@@ -162,7 +215,9 @@ final class InvitationController extends Controller
 
     public function preview(Request $request, string $token): JsonResponse
     {
-        $invitation = Invitation::with(['tenant', 'role', 'branch'])->where('token_hash', hash('sha256', $token))->first();
+        $invitation = Invitation::with(['tenant', 'role', 'branch', 'branchScopes', 'activityScopes', 'departmentScopes'])
+            ->where('token_hash', hash('sha256', $token))
+            ->first();
         abort_if($invitation === null, 404, 'Invitation not found.');
 
         return ApiResponse::success([
@@ -171,6 +226,9 @@ final class InvitationController extends Controller
             'email' => $invitation->email,
             'role' => $invitation->role?->name,
             'branch' => $invitation->branch?->name,
+            'branches' => $this->invitationBranchRecords($invitation)->pluck('name')->values(),
+            'activities' => $invitation->activityScopes->pluck('name')->values(),
+            'departments' => $invitation->departmentScopes->pluck('name')->values(),
             'account_setup_required' => $invitation->initial_password_hash !== null,
             'status' => $invitation->status === 'pending' && $invitation->expires_at->isPast()
                 ? 'expired'
@@ -181,7 +239,9 @@ final class InvitationController extends Controller
 
     public function accept(Request $request, string $token, AuditLogger $audit): JsonResponse
     {
-        $invitation = Invitation::with(['tenant', 'role', 'branch'])->where('token_hash', hash('sha256', $token))->first();
+        $invitation = Invitation::with(['tenant', 'role', 'branch', 'branchScopes', 'activityScopes', 'departmentScopes'])
+            ->where('token_hash', hash('sha256', $token))
+            ->first();
         abort_if($invitation === null, 404, 'Invitation not found.');
 
         if ($invitation->status !== 'pending') {
@@ -200,6 +260,12 @@ final class InvitationController extends Controller
 
         $tenant = $invitation->tenant;
 
+        abort_if(
+            $tenant->memberships()->where('user_id', $user->id)->where('status', 'archived')->exists(),
+            422,
+            'Your membership in this organisation is archived. Ask an administrator to restore it.'
+        );
+
         DB::transaction(function () use ($invitation, $tenant, $user): void {
             $tenant->memberships()->updateOrCreate(
                 ['user_id' => $user->id],
@@ -210,15 +276,7 @@ final class InvitationController extends Controller
                 $user->roles()->syncWithoutDetaching([$invitation->role_id => ['tenant_id' => $tenant->id]]);
             }
 
-            if ($invitation->branch_id !== null) {
-                DB::table('user_branch_scopes')->insertOrIgnore([
-                    'tenant_id' => $tenant->id,
-                    'user_id' => $user->id,
-                    'branch_id' => $invitation->branch_id,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
-            }
+            $this->applyScopesToUser($invitation, $tenant, $user);
 
             $invitation->update([
                 'status' => 'accepted',
@@ -242,7 +300,7 @@ final class InvitationController extends Controller
         ]);
 
         $result = DB::transaction(function () use ($token, $data): array {
-            $invitation = Invitation::with(['tenant', 'role', 'branch'])
+            $invitation = Invitation::with(['tenant', 'role', 'branch', 'branchScopes', 'activityScopes', 'departmentScopes'])
                 ->where('token_hash', hash('sha256', $token))
                 ->lockForUpdate()
                 ->first();
@@ -285,15 +343,7 @@ final class InvitationController extends Controller
             if ($invitation->role_id !== null) {
                 $user->roles()->syncWithoutDetaching([$invitation->role_id => ['tenant_id' => $tenant->id]]);
             }
-            if ($invitation->branch_id !== null) {
-                DB::table('user_branch_scopes')->insertOrIgnore([
-                    'tenant_id' => $tenant->id,
-                    'user_id' => $user->id,
-                    'branch_id' => $invitation->branch_id,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
-            }
+            $this->applyScopesToUser($invitation, $tenant, $user);
 
             $invitation->forceFill([
                 'status' => 'accepted',
@@ -411,6 +461,8 @@ final class InvitationController extends Controller
 
     private function payload(Invitation $invitation, Tenant $tenant): array
     {
+        $branches = $this->invitationBranchRecords($invitation);
+
         return [
             'id' => $invitation->uuid,
             'email' => $invitation->email,
@@ -418,11 +470,155 @@ final class InvitationController extends Controller
             'role_name' => $invitation->role?->name,
             'branch_id' => $invitation->branch?->uuid,
             'branch_name' => $invitation->branch?->name,
+            'branch_ids' => $branches->pluck('id')->values(),
+            'branches' => $branches,
+            'activity_ids' => $invitation->activityScopes->pluck('uuid')->values(),
+            'activities' => $invitation->activityScopes->map(fn (TenantActivity $activity): array => [
+                'id' => $activity->uuid,
+                'name' => $activity->name,
+            ])->values(),
+            'department_ids' => $invitation->departmentScopes->pluck('uuid')->values(),
+            'departments' => $invitation->departmentScopes->map(fn (Department $department): array => [
+                'id' => $department->uuid,
+                'name' => $department->name,
+            ])->values(),
             'status' => $invitation->isPending() ? 'pending' : ($invitation->expires_at?->isPast() && $invitation->status === 'pending' ? 'expired' : $invitation->status),
             'expires_at' => $invitation->expires_at?->toIso8601String(),
             'accepted_at' => $invitation->accepted_at?->toIso8601String(),
             'created_at' => $invitation->created_at?->toIso8601String(),
         ];
+    }
+
+    private function invitationBranchRecords(Invitation $invitation): Collection
+    {
+        $branches = $invitation->relationLoaded('branchScopes')
+            ? $invitation->branchScopes
+            : $invitation->branchScopes()->get();
+
+        $records = $branches->map(fn (Branch $branch): array => [
+            'id' => $branch->uuid,
+            'name' => $branch->name,
+        ])->values();
+
+        if ($invitation->branch !== null && ! $records->contains('id', $invitation->branch->uuid)) {
+            $records->push(['id' => $invitation->branch->uuid, 'name' => $invitation->branch->name]);
+        }
+
+        return $records;
+    }
+
+    private function syncScopes(
+        Invitation $invitation,
+        ?array $branchIds,
+        ?array $activityIds,
+        ?array $departmentIds,
+    ): void {
+        $now = now();
+
+        if ($branchIds !== null) {
+            DB::table('invitation_branch_scopes')->where('invitation_id', $invitation->id)->delete();
+            foreach (array_unique($branchIds) as $branchId) {
+                DB::table('invitation_branch_scopes')->insertOrIgnore([
+                    'tenant_id' => $invitation->tenant_id,
+                    'invitation_id' => $invitation->id,
+                    'branch_id' => $branchId,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+            }
+        }
+
+        if ($activityIds !== null) {
+            DB::table('invitation_activity_scopes')->where('invitation_id', $invitation->id)->delete();
+            foreach (array_unique($activityIds) as $activityId) {
+                DB::table('invitation_activity_scopes')->insertOrIgnore([
+                    'tenant_id' => $invitation->tenant_id,
+                    'invitation_id' => $invitation->id,
+                    'tenant_activity_id' => $activityId,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+            }
+        }
+
+        if ($departmentIds !== null) {
+            DB::table('invitation_department_scopes')->where('invitation_id', $invitation->id)->delete();
+            foreach (array_unique($departmentIds) as $departmentId) {
+                DB::table('invitation_department_scopes')->insertOrIgnore([
+                    'tenant_id' => $invitation->tenant_id,
+                    'invitation_id' => $invitation->id,
+                    'department_id' => $departmentId,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+            }
+        }
+    }
+
+    private function applyScopesToUser(Invitation $invitation, Tenant $tenant, User $user): void
+    {
+        $branchIds = $invitation->branchScopes->pluck('id')->all();
+        if ($invitation->branch_id !== null) {
+            $branchIds[] = $invitation->branch_id;
+        }
+
+        $now = now();
+        foreach (array_unique($branchIds) as $branchId) {
+            DB::table('user_branch_scopes')->insertOrIgnore([
+                'tenant_id' => $tenant->id,
+                'user_id' => $user->id,
+                'branch_id' => $branchId,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        }
+
+        foreach ($invitation->activityScopes as $activity) {
+            DB::table('user_activity_scopes')->insertOrIgnore([
+                'tenant_id' => $tenant->id,
+                'user_id' => $user->id,
+                'tenant_activity_id' => $activity->id,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        }
+
+        foreach ($invitation->departmentScopes as $department) {
+            DB::table('user_department_scopes')->insertOrIgnore([
+                'tenant_id' => $tenant->id,
+                'user_id' => $user->id,
+                'department_id' => $department->id,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        }
+    }
+
+    private function resolveBranchIds(Tenant $tenant, array $uuids): array
+    {
+        $uuids = array_values(array_unique($uuids));
+        $ids = Branch::where('tenant_id', $tenant->id)->whereIn('uuid', $uuids)->pluck('id')->all();
+        abort_if(count($ids) !== count($uuids), 422, 'One or more branches do not belong to this organisation.');
+
+        return $ids;
+    }
+
+    private function resolveActivityIds(Tenant $tenant, array $uuids): array
+    {
+        $uuids = array_values(array_unique($uuids));
+        $ids = TenantActivity::where('tenant_id', $tenant->id)->whereIn('uuid', $uuids)->pluck('id')->all();
+        abort_if(count($ids) !== count($uuids), 422, 'One or more activities do not belong to this organisation.');
+
+        return $ids;
+    }
+
+    private function resolveDepartmentIds(Tenant $tenant, array $uuids): array
+    {
+        $uuids = array_values(array_unique($uuids));
+        $ids = Department::where('tenant_id', $tenant->id)->whereIn('uuid', $uuids)->pluck('id')->all();
+        abort_if(count($ids) !== count($uuids), 422, 'One or more departments do not belong to this organisation.');
+
+        return $ids;
     }
 
     private function resolveBranch(Tenant $tenant, ?string $uuid): ?Branch

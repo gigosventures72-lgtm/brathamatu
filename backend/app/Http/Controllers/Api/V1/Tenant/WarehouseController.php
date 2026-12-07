@@ -8,6 +8,7 @@ use App\Models\Branch;
 use App\Models\Tenant;
 use App\Models\Warehouse;
 use App\Services\Audit\AuditLogger;
+use App\Services\Tenancy\TenantStructureDeactivationGuard;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -85,8 +86,13 @@ final class WarehouseController extends Controller
         ], 201);
     }
 
-    public function update(Request $request, Tenant $tenant, Warehouse $warehouse, AuditLogger $audit): JsonResponse
-    {
+    public function update(
+        Request $request,
+        Tenant $tenant,
+        Warehouse $warehouse,
+        AuditLogger $audit,
+        TenantStructureDeactivationGuard $guard,
+    ): JsonResponse {
         $this->assertCan($request, $tenant, 'branch.update');
         $this->assertBelongsToTenant($tenant, $warehouse);
 
@@ -102,6 +108,10 @@ final class WarehouseController extends Controller
             $data['branch_id'] = $this->resolveBranch($tenant, $data['branch_id'])?->id;
         }
 
+        if (($data['status'] ?? null) === 'inactive' && $warehouse->status !== 'inactive') {
+            $guard->assertWarehouseCanDeactivate($tenant, $warehouse);
+        }
+
         $before = $warehouse->only(array_keys($data));
         $warehouse->update($data);
 
@@ -112,10 +122,17 @@ final class WarehouseController extends Controller
         return ApiResponse::success(['id' => $warehouse->uuid, 'name' => $warehouse->name, 'status' => $warehouse->status]);
     }
 
-    public function destroy(Request $request, Tenant $tenant, Warehouse $warehouse, AuditLogger $audit): JsonResponse
-    {
+    public function destroy(
+        Request $request,
+        Tenant $tenant,
+        Warehouse $warehouse,
+        AuditLogger $audit,
+        TenantStructureDeactivationGuard $guard,
+    ): JsonResponse {
         $this->assertCan($request, $tenant, 'branch.update');
         $this->assertBelongsToTenant($tenant, $warehouse);
+
+        $guard->assertWarehouseCanDeactivate($tenant, $warehouse);
 
         $warehouse->update(['status' => 'inactive']);
         $audit->log('warehouse.deactivated', $warehouse, null, null, ['status' => 'inactive'], $tenant->id);

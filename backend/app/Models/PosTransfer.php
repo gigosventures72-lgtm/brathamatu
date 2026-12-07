@@ -37,6 +37,11 @@ class PosTransfer extends Model
         return $this->belongsTo(User::class, 'user_id');
     }
 
+    public function activity(): BelongsTo
+    {
+        return $this->belongsTo(TenantActivity::class, 'activity_id');
+    }
+
     public function items(): HasMany
     {
         return $this->hasMany(PosTransferItem::class, 'transfer_id')->orderBy('id');

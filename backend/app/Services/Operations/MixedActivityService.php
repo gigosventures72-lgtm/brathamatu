@@ -43,6 +43,7 @@ final class MixedActivityService
                 if ($existing->status !== 'active') {
                     $existing->update(['status' => 'active', 'assigned_by' => $actor->id]);
                 }
+
                 return $existing;
             }
 
@@ -54,6 +55,25 @@ final class MixedActivityService
                 'assigned_by' => $actor->id,
             ]);
         });
+    }
+
+    public function unassignTerminal(
+        Tenant $tenant,
+        TenantActivity $activity,
+        PosTerminal $terminal,
+    ): void {
+        if ($activity->tenant_id !== $tenant->id || $terminal->tenant_id !== $tenant->id) {
+            throw ValidationException::withMessages([
+                'terminal_id' => ['The activity and terminal must belong to the selected tenant.'],
+            ]);
+        }
+
+        TenantActivityTerminalAssignment::query()
+            ->where('tenant_id', $tenant->id)
+            ->where('tenant_activity_id', $activity->id)
+            ->where('pos_terminal_id', $terminal->id)
+            ->where('status', 'active')
+            ->update(['status' => 'revoked']);
     }
 
     public function setCataloguePolicy(

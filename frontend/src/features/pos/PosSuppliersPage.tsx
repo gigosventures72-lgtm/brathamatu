@@ -1,0 +1,179 @@
+import { useEffect, useMemo, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { ArrowLeft, Building2, Search, Truck, UserCheck } from "lucide-react";
+import {
+  Alert,
+  Badge,
+  Card,
+  EmptyState,
+  PageHeader,
+  PageLoader,
+  StatCard,
+  Table,
+} from "../../components/ui";
+import { ApiError } from "../../lib/api/client";
+import { useCurrentUser } from "../../lib/auth/hooks";
+import { formatDateTime } from "../../lib/formatting";
+import { usePosSuppliers } from "../../lib/pos/hooks";
+import { NewSupplierForm } from "./posQuickActions";
+
+export function PosSuppliersPage() {
+  const { data: user } = useCurrentUser();
+  const tenantId = user?.current_tenant?.id;
+  const canManage = user?.permissions.includes("pos.manage") ?? false;
+
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const suppliers = usePosSuppliers(canManage ? tenantId : undefined);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  const rows = useMemo(() => suppliers.data ?? [], [suppliers.data]);
+
+  const stats = useMemo(
+    () => ({
+      total: rows.length,
+      active: rows.filter((supplier) => supplier.active).length,
+      withContact: rows.filter((supplier) => supplier.contact_person || supplier.phone).length,
+    }),
+    [rows],
+  );
+
+  const filtered = useMemo(() => {
+    const query = debouncedSearch.toLowerCase();
+    const sorted = [...rows].sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""));
+    if (!query) return sorted;
+    return sorted.filter((supplier) =>
+      [supplier.name, supplier.contact_person, supplier.phone, supplier.email]
+        .filter(Boolean)
+        .some((field) => field!.toLowerCase().includes(query)),
+    );
+  }, [rows, debouncedSearch]);
+
+  if (!canManage) {
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          title="Suppliers"
+          description="Supplier records used when recording stock purchases."
+        />
+        <EmptyState
+          title="No access"
+          description="Managing suppliers requires the POS management permission. Ask a manager for access."
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Products & inventory"
+        title="Suppliers"
+        description="Supplier records used when recording stock purchases."
+        actions={
+          <Link
+            to="/pos/back-office"
+            className="inline-flex items-center gap-2 rounded-full border border-ws-line-strong bg-ws-raised/60 px-4 py-2 text-sm font-medium text-ws-text transition-colors hover:border-ws-gold/40 hover:bg-ws-raised"
+          >
+            <ArrowLeft className="h-4 w-4" /> Back office
+          </Link>
+        }
+      />
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <StatCard label="Total suppliers" value={stats.total} icon={<Truck />} loading={suppliers.isLoading} />
+        <StatCard label="Active suppliers" value={stats.active} icon={<UserCheck />} loading={suppliers.isLoading} />
+        <StatCard
+          label="With contact details"
+          value={stats.withContact}
+          icon={<Building2 />}
+          loading={suppliers.isLoading}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="space-y-4 lg:col-span-8">
+          <Card
+            title="Supplier directory"
+            description="Search by name, contact person, phone or email."
+            actions={
+              <div className="relative w-full sm:w-64">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ws-faint" />
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Search suppliers…"
+                  aria-label="Search suppliers"
+                  className="w-full rounded-xl border border-ws-line bg-ws-sunken py-2 pl-9 pr-3 text-sm text-ws-text placeholder:text-ws-faint focus:border-ws-gold/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25"
+                />
+              </div>
+            }
+          >
+            {suppliers.isLoading ? (
+              <PageLoader label="Loading suppliers…" />
+            ) : suppliers.isError ? (
+              <Alert kind="error">
+                {suppliers.error instanceof ApiError
+                  ? suppliers.error.message
+                  : "Could not load suppliers."}
+              </Alert>
+            ) : filtered.length === 0 ? (
+              <EmptyState
+                title={debouncedSearch ? "No matching suppliers" : "No suppliers yet"}
+                description={
+                  debouncedSearch
+                    ? "Try a different name, contact person, phone or email."
+                    : "Add a supplier to start recording purchases against them."
+                }
+              />
+            ) : (
+              <Table
+                headers={["Name", "Contact", "Phone", "Email", "Tax PIN", "Added", "Status"]}
+              >
+                {filtered.map((supplier) => (
+                  <tr key={supplier.id} className="hover:bg-ws-raised/50">
+                    <td className="px-4 py-3 font-medium text-ws-text">{supplier.name}</td>
+                    <td className="px-4 py-3 text-ws-muted">{supplier.contact_person ?? "—"}</td>
+                    <td className="px-4 py-3 text-ws-muted">{supplier.phone ?? "—"}</td>
+                    <td className="px-4 py-3 text-ws-muted">{supplier.email ?? "—"}</td>
+                    <td className="px-4 py-3 text-ws-muted">{supplier.tax_pin ?? "—"}</td>
+                    <td className="px-4 py-3 text-ws-muted">
+                      {supplier.created_at ? formatDateTime(supplier.created_at) : "—"}
+                    </td>
+                    <td className="px-4 py-3">
+                      <Badge tone={supplier.active ? "green" : "gray"}>
+                        {supplier.active ? "active" : "inactive"}
+                      </Badge>
+                    </td>
+                  </tr>
+                ))}
+              </Table>
+            )}
+          </Card>
+        </div>
+
+        <div className="lg:col-span-4">
+          <Card
+            title="Add supplier"
+            description="Create a supplier record for purchase orders."
+            icon={<Truck />}
+          >
+            {notice && (
+              <div className="mb-4">
+                <Alert kind="success">{notice}</Alert>
+              </div>
+            )}
+            <NewSupplierForm tenantId={tenantId} onSuccess={setNotice} />
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}

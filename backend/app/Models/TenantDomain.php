@@ -27,6 +27,8 @@ class TenantDomain extends Model
         return [
             'allocated_at' => 'datetime',
             'suspended_at' => 'datetime',
+            'verified_at' => 'datetime',
+            'last_domain_checked_at' => 'datetime',
         ];
     }
 

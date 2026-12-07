@@ -7,6 +7,7 @@ use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Resources\UserResource;
 use App\Models\DesktopDevice;
 use App\Models\Tenant;
+use App\Models\TenantDomain;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Support\ApiResponse;
@@ -123,6 +124,17 @@ final class LoginController extends Controller
         $requestedTenant = $request->header('X-Tenant-Id');
         if (is_string($requestedTenant) && $requestedTenant !== '') {
             $tenant = Tenant::query()->where('uuid', $requestedTenant)->first();
+
+            return $tenant && $user->isMemberOf($tenant) ? $tenant : null;
+        }
+
+        $requestedSlug = $request->header('X-Tenant-Slug');
+        if (is_string($requestedSlug) && $requestedSlug !== '') {
+            $tenant = TenantDomain::query()
+                ->where('slug', strtolower(trim($requestedSlug)))
+                ->where('status', 'allocated')
+                ->whereHas('tenant', fn ($query) => $query->where('status', 'active'))
+                ->first()?->tenant;
 
             return $tenant && $user->isMemberOf($tenant) ? $tenant : null;
         }

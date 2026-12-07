@@ -61,4 +61,38 @@ describe("App routing", () => {
     expect(router.matchRoutes("/app").at(-1)?.routeId).toBe("/app");
     expect(routesById(router)["/app"]?.options.beforeLoad).toBeTypeOf("function");
   });
+
+  it("keeps every POS workspace destination flat, authenticated and routed", () => {
+    const router = makeRouter();
+    for (const path of [
+      "/pos/terminal",
+      "/pos/sales",
+      "/pos/stocktake",
+      "/pos/transfers",
+      "/pos/purchases",
+      "/pos/suppliers",
+      "/pos/customers",
+      "/pos/back-office",
+      "/pos/shifts",
+      "/pos/terminals",
+      "/pos/configuration",
+      "/business/inventory/alerts",
+      "/business/stocktaking/assignments",
+      "/business/stocktaking/counts",
+      "/business/stocktaking/reviews",
+    ]) {
+      const leaf = router.matchRoutes(path).at(-1);
+      expect(leaf?.routeId).toBe(path);
+      const route = routesById(router)[path];
+      expect(route?.parentRoute?.id).toBe(rootRouteId);
+      expect(route?.options.beforeLoad).toBeTypeOf("function");
+    }
+  });
+
+  it("redirects the legacy /pos entry into the unified workspace", () => {
+    const router = makeRouter();
+    const leaf = router.matchRoutes("/pos").at(-1);
+    expect(leaf?.routeId).toBe("/pos");
+    expect(routesById(router)["/pos"]?.options.beforeLoad).toBeTypeOf("function");
+  });
 });

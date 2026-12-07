@@ -1,0 +1,479 @@
+import { useMemo, useState } from "react";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Field,
+  PageHeader,
+  PageLoader,
+  Select,
+  Table,
+} from "../../components/ui";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "../../components/ui/dialog";
+import { useCurrentUser } from "../../lib/auth/hooks";
+import { ProductImage } from "../../components/ProductImage";
+import { formatDateTime, formatMoney } from "../../lib/formatting";
+import type { PosSale } from "../../lib/api/pos";
+import { usePosReturns, usePosSale, usePosSales, usePosTerminals } from "../../lib/pos/hooks";
+
+const PAGE_SIZE = 15;
+
+const STATUS_OPTIONS = [
+  { value: "", label: "All statuses" },
+  { value: "completed", label: "Completed" },
+  { value: "partially_returned", label: "Partially returned" },
+  { value: "returned", label: "Returned" },
+];
+
+const PAYMENT_OPTIONS = [
+  { value: "", label: "All payment methods" },
+  { value: "cash", label: "Cash" },
+  { value: "mpesa", label: "M-Pesa" },
+  { value: "card", label: "Card" },
+  { value: "mixed", label: "Mixed" },
+];
+
+function statusTone(status: string): "gray" | "green" | "red" | "amber" {
+  if (status === "completed") return "green";
+  if (status === "partially_returned") return "amber";
+  if (status === "returned") return "red";
+  return "gray";
+}
+
+function paymentLabel(method: string | null | undefined): string {
+  if (!method) return "—";
+  return method === "mpesa" ? "M-Pesa" : method.charAt(0).toUpperCase() + method.slice(1);
+}
+
+export function PosSalesHistoryPage() {
+  const { data: user, isLoading } = useCurrentUser();
+  const tenantId = user?.current_tenant?.id;
+
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("");
+  const [terminalId, setTerminalId] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState("");
+  const [cashier, setCashier] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [page, setPage] = useState(1);
+  const [selectedSaleId, setSelectedSaleId] = useState<string | null>(null);
+
+  const salesQuery = usePosSales(tenantId, {
+    status: status || undefined,
+    terminal_id: terminalId || undefined,
+    from: from || undefined,
+    to: to || undefined,
+  });
+  const terminalsQuery = usePosTerminals(tenantId);
+  const returnsQuery = usePosReturns(tenantId);
+  const detailQuery = usePosSale(tenantId, selectedSaleId);
+
+  const sales = useMemo(() => salesQuery.data ?? [], [salesQuery.data]);
+
+  const cashiers = useMemo(
+    () =>
+      [
+        ...new Set(sales.map((sale) => sale.user).filter((name): name is string => Boolean(name))),
+      ].sort(),
+    [sales],
+  );
+
+  const filtered = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return sales.filter((sale) => {
+      if (paymentMethod && sale.payment_method !== paymentMethod) return false;
+      if (cashier && sale.user !== cashier) return false;
+      if (!term) return true;
+      return [sale.reference, sale.receipt_number, sale.user, sale.customer]
+        .filter(Boolean)
+        .some((field) => field!.toLowerCase().includes(term));
+    });
+  }, [sales, search, paymentMethod, cashier]);
+
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount);
+  const pageRows = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
+  function resetPage() {
+    setPage(1);
+  }
+
+  function clearFilters() {
+    setSearch("");
+    setStatus("");
+    setTerminalId("");
+    setPaymentMethod("");
+    setCashier("");
+    setFrom("");
+    setTo("");
+    setPage(1);
+  }
+
+  const detail = detailQuery.data ?? null;
+  const money = (value: number | null | undefined) =>
+    value === null || value === undefined ? "—" : formatMoney(value, detail?.currency ?? "KES");
+  const linkedReturns = useMemo(
+    () =>
+      selectedSaleId
+        ? (returnsQuery.data ?? []).filter(
+            (ret) => ret.sale_id === selectedSaleId || ret.sale_reference === detail?.reference,
+          )
+        : [],
+    [returnsQuery.data, selectedSaleId, detail?.reference],
+  );
+
+  if (isLoading) return <PageLoader label="Loading…" />;
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Sales history"
+        description="Every transaction recorded at your POS terminals — search, filter and inspect receipts."
+      />
+
+      <Card
+        title={`Transactions (${filtered.length})`}
+        actions={
+          <Button variant="secondary" onClick={clearFilters}>
+            Clear filters
+          </Button>
+        }
+      >
+        <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
+          <Field
+            label="Search"
+            type="search"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              resetPage();
+            }}
+            placeholder="Reference, receipt, cashier, customer"
+          />
+          <Select
+            label="Status"
+            value={status}
+            onChange={(e) => {
+              setStatus(e.target.value);
+              resetPage();
+            }}
+          >
+            {STATUS_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </Select>
+          <Select
+            label="Terminal"
+            value={terminalId}
+            onChange={(e) => {
+              setTerminalId(e.target.value);
+              resetPage();
+            }}
+          >
+            <option value="">All terminals</option>
+            {(terminalsQuery.data ?? []).map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </Select>
+          <Select
+            label="Payment"
+            value={paymentMethod}
+            onChange={(e) => {
+              setPaymentMethod(e.target.value);
+              resetPage();
+            }}
+          >
+            {PAYMENT_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </Select>
+          <Select
+            label="Cashier"
+            value={cashier}
+            onChange={(e) => {
+              setCashier(e.target.value);
+              resetPage();
+            }}
+          >
+            <option value="">All cashiers</option>
+            {cashiers.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </Select>
+          <Field
+            label="From"
+            type="date"
+            value={from}
+            onChange={(e) => {
+              setFrom(e.target.value);
+              resetPage();
+            }}
+          />
+          <Field
+            label="To"
+            type="date"
+            value={to}
+            onChange={(e) => {
+              setTo(e.target.value);
+              resetPage();
+            }}
+          />
+        </div>
+
+        {salesQuery.isLoading ? (
+          <PageLoader label="Loading sales…" />
+        ) : salesQuery.isError ? (
+          <Alert kind="error">
+            Sales could not be loaded. Check your permissions and try again.
+          </Alert>
+        ) : pageRows.length === 0 ? (
+          <EmptyState
+            title="No sales found"
+            description="Adjust the filters or record a sale from the POS terminal."
+          />
+        ) : (
+          <>
+            <Table
+              headers={[
+                "Reference",
+                "Date",
+                "Terminal",
+                "Cashier",
+                "Customer",
+                "Payment",
+                "Status",
+                "Total",
+              ]}
+            >
+              {pageRows.map((sale) => (
+                <tr
+                  key={sale.id}
+                  onClick={() => setSelectedSaleId(sale.id)}
+                  className="cursor-pointer"
+                >
+                  <td className="px-4 py-3">
+                    <div className="font-medium">{sale.reference}</div>
+                    {sale.receipt_number && (
+                      <div className="text-xs text-ws-faint">Receipt {sale.receipt_number}</div>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 text-ws-muted">
+                    {sale.created_at ? formatDateTime(sale.created_at) : "—"}
+                  </td>
+                  <td className="px-4 py-3">{sale.terminal_name ?? "—"}</td>
+                  <td className="px-4 py-3">{sale.user ?? "—"}</td>
+                  <td className="px-4 py-3">{sale.customer ?? "—"}</td>
+                  <td className="px-4 py-3">{paymentLabel(sale.payment_method)}</td>
+                  <td className="px-4 py-3">
+                    <Badge tone={statusTone(sale.status)}>{sale.status.replaceAll("_", " ")}</Badge>
+                  </td>
+                  <td className="px-4 py-3 font-medium">
+                    {formatMoney(sale.total_amount, sale.currency)}
+                  </td>
+                </tr>
+              ))}
+            </Table>
+            {pageCount > 1 && (
+              <div className="mt-4 flex items-center justify-between text-xs text-ws-muted">
+                <span>
+                  Page {currentPage} of {pageCount} · {filtered.length} transactions
+                </span>
+                <div className="flex gap-2">
+                  <Button
+                    variant="secondary"
+                    disabled={currentPage <= 1}
+                    onClick={() => setPage(currentPage - 1)}
+                  >
+                    Previous
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    disabled={currentPage >= pageCount}
+                    onClick={() => setPage(currentPage + 1)}
+                  >
+                    Next
+                  </Button>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </Card>
+
+      <Dialog
+        open={selectedSaleId !== null}
+        onOpenChange={(open) => !open && setSelectedSaleId(null)}
+      >
+        <DialogContent className="max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>Sale {detail?.reference ?? ""}</DialogTitle>
+            <DialogDescription>
+              {detail?.created_at ? formatDateTime(detail.created_at) : ""}
+            </DialogDescription>
+          </DialogHeader>
+          {detailQuery.isLoading ? (
+            <PageLoader label="Loading sale…" />
+          ) : detailQuery.isError || !detail ? (
+            <Alert kind="error">This sale could not be loaded.</Alert>
+          ) : (
+            <div className="space-y-5">
+              <div className="grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
+                <div>
+                  <p className="text-xs text-ws-faint">Terminal</p>
+                  <p>{detail.terminal_name ?? "—"}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-ws-faint">Cashier</p>
+                  <p>{detail.user ?? "—"}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-ws-faint">Customer</p>
+                  <p>{detail.customer ?? "—"}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-ws-faint">Status</p>
+                  <Badge tone={statusTone(detail.status)}>
+                    {detail.status.replaceAll("_", " ")}
+                  </Badge>
+                </div>
+                {detail.activity_name && (
+                  <div>
+                    <p className="text-xs text-ws-faint">Activity</p>
+                    <p>{detail.activity_name}</p>
+                  </div>
+                )}
+                {detail.receipt && (
+                  <div>
+                    <p className="text-xs text-ws-faint">Receipt</p>
+                    <p>
+                      {detail.receipt.receipt_number} (
+                      {detail.receipt.printed ? "printed" : "not printed"})
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <h3 className="mb-2 text-sm font-semibold text-ws-text">Items</h3>
+                <Table headers={["Product", "Qty", "Unit price", "Discount", "Tax", "Total"]}>
+                  {detail.items.map((item) => (
+                    <tr key={item.id}>
+                      <td className="px-4 py-2">
+                        <div className="flex items-center gap-2">
+                          <ProductImage
+                            imageUrl={item.image_url}
+                            name={item.product_name}
+                            className="h-8 w-8 shrink-0 rounded-md object-cover"
+                          />
+                          <div>
+                            <div>{item.product_name}</div>
+                            <div className="text-xs text-ws-faint">
+                              {[item.sku, item.barcode].filter(Boolean).join(" · ") || item.unit}
+                              {item.options.length > 0 && ` · ${item.options.join(", ")}`}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-2">
+                        {item.quantity} {item.unit}
+                      </td>
+                      <td className="px-4 py-2">{money(item.unit_price)}</td>
+                      <td className="px-4 py-2">{money(item.discount_amount)}</td>
+                      <td className="px-4 py-2">{money(item.tax_amount)}</td>
+                      <td className="px-4 py-2 font-medium">{money(item.line_total)}</td>
+                    </tr>
+                  ))}
+                </Table>
+              </div>
+
+              <div className="grid gap-4 md:grid-cols-2">
+                <div>
+                  <h3 className="mb-2 text-sm font-semibold text-ws-text">Payments</h3>
+                  {detail.payments.length === 0 ? (
+                    <p className="text-sm text-ws-muted">
+                      {paymentLabel(detail.payment_method)} · tendered{" "}
+                      {detail.cash_tendered !== null ? money(detail.cash_tendered) : "—"}
+                      {detail.cash_change !== null && ` · change ${money(detail.cash_change)}`}
+                    </p>
+                  ) : (
+                    <ul className="space-y-1 text-sm">
+                      {detail.payments.map((payment) => (
+                        <li key={payment.id} className="flex justify-between">
+                          <span>
+                            {paymentLabel(payment.method)}
+                            {payment.reference ? ` · ${payment.reference}` : ""}
+                          </span>
+                          <span>{money(payment.amount)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+                <div>
+                  <h3 className="mb-2 text-sm font-semibold text-ws-text">Totals</h3>
+                  <dl className="space-y-1 text-sm">
+                    <div className="flex justify-between">
+                      <dt className="text-ws-muted">Subtotal</dt>
+                      <dd>{money(detail.subtotal)}</dd>
+                    </div>
+                    <div className="flex justify-between">
+                      <dt className="text-ws-muted">Discount</dt>
+                      <dd>-{money(detail.discount_amount)}</dd>
+                    </div>
+                    <div className="flex justify-between">
+                      <dt className="text-ws-muted">Tax</dt>
+                      <dd>{money(detail.tax_amount)}</dd>
+                    </div>
+                    <div className="flex justify-between font-semibold">
+                      <dt>Total</dt>
+                      <dd>{money(detail.total_amount)}</dd>
+                    </div>
+                  </dl>
+                  {detail.discount_reason && (
+                    <p className="mt-2 text-xs text-ws-faint">Discount: {detail.discount_reason}</p>
+                  )}
+                  {detail.notes && (
+                    <p className="mt-2 text-xs text-ws-faint">Notes: {detail.notes}</p>
+                  )}
+                </div>
+              </div>
+
+              {linkedReturns.length > 0 && (
+                <div>
+                  <h3 className="mb-2 text-sm font-semibold text-ws-text">Linked returns</h3>
+                  <ul className="space-y-1 text-sm">
+                    {linkedReturns.map((ret) => (
+                      <li key={ret.id} className="flex justify-between">
+                        <span>
+                          {ret.reference} · {ret.status.replaceAll("_", " ")}
+                        </span>
+                        <span>{money(ret.total_amount)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

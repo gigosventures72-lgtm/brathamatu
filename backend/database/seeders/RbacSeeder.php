@@ -27,6 +27,7 @@ class RbacSeeder extends Seeder
         'finance.invoice.view', 'finance.payment.record', 'finance.refund.approve',
         'finance.ledger.view', 'finance.payout.prepare', 'finance.payout.approve',
         'pos.sales.create', 'pos.refund.create', 'pos.shift.open', 'pos.shift.close', 'pos.manage',
+        'pos.discount.approve',
         'report.view', 'report.export',
         'audit.view', 'settings.manage', 'integration.manage', 'pricing.manage',
         'cms.view', 'cms.edit', 'cms.review', 'cms.publish', 'media.manage', 'seo.manage',
@@ -119,7 +120,7 @@ class RbacSeeder extends Seeder
             ['job-requester', 'Job Requester', 'tenant', ['stocktake.request.create', 'stocktake.request.submit', 'catalogue.view', 'branch.view', 'support.request']],
             ['results-reviewer', 'Results Reviewer', 'tenant', ['stocktake.results.review', 'stocktake.results.accept', 'stocktake.count.recount.request', 'stocktake.dispute.create', 'stocktake.count.view', 'report.view', 'support.request']],
             ['tenant-auditor', 'Tenant Auditor', 'tenant', ['report.view', 'catalogue.view', 'stocktake.count.view', 'tenant.view']],
-            ['pos-manager', 'POS Manager', 'tenant', ['pos.sales.create', 'pos.refund.create', 'pos.shift.open', 'pos.shift.close', 'pos.manage', 'integration.manage', 'catalogue.view', 'inventory.view', 'report.view', 'stocktake.request.create', 'branch.view', 'support.request']],
+            ['pos-manager', 'POS Manager', 'tenant', ['pos.sales.create', 'pos.refund.create', 'pos.shift.open', 'pos.shift.close', 'pos.manage', 'pos.discount.approve', 'integration.manage', 'catalogue.view', 'inventory.view', 'report.view', 'stocktake.request.create', 'branch.view', 'support.request']],
             ['pos-cashier', 'POS Cashier', 'tenant', ['pos.sales.create', 'pos.shift.open', 'pos.shift.close', 'pos.refund.create', 'catalogue.view']],
             ['tenant-read-only', 'Tenant Read-only User', 'tenant', ['tenant.view', 'branch.view', 'catalogue.view', 'report.view']],
 

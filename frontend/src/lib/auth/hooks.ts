@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   assertAuthStorageAvailable,
   api,
@@ -7,7 +7,7 @@ import {
   setStoredTenantId,
   setStoredToken,
   setStoredUserId,
-} from '../api/client'
+} from "../api/client";
 import {
   auditLogSchema,
   authResponseSchema,
@@ -64,229 +64,262 @@ import {
   type UnitDirectory,
   type User,
   type Warehouse,
-} from '../api/schemas'
+} from "../api/schemas";
 
 export function useCurrentUser() {
   return useQuery({
-    queryKey: ['me'],
+    queryKey: ["me"],
     queryFn: async () => {
-      const user = userSchema.parse(await api.get<User>('/me'))
-      setStoredUserId(user.id)
-      return user
+      const user = userSchema.parse(await api.get<User>("/me"));
+      setStoredUserId(user.id);
+      return user;
     },
     enabled: getStoredToken() !== null,
     retry: false,
     staleTime: 60_000,
-  })
+  });
 }
 
 export function useTenantOnboarding(tenantId: string | null | undefined) {
   return useQuery({
-    queryKey: ['tenants', tenantId, 'onboarding'],
+    queryKey: ["tenants", tenantId, "onboarding"],
     queryFn: async () =>
       onboardingProgressSchema.parse(
         await api.get<OnboardingProgress>(`/tenants/${tenantId}/onboarding`),
       ),
     enabled: Boolean(tenantId),
     retry: false,
-  })
+  });
 }
 
 export function useUpdateTenantOnboarding(tenantId: string | undefined) {
-  const queryClient = useQueryClient()
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({
       step,
       action,
     }: {
-      step: string
-      action: 'skip' | 'resume' | 'continue' | 'finish'
+      step: string;
+      action: "skip" | "resume" | "continue" | "finish";
     }) =>
       onboardingProgressSchema.parse(
         await api.patch(`/tenants/${tenantId}/onboarding/${step}`, { action }),
       ),
     onSuccess: async (progress) => {
-      queryClient.setQueryData(['tenants', tenantId, 'onboarding'], progress)
-      await queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+      queryClient.setQueryData(["tenants", tenantId, "onboarding"], progress);
+      await queryClient.invalidateQueries({ queryKey: ["dashboard"] });
     },
-  })
+  });
+}
+
+function storeAuthSession(result: {
+  token: string;
+  user: { id: string; current_tenant?: { id: string } | null; tenants: Array<{ id: string }> };
+}) {
+  setStoredToken(result.token);
+  setStoredUserId(result.user.id);
+  setStoredTenantId(result.user.current_tenant?.id ?? result.user.tenants[0]?.id ?? null);
 }
 
 export function useLogin() {
-  const queryClient = useQueryClient()
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: LoginInput) => {
-      assertAuthStorageAvailable()
+      assertAuthStorageAvailable();
       const desktopDevice =
-        typeof window !== 'undefined' && window.brathamatuDesktop?.isDesktop
+        typeof window !== "undefined" && window.brathamatuDesktop?.isDesktop
           ? window.brathamatuDesktop.device.getInfo()
-          : undefined
+          : undefined;
       const result = authResponseSchema.parse(
-        await api.post('/auth/login', {
+        await api.post("/auth/login", {
           ...input,
-          device_name: desktopDevice ? 'desktop' : 'web',
+          device_name: desktopDevice ? "desktop" : "web",
           ...(desktopDevice ? { desktop_device: desktopDevice } : {}),
         }),
-      )
-      setStoredToken(result.token)
-      setStoredUserId(result.user.id)
-      setStoredTenantId(result.user.current_tenant?.id ?? result.user.tenants[0]?.id ?? null)
-      return result.user
+      );
+      storeAuthSession(result);
+      return result.user;
     },
     onSuccess: (user) => {
-      queryClient.setQueryData(['me'], user)
+      queryClient.setQueryData(["me"], user);
     },
-  })
+  });
+}
+
+export function useGoogleSignIn(intent: "login" | "register" = "login") {
+  return useMutation({
+    mutationFn: async () => {
+      const data = await api.get<{ url: string }>(`/auth/google/redirect?intent=${intent}`);
+      window.location.assign(data.url);
+    },
+  });
+}
+
+export function useGoogleExchange() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (exchange: string) => {
+      assertAuthStorageAvailable();
+      const result = authResponseSchema.parse(
+        await api.post("/auth/google/exchange", { exchange }),
+      );
+      storeAuthSession(result);
+      return result.user;
+    },
+    onSuccess: (user) => {
+      queryClient.setQueryData(["me"], user);
+    },
+  });
 }
 
 export function useRegister() {
-  const queryClient = useQueryClient()
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: RegisterInput) => {
-      assertAuthStorageAvailable()
-      const result = authResponseSchema.parse(await api.post('/auth/register', input))
-      setStoredToken(result.token)
-      setStoredUserId(result.user.id)
-      setStoredTenantId(result.user.current_tenant?.id ?? null)
-      sessionStorage.setItem('brathamatu.verification_email_sent', 'sent')
+      assertAuthStorageAvailable();
+      const result = authResponseSchema.parse(await api.post("/auth/register", input));
+      setStoredToken(result.token);
+      setStoredUserId(result.user.id);
+      setStoredTenantId(result.user.current_tenant?.id ?? null);
+      sessionStorage.setItem("brathamatu.verification_email_sent", "sent");
       if (result.verification_test_code) {
-        sessionStorage.setItem('brathamatu.verify.test_code', result.verification_test_code)
+        sessionStorage.setItem("brathamatu.verify.test_code", result.verification_test_code);
       }
-      return result.user
+      return result.user;
     },
     onSuccess: (user) => {
-      queryClient.setQueryData(['me'], user)
+      queryClient.setQueryData(["me"], user);
     },
-  })
+  });
 }
 
 export function useChangeInitialPassword() {
-  const queryClient = useQueryClient()
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: { password: string; password_confirmation: string }) =>
-      api.post<{ password_changed: boolean }>('/auth/change-initial-password', input),
+      api.post<{ password_changed: boolean }>("/auth/change-initial-password", input),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['me'] })
+      await queryClient.invalidateQueries({ queryKey: ["me"] });
     },
-  })
+  });
 }
 
 export function useLogout() {
-  const queryClient = useQueryClient()
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async () => {
       try {
-        await api.post('/auth/logout')
+        await api.post("/auth/logout");
       } finally {
-        clearStoredToken()
-        setStoredTenantId(null)
-        sessionStorage.removeItem('brathamatu.verify.test_code')
-        sessionStorage.removeItem('brathamatu.verification_email_sent')
+        clearStoredToken();
+        setStoredTenantId(null);
+        sessionStorage.removeItem("brathamatu.verify.test_code");
+        sessionStorage.removeItem("brathamatu.verification_email_sent");
       }
     },
     onSuccess: () => {
-      queryClient.clear()
+      queryClient.clear();
     },
-  })
+  });
 }
 
 export function useSwitchTenant() {
-  const queryClient = useQueryClient()
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (tenantId: string) => {
-      setStoredTenantId(tenantId)
+      setStoredTenantId(tenantId);
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries()
+      await queryClient.invalidateQueries();
     },
-  })
+  });
 }
 
 export function useDashboard() {
   return useQuery({
-    queryKey: ['dashboard'],
-    queryFn: async () => dashboardSchema.parse(await api.get<Dashboard>('/dashboard')),
+    queryKey: ["dashboard"],
+    queryFn: async () => dashboardSchema.parse(await api.get<Dashboard>("/dashboard")),
     enabled: getStoredToken() !== null,
     retry: false,
-  })
+  });
 }
 
 export function usePlatformOverview(enabled = true) {
   return useQuery({
-    queryKey: ['platform', 'overview'],
+    queryKey: ["platform", "overview"],
     queryFn: async () =>
-      platformOverviewSchema.parse(await api.get<PlatformOverview>('/platform/overview')),
+      platformOverviewSchema.parse(await api.get<PlatformOverview>("/platform/overview")),
     enabled,
     retry: false,
-  })
+  });
 }
 
 export function useTenants() {
   return useQuery({
-    queryKey: ['tenants'],
+    queryKey: ["tenants"],
     queryFn: async () => {
-      const result = await api.get<Tenant[]>('/tenants')
-      return result.map((tenant) => tenantSchema.parse(tenant))
+      const result = await api.get<Tenant[]>("/tenants");
+      return result.map((tenant) => tenantSchema.parse(tenant));
     },
     enabled: getStoredToken() !== null,
     retry: false,
-  })
+  });
 }
 
 export function useCreateTenant() {
-  const queryClient = useQueryClient()
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: {
-      name: string
-      industry?: string
-      business_type?: string
-      module_selection?: 'pos' | 'stocktaking' | 'both'
-      activity_category_slugs?: string[]
-      operating_mode?: string
-      timezone?: string
-    }) => tenantSchema.parse(await api.post('/tenants', input)),
+      name: string;
+      industry?: string;
+      business_type?: string;
+      module_selection?: "pos" | "stocktaking" | "both";
+      activity_category_slugs?: string[];
+      operating_mode?: string;
+      timezone?: string;
+    }) => tenantSchema.parse(await api.post("/tenants", input)),
     onSuccess: async (tenant) => {
-      setStoredTenantId(tenant.id)
-      await queryClient.invalidateQueries()
+      setStoredTenantId(tenant.id);
+      await queryClient.invalidateQueries();
     },
-  })
+  });
 }
 
 export function useUpdateTenant(tenantId: string | undefined) {
-  const queryClient = useQueryClient()
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (
-      input: Partial<Tenant> & { module_selection?: 'pos' | 'stocktaking' | 'both' },
+      input: Partial<Tenant> & { module_selection?: "pos" | "stocktaking" | "both" },
     ) => tenantSchema.parse(await api.patch(`/tenants/${tenantId}`, input)),
     onSuccess: async () => {
-      await queryClient.invalidateQueries()
+      await queryClient.invalidateQueries();
     },
-  })
+  });
 }
 
 export function useMembers(tenantId: string | null | undefined) {
   return useQuery({
-    queryKey: ['tenants', tenantId, 'members'],
+    queryKey: ["tenants", tenantId, "members"],
     queryFn: async () => {
-      const result = await api.get<Member[]>(`/tenants/${tenantId}/members`)
-      return result.map((member) => memberSchema.parse(member))
+      const result = await api.get<Member[]>(`/tenants/${tenantId}/members`);
+      return result.map((member) => memberSchema.parse(member));
     },
     enabled: Boolean(tenantId),
     retry: false,
-  })
+  });
 }
 
 export function usePlatformTenants(params: { search?: string; status?: string; page?: number }) {
   return useQuery({
-    queryKey: ['platform', 'tenants', params],
+    queryKey: ["platform", "tenants", params],
     queryFn: async () => {
-      const query = new URLSearchParams()
-      if (params.search) query.set('search', params.search)
-      if (params.status) query.set('status', params.status)
-      if (params.page) query.set('page', String(params.page))
+      const query = new URLSearchParams();
+      if (params.search) query.set("search", params.search);
+      if (params.status) query.set("status", params.status);
+      if (params.page) query.set("page", String(params.page));
       const { data, meta } = await api.getWithMeta<Tenant[]>(
         `/platform/tenants?${query.toString()}`,
-      )
+      );
       return {
         tenants: data.map((tenant) => tenantSchema.parse(tenant)),
         pagination: paginatedMetaSchema.parse({
@@ -295,31 +328,31 @@ export function usePlatformTenants(params: { search?: string; status?: string; p
           total: meta?.total ?? data.length,
           last_page: meta?.last_page ?? 1,
         }),
-      }
+      };
     },
     retry: false,
-  })
+  });
 }
 
 export function usePlatformTenant(tenantId: string | undefined) {
   return useQuery({
-    queryKey: ['platform', 'tenants', tenantId],
+    queryKey: ["platform", "tenants", tenantId],
     queryFn: async () => tenantSchema.parse(await api.get<Tenant>(`/tenants/${tenantId}`)),
     enabled: Boolean(tenantId),
     retry: false,
-  })
+  });
 }
 
 export function useAuditLogs(params: { action?: string; page?: number }) {
   return useQuery({
-    queryKey: ['platform', 'audit', params],
+    queryKey: ["platform", "audit", params],
     queryFn: async () => {
-      const query = new URLSearchParams()
-      if (params.action) query.set('action', params.action)
-      if (params.page) query.set('page', String(params.page))
+      const query = new URLSearchParams();
+      if (params.action) query.set("action", params.action);
+      if (params.page) query.set("page", String(params.page));
       const { data, meta } = await api.getWithMeta<AuditLog[]>(
         `/platform/audit-logs?${query.toString()}`,
-      )
+      );
       return {
         logs: data.map((log) => auditLogSchema.parse(log)),
         pagination: paginatedMetaSchema.parse({
@@ -328,386 +361,397 @@ export function useAuditLogs(params: { action?: string; page?: number }) {
           total: meta?.total ?? data.length,
           last_page: meta?.last_page ?? 1,
         }),
-      }
+      };
     },
     retry: false,
-  })
+  });
 }
 
 export function useSendVerification() {
   return useMutation({
     mutationFn: async () => {
       const result = await api.post<{
-        sent?: boolean
-        already_verified?: boolean
-        test_code?: string
-      }>('/auth/email/verification-notification')
+        sent?: boolean;
+        already_verified?: boolean;
+        test_code?: string;
+      }>("/auth/email/verification-notification");
       if (result.sent || result.already_verified) {
-        sessionStorage.setItem('brathamatu.verification_email_sent', 'sent')
+        sessionStorage.setItem("brathamatu.verification_email_sent", "sent");
       }
-      return result
+      return result;
     },
-  })
+  });
 }
 
 export function useConfirmVerification() {
-  const queryClient = useQueryClient()
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (code: string) =>
-      userSchema.parse(await api.post<User>('/auth/verify-email', { code })),
+      userSchema.parse(await api.post<User>("/auth/verify-email", { code })),
     onSuccess: (user) => {
-      sessionStorage.removeItem('brathamatu.verify.test_code')
-      sessionStorage.removeItem('brathamatu.verification_email_sent')
-      queryClient.setQueryData(['me'], user)
+      sessionStorage.removeItem("brathamatu.verify.test_code");
+      sessionStorage.removeItem("brathamatu.verification_email_sent");
+      queryClient.setQueryData(["me"], user);
     },
-  })
+  });
 }
 
 function useTenantStructureInvalidator(tenantId: string | undefined) {
-  const queryClient = useQueryClient()
+  const queryClient = useQueryClient();
   return () => {
-    void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId] })
-    void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'team'] })
-    void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
-  }
+    void queryClient.invalidateQueries({ queryKey: ["tenants", tenantId] });
+    void queryClient.invalidateQueries({ queryKey: ["tenants", tenantId, "team"] });
+    void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+  };
 }
 
 export interface BranchInput {
-  name: string
-  code?: string | null
-  address?: string | null
-  city?: string | null
-  phone?: string | null
-  email?: string | null
-  timezone?: string | null
-  status?: string
-  is_default?: boolean
-  activity_ids?: string[]
+  name: string;
+  code?: string | null;
+  address?: string | null;
+  city?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  timezone?: string | null;
+  status?: string;
+  is_default?: boolean;
+  activity_ids?: string[];
 }
 
 export function useBranches(tenantId: string | null | undefined, enabled = true) {
   return useQuery({
-    queryKey: ['tenants', tenantId, 'branches'],
+    queryKey: ["tenants", tenantId, "branches"],
     queryFn: async () => {
-      const result = await api.get<Branch[]>(`/tenants/${tenantId}/branches`)
-      return result.map((branch) => branchSchema.parse(branch))
+      const result = await api.get<Branch[]>(`/tenants/${tenantId}/branches`);
+      return result.map((branch) => branchSchema.parse(branch));
     },
     enabled: Boolean(tenantId && enabled),
     retry: false,
-  })
+  });
 }
 
 export function useTenantActivities(tenantId: string | null | undefined, enabled = true) {
   return useQuery({
-    queryKey: ['tenants', tenantId, 'activities'],
+    queryKey: ["tenants", tenantId, "activities"],
     queryFn: async () => {
-      const result = await api.get<TenantActivity[]>(`/tenants/${tenantId}/activities`)
-      return result.map((activity) => tenantActivitySchema.parse(activity))
+      const result = await api.get<TenantActivity[]>(`/tenants/${tenantId}/activities`);
+      return result.map((activity) => tenantActivitySchema.parse(activity));
     },
     enabled: Boolean(tenantId && enabled),
     retry: false,
-  })
+  });
 }
 
 export function useCreateTenantActivity(tenantId: string | undefined) {
-  const invalidate = useTenantStructureInvalidator(tenantId)
+  const invalidate = useTenantStructureInvalidator(tenantId);
   return useMutation({
     mutationFn: async (input: { name: string; category_slug?: string | null }) =>
       tenantActivitySchema.parse(await api.post(`/tenants/${tenantId}/activities`, input)),
     onSuccess: invalidate,
-  })
+  });
 }
 
 export function useUpdateTenantActivity(tenantId: string | undefined) {
-  const invalidate = useTenantStructureInvalidator(tenantId)
+  const invalidate = useTenantStructureInvalidator(tenantId);
   return useMutation({
     mutationFn: async ({
       activityId,
       input,
     }: {
-      activityId: string
+      activityId: string;
       input: {
-        name?: string
-        category_slug?: string | null
-        status?: string
-        is_primary?: boolean
-      }
+        name?: string;
+        category_slug?: string | null;
+        status?: string;
+        is_primary?: boolean;
+      };
     }) =>
       tenantActivitySchema.parse(
         await api.patch(`/tenants/${tenantId}/activities/${activityId}`, input),
       ),
     onSuccess: invalidate,
-  })
+  });
 }
 
 export interface MixedActivityTerminal {
-  id: string | null
-  name: string | null
-  profile_key: string | null
+  id: string | null;
+  name: string | null;
+  profile_key: string | null;
 }
 
 export interface MixedActivitySummary {
-  tenant: { id: string; name: string; catalogue_policy: string }
+  tenant: { id: string; name: string; catalogue_policy: string };
   activities: Array<{
-    id: string
-    name: string
-    is_primary: boolean
-    category: { stable_key: string; slug: string; name: string } | null
-    branch_ids: string[]
-    department_ids: string[]
-    catalogue_scope: 'shared' | 'separated'
-    terminals: MixedActivityTerminal[]
-  }>
+    id: string;
+    name: string;
+    is_primary: boolean;
+    category: { stable_key: string; slug: string; name: string } | null;
+    branch_ids: string[];
+    department_ids: string[];
+    catalogue_scope: "shared" | "separated";
+    terminals: MixedActivityTerminal[];
+  }>;
   open_conflicts: Array<{
-    id: string
-    activity_id: string | null
-    type: string
-    severity: string
-    description: string
-    context: Record<string, unknown>
-    created_at: string | null
-  }>
+    id: string;
+    activity_id: string | null;
+    type: string;
+    severity: string;
+    description: string;
+    context: Record<string, unknown>;
+    created_at: string | null;
+  }>;
 }
 
 export function useMixedActivitySummary(tenantId: string | null | undefined) {
   return useQuery({
-    queryKey: ['tenants', tenantId, 'mixed-activities'],
+    queryKey: ["tenants", tenantId, "mixed-activities"],
     queryFn: () => api.get<MixedActivitySummary>(`/tenants/${tenantId}/mixed-activities/summary`),
     enabled: Boolean(tenantId),
     retry: false,
-  })
+  });
 }
 
 export function useAssignActivityTerminal(tenantId: string | undefined) {
-  const invalidate = useTenantStructureInvalidator(tenantId)
+  const invalidate = useTenantStructureInvalidator(tenantId);
   return useMutation({
     mutationFn: async ({ activityId, terminalId }: { activityId: string; terminalId: string }) =>
       api.put<{ activity_id: string; terminal_id: string; status: string }>(
         `/tenants/${tenantId}/activities/${activityId}/terminals/${terminalId}`,
       ),
     onSuccess: invalidate,
-  })
+  });
+}
+
+export function useUnassignActivityTerminal(tenantId: string | undefined) {
+  const invalidate = useTenantStructureInvalidator(tenantId);
+  return useMutation({
+    mutationFn: async ({ activityId, terminalId }: { activityId: string; terminalId: string }) =>
+      api.delete<{ activity_id: string; terminal_id: string; status: string }>(
+        `/tenants/${tenantId}/activities/${activityId}/terminals/${terminalId}`,
+      ),
+    onSuccess: invalidate,
+  });
 }
 
 export function useUpdateActivityCataloguePolicy(tenantId: string | undefined) {
-  const invalidate = useTenantStructureInvalidator(tenantId)
+  const invalidate = useTenantStructureInvalidator(tenantId);
   return useMutation({
     mutationFn: async ({
       activityId,
       catalogueScope,
       configuration,
     }: {
-      activityId: string
-      catalogueScope: 'shared' | 'separated'
-      configuration?: Record<string, unknown>
+      activityId: string;
+      catalogueScope: "shared" | "separated";
+      configuration?: Record<string, unknown>;
     }) =>
       api.put<{
-        activity_id: string
-        catalogue_scope: string
-        configuration: Record<string, unknown>
+        activity_id: string;
+        catalogue_scope: string;
+        configuration: Record<string, unknown>;
       }>(`/tenants/${tenantId}/activities/${activityId}/catalogue-policy`, {
         catalogue_scope: catalogueScope,
         configuration: configuration ?? {},
       }),
     onSuccess: invalidate,
-  })
+  });
 }
 
 export function useCreateBranch(tenantId: string | undefined) {
-  const invalidate = useTenantStructureInvalidator(tenantId)
+  const invalidate = useTenantStructureInvalidator(tenantId);
   return useMutation({
     mutationFn: async (input: BranchInput) =>
       branchSchema.parse(await api.post(`/tenants/${tenantId}/branches`, input)),
     onSuccess: invalidate,
-  })
+  });
 }
 
 export function useUpdateBranch(tenantId: string | undefined) {
-  const invalidate = useTenantStructureInvalidator(tenantId)
+  const invalidate = useTenantStructureInvalidator(tenantId);
   return useMutation({
     mutationFn: async ({ branchId, input }: { branchId: string; input: Partial<BranchInput> }) =>
       branchSchema.parse(await api.patch(`/tenants/${tenantId}/branches/${branchId}`, input)),
     onSuccess: invalidate,
-  })
+  });
 }
 
 export function useDeactivateBranch(tenantId: string | undefined) {
-  const invalidate = useTenantStructureInvalidator(tenantId)
+  const invalidate = useTenantStructureInvalidator(tenantId);
   return useMutation({
     mutationFn: async (branchId: string) =>
       api.delete<{ status: string }>(`/tenants/${tenantId}/branches/${branchId}`),
     onSuccess: invalidate,
-  })
+  });
 }
 
 export function useDepartments(tenantId: string | null | undefined) {
   return useQuery({
-    queryKey: ['tenants', tenantId, 'departments'],
+    queryKey: ["tenants", tenantId, "departments"],
     queryFn: async () => {
-      const result = await api.get<Department[]>(`/tenants/${tenantId}/departments`)
-      return result.map((department) => departmentSchema.parse(department))
+      const result = await api.get<Department[]>(`/tenants/${tenantId}/departments`);
+      return result.map((department) => departmentSchema.parse(department));
     },
     enabled: Boolean(tenantId),
     retry: false,
-  })
+  });
 }
 
 export function useCreateDepartment(tenantId: string | undefined) {
-  const invalidate = useTenantStructureInvalidator(tenantId)
+  const invalidate = useTenantStructureInvalidator(tenantId);
   return useMutation({
     mutationFn: async (input: {
-      name: string
-      code?: string | null
-      branch_id?: string | null
-      activity_ids?: string[]
+      name: string;
+      code?: string | null;
+      branch_id?: string | null;
+      activity_ids?: string[];
     }) => departmentSchema.parse(await api.post(`/tenants/${tenantId}/departments`, input)),
     onSuccess: invalidate,
-  })
+  });
 }
 
 export function useUpdateDepartment(tenantId: string | undefined) {
-  const invalidate = useTenantStructureInvalidator(tenantId)
+  const invalidate = useTenantStructureInvalidator(tenantId);
   return useMutation({
     mutationFn: async ({
       departmentId,
       input,
     }: {
-      departmentId: string
+      departmentId: string;
       input: {
-        name?: string
-        code?: string | null
-        branch_id?: string | null
-        status?: string
-        activity_ids?: string[]
-      }
+        name?: string;
+        code?: string | null;
+        branch_id?: string | null;
+        status?: string;
+        activity_ids?: string[];
+      };
     }) =>
       api.patch<{ id: string; name: string; status: string }>(
         `/tenants/${tenantId}/departments/${departmentId}`,
         input,
       ),
     onSuccess: invalidate,
-  })
+  });
 }
 
 export function useDeactivateDepartment(tenantId: string | undefined) {
-  const invalidate = useTenantStructureInvalidator(tenantId)
+  const invalidate = useTenantStructureInvalidator(tenantId);
   return useMutation({
     mutationFn: async (departmentId: string) =>
       api.delete<{ status: string }>(`/tenants/${tenantId}/departments/${departmentId}`),
     onSuccess: invalidate,
-  })
+  });
 }
 
 export function useWarehouses(tenantId: string | null | undefined) {
   return useQuery({
-    queryKey: ['tenants', tenantId, 'warehouses'],
+    queryKey: ["tenants", tenantId, "warehouses"],
     queryFn: async () => {
-      const result = await api.get<Warehouse[]>(`/tenants/${tenantId}/warehouses`)
-      return result.map((warehouse) => warehouseSchema.parse(warehouse))
+      const result = await api.get<Warehouse[]>(`/tenants/${tenantId}/warehouses`);
+      return result.map((warehouse) => warehouseSchema.parse(warehouse));
     },
     enabled: Boolean(tenantId),
     retry: false,
-  })
+  });
 }
 
 export function useCreateWarehouse(tenantId: string | undefined) {
-  const invalidate = useTenantStructureInvalidator(tenantId)
+  const invalidate = useTenantStructureInvalidator(tenantId);
   return useMutation({
     mutationFn: async (input: {
-      name: string
-      code?: string | null
-      branch_id?: string | null
-      address?: string | null
+      name: string;
+      code?: string | null;
+      branch_id?: string | null;
+      address?: string | null;
     }) => warehouseSchema.parse(await api.post(`/tenants/${tenantId}/warehouses`, input)),
     onSuccess: invalidate,
-  })
+  });
 }
 
 export function useUpdateWarehouse(tenantId: string | undefined) {
-  const invalidate = useTenantStructureInvalidator(tenantId)
+  const invalidate = useTenantStructureInvalidator(tenantId);
   return useMutation({
     mutationFn: async ({
       warehouseId,
       input,
     }: {
-      warehouseId: string
+      warehouseId: string;
       input: {
-        name?: string
-        code?: string | null
-        branch_id?: string | null
-        address?: string | null
-        status?: string
-      }
+        name?: string;
+        code?: string | null;
+        branch_id?: string | null;
+        address?: string | null;
+        status?: string;
+      };
     }) =>
       api.patch<{ id: string; name: string; status: string }>(
         `/tenants/${tenantId}/warehouses/${warehouseId}`,
         input,
       ),
     onSuccess: invalidate,
-  })
+  });
 }
 
 export function useDeactivateWarehouse(tenantId: string | undefined) {
-  const invalidate = useTenantStructureInvalidator(tenantId)
+  const invalidate = useTenantStructureInvalidator(tenantId);
   return useMutation({
     mutationFn: async (warehouseId: string) =>
       api.delete<{ status: string }>(`/tenants/${tenantId}/warehouses/${warehouseId}`),
     onSuccess: invalidate,
-  })
+  });
 }
 
 export function useStockLocations(tenantId: string | null | undefined) {
   return useQuery({
-    queryKey: ['tenants', tenantId, 'stock-locations'],
+    queryKey: ["tenants", tenantId, "stock-locations"],
     queryFn: async () => {
-      const result = await api.get<StockLocation[]>(`/tenants/${tenantId}/stock-locations`)
-      return result.map((location) => stockLocationSchema.parse(location))
+      const result = await api.get<StockLocation[]>(`/tenants/${tenantId}/stock-locations`);
+      return result.map((location) => stockLocationSchema.parse(location));
     },
     enabled: Boolean(tenantId),
     retry: false,
-  })
+  });
 }
 
 export function useCreateStockLocation(tenantId: string | undefined) {
-  const invalidate = useTenantStructureInvalidator(tenantId)
+  const invalidate = useTenantStructureInvalidator(tenantId);
   return useMutation({
     mutationFn: async (input: {
-      name: string
-      code?: string | null
-      branch_id?: string | null
-      warehouse_id?: string | null
-      type?: string
-      is_default?: boolean
+      name: string;
+      code?: string | null;
+      branch_id?: string | null;
+      warehouse_id?: string | null;
+      type?: string;
+      is_default?: boolean;
     }) => stockLocationSchema.parse(await api.post(`/tenants/${tenantId}/stock-locations`, input)),
     onSuccess: invalidate,
-  })
+  });
 }
 
 export function useUpdateStockLocation(tenantId: string | undefined) {
-  const invalidate = useTenantStructureInvalidator(tenantId)
+  const invalidate = useTenantStructureInvalidator(tenantId);
   return useMutation({
     mutationFn: async ({
       locationId,
       input,
     }: {
-      locationId: string
-      input: { is_default?: boolean }
+      locationId: string;
+      input: { is_default?: boolean; status?: string };
     }) =>
       api.patch<{ id: string; name: string; status: string; is_default: boolean }>(
         `/tenants/${tenantId}/stock-locations/${locationId}`,
         input,
       ),
     onSuccess: invalidate,
-  })
+  });
 }
 
 export function useDeactivateStockLocation(tenantId: string | undefined) {
-  const invalidate = useTenantStructureInvalidator(tenantId)
+  const invalidate = useTenantStructureInvalidator(tenantId);
   return useMutation({
     mutationFn: async (locationId: string) =>
       api.delete<{ status: string }>(`/tenants/${tenantId}/stock-locations/${locationId}`),
     onSuccess: invalidate,
-  })
+  });
 }
 
 export function useStockZones(
@@ -715,27 +759,27 @@ export function useStockZones(
   locationId: string | null | undefined,
 ) {
   return useQuery({
-    queryKey: ['tenants', tenantId, 'stock-locations', locationId, 'zones'],
+    queryKey: ["tenants", tenantId, "stock-locations", locationId, "zones"],
     queryFn: async () => {
       const result = await api.get<StockZone[]>(
         `/tenants/${tenantId}/stock-locations/${locationId}/zones`,
-      )
-      return result.map((zone) => stockZoneSchema.parse(zone))
+      );
+      return result.map((zone) => stockZoneSchema.parse(zone));
     },
     enabled: Boolean(tenantId && locationId),
     retry: false,
-  })
+  });
 }
 
 export function useCreateStockZone(tenantId: string | undefined, locationId: string | undefined) {
-  const invalidate = useTenantStructureInvalidator(tenantId)
+  const invalidate = useTenantStructureInvalidator(tenantId);
   return useMutation({
     mutationFn: async (input: { name: string; code?: string | null }) =>
       stockZoneSchema.parse(
         await api.post(`/tenants/${tenantId}/stock-locations/${locationId}/zones`, input),
       ),
     onSuccess: invalidate,
-  })
+  });
 }
 
 export function useStockBins(
@@ -743,106 +787,121 @@ export function useStockBins(
   zoneId: string | null | undefined,
 ) {
   return useQuery({
-    queryKey: ['tenants', tenantId, 'stock-zones', zoneId, 'bins'],
+    queryKey: ["tenants", tenantId, "stock-zones", zoneId, "bins"],
     queryFn: async () => {
-      const result = await api.get<StockBin[]>(`/tenants/${tenantId}/stock-zones/${zoneId}/bins`)
-      return result.map((bin) => stockBinSchema.parse(bin))
+      const result = await api.get<StockBin[]>(`/tenants/${tenantId}/stock-zones/${zoneId}/bins`);
+      return result.map((bin) => stockBinSchema.parse(bin));
     },
     enabled: Boolean(tenantId && zoneId),
     retry: false,
-  })
+  });
 }
 
 export function useCreateStockBin(tenantId: string | undefined, zoneId: string | undefined) {
-  const invalidate = useTenantStructureInvalidator(tenantId)
+  const invalidate = useTenantStructureInvalidator(tenantId);
   return useMutation({
     mutationFn: async (input: { name: string; code?: string | null }) =>
       stockBinSchema.parse(
         await api.post(`/tenants/${tenantId}/stock-zones/${zoneId}/bins`, input),
       ),
     onSuccess: invalidate,
-  })
+  });
 }
 
 export function useInvitations(tenantId: string | null | undefined, enabled = true) {
   return useQuery({
-    queryKey: ['tenants', tenantId, 'invitations'],
+    queryKey: ["tenants", tenantId, "invitations"],
     queryFn: async () => {
-      const result = await api.get<Invitation[]>(`/tenants/${tenantId}/invitations`)
-      return result.map((invitation) => invitationSchema.parse(invitation))
+      const result = await api.get<Invitation[]>(`/tenants/${tenantId}/invitations`);
+      return result.map((invitation) => invitationSchema.parse(invitation));
     },
     enabled: Boolean(tenantId && enabled),
     retry: false,
-  })
+  });
 }
 
 export function useCreateInvitation(tenantId: string | undefined) {
-  const queryClient = useQueryClient()
+  const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { email: string; role: string; branch_id?: string | null }) =>
-      invitationSchema.parse(await api.post(`/tenants/${tenantId}/invitations`, input)),
+    mutationFn: async (input: {
+      email: string;
+      role: string;
+      branch_id?: string | null;
+      branch_ids?: string[];
+      activity_ids?: string[];
+      department_ids?: string[];
+    }) => invitationSchema.parse(await api.post(`/tenants/${tenantId}/invitations`, input)),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'invitations'] })
-      void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+      void queryClient.invalidateQueries({ queryKey: ["tenants", tenantId, "invitations"] });
+      void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
     },
-  })
+  });
 }
 
 export function useUpdateInvitation(tenantId: string | undefined) {
-  const queryClient = useQueryClient()
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({
       invitationId,
       role,
-      branch_id,
+      branch_ids,
+      activity_ids,
+      department_ids,
     }: {
-      invitationId: string
-      role: string
-      branch_id: string | null
+      invitationId: string;
+      role: string;
+      branch_ids?: string[];
+      activity_ids?: string[];
+      department_ids?: string[];
     }) =>
       invitationSchema.parse(
-        await api.patch(`/tenants/${tenantId}/invitations/${invitationId}`, { role, branch_id }),
+        await api.patch(`/tenants/${tenantId}/invitations/${invitationId}`, {
+          role,
+          ...(branch_ids !== undefined ? { branch_ids } : {}),
+          ...(activity_ids !== undefined ? { activity_ids } : {}),
+          ...(department_ids !== undefined ? { department_ids } : {}),
+        }),
       ),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'invitations'] })
+      void queryClient.invalidateQueries({ queryKey: ["tenants", tenantId, "invitations"] });
     },
-  })
+  });
 }
 
 export function useRevokeInvitation(tenantId: string | undefined) {
-  const queryClient = useQueryClient()
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (invitationId: string) =>
       api.post<{ status: string }>(`/tenants/${tenantId}/invitations/${invitationId}/revoke`),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'invitations'] })
+      void queryClient.invalidateQueries({ queryKey: ["tenants", tenantId, "invitations"] });
     },
-  })
+  });
 }
 
 export function useResendInvitation(tenantId: string | undefined) {
-  const queryClient = useQueryClient()
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (invitationId: string) =>
       api.post<{ email_status: string; status: string }>(
         `/tenants/${tenantId}/invitations/${invitationId}/resend`,
       ),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'invitations'] })
+      void queryClient.invalidateQueries({ queryKey: ["tenants", tenantId, "invitations"] });
     },
-  })
+  });
 }
 
 export function useInvitationPreview(token: string | undefined) {
   return useQuery({
-    queryKey: ['invitations', 'preview', token],
+    queryKey: ["invitations", "preview", token],
     queryFn: async () =>
       invitationPreviewSchema.parse(
         await api.get<InvitationPreview>(`/public/invitations/${token}`),
       ),
     enabled: Boolean(token),
     retry: false,
-  })
+  });
 }
 
 export function useActivateInvitation() {
@@ -852,155 +911,196 @@ export function useActivateInvitation() {
         `/public/invitations/${token}/activate`,
         input,
       ),
-  })
+  });
 }
 
 export function useAcceptInvitation() {
-  const queryClient = useQueryClient()
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (token: string) =>
       tenantSchema.parse(await api.post(`/invitations/${token}/accept`)),
     onSuccess: async (tenant) => {
-      setStoredTenantId(tenant.id)
-      await queryClient.invalidateQueries()
+      setStoredTenantId(tenant.id);
+      await queryClient.invalidateQueries();
     },
-  })
+  });
 }
 
 export function useTenantRoles(tenantId: string | null | undefined, enabled = true) {
   return useQuery({
-    queryKey: ['tenants', tenantId, 'roles'],
+    queryKey: ["tenants", tenantId, "roles"],
     queryFn: async () => {
-      const result = await api.get<TenantRole[]>(`/tenants/${tenantId}/roles`)
-      return result.map((role) => tenantRoleSchema.parse(role))
+      const result = await api.get<TenantRole[]>(`/tenants/${tenantId}/roles`);
+      return result.map((role) => tenantRoleSchema.parse(role));
     },
     enabled: Boolean(tenantId && enabled),
     retry: false,
-  })
+  });
 }
 
-export function useMemberDirectory(tenantId: string | null | undefined, enabled = true) {
+export function useMemberDirectory(
+  tenantId: string | null | undefined,
+  enabled = true,
+  view: "active" | "archived" = "active",
+) {
   return useQuery({
-    queryKey: ['tenants', tenantId, 'team'],
+    queryKey: ["tenants", tenantId, "team", view],
     queryFn: async () => {
-      const { data, meta } = await api.getWithMeta<Member[]>(`/tenants/${tenantId}/members`)
+      const { data, meta } = await api.getWithMeta<Member[]>(
+        `/tenants/${tenantId}/members?view=${view}`,
+      );
       return {
         members: data.map((member) => memberSchema.parse(member)),
         canManage: Boolean(meta?.can_manage),
-      }
+      };
     },
     enabled: Boolean(tenantId && enabled),
     retry: false,
-  })
+  });
 }
 
 export function useUpdateMember(tenantId: string | undefined) {
-  const queryClient = useQueryClient()
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({
       userId,
       roles,
       branch_ids,
+      activity_ids,
+      department_ids,
     }: {
-      userId: string
-      roles?: string[]
-      branch_ids?: string[]
+      userId: string;
+      roles?: string[];
+      branch_ids?: string[];
+      activity_ids?: string[];
+      department_ids?: string[];
     }) =>
       memberSchema.parse(
         await api.patch(`/tenants/${tenantId}/members/${userId}`, {
           ...(roles !== undefined ? { roles } : {}),
           ...(branch_ids !== undefined ? { branch_ids } : {}),
+          ...(activity_ids !== undefined ? { activity_ids } : {}),
+          ...(department_ids !== undefined ? { department_ids } : {}),
         }),
       ),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'team'] })
-      void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'members'] })
-      void queryClient.invalidateQueries({ queryKey: ['me'] })
+      void queryClient.invalidateQueries({ queryKey: ["tenants", tenantId, "team"] });
+      void queryClient.invalidateQueries({ queryKey: ["tenants", tenantId, "members"] });
+      void queryClient.invalidateQueries({ queryKey: ["me"] });
     },
-  })
+  });
 }
 
 export function useRemoveMember(tenantId: string | undefined) {
-  const queryClient = useQueryClient()
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (userId: string) =>
       api.delete<{ status: string }>(`/tenants/${tenantId}/members/${userId}`),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'team'] })
-      void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'members'] })
-      void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+      void queryClient.invalidateQueries({ queryKey: ["tenants", tenantId, "team"] });
+      void queryClient.invalidateQueries({ queryKey: ["tenants", tenantId, "members"] });
+      void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
     },
-  })
+  });
+}
+
+export function useArchiveMember(tenantId: string | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ userId, reason }: { userId: string; reason?: string }) =>
+      api.post<{ status: string }>(`/tenants/${tenantId}/members/${userId}/archive`, {
+        ...(reason ? { reason } : {}),
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["tenants", tenantId, "team"] });
+      void queryClient.invalidateQueries({ queryKey: ["tenants", tenantId, "members"] });
+      void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+    },
+  });
+}
+
+export function useRestoreMember(tenantId: string | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (userId: string) =>
+      api.post<Member>(`/tenants/${tenantId}/members/${userId}/restore`),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["tenants", tenantId, "team"] });
+      void queryClient.invalidateQueries({ queryKey: ["tenants", tenantId, "members"] });
+      void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+    },
+  });
 }
 
 export interface ProductInput {
-  name: string
-  sku: string
-  variant_name?: string | null
-  barcode?: string | null
-  barcode_type?: string | null
-  brand?: string | null
-  category?: string | null
-  category_id?: string | null
-  description?: string | null
-  pos_options?: Array<{ id: string; label: string; price: number }>
-  base_unit?: string | null
-  packaging_unit?: string | null
-  packaging_factor?: number | null
-  tracking_mode?: string
-  status?: string
-  supplier_ref?: string | null
-  cost_price?: number | null
-  selling_price?: number | null
-  attributes?: Record<string, unknown> | null
+  name: string;
+  sku: string;
+  variant_name?: string | null;
+  barcode?: string | null;
+  barcode_type?: string | null;
+  brand?: string | null;
+  category?: string | null;
+  category_id?: string | null;
+  description?: string | null;
+  pos_options?: Array<{ id: string; label: string; price: number }>;
+  base_unit?: string | null;
+  packaging_unit?: string | null;
+  packaging_factor?: number | null;
+  reorder_level?: number | null;
+  tracking_mode?: string;
+  status?: string;
+  supplier_ref?: string | null;
+  cost_price?: number | null;
+  selling_price?: number | null;
+  attributes?: Record<string, unknown> | null;
 }
 
 export interface ProductFilters {
-  search?: string
-  status?: string
-  category?: string
-  include?: 'variants'
-  page?: number
+  search?: string;
+  status?: string;
+  category?: string;
+  include?: "variants";
+  page?: number;
 }
 
 function useCatalogueInvalidator(tenantId: string | undefined) {
-  const queryClient = useQueryClient()
+  const queryClient = useQueryClient();
   return () => {
-    void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'catalogue'] })
-    void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'catalogue-imports'] })
-    void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'products'] })
-    void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'product-categories'] })
-    void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'pos', 'categories'] })
-    void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'units'] })
-    void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
-  }
+    void queryClient.invalidateQueries({ queryKey: ["tenants", tenantId, "catalogue"] });
+    void queryClient.invalidateQueries({ queryKey: ["tenants", tenantId, "catalogue-imports"] });
+    void queryClient.invalidateQueries({ queryKey: ["tenants", tenantId, "products"] });
+    void queryClient.invalidateQueries({ queryKey: ["tenants", tenantId, "product-categories"] });
+    void queryClient.invalidateQueries({ queryKey: ["tenants", tenantId, "pos", "categories"] });
+    void queryClient.invalidateQueries({ queryKey: ["tenants", tenantId, "units"] });
+    void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+  };
 }
 
 export function useCatalogueSummary(tenantId: string | null | undefined) {
   return useQuery({
-    queryKey: ['tenants', tenantId, 'catalogue'],
+    queryKey: ["tenants", tenantId, "catalogue"],
     queryFn: async () =>
       catalogueSummarySchema.parse(
         await api.get<CatalogueSummary>(`/tenants/${tenantId}/catalogue`),
       ),
     enabled: Boolean(tenantId),
     retry: false,
-  })
+  });
 }
 
 export function useProducts(tenantId: string | null | undefined, filters: ProductFilters = {}) {
   return useQuery({
-    queryKey: ['tenants', tenantId, 'products', filters],
+    queryKey: ["tenants", tenantId, "products", filters],
     queryFn: async () => {
-      const query = new URLSearchParams()
-      if (filters.search) query.set('search', filters.search)
-      if (filters.status) query.set('status', filters.status)
-      if (filters.category) query.set('category', filters.category)
-      if (filters.include) query.set('include', filters.include)
-      if (filters.page) query.set('page', String(filters.page))
+      const query = new URLSearchParams();
+      if (filters.search) query.set("search", filters.search);
+      if (filters.status) query.set("status", filters.status);
+      if (filters.category) query.set("category", filters.category);
+      if (filters.include) query.set("include", filters.include);
+      if (filters.page) query.set("page", String(filters.page));
       const { data, meta } = await api.getWithMeta<Product[]>(
         `/tenants/${tenantId}/products?${query.toString()}`,
-      )
+      );
       return {
         products: data.map((product) => productSchema.parse(product)),
         pagination: paginatedMetaSchema.parse({
@@ -1009,11 +1109,11 @@ export function useProducts(tenantId: string | null | undefined, filters: Produc
           total: meta?.total ?? data.length,
           last_page: meta?.last_page ?? 1,
         }),
-      }
+      };
     },
     enabled: Boolean(tenantId),
     retry: false,
-  })
+  });
 }
 
 export function useProduct(
@@ -1021,57 +1121,57 @@ export function useProduct(
   productId: string | null | undefined,
 ) {
   return useQuery({
-    queryKey: ['tenants', tenantId, 'products', productId],
+    queryKey: ["tenants", tenantId, "products", productId],
     queryFn: async () =>
       productSchema.parse(await api.get<Product>(`/tenants/${tenantId}/products/${productId}`)),
     enabled: Boolean(tenantId && productId),
     retry: false,
-  })
+  });
 }
 
 export function useCreateProduct(tenantId: string | undefined) {
-  const invalidate = useCatalogueInvalidator(tenantId)
+  const invalidate = useCatalogueInvalidator(tenantId);
   return useMutation({
     mutationFn: async (input: ProductInput) =>
       productSchema.parse(await api.post(`/tenants/${tenantId}/products`, input)),
     onSuccess: invalidate,
-  })
+  });
 }
 
 export function useUpdateProduct(tenantId: string | undefined) {
-  const invalidate = useCatalogueInvalidator(tenantId)
+  const invalidate = useCatalogueInvalidator(tenantId);
   return useMutation({
     mutationFn: async ({ productId, input }: { productId: string; input: Partial<ProductInput> }) =>
       productSchema.parse(await api.patch(`/tenants/${tenantId}/products/${productId}`, input)),
     onSuccess: invalidate,
-  })
+  });
 }
 
 export function useUploadProductImage(tenantId: string | undefined) {
-  const invalidate = useCatalogueInvalidator(tenantId)
+  const invalidate = useCatalogueInvalidator(tenantId);
   return useMutation({
     mutationFn: async ({ productId, file }: { productId: string; file: File }) => {
-      const form = new FormData()
-      form.append('image', file)
+      const form = new FormData();
+      form.append("image", file);
       return productSchema.parse(
         await api.upload(`/tenants/${tenantId}/products/${productId}/image`, form),
-      )
+      );
     },
     onSuccess: invalidate,
-  })
+  });
 }
 
 export function useDiscontinueProduct(tenantId: string | undefined) {
-  const invalidate = useCatalogueInvalidator(tenantId)
+  const invalidate = useCatalogueInvalidator(tenantId);
   return useMutation({
     mutationFn: async (productId: string) =>
       api.delete<{ status: string }>(`/tenants/${tenantId}/products/${productId}`),
     onSuccess: invalidate,
-  })
+  });
 }
 
 export function useAddProductBarcode(tenantId: string | undefined) {
-  const invalidate = useCatalogueInvalidator(tenantId)
+  const invalidate = useCatalogueInvalidator(tenantId);
   return useMutation({
     mutationFn: async ({
       productId,
@@ -1079,10 +1179,10 @@ export function useAddProductBarcode(tenantId: string | undefined) {
       type,
       is_primary,
     }: {
-      productId: string
-      barcode: string
-      type?: string
-      is_primary?: boolean
+      productId: string;
+      barcode: string;
+      type?: string;
+      is_primary?: boolean;
     }) =>
       api.post(`/tenants/${tenantId}/products/${productId}/barcodes`, {
         barcode,
@@ -1090,84 +1190,86 @@ export function useAddProductBarcode(tenantId: string | undefined) {
         ...(is_primary !== undefined ? { is_primary } : {}),
       }),
     onSuccess: invalidate,
-  })
+  });
 }
 
 export function useRemoveProductBarcode(tenantId: string | undefined) {
-  const invalidate = useCatalogueInvalidator(tenantId)
+  const invalidate = useCatalogueInvalidator(tenantId);
   return useMutation({
     mutationFn: async ({ productId, barcodeId }: { productId: string; barcodeId: string }) =>
       api.delete<{ status: string }>(
         `/tenants/${tenantId}/products/${productId}/barcodes/${barcodeId}`,
       ),
     onSuccess: invalidate,
-  })
+  });
 }
 
 export function useProductCategories(tenantId: string | null | undefined) {
   return useQuery({
-    queryKey: ['tenants', tenantId, 'product-categories'],
+    queryKey: ["tenants", tenantId, "product-categories"],
     queryFn: async () => {
-      const result = await api.get<ProductCategory[]>(`/tenants/${tenantId}/product-categories`)
-      return result.map((category) => productCategorySchema.parse(category))
+      const result = await api.get<ProductCategory[]>(`/tenants/${tenantId}/product-categories`);
+      return result.map((category) => productCategorySchema.parse(category));
     },
     enabled: Boolean(tenantId),
     retry: false,
-  })
+  });
 }
 
 export function useCreateProductCategory(tenantId: string | undefined) {
-  const invalidate = useCatalogueInvalidator(tenantId)
+  const invalidate = useCatalogueInvalidator(tenantId);
   return useMutation({
     mutationFn: async (input: { name: string; code?: string | null; parent_id?: string | null }) =>
       productCategorySchema.parse(await api.post(`/tenants/${tenantId}/product-categories`, input)),
     onSuccess: invalidate,
-  })
+  });
 }
 
 export function useUnitDirectory(tenantId: string | null | undefined) {
   return useQuery({
-    queryKey: ['tenants', tenantId, 'units'],
+    queryKey: ["tenants", tenantId, "units"],
     queryFn: async () =>
       unitDirectorySchema.parse(await api.get<UnitDirectory>(`/tenants/${tenantId}/units`)),
     enabled: Boolean(tenantId),
     retry: false,
-  })
+  });
 }
 
 export function useCreateUnit(tenantId: string | undefined) {
-  const invalidate = useCatalogueInvalidator(tenantId)
+  const invalidate = useCatalogueInvalidator(tenantId);
   return useMutation({
     mutationFn: async (input: {
-      code: string
-      name: string
-      dimension?: string
-      factor_to_base?: number
-      is_base?: boolean
+      code: string;
+      name: string;
+      dimension?: string;
+      factor_to_base?: number;
+      is_base?: boolean;
+      description?: string;
+      example?: string;
     }) => api.post(`/tenants/${tenantId}/units`, input),
     onSuccess: invalidate,
-  })
+  });
 }
 
 export function useCreateUnitConversion(tenantId: string | undefined) {
-  const invalidate = useCatalogueInvalidator(tenantId)
+  const invalidate = useCatalogueInvalidator(tenantId);
   return useMutation({
     mutationFn: async (input: { from: string; to: string; factor: number }) =>
       api.post(`/tenants/${tenantId}/units/conversions`, input),
     onSuccess: invalidate,
-  })
+  });
 }
 
 export function useCatalogueImports(tenantId: string | null | undefined) {
   return useQuery({
-    queryKey: ['tenants', tenantId, 'catalogue-imports'],
+    queryKey: ["tenants", tenantId, "catalogue-imports"],
     queryFn: async () => {
-      const result = await api.get<CatalogueImport[]>(`/tenants/${tenantId}/catalogue/imports`)
-      return result.map((item) => catalogueImportSchema.parse(item))
+      const result = await api.get<CatalogueImport[]>(`/tenants/${tenantId}/catalogue/imports`);
+      return result.map((item) => catalogueImportSchema.parse(item));
     },
     enabled: Boolean(tenantId),
     retry: false,
-  })
+  });
 }
 
 export function useCatalogueImport(
@@ -1175,7 +1277,7 @@ export function useCatalogueImport(
   importId: string | null | undefined,
 ) {
   return useQuery({
-    queryKey: ['tenants', tenantId, 'catalogue-imports', importId],
+    queryKey: ["tenants", tenantId, "catalogue-imports", importId],
     queryFn: async () =>
       catalogueImportSchema.parse(
         await api.get<CatalogueImport>(`/tenants/${tenantId}/catalogue/imports/${importId}`),
@@ -1183,64 +1285,64 @@ export function useCatalogueImport(
     enabled: Boolean(tenantId && importId),
     retry: false,
     refetchInterval: (query) => {
-      const status = query.state.data?.status
-      return status === 'queued' || status === 'processing' ? 1500 : false
+      const status = query.state.data?.status;
+      return status === "queued" || status === "processing" ? 1500 : false;
     },
-  })
+  });
 }
 
 export function useUploadCatalogueImport(tenantId: string | undefined) {
-  const invalidate = useCatalogueInvalidator(tenantId)
+  const invalidate = useCatalogueInvalidator(tenantId);
   return useMutation({
     mutationFn: async ({
       file,
       partialPolicy,
     }: {
-      file: File
-      partialPolicy?: 'partial' | 'all_or_nothing'
+      file: File;
+      partialPolicy?: "partial" | "all_or_nothing";
     }) => {
-      const form = new FormData()
-      form.append('file', file)
-      if (partialPolicy) form.append('partial_policy', partialPolicy)
+      const form = new FormData();
+      form.append("file", file);
+      if (partialPolicy) form.append("partial_policy", partialPolicy);
       return catalogueImportSchema.parse(
         await api.upload<CatalogueImport>(`/tenants/${tenantId}/catalogue/imports`, form),
-      )
+      );
     },
     onSuccess: invalidate,
-  })
+  });
 }
 
 export function useUpdateImportMapping(tenantId: string | undefined) {
-  const invalidate = useCatalogueInvalidator(tenantId)
+  const invalidate = useCatalogueInvalidator(tenantId);
   return useMutation({
     mutationFn: async ({
       importId,
       mapping,
     }: {
-      importId: string
-      mapping: Record<string, string>
+      importId: string;
+      mapping: Record<string, string>;
     }) =>
       catalogueImportSchema.parse(
         await api.patch(`/tenants/${tenantId}/catalogue/imports/${importId}/mapping`, { mapping }),
       ),
     onSuccess: invalidate,
-  })
+  });
 }
 
 export function useCommitCatalogueImport(tenantId: string | undefined) {
-  const invalidate = useCatalogueInvalidator(tenantId)
+  const invalidate = useCatalogueInvalidator(tenantId);
   return useMutation({
-    mutationFn: async ({ importId, strategy }: { importId: string; strategy: 'skip' | 'update' }) =>
+    mutationFn: async ({ importId, strategy }: { importId: string; strategy: "skip" | "update" }) =>
       api.post<{ import: CatalogueImport; version: Record<string, unknown> }>(
         `/tenants/${tenantId}/catalogue/imports/${importId}/commit`,
         { duplicate_strategy: strategy },
       ),
     onSuccess: invalidate,
-  })
+  });
 }
 
 export function useDeclareCatalogue(tenantId: string | undefined) {
-  const invalidate = useCatalogueInvalidator(tenantId)
+  const invalidate = useCatalogueInvalidator(tenantId);
   return useMutation({
     mutationFn: async ({
       catalogueId,
@@ -1248,10 +1350,10 @@ export function useDeclareCatalogue(tenantId: string | undefined) {
       exceptions,
       declarationVersion,
     }: {
-      catalogueId: string
-      declarationText: string
-      exceptions?: string
-      declarationVersion?: string
+      catalogueId: string;
+      declarationText: string;
+      exceptions?: string;
+      declarationVersion?: string;
     }) =>
       api.post<{ declaration: CatalogueDeclaration; invoice: CatalogueInvoice | null }>(
         `/tenants/${tenantId}/catalogues/${catalogueId}/declarations`,
@@ -1263,159 +1365,159 @@ export function useDeclareCatalogue(tenantId: string | undefined) {
         },
       ),
     onSuccess: invalidate,
-  })
+  });
 }
 
 export interface CatalogueAttribute {
-  id: string
-  key: string
-  label: string
-  value_type: 'string' | 'number' | 'boolean' | 'integer' | 'array'
-  allowed_values: unknown[] | null
-  required: boolean
-  status: string
+  id: string;
+  key: string;
+  label: string;
+  value_type: "string" | "number" | "boolean" | "integer" | "array";
+  allowed_values: unknown[] | null;
+  required: boolean;
+  status: string;
 }
 
 export interface CatalogueRecommendation {
-  id: string
-  product_id: string | null
-  product_name: string | null
-  type: string
-  status: 'pending' | 'approved' | 'rejected'
-  risk_level: string
-  title: string
-  explanation: string
-  proposed_changes: Record<string, unknown>
-  evidence: Record<string, unknown>
-  source: string
-  created_at: string | null
-  reviewed_at: string | null
-  decision_reason: string | null
+  id: string;
+  product_id: string | null;
+  product_name: string | null;
+  type: string;
+  status: "pending" | "approved" | "rejected";
+  risk_level: string;
+  title: string;
+  explanation: string;
+  proposed_changes: Record<string, unknown>;
+  evidence: Record<string, unknown>;
+  source: string;
+  created_at: string | null;
+  reviewed_at: string | null;
+  decision_reason: string | null;
 }
 
 export function useCatalogueAttributes(tenantId: string | null | undefined) {
   return useQuery({
-    queryKey: ['tenants', tenantId, 'catalogue-attributes'],
+    queryKey: ["tenants", tenantId, "catalogue-attributes"],
     queryFn: () => api.get<CatalogueAttribute[]>(`/tenants/${tenantId}/catalogue/attributes`),
     enabled: Boolean(tenantId),
-  })
+  });
 }
 
 export function useCreateCatalogueAttribute(tenantId: string | undefined) {
-  const queryClient = useQueryClient()
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: {
-      key: string
-      label: string
-      value_type: CatalogueAttribute['value_type']
-      allowed_values?: unknown[]
-      required?: boolean
+      key: string;
+      label: string;
+      value_type: CatalogueAttribute["value_type"];
+      allowed_values?: unknown[];
+      required?: boolean;
     }) => api.post<CatalogueAttribute>(`/tenants/${tenantId}/catalogue/attributes`, input),
     onSuccess: async () => {
       await queryClient.invalidateQueries({
-        queryKey: ['tenants', tenantId, 'catalogue-attributes'],
-      })
+        queryKey: ["tenants", tenantId, "catalogue-attributes"],
+      });
     },
-  })
+  });
 }
 
 export function useCatalogueRecommendations(tenantId: string | null | undefined) {
   return useQuery({
-    queryKey: ['tenants', tenantId, 'catalogue-recommendations'],
+    queryKey: ["tenants", tenantId, "catalogue-recommendations"],
     queryFn: () =>
       api.get<CatalogueRecommendation[]>(`/tenants/${tenantId}/catalogue/recommendations`),
     enabled: Boolean(tenantId),
-  })
+  });
 }
 
 export function useAnalyzeCatalogue(tenantId: string | undefined) {
-  const queryClient = useQueryClient()
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input?: { product_id?: string }) =>
       api.post<{
-        products_analyzed: number
-        signals_created: number
-        recommendations_created: number
+        products_analyzed: number;
+        signals_created: number;
+        recommendations_created: number;
       }>(`/tenants/${tenantId}/catalogue/intelligence/analyze`, input ?? {}),
     onSuccess: async () => {
       await queryClient.invalidateQueries({
-        queryKey: ['tenants', tenantId, 'catalogue-recommendations'],
-      })
+        queryKey: ["tenants", tenantId, "catalogue-recommendations"],
+      });
     },
-  })
+  });
 }
 
 export function useReviewCatalogueRecommendation(tenantId: string | undefined) {
-  const queryClient = useQueryClient()
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({
       recommendationId,
       decision,
       reason,
     }: {
-      recommendationId: string
-      decision: 'approve' | 'reject'
-      reason?: string
+      recommendationId: string;
+      decision: "approve" | "reject";
+      reason?: string;
     }) =>
       api.post<CatalogueRecommendation>(
-        `/tenants/${tenantId}/catalogue/recommendations/${recommendationId}/${decision === 'approve' ? 'approve' : 'reject'}`,
-        decision === 'reject' ? { reason } : reason ? { reason } : {},
+        `/tenants/${tenantId}/catalogue/recommendations/${recommendationId}/${decision === "approve" ? "approve" : "reject"}`,
+        decision === "reject" ? { reason } : reason ? { reason } : {},
       ),
     onSuccess: async () => {
       await queryClient.invalidateQueries({
-        queryKey: ['tenants', tenantId, 'catalogue-recommendations'],
-      })
-      await queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'products'] })
+        queryKey: ["tenants", tenantId, "catalogue-recommendations"],
+      });
+      await queryClient.invalidateQueries({ queryKey: ["tenants", tenantId, "products"] });
     },
-  })
+  });
 }
 
 export function usePricingEstimate(tenantId: string | null | undefined, productCount?: number) {
   return useQuery({
-    queryKey: ['tenants', tenantId, 'pricing-estimate', productCount ?? 'current'],
+    queryKey: ["tenants", tenantId, "pricing-estimate", productCount ?? "current"],
     queryFn: async () => {
-      const query = new URLSearchParams()
-      if (productCount !== undefined) query.set('product_count', String(productCount))
+      const query = new URLSearchParams();
+      if (productCount !== undefined) query.set("product_count", String(productCount));
       return pricingEstimateSchema.parse(
         await api.get<PricingEstimate>(`/catalogue-pricing/estimate?${query.toString()}`),
-      )
+      );
     },
     enabled: Boolean(tenantId),
     retry: false,
-  })
+  });
 }
 
 export function usePlatformPricing(enabled = true) {
   return useQuery({
-    queryKey: ['platform', 'catalogue-pricing'],
+    queryKey: ["platform", "catalogue-pricing"],
     queryFn: async () =>
-      platformPricingSchema.parse(await api.get<PlatformPricing>('/platform/catalogue-pricing')),
+      platformPricingSchema.parse(await api.get<PlatformPricing>("/platform/catalogue-pricing")),
     enabled,
     retry: false,
-  })
+  });
 }
 
 export interface PricingPolicyInput {
-  name?: string
-  pricing_model?: string
-  currency?: string
-  product_count_basis?: string
-  base_charge?: number
-  included_products?: number
-  scale_products?: number
-  max_charge?: number
-  tax_rate?: number
-  notes?: string | null
+  name?: string;
+  pricing_model?: string;
+  currency?: string;
+  product_count_basis?: string;
+  base_charge?: number;
+  included_products?: number;
+  scale_products?: number;
+  max_charge?: number;
+  tax_rate?: number;
+  notes?: string | null;
 }
 
 export function useUpdatePricingPolicy() {
-  const queryClient = useQueryClient()
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: PricingPolicyInput) =>
-      pricingPolicySchema.parse(await api.patch('/platform/catalogue-pricing', input)),
+      pricingPolicySchema.parse(await api.patch("/platform/catalogue-pricing", input)),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['platform', 'catalogue-pricing'] })
-      void queryClient.invalidateQueries({ queryKey: ['tenants'] })
+      void queryClient.invalidateQueries({ queryKey: ["platform", "catalogue-pricing"] });
+      void queryClient.invalidateQueries({ queryKey: ["tenants"] });
     },
-  })
+  });
 }

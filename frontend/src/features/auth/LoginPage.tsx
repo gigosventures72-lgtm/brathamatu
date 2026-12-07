@@ -1,58 +1,111 @@
-import { Link, useRouter } from '@tanstack/react-router'
-import { Eye, EyeOff, ShieldCheck } from 'lucide-react'
-import { useState, type FormEvent, type ReactNode } from 'react'
-import warehouseImage from '../../assets/auth/warehouse-dusk.webp'
-import { Alert, Button, Field } from '../../components/ui'
-import { ApiError } from '../../lib/api/client'
-import { loginInputSchema } from '../../lib/api/schemas'
-import { useLogin } from '../../lib/auth/hooks'
-import { publicSiteUrl } from '../../lib/publicSite'
+import { Link, useRouter } from "@tanstack/react-router";
+import { Eye, EyeOff, ShieldCheck } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import warehouseImage from "../../assets/auth/warehouse-dusk.webp";
+import { Alert, Button, Field } from "../../components/ui";
+import { ApiError } from "../../lib/api/client";
+import { loginInputSchema } from "../../lib/api/schemas";
+import { useGoogleExchange, useGoogleSignIn, useLogin } from "../../lib/auth/hooks";
+import { publicSiteUrl } from "../../lib/publicSite";
 
 export function LoginPage() {
-  const router = useRouter()
-  const login = useLogin()
-  const [values, setValues] = useState({ email: '', password: '' })
-  const [errors, setErrors] = useState<Record<string, string>>({})
-  const [showPassword, setShowPassword] = useState(false)
+  const router = useRouter();
+  const login = useLogin();
+  const googleSignIn = useGoogleSignIn();
+  const googleExchange = useGoogleExchange();
+  const exchangeStarted = useRef(false);
+  const [values, setValues] = useState({ email: "", password: "" });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [showPassword, setShowPassword] = useState(false);
+
+  function finishSignIn(user: { must_change_password?: boolean }) {
+    if (user.must_change_password) {
+      router.navigate({ to: "/change-initial-password" });
+      return;
+    }
+    const redirect = new URLSearchParams(window.location.search).get("redirect");
+    if (redirect && redirect.startsWith("/")) {
+      window.location.assign(redirect);
+      return;
+    }
+    router.navigate({ to: "/app" });
+  }
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const exchange = params.get("google_exchange");
+    const googleState = params.get("google");
+    const reason = params.get("reason");
+    const intent = params.get("google_intent");
+
+    if (googleState === "error") {
+      setErrors({
+        form:
+          reason === "account_not_found"
+            ? "No BrathaMatu account uses that Google email. Create a business account first, then sign in with Google."
+            : "Google sign-in was cancelled or could not be completed.",
+      });
+    }
+
+    if (exchange && !exchangeStarted.current) {
+      exchangeStarted.current = true;
+      googleExchange.mutate(exchange, {
+        onSuccess: (user) => {
+          if (intent === "register") {
+            sessionStorage.setItem("brathamatu.google_register", "1");
+            router.navigate({ to: "/register" });
+            return;
+          }
+          finishSignIn(user);
+        },
+        onError: (error) => {
+          setErrors({
+            form:
+              error instanceof ApiError
+                ? error.message
+                : "Google sign-in could not be completed. Please try again.",
+          });
+        },
+      });
+    }
+
+    if (exchange || googleState) {
+      params.delete("google_exchange");
+      params.delete("google");
+      params.delete("reason");
+      params.delete("google_intent");
+      const query = params.toString();
+      window.history.replaceState({}, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
+    }
+  }, []);
 
   function onSubmit(event: FormEvent) {
-    event.preventDefault()
-    const parsed = loginInputSchema.safeParse(values)
+    event.preventDefault();
+    const parsed = loginInputSchema.safeParse(values);
     if (!parsed.success) {
-      const fieldErrors: Record<string, string> = {}
+      const fieldErrors: Record<string, string> = {};
       for (const issue of parsed.error.issues) {
-        const key = String(issue.path[0] ?? 'form')
-        fieldErrors[key] ??= issue.message
+        const key = String(issue.path[0] ?? "form");
+        fieldErrors[key] ??= issue.message;
       }
-      setErrors(fieldErrors)
-      return
+      setErrors(fieldErrors);
+      return;
     }
-    setErrors({})
+    setErrors({});
     login.mutate(parsed.data, {
-      onSuccess: (user) => {
-        if (user.must_change_password) {
-          router.navigate({ to: '/change-initial-password' })
-          return
-        }
-        const redirect = new URLSearchParams(window.location.search).get('redirect')
-        if (redirect && redirect.startsWith('/')) {
-          window.location.assign(redirect)
-          return
-        }
-        router.navigate({ to: '/app' })
-      },
+      onSuccess: (user) => finishSignIn(user),
       onError: (error) => {
         if (error instanceof ApiError) {
-          const fieldErrors: Record<string, string> = {}
+          const fieldErrors: Record<string, string> = {};
           for (const [field, messages] of Object.entries(error.details)) {
-            fieldErrors[field] = messages[0]
+            fieldErrors[field] = messages[0];
           }
-          setErrors({ ...fieldErrors, form: error.message })
+          setErrors({ ...fieldErrors, form: error.message });
         } else {
-          setErrors({ form: 'Unexpected error. Please try again.' })
+          setErrors({ form: "Unexpected error. Please try again." });
         }
       },
-    })
+    });
   }
 
   return (
@@ -76,7 +129,10 @@ export function LoginPage() {
             <label htmlFor="password" className="block text-[13px] font-medium text-ws-muted">
               Password
             </label>
-            <Link to="/forgot-password" className="text-xs font-medium text-ws-gold hover:underline">
+            <Link
+              to="/forgot-password"
+              className="text-xs font-medium text-ws-gold hover:underline"
+            >
               Forgot your password?
             </Link>
           </div>
@@ -84,21 +140,21 @@ export function LoginPage() {
             <input
               id="password"
               name="password"
-              type={showPassword ? 'text' : 'password'}
+              type={showPassword ? "text" : "password"}
               autoComplete="current-password"
               placeholder="••••••••"
               value={values.password}
               aria-invalid={errors.password ? true : undefined}
-              aria-describedby={errors.password ? 'password-error' : undefined}
+              aria-describedby={errors.password ? "password-error" : undefined}
               onChange={(e) => setValues((v) => ({ ...v, password: e.target.value }))}
               className={`block w-full rounded-xl border bg-ws-sunken py-2.5 pl-3.5 pr-11 text-sm text-ws-text shadow-[inset_0_1px_2px_oklch(0_0_0/0.35)] placeholder:text-ws-faint hover:border-ws-line-strong focus:border-ws-gold/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25 ${
-                errors.password ? 'border-ws-danger/70' : 'border-ws-line-strong'
+                errors.password ? "border-ws-danger/70" : "border-ws-line-strong"
               }`}
             />
             <button
               type="button"
               onClick={() => setShowPassword((value) => !value)}
-              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              aria-label={showPassword ? "Hide password" : "Show password"}
               aria-pressed={showPassword}
               className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-xl text-ws-faint hover:text-ws-text"
             >
@@ -114,28 +170,53 @@ export function LoginPage() {
         <Button type="submit" loading={login.isPending} className="h-11 w-full">
           Sign in
         </Button>
+        <div className="flex items-center gap-3 py-1" aria-hidden="true">
+          <span className="h-px flex-1 bg-ws-line" />
+          <span className="text-[11px] uppercase tracking-[0.16em] text-ws-faint">or</span>
+          <span className="h-px flex-1 bg-ws-line" />
+        </div>
+        <Button
+          type="button"
+          variant="secondary"
+          loading={googleSignIn.isPending || googleExchange.isPending}
+          onClick={() => googleSignIn.mutate()}
+          className="h-11 w-full"
+        >
+          <GoogleIcon className="mr-2 h-4 w-4" />
+          Continue with Google
+        </Button>
+        {googleSignIn.isError && (
+          <p role="alert" className="text-center text-xs text-ws-danger">
+            Google sign-in is unavailable right now. Use your password or try again later.
+          </p>
+        )}
       </form>
       <div className="mt-7 space-y-2.5 border-t border-ws-line pt-6 text-center text-sm text-ws-muted">
         <p>
-          New business?{' '}
+          New business?{" "}
           <Link to="/register" className="font-medium text-ws-gold hover:underline">
             Create a business account
           </Link>
         </p>
         <p>
-          Want to work as a stock taker?{' '}
+          Want to work as a stock taker?{" "}
           <Link to="/workforce/register" className="font-medium text-ws-gold hover:underline">
             Apply to join the workforce
           </Link>
         </p>
         <p className="pt-1">
-          <a href={publicSiteUrl()} target="_blank" rel="noreferrer" className="text-xs text-ws-faint hover:text-ws-text">
+          <a
+            href={publicSiteUrl()}
+            target="_blank"
+            rel="noreferrer"
+            className="text-xs text-ws-faint hover:text-ws-text"
+          >
             Visit the public BrathaMatu website →
           </a>
         </p>
       </div>
     </AuthLayout>
-  )
+  );
 }
 
 export function AuthLayout({
@@ -143,14 +224,21 @@ export function AuthLayout({
   subtitle,
   children,
 }: {
-  title: string
-  subtitle: string
-  children: ReactNode
+  title: string;
+  subtitle: string;
+  children: ReactNode;
 }) {
   return (
     <div className="ws grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
       <aside className="relative hidden overflow-hidden lg:block" aria-hidden="true">
-        <img src={warehouseImage} alt="" width={1400} height={933} decoding="async" className="absolute inset-0 h-full w-full object-cover" />
+        <img
+          src={warehouseImage}
+          alt=""
+          width={1400}
+          height={933}
+          decoding="async"
+          className="absolute inset-0 h-full w-full object-cover"
+        />
         <div className="absolute inset-0 bg-gradient-to-t from-ws-bg via-ws-bg/55 to-ws-bg/20" />
         <div className="absolute inset-0 bg-gradient-to-r from-transparent via-transparent to-ws-bg/80" />
         <div className="relative flex h-full flex-col justify-between p-12">
@@ -160,26 +248,36 @@ export function AuthLayout({
               <span className="absolute inset-x-2.5 top-[17px] h-[3px] rounded-full bg-ws-gold/70" />
               <span className="absolute left-2.5 top-[24px] h-[3px] w-3 rounded-full bg-ws-gold/45" />
             </span>
-            <span className="font-display text-lg font-semibold tracking-tight text-ws-text">BrathaMatu</span>
+            <span className="font-display text-lg font-semibold tracking-tight text-ws-text">
+              BrathaMatu
+            </span>
           </div>
           <div className="rise max-w-lg">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-ws-gold">Stock-taking · POS · Inventory</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-ws-gold">
+              Stock-taking · POS · Inventory
+            </p>
             <p className="mt-4 font-display text-[2.6rem] font-semibold leading-[1.05] tracking-tight text-ws-text">
               Every branch, every shelf, counted with confidence.
             </p>
             <p className="mt-4 text-base leading-relaxed text-ws-muted">
-              Professional stock-taking, point of sale and inventory control in one workspace for your whole team.
+              Professional stock-taking, point of sale and inventory control in one workspace for
+              your whole team.
             </p>
             <div className="mt-8 flex items-center gap-3 rounded-2xl border border-ws-line-strong bg-ws-bg/50 px-4 py-3 backdrop-blur-md">
               <ShieldCheck className="h-5 w-5 shrink-0 text-ws-gold" />
-              <p className="text-sm text-ws-muted">Access is limited to the roles and permissions your organisation assigns.</p>
+              <p className="text-sm text-ws-muted">
+                Access is limited to the roles and permissions your organisation assigns.
+              </p>
             </div>
           </div>
         </div>
       </aside>
 
       <main className="relative flex items-center justify-center overflow-hidden px-5 py-12 sm:px-10">
-        <span aria-hidden className="pointer-events-none absolute -right-32 -top-32 h-96 w-96 rounded-full bg-ws-gold/10 blur-3xl" />
+        <span
+          aria-hidden
+          className="pointer-events-none absolute -right-32 -top-32 h-96 w-96 rounded-full bg-ws-gold/10 blur-3xl"
+        />
         <div className="relative w-full max-w-[420px]">
           <div className="mb-8 flex items-center gap-3 lg:hidden">
             <span className="relative flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl bg-ws-gold-soft shadow-[inset_0_0_0_1px_oklch(0.82_0.14_76/0.35)]">
@@ -189,12 +287,39 @@ export function AuthLayout({
             </span>
             <span className="font-display text-lg font-semibold text-ws-text">BrathaMatu</span>
           </div>
-          <h1 className="font-display text-[1.9rem] font-semibold tracking-tight text-ws-text">{title}</h1>
+          <h1 className="font-display text-[1.9rem] font-semibold tracking-tight text-ws-text">
+            {title}
+          </h1>
           <p className="mt-1.5 text-sm text-ws-muted">{subtitle}</p>
           <div className="ws-card mt-8 p-6 sm:p-7">{children}</div>
-          <p className="mt-6 text-center text-xs text-ws-faint">BrathaMatu · Nairobi, Kenya · All amounts in KES</p>
+          <p className="mt-6 text-center text-xs text-ws-faint">
+            BrathaMatu · Nairobi, Kenya · All amounts in KES
+          </p>
         </div>
       </main>
     </div>
-  )
+  );
+}
+
+export function GoogleIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="#4285F4"
+        d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09C6.22 6.86 8.87 4.75 12 4.75z"
+      />
+    </svg>
+  );
 }

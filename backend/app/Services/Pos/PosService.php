@@ -28,14 +28,23 @@ use App\Models\ProductCategory;
 use App\Models\ProductVariant;
 use App\Models\StockLocation;
 use App\Models\Tenant;
+use App\Models\TenantActivity;
 use App\Models\User;
+use App\Services\Catalogue\ActivityCatalogueService;
+use App\Services\Operations\ActivityContextResolver;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 final class PosService
 {
-    public function __construct(private readonly PosProfileRegistry $profiles) {}
+    public function __construct(
+        private readonly PosProfileRegistry $profiles,
+        private readonly ActivityContextResolver $activityContext,
+        private readonly ActivityCatalogueService $activityCatalogue,
+        private readonly DiscountService $discounts,
+        private readonly PosMpesaService $mpesa,
+    ) {}
 
     public function listTerminals(Tenant $tenant): array
     {
@@ -44,6 +53,41 @@ final class PosService
             ->get()
             ->map(fn (PosTerminal $terminal) => $this->terminalPayload($terminal))
             ->all();
+    }
+
+    public function listActivities(Tenant $tenant, string $terminalUuid, User $user): array
+    {
+        $terminal = PosTerminal::query()
+            ->where('tenant_id', $tenant->id)
+            ->where('uuid', $terminalUuid)
+            ->first();
+
+        if ($terminal === null) {
+            throw ValidationException::withMessages([
+                'terminal_id' => ['Select a POS terminal belonging to this business.'],
+            ]);
+        }
+
+        $activities = $this->activityContext->activeActivities($tenant, $user);
+        $assignedIds = $this->activityContext->assignedActivityIds($tenant, $terminal)
+            ->filter(fn (int $id): bool => $activities->contains('id', $id))
+            ->values();
+
+        $default = $assignedIds->count() === 1
+            ? $activities->firstWhere('id', $assignedIds->first())
+            : ($activities->count() === 1 ? $activities->first() : null);
+
+        return [
+            'terminal_id' => $terminal->uuid,
+            'default_activity_id' => $default?->uuid,
+            'selection_required' => $default === null && $activities->count() > 1,
+            'activities' => $activities->map(fn (TenantActivity $activity): array => [
+                'id' => $activity->uuid,
+                'name' => $activity->name,
+                'is_primary' => (bool) $activity->is_primary,
+                'assigned_to_terminal' => $assignedIds->contains($activity->id),
+            ])->values()->all(),
+        ];
     }
 
     public function listCategories(Tenant $tenant): array
@@ -64,7 +108,7 @@ final class PosService
             ->all();
     }
 
-    public function searchProducts(Tenant $tenant, array $filters): array
+    public function searchProducts(Tenant $tenant, array $filters, ?User $user = null): array
     {
         $terminal = PosTerminal::query()
             ->where('tenant_id', $tenant->id)
@@ -76,6 +120,12 @@ final class PosService
                 'terminal_id' => ['Select a POS terminal belonging to this business.'],
             ]);
         }
+
+        $activity = $this->activityContext->resolve($tenant, $terminal, $filters['activity_id'] ?? null, $user);
+        $activeActivities = $this->activityContext->activeActivities($tenant, $user);
+        $assignedActivityIds = $this->activityContext->assignedActivityIds($tenant, $terminal)
+            ->filter(fn (int $id): bool => $activeActivities->contains('id', $id))
+            ->values();
 
         $query = Product::query()
             ->where('tenant_id', $tenant->id)
@@ -130,6 +180,12 @@ final class PosService
                     $products->where('name', 'like', strtoupper($letter).'%');
                 }
             })
+            ->when($activity !== null, fn ($products) => $products->whereHas(
+                'activities',
+                fn ($activities) => $activities
+                    ->where('tenant_activities.id', $activity->id)
+                    ->where('product_activities.is_available', true),
+            ))
             ->whereHas('variants', fn ($variants) => $variants
                 ->where('tenant_id', $tenant->id)
                 ->where('status', 'active'))
@@ -161,8 +217,8 @@ final class PosService
         }
 
         $page = $query->paginate($filters['per_page'] ?? 12);
-        $products = collect($page->items())->map(function (Product $product): array {
-            $variants = $product->variants->map(function (ProductVariant $variant): array {
+        $products = collect($page->items())->map(function (Product $product) use ($activity): array {
+            $variants = $product->variants->map(function (ProductVariant $variant) use ($activity): array {
                 $primaryBarcode = $variant->barcodes->firstWhere('is_primary', true)
                     ?? $variant->barcodes->first();
 
@@ -180,7 +236,7 @@ final class PosService
                         'is_primary' => (bool) $barcode->is_primary,
                     ])->values(),
                     'barcode' => $primaryBarcode?->barcode,
-                    'selling_price' => $this->configuredSellingPrice($variant),
+                    'selling_price' => $this->configuredSellingPrice($variant, $activity),
                 ];
             })->values();
             $primary = $variants->first();
@@ -215,6 +271,18 @@ final class PosService
             ],
             'terminal_id' => $terminal->uuid,
             'branch_id' => $terminal->branch?->uuid,
+            'activity' => $activity !== null ? [
+                'id' => $activity->uuid,
+                'name' => $activity->name,
+                'is_primary' => (bool) $activity->is_primary,
+            ] : null,
+            'activities' => $activeActivities->map(fn (TenantActivity $item): array => [
+                'id' => $item->uuid,
+                'name' => $item->name,
+                'is_primary' => (bool) $item->is_primary,
+                'assigned_to_terminal' => $assignedActivityIds->contains($item->id),
+            ])->values()->all(),
+            'activity_selection_required' => $activity === null && $activeActivities->count() > 1,
         ];
     }
 
@@ -406,7 +474,7 @@ final class PosService
             'sale' => $data,
         ], JSON_UNESCAPED_SLASHES));
 
-        return DB::transaction(function () use ($tenant, $data, $user, $idempotencyKey, $hash): array {
+        $payload = DB::transaction(function () use ($tenant, $data, $user, $idempotencyKey, $hash): array {
             if ($idempotencyKey !== null) {
                 $existing = PosSale::where('tenant_id', $tenant->id)
                     ->where('idempotency_key', $idempotencyKey)
@@ -420,19 +488,63 @@ final class PosService
                     }
 
                     return $this->salePayload($existing->fresh([
-                        'items',
+                        'items.variant.product',
                         'payments',
                         'receipt',
                         'terminal',
+                        'activity',
                         'shift',
                         'user',
                         'customer',
+                        'discountRequest',
                     ]));
                 }
             }
 
             return $this->createSaleWithinTransaction($tenant, $data, $user, $idempotencyKey, $hash);
         });
+
+        return $this->attachMpesaResult($tenant, $payload, $data['mpesa_phone'] ?? null);
+    }
+
+    /**
+     * After the sale commits, fire real STK pushes for mpesa tenders when the
+     * tenant has Daraja credentials. Runs outside the DB transaction so the
+     * provider HTTP call never holds row locks.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    private function attachMpesaResult(Tenant $tenant, array $payload, ?string $phone): array
+    {
+        $sale = PosSale::query()
+            ->where('tenant_id', $tenant->id)
+            ->where('uuid', $payload['id'] ?? '')
+            ->first();
+
+        if ($sale === null) {
+            return $payload;
+        }
+
+        $mpesa = $this->mpesa->pushForSale($sale, is_string($phone) ? $phone : null);
+        if ($mpesa !== null) {
+            $payload['mpesa'] = $mpesa;
+            $tenders = PosSalePayment::query()
+                ->where('sale_id', $sale->id)
+                ->get()
+                ->keyBy('uuid');
+            foreach ($payload['payments'] ?? [] as $index => $payment) {
+                $tender = $tenders->get($payment['id'] ?? '');
+                if ($tender !== null) {
+                    $payload['payments'][$index]['status'] = $tender->status;
+                    $payload['payments'][$index]['provider_reference'] = $tender->provider_reference;
+                    $payload['payments'][$index]['reference'] = $tender->reference;
+                    $payload['payments'][$index]['phone'] = $tender->phone;
+                }
+            }
+        }
+
+        return $payload;
     }
 
     private function createSaleWithinTransaction(
@@ -446,6 +558,17 @@ final class PosService
         if (! $terminal || $terminal->tenant_id !== $tenant->id) {
             throw ValidationException::withMessages(['terminal_id' => ['Terminal not found.']]);
         }
+
+        $activity = $this->activityContext->resolve($tenant, $terminal, $data['activity_id'] ?? null, $user);
+        $activityResolution = null;
+        if ($activity !== null) {
+            $activityResolution = ! empty($data['activity_id'])
+                ? 'explicit'
+                : ($this->activityContext->assignedActivityIds($tenant, $terminal)->isNotEmpty()
+                    ? 'terminal_assignment'
+                    : 'single_activity');
+        }
+
         $profileContext = $this->profiles->validateSaleContext(
             $terminal,
             $data['profile_context'] ?? [],
@@ -481,12 +604,16 @@ final class PosService
                 throw ValidationException::withMessages(['items' => ['Only active catalogue products can be sold.']]);
             }
 
+            if ($activity !== null) {
+                $this->activityCatalogue->assertAvailable($variant, $activity);
+            }
+
             $quantity = (float) $item['quantity'];
             if ($quantity <= 0) {
                 throw ValidationException::withMessages(['items' => ['Item quantities must be greater than zero.']]);
             }
 
-            $unitPrice = $this->configuredSellingPrice($variant);
+            $unitPrice = $this->configuredSellingPrice($variant, $activity);
             if ($unitPrice === null) {
                 throw ValidationException::withMessages([
                     'items' => ["No selling price is configured for {$variant->product->name}. Add a retail_price, selling_price, unit_price or price to the catalogue variant before selling."],
@@ -525,6 +652,59 @@ final class PosService
         $subtotal = round($subtotal, 2);
         $taxAmount = round($taxAmount, 2);
         $discountAmount = round($discountAmount, 2);
+
+        $discountRequest = null;
+        $discountReason = null;
+        if (! empty($data['discount_request_id'])) {
+            $applied = $this->discounts->applyToSale(
+                $tenant,
+                $terminal,
+                $activity,
+                (string) $data['discount_request_id'],
+                array_map(fn (array $line): array => [
+                    'variant_id' => $line['variant']->id,
+                    'variant_uuid' => $line['variant']->uuid,
+                    'line_total' => $line['line_total'],
+                ], $lines),
+                $subtotal,
+            );
+            $discountRequest = $applied['request'];
+            $discountReason = $applied['reason'];
+            $discountAmount = round($discountAmount + $applied['sale_discount'], 2);
+
+            foreach ($applied['line_discounts'] as $lineIndex => $approvedLineDiscount) {
+                $lines[$lineIndex]['discount_amount'] = round(
+                    $lines[$lineIndex]['discount_amount'] + $approvedLineDiscount,
+                    2,
+                );
+                if ($lines[$lineIndex]['discount_amount'] > $lines[$lineIndex]['line_total'] + 0.005) {
+                    throw ValidationException::withMessages([
+                        'discount_request_id' => ['The approved discount exceeds the discounted line.'],
+                    ]);
+                }
+                $discountAmount = round($discountAmount + $approvedLineDiscount, 2);
+            }
+        }
+
+        if ($discountRequest !== null || $discountAmount > 0.005) {
+            $authorisedInPreviousShift = $discountRequest !== null && (
+                $discountRequest->shift_id !== null
+                    ? $discountRequest->shift_id !== $shift->id
+                    : (
+                        $shift->opened_at !== null
+                        && $discountRequest->created_at !== null
+                        && $discountRequest->created_at->lt($shift->opened_at)
+                    )
+            );
+            if ($authorisedInPreviousShift) {
+                throw ValidationException::withMessages([
+                    'discount_request_id' => ['This discount was authorised during a previous shift. Request a new discount.'],
+                ]);
+            }
+
+            $this->discounts->assertDiscountAllowance($tenant, $shift, $user, $discountRequest?->id);
+        }
+
         $totalAmount = round($subtotal + $taxAmount - $discountAmount, 2);
 
         [$paymentMethod, $cashTendered, $cashChange, $payments] = $this->resolveSalePayments($data, $totalAmount);
@@ -533,6 +713,9 @@ final class PosService
             'tenant_id' => $tenant->id,
             'branch_id' => $terminal->branch_id,
             'terminal_id' => $terminal->id,
+            'activity_id' => $activity?->id,
+            'activity_resolution' => $activityResolution,
+            'activity_resolved_at' => $activity !== null ? now() : null,
             'shift_id' => $shift->id,
             'user_id' => $user->id,
             'customer_id' => $this->resolveCustomerId($data['customer_id'] ?? null),
@@ -550,12 +733,15 @@ final class PosService
             'idempotency_key' => $idempotencyKey,
             'request_hash' => $requestHash,
             'profile_context' => $profileContext,
+            'discount_request_id' => $discountRequest?->id,
+            'discount_reason' => $discountReason,
         ]);
 
         foreach ($payments as $payment) {
             PosSalePayment::create([
                 'tenant_id' => $tenant->id,
                 'sale_id' => $sale->id,
+                'activity_id' => $activity?->id,
                 'method' => $payment['method'],
                 'amount' => $payment['amount'],
                 'reference' => $payment['reference'],
@@ -565,6 +751,7 @@ final class PosService
         foreach ($lines as $line) {
             PosSaleItem::create([
                 'sale_id' => $sale->id,
+                'activity_id' => $activity?->id,
                 'variant_id' => $line['variant']->id,
                 'batch_id' => $line['batch_id'],
                 'product_name' => $line['product_name'],
@@ -592,11 +779,16 @@ final class PosService
                 0,
                 $line['batch_id'],
                 ['sale_id' => $sale->id, 'terminal_id' => $sale->terminal_id],
+                $activity?->id,
             );
         }
 
+        if ($discountRequest !== null) {
+            $this->discounts->consume($tenant, $discountRequest, $sale, $user);
+        }
+
         $receiptNumber = 'RCPT-'.Str::upper(Str::random(8));
-        $sale->load('items');
+        $sale->load('items.variant.product');
 
         PosReceipt::create([
             'tenant_id' => $tenant->id,
@@ -610,6 +802,7 @@ final class PosService
                 'receipt_number' => $receiptNumber,
                 'sale_reference' => $sale->reference,
                 'terminal' => $terminal->name,
+                'activity' => $activity?->name,
                 'shift' => $shift->uuid,
                 'cashier' => $user->name,
                 'items' => $sale->items->map(fn (PosSaleItem $item) => [
@@ -634,7 +827,7 @@ final class PosService
 
         $sale->update(['receipt_number' => $receiptNumber]);
 
-        return $this->salePayload($sale->fresh(['items', 'payments', 'receipt', 'terminal', 'shift', 'user', 'customer']));
+        return $this->salePayload($sale->fresh(['items.variant.product', 'payments', 'receipt', 'terminal', 'activity', 'shift', 'user', 'customer', 'discountRequest']));
     }
 
     /**
@@ -749,7 +942,7 @@ final class PosService
     public function listSales(Tenant $tenant, array $filters = []): array
     {
         $query = PosSale::where('tenant_id', $tenant->id)
-            ->with(['items', 'payments', 'receipt', 'terminal', 'shift', 'user', 'customer'])
+            ->with(['items.variant.product', 'payments', 'receipt', 'terminal', 'activity', 'shift', 'user', 'customer', 'discountRequest'])
             ->orderByDesc('created_at');
 
         if (! empty($filters['status'])) {
@@ -757,6 +950,9 @@ final class PosService
         }
         if (! empty($filters['terminal_id'])) {
             $query->whereHas('terminal', fn ($terminal) => $terminal->where('uuid', $filters['terminal_id']));
+        }
+        if (! empty($filters['activity_id'])) {
+            $query->whereHas('activity', fn ($activity) => $activity->where('uuid', $filters['activity_id']));
         }
         if (! empty($filters['from'])) {
             $query->whereDate('created_at', '>=', $filters['from']);
@@ -772,7 +968,7 @@ final class PosService
     {
         abort_unless($sale->tenant_id === $tenant->id, 404);
 
-        return $this->salePayload($sale->fresh(['items', 'payments', 'receipt', 'terminal', 'shift', 'user', 'customer']));
+        return $this->salePayload($sale->fresh(['items.variant.product', 'payments', 'receipt', 'terminal', 'activity', 'shift', 'user', 'customer', 'discountRequest']));
     }
 
     public function reconcileShift(PosShift $shift, User $user): array
@@ -870,11 +1066,15 @@ final class PosService
         $subtotal = round($subtotal, 2);
         $taxAmount = round((float) ($data['tax_amount'] ?? 0), 2);
         $totalAmount = round((float) ($data['total_amount'] ?? ($subtotal + $taxAmount)), 2);
+        $activity = ! empty($data['activity_id'])
+            ? $this->activityCatalogue->resolveActivity($tenant, (string) $data['activity_id'], $user)
+            : null;
 
         $purchase = PosPurchase::create([
             'tenant_id' => $tenant->id,
             'reference' => 'PUR-'.Str::upper(Str::random(8)),
             'branch_id' => $this->resolveBranchId($data['branch_id'] ?? null, $tenant->id),
+            'activity_id' => $activity?->id,
             'supplier_id' => $supplier->id,
             'user_id' => $user->id,
             'status' => $data['status'] ?? 'received',
@@ -888,6 +1088,7 @@ final class PosService
         foreach ($lines as $line) {
             PosPurchaseItem::create([
                 'purchase_id' => $purchase->id,
+                'activity_id' => $activity?->id,
                 'variant_id' => $line['variant']->id,
                 'batch_id' => $line['batch_id'],
                 'product_name' => $line['product_name'],
@@ -912,6 +1113,7 @@ final class PosService
                     $line['unit_cost'],
                     $line['batch_id'],
                     ['purchase_id' => $purchase->id],
+                    $activity?->id,
                 );
             }
         }
@@ -1069,6 +1271,7 @@ final class PosService
                 'tenant_id' => $tenant->id,
                 'reference' => $reference,
                 'branch_id' => $sale->branch_id,
+                'activity_id' => $sale->activity_id,
                 'sale_id' => $sale->id,
                 'shift_id' => $sale->shift_id,
                 'user_id' => $user->id,
@@ -1088,6 +1291,7 @@ final class PosService
                 $saleItem = $line['sale_item'];
                 PosReturnItem::create([
                     'return_id' => $return->id,
+                    'activity_id' => $sale->activity_id,
                     'sale_item_id' => $saleItem->id,
                     'variant_id' => $saleItem->variant_id,
                     'batch_id' => $saleItem->batch_id,
@@ -1112,6 +1316,7 @@ final class PosService
                     0,
                     $saleItem->batch_id,
                     ['return_id' => $return->id, 'sale_id' => $sale->id],
+                    $sale->activity_id,
                 );
             }
 
@@ -1182,13 +1387,17 @@ final class PosService
         }
 
         $status = $data['status'] ?? 'received';
+        $activity = ! empty($data['activity_id'])
+            ? $this->activityCatalogue->resolveActivity($tenant, (string) $data['activity_id'], $user)
+            : null;
 
-        return DB::transaction(function () use ($tenant, $data, $user, $fromBranchId, $toBranchId, $lines, $status): array {
+        return DB::transaction(function () use ($tenant, $data, $user, $fromBranchId, $toBranchId, $lines, $status, $activity): array {
             $transfer = PosTransfer::create([
                 'tenant_id' => $tenant->id,
                 'reference' => 'TRF-'.Str::upper(Str::random(8)),
                 'from_branch_id' => $fromBranchId,
                 'to_branch_id' => $toBranchId,
+                'activity_id' => $activity?->id,
                 'from_location_id' => $this->resolveLocationId($tenant, $data['from_location_id'] ?? null),
                 'to_location_id' => $this->resolveLocationId($tenant, $data['to_location_id'] ?? null),
                 'user_id' => $user->id,
@@ -1247,6 +1456,7 @@ final class PosService
                 0,
                 null,
                 ['transfer_id' => $transfer->id, 'direction' => 'out'],
+                $transfer->activity_id,
             );
 
             $this->recordMovement(
@@ -1262,6 +1472,7 @@ final class PosService
                 0,
                 null,
                 ['transfer_id' => $transfer->id, 'direction' => 'in'],
+                $transfer->activity_id,
             );
         }
     }
@@ -1279,6 +1490,7 @@ final class PosService
         float $unitCost = 0,
         ?int $batchId = null,
         array $metadata = [],
+        ?int $activityId = null,
     ): void {
         $location = StockLocation::query()
             ->where('tenant_id', $tenant->id)
@@ -1319,6 +1531,7 @@ final class PosService
             'tenant_id' => $tenant->id,
             'branch_id' => $branchId,
             'stock_location_id' => $location?->id,
+            'activity_id' => $activityId,
             'type' => $type,
             'source' => $source,
             'external_id' => $externalId,
@@ -1339,6 +1552,7 @@ final class PosService
 
         InventoryMovementLine::create([
             'tenant_id' => $tenant->id,
+            'activity_id' => $activityId,
             'movement_id' => $movement->id,
             'variant_id' => $variant->id,
             'batch_id' => $batchId,
@@ -1366,8 +1580,15 @@ final class PosService
         return (int) $id;
     }
 
-    private function configuredSellingPrice(ProductVariant $variant): ?float
+    private function configuredSellingPrice(ProductVariant $variant, ?TenantActivity $activity = null): ?float
     {
+        if ($activity !== null) {
+            $override = $this->activityCatalogue->sellingPriceOverride($variant, $activity);
+            if ($override !== null) {
+                return $override;
+            }
+        }
+
         foreach (['retail_price', 'selling_price', 'unit_price', 'price'] as $key) {
             $raw = $variant->attributes[$key] ?? null;
             if (is_numeric($raw) && is_finite((float) $raw) && (float) $raw > 0) {
@@ -1508,12 +1729,26 @@ final class PosService
     private function terminalPayload(PosTerminal $terminal): array
     {
         $activeShift = $terminal->currentShift();
+        $activities = TenantActivity::query()
+            ->where('tenant_id', $terminal->tenant_id)
+            ->where('status', 'active')
+            ->orderByDesc('is_primary')
+            ->orderBy('name')
+            ->get();
+        $assignedIds = $this->activityContext->assignedActivityIds($terminal->tenant, $terminal);
 
         return [
             'id' => $terminal->uuid,
             'name' => $terminal->name,
             'branch_id' => $terminal->branch?->uuid,
             'device_id' => $terminal->device_id,
+            'activity_context_required' => $activities->count() > 0 && $assignedIds->count() !== 1,
+            'activities' => $activities->map(fn (TenantActivity $activity): array => [
+                'id' => $activity->uuid,
+                'name' => $activity->name,
+                'is_primary' => (bool) $activity->is_primary,
+                'assigned' => $assignedIds->contains($activity->id),
+            ])->values()->all(),
             'profile_key' => $terminal->profile_key ?? 'general',
             'profile_settings' => $terminal->profile_settings ?? null,
             'cart_mode' => $terminal->cart_mode ?? 'retail',
@@ -1557,6 +1792,9 @@ final class PosService
             'receipt_number' => $sale->receipt_number,
             'terminal_id' => $sale->terminal?->uuid,
             'terminal_name' => $sale->terminal?->name,
+            'activity_id' => $sale->activity?->uuid,
+            'activity_name' => $sale->activity?->name,
+            'activity_resolution' => $sale->activity_resolution,
             'shift_id' => $sale->shift?->uuid,
             'user' => $sale->user?->name,
             'customer' => $sale->customer?->name,
@@ -1571,12 +1809,15 @@ final class PosService
             'cash_change' => $sale->cash_change !== null ? (float) $sale->cash_change : null,
             'notes' => $sale->notes,
             'profile_context' => $sale->profile_context ?? null,
+            'discount_request_id' => $sale->discountRequest?->uuid,
+            'discount_reason' => $sale->discount_reason,
             'created_at' => $sale->created_at?->toIso8601String(),
             'items' => $sale->items->map(fn (PosSaleItem $item) => [
                 'id' => $item->uuid,
                 'product_name' => $item->product_name,
                 'sku' => $item->sku,
                 'barcode' => $item->barcode,
+                'image_url' => $item->variant?->product?->publicImageUrl(),
                 'quantity' => (float) $item->quantity,
                 'unit' => $item->unit,
                 'unit_price' => (float) $item->unit_price,
@@ -1590,6 +1831,9 @@ final class PosService
                 'method' => $payment->method,
                 'amount' => (float) $payment->amount,
                 'reference' => $payment->reference,
+                'status' => $payment->status ?? 'recorded',
+                'provider_reference' => $payment->provider_reference ?? null,
+                'phone' => $payment->phone ?? null,
             ])->all(),
             'receipt' => $sale->receipt ? [
                 'receipt_number' => $sale->receipt->receipt_number,

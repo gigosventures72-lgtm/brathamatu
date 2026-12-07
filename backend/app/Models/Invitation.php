@@ -6,6 +6,7 @@ use App\Models\Concerns\BelongsToTenant;
 use App\Models\Concerns\HasPublicId;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Invitation extends Model
 {
@@ -29,6 +30,27 @@ class Invitation extends Model
     public function branch(): BelongsTo
     {
         return $this->belongsTo(Branch::class);
+    }
+
+    public function branchScopes(): BelongsToMany
+    {
+        return $this->belongsToMany(Branch::class, 'invitation_branch_scopes')
+            ->withPivot('tenant_id')
+            ->withTimestamps();
+    }
+
+    public function activityScopes(): BelongsToMany
+    {
+        return $this->belongsToMany(TenantActivity::class, 'invitation_activity_scopes')
+            ->withPivot('tenant_id')
+            ->withTimestamps();
+    }
+
+    public function departmentScopes(): BelongsToMany
+    {
+        return $this->belongsToMany(Department::class, 'invitation_department_scopes')
+            ->withPivot('tenant_id')
+            ->withTimestamps();
     }
 
     public function inviter(): BelongsTo

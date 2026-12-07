@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { useState, type FormEvent } from 'react'
+import { Download, PackagePlus, Ruler, Tags, Upload } from 'lucide-react'
 import {
   Alert,
   Badge,
@@ -83,6 +84,7 @@ const initialProductValues = {
   base_unit: 'piece',
   packaging_unit: '',
   packaging_factor: '',
+  reorder_level: '',
   cost_price: '',
   selling_price: '',
 }
@@ -94,10 +96,12 @@ function ProductsPanel({
   tenantId,
   canCreate,
   canUpdate,
+  formSignal = 0,
 }: {
   tenantId: string
   canCreate: boolean
   canUpdate: boolean
+  formSignal?: number
 }) {
   const [filters, setFilters] = useState({ search: '', status: '', page: 1 })
   const products = useProducts(tenantId, {
@@ -138,6 +142,7 @@ function ProductsPanel({
         base_unit: values.base_unit || 'piece',
         packaging_unit: values.packaging_unit || null,
         packaging_factor: values.packaging_factor ? Number(values.packaging_factor) : null,
+        reorder_level: values.reorder_level ? Number(values.reorder_level) : null,
         cost_price: values.cost_price ? Number(values.cost_price) : null,
         selling_price: values.selling_price ? Number(values.selling_price) : null,
         status: 'active',
@@ -317,7 +322,7 @@ function ProductsPanel({
 
       {canCreate && (
         <Card title="Add a product">
-          <CollapsibleForm label="Add a product">
+          <CollapsibleForm key={`product-form-${formSignal}`} label="Add a product" defaultOpen={formSignal > 0}>
           <form onSubmit={submit} className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <Field label="Product name" name="product_name" required value={values.name} error={fieldErrors.name} onChange={(e) => set('name', e.target.value)} />
@@ -331,22 +336,54 @@ function ProductsPanel({
                 ))}
               </datalist>
               <Field label="Barcode" name="product_barcode" value={values.barcode} error={fieldErrors.barcode} onChange={(e) => set('barcode', e.target.value)} />
-              <Select label="Base unit" name="product_base_unit" value={values.base_unit} onChange={(e) => set('base_unit', e.target.value)}>
+              <Select
+                label="Base unit"
+                name="product_base_unit"
+                value={values.base_unit}
+                onChange={(e) => set('base_unit', e.target.value)}
+                hint={(() => {
+                  const unit = (units.data?.units ?? []).find((u) => u.code === values.base_unit)
+                  if (!unit) return 'Stock is counted and tracked in this unit.'
+                  const parts = [unit.description]
+                  if (unit.example) parts.push(`e.g. ${unit.example}`)
+                  parts.push('Stock is counted and tracked in this unit.')
+                  return parts.join(' ')
+                })()}
+              >
                 {(units.data?.units ?? []).map((unit) => (
                   <option key={unit.code} value={unit.code}>
-                    {unit.name} ({unit.code})
+                    {unit.name} ({unit.code}){unit.is_base ? ' — base' : ''}
                   </option>
                 ))}
               </Select>
-              <Select label="Packaging unit" name="product_packaging_unit" value={values.packaging_unit} error={fieldErrors.packaging_unit} onChange={(e) => set('packaging_unit', e.target.value)}>
-                <option value="">Select packaging unit</option>
-                {(units.data?.units ?? []).map((unit) => (
-                  <option key={unit.code} value={unit.code}>
-                    {unit.name} ({unit.code})
-                  </option>
-                ))}
+              <Select
+                label="Packaging unit"
+                name="product_packaging_unit"
+                value={values.packaging_unit}
+                error={fieldErrors.packaging_unit}
+                onChange={(e) => set('packaging_unit', e.target.value)}
+                hint={
+                  values.packaging_unit
+                    ? (() => {
+                        const unit = (units.data?.units ?? []).find((u) => u.code === values.packaging_unit)
+                        const base = (units.data?.units ?? []).find((u) => u.code === values.base_unit)
+                        const head = unit?.description ?? 'A selling or purchasing unit.'
+                        return `${head} It converts to ${base?.name ?? values.base_unit} via the factor below.`
+                      })()
+                    : 'Optional selling or purchasing unit (e.g. pack, box, carton). Leave empty to sell in the base unit.'
+                }
+              >
+                <option value="">Sell in base unit</option>
+                {(units.data?.units ?? [])
+                  .filter((unit) => unit.code !== values.base_unit)
+                  .map((unit) => (
+                    <option key={unit.code} value={unit.code}>
+                      {unit.name} ({unit.code})
+                    </option>
+                  ))}
               </Select>
               <Field label="Base units per pack" name="product_packaging_factor" type="number" min="0" step="any" value={values.packaging_factor} error={fieldErrors.packaging_factor} onChange={(e) => set('packaging_factor', e.target.value)} hint="Required when a packaging unit is set" />
+              <Field label="Reorder level" name="product_reorder_level" type="number" min="0" step="any" value={values.reorder_level} error={fieldErrors.reorder_level} onChange={(e) => set('reorder_level', e.target.value)} hint="Flag as low stock in inventory when quantity falls to this level (base units)" />
               <Field label="Cost price (KSh)" name="product_cost_price" type="number" min="0" step="any" value={values.cost_price} error={fieldErrors.cost_price} onChange={(e) => set('cost_price', e.target.value)} hint="Hidden from stock-taking workers" />
               <Field label="Selling price (KSh)" name="product_selling_price" type="number" min="0" step="any" value={values.selling_price} error={fieldErrors.selling_price} onChange={(e) => set('selling_price', e.target.value)} hint="Used as the authoritative POS unit price" />
               <div className="space-y-1">
@@ -377,6 +414,7 @@ function ProductsPanel({
       )}
 
       {canUpdate && (
+        <div id="catalogue-categories">
         <Card title="Categories">
           <div className="space-y-4">
             {categories.data && categories.data.length > 0 ? (
@@ -414,6 +452,7 @@ function ProductsPanel({
             </CollapsibleForm>
           </div>
         </Card>
+        </div>
       )}
     </div>
   )
@@ -724,7 +763,7 @@ function UnitsPanel({ tenantId, canUpdate }: { tenantId: string; canUpdate: bool
   const units = useUnitDirectory(tenantId)
   const createUnit = useCreateUnit(tenantId)
   const createConversion = useCreateUnitConversion(tenantId)
-  const [unitValues, setUnitValues] = useState({ code: '', name: '', dimension: 'count', factor_to_base: '1' })
+  const [unitValues, setUnitValues] = useState({ code: '', name: '', dimension: 'count', factor_to_base: '1', description: '', example: '' })
   const [conversion, setConversion] = useState({ from: '', to: '', factor: '' })
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -737,15 +776,21 @@ function UnitsPanel({ tenantId, canUpdate }: { tenantId: string; canUpdate: bool
       {error && <Alert kind="error">{error}</Alert>}
       {notice && <Alert kind="success">{notice}</Alert>}
 
-      <Card title="Units of measure">
-        <Table headers={['Code', 'Name', 'Dimension', 'Factor to base', 'Base', 'Custom']}>
+      <Card title="Units of measure" description="Base units are what stock is counted in. Other units are selling or purchasing units that convert to a base unit.">
+        <Table headers={['Code', 'Name', 'Measures', 'What it means', 'Factor to base', 'Role', 'Custom']}>
           {(units.data?.units ?? []).map((unit) => (
             <tr key={unit.code} className="hover:bg-gray-50">
               <td className="px-4 py-2 font-mono text-xs text-gray-700">{unit.code}</td>
               <td className="px-4 py-2 text-gray-700">{unit.name}</td>
-              <td className="px-4 py-2 capitalize text-gray-600">{unit.dimension}</td>
+              <td className="px-4 py-2 capitalize text-gray-600">{unit.dimension_label ?? unit.dimension}</td>
+              <td className="px-4 py-2 text-gray-600">
+                <span>{unit.description ?? '—'}</span>
+                {unit.example && <span className="block text-xs text-gray-400">e.g. {unit.example}</span>}
+              </td>
               <td className="px-4 py-2 text-gray-600">{unit.factor_to_base}</td>
-              <td className="px-4 py-2 text-gray-600">{unit.is_base ? 'Yes' : 'No'}</td>
+              <td className="px-4 py-2 text-gray-600">
+                {unit.is_base ? 'Base unit' : 'Derived unit'}
+              </td>
               <td className="px-4 py-2 text-gray-600">{unit.custom ? 'Yes' : 'No'}</td>
             </tr>
           ))}
@@ -784,11 +829,13 @@ function UnitsPanel({ tenantId, canUpdate }: { tenantId: string; canUpdate: bool
                     name: unitValues.name,
                     dimension: unitValues.dimension,
                     factor_to_base: Number(unitValues.factor_to_base || 1),
+                    description: unitValues.description || undefined,
+                    example: unitValues.example || undefined,
                   },
                   {
                     onSuccess: () => {
                       setNotice(`${unitValues.name} added.`)
-                      setUnitValues({ code: '', name: '', dimension: 'count', factor_to_base: '1' })
+                      setUnitValues({ code: '', name: '', dimension: 'count', factor_to_base: '1', description: '', example: '' })
                     },
                     onError: (err) => setError(describeError(err)),
                   },
@@ -805,6 +852,8 @@ function UnitsPanel({ tenantId, canUpdate }: { tenantId: string; canUpdate: bool
                 <option value="other">Other</option>
               </Select>
               <Field label="Factor to base" name="unit_factor" type="number" min="0" step="any" value={unitValues.factor_to_base} onChange={(e) => setUnitValues((v) => ({ ...v, factor_to_base: e.target.value }))} />
+              <Field label="Description" name="unit_description" placeholder="What this unit measures and when to use it" value={unitValues.description} onChange={(e) => setUnitValues((v) => ({ ...v, description: e.target.value }))} />
+              <Field label="Example" name="unit_example" placeholder="e.g. a carton of 24 cans" value={unitValues.example} onChange={(e) => setUnitValues((v) => ({ ...v, example: e.target.value }))} />
               <div className="sm:col-span-2">
                 <Button type="submit" loading={createUnit.isPending}>
                   Add unit
@@ -1236,6 +1285,7 @@ export function CataloguePage() {
   const [tab, setTab] = useState<Tab>('products')
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState<string | null>(null)
+  const [productFormSignal, setProductFormSignal] = useState(0)
 
   if (isLoading) return <PageLoader />
   if (!tenantId) return <Alert kind="error">Select a business before managing its catalogue.</Alert>
@@ -1249,6 +1299,18 @@ export function CataloguePage() {
   if (!canView) return <Alert kind="error">You do not have access to this catalogue.</Alert>
 
   const data = summary.data
+  function goToTab(next: Tab, anchorId?: string) {
+    setTab(next)
+    if (anchorId) {
+      window.setTimeout(() => {
+        document.getElementById(anchorId)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      }, 60)
+    }
+  }
+  function addProduct() {
+    setTab('products')
+    setProductFormSignal((current) => current + 1)
+  }
   async function exportCatalogue() {
     setExporting(true)
     setExportError(null)
@@ -1275,23 +1337,55 @@ export function CataloguePage() {
         title="Catalogue"
         description="Import and validate the products available for stock-taking. Each request gets its own scope declaration."
         actions={
-          <div className="flex items-center gap-2">
-            {data && (
-              <Badge tone={data.readiness.ready ? 'green' : 'amber'}>
-                {data.readiness.ready ? 'Catalogue ready' : 'Setup in progress'}
-              </Badge>
-            )}
-            <Button
-              type="button"
-              variant="secondary"
-              loading={exporting}
-              onClick={() => void exportCatalogue()}
-            >
-              Export Excel
-            </Button>
-          </div>
+          data ? (
+            <Badge tone={data.readiness.ready ? 'green' : 'amber'}>
+              {data.readiness.ready ? 'Catalogue ready' : 'Setup in progress'}
+            </Badge>
+          ) : undefined
         }
       />
+
+      <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Catalogue actions">
+        {canCreate && (
+          <Button onClick={addProduct}>
+            <PackagePlus className="h-4 w-4" aria-hidden="true" />
+            New product
+          </Button>
+        )}
+        {canImport && (
+          <Button variant="secondary" onClick={() => setTab('imports')}>
+            <Upload className="h-4 w-4" aria-hidden="true" />
+            Import catalogue
+          </Button>
+        )}
+        {canUpdate && (
+          <Button variant="secondary" onClick={() => goToTab('products', 'catalogue-categories')}>
+            <Tags className="h-4 w-4" aria-hidden="true" />
+            Manage categories
+          </Button>
+        )}
+        {canUpdate && (
+          <Button variant="secondary" onClick={() => setTab('units')}>
+            <Ruler className="h-4 w-4" aria-hidden="true" />
+            Manage units
+          </Button>
+        )}
+        <Button variant="secondary" loading={exporting} onClick={() => void exportCatalogue()}>
+          <Download className="h-4 w-4" aria-hidden="true" />
+          Export catalogue
+        </Button>
+        <span className="mx-1 hidden h-6 w-px bg-gray-200 sm:inline-block" aria-hidden="true" />
+        {tabs.map((item) => (
+          <Button
+            key={item.key}
+            variant={tab === item.key ? 'primary' : 'secondary'}
+            onClick={() => setTab(item.key)}
+            aria-pressed={tab === item.key}
+          >
+            {item.label}
+          </Button>
+        ))}
+      </div>
 
       {summary.isError && <Alert kind="error">The catalogue summary could not be loaded.</Alert>}
       {exportError && <Alert kind="error">{exportError}</Alert>}
@@ -1322,7 +1416,7 @@ export function CataloguePage() {
         ))}
       </div>
 
-      {tab === 'products' && <ProductsPanel tenantId={tenantId} canCreate={canCreate} canUpdate={canUpdate} />}
+      {tab === 'products' && <ProductsPanel tenantId={tenantId} canCreate={canCreate} canUpdate={canUpdate} formSignal={productFormSignal} />}
       {tab === 'imports' && <ImportsPanel tenantId={tenantId} canImport={canImport} />}
       {tab === 'units' && <UnitsPanel tenantId={tenantId} canUpdate={canUpdate} />}
       {tab === 'intelligence' && (

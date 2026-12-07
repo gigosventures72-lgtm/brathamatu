@@ -75,11 +75,24 @@ final class PosController extends Controller
         return ApiResponse::success($pos->listCategories($tenant));
     }
 
+    public function activities(Request $request, Tenant $tenant, PosService $pos): JsonResponse
+    {
+        $this->assertAnyCan($request, $tenant, ['pos.sales.create']);
+        $data = $request->validate([
+            'terminal_id' => ['required', 'string', 'max:64'],
+        ]);
+
+        return ApiResponse::success(
+            $pos->listActivities($tenant, $data['terminal_id'], $request->user()),
+        );
+    }
+
     public function products(Request $request, Tenant $tenant, PosService $pos): JsonResponse
     {
         $this->assertAnyCan($request, $tenant, ['pos.sales.create']);
         $filters = $request->validate([
             'terminal_id' => ['required', 'string', 'max:64'],
+            'activity_id' => ['nullable', 'string', 'max:64'],
             'search' => ['nullable', 'string', 'max:120'],
             'brand' => ['nullable', 'string', 'max:120'],
             'category' => ['nullable', 'string', 'max:120'],
@@ -87,7 +100,7 @@ final class PosController extends Controller
             'page' => ['nullable', 'integer', 'min:1'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:50'],
         ]);
-        $result = $pos->searchProducts($tenant, $filters);
+        $result = $pos->searchProducts($tenant, $filters, $request->user());
 
         return ApiResponse::success($result);
     }
@@ -138,7 +151,7 @@ final class PosController extends Controller
     {
         $this->assertAnyCan($request, $tenant, ['pos.sales.create']);
 
-        return ApiResponse::success($pos->listSales($tenant, $request->only(['status', 'terminal_id', 'from', 'to'])));
+        return ApiResponse::success($pos->listSales($tenant, $request->only(['status', 'terminal_id', 'activity_id', 'from', 'to'])));
     }
 
     public function storeSale(Request $request, Tenant $tenant, PosService $pos): JsonResponse
@@ -146,9 +159,11 @@ final class PosController extends Controller
         $this->assertAnyCan($request, $tenant, ['pos.sales.create']);
         $data = $request->validate([
             'terminal_id' => ['required', 'string', 'max:64'],
+            'activity_id' => ['nullable', 'string', 'max:64'],
             'customer_id' => ['nullable', 'string', 'max:64'],
             'payment_method' => ['sometimes', 'string', 'in:cash,mpesa,card,mixed'],
             'cash_tendered' => ['nullable', 'numeric', 'min:0'],
+            'mpesa_phone' => ['nullable', 'string', 'max:30'],
             'payments' => ['required_if:payment_method,mixed', 'array', 'min:2'],
             'payments.*.method' => ['required_with:payments', 'string', 'in:cash,mpesa,card'],
             'payments.*.amount' => ['required_with:payments', 'numeric', 'gt:0'],
@@ -169,6 +184,7 @@ final class PosController extends Controller
             'items.*.unit_price' => ['prohibited'],
             'items.*.tax_amount' => ['nullable', 'numeric', 'min:0'],
             'items.*.discount_amount' => ['nullable', 'numeric', 'min:0'],
+            'discount_request_id' => ['nullable', 'string', 'max:64'],
         ]);
 
         return ApiResponse::success(
@@ -220,6 +236,7 @@ final class PosController extends Controller
         $data = $request->validate([
             'supplier_id' => ['required', 'string', 'max:64'],
             'branch_id' => ['nullable', 'string', 'max:64'],
+            'activity_id' => ['nullable', 'string', 'max:64'],
             'status' => ['sometimes', 'string', 'in:ordered,received,cancelled'],
             'subtotal' => ['nullable', 'numeric', 'min:0'],
             'tax_amount' => ['nullable', 'numeric', 'min:0'],
@@ -312,6 +329,7 @@ final class PosController extends Controller
         $data = $request->validate([
             'from_branch_id' => ['required', 'string', 'max:64'],
             'to_branch_id' => ['required', 'string', 'max:64'],
+            'activity_id' => ['nullable', 'string', 'max:64'],
             'from_location_id' => ['nullable', 'string', 'max:64'],
             'to_location_id' => ['nullable', 'string', 'max:64'],
             'status' => ['sometimes', 'string', 'in:in_transit,received'],

@@ -40,8 +40,8 @@ export function Button({
   )
 }
 
-export function CollapsibleForm({ children, label = 'Show form' }: { children: ReactNode; label?: string }) {
-  const [open, setOpen] = useState(false)
+export function CollapsibleForm({ children, label = 'Show form', defaultOpen = false }: { children: ReactNode; label?: string; defaultOpen?: boolean }) {
+  const [open, setOpen] = useState(defaultOpen)
   const [submittedSuccessfully, setSubmittedSuccessfully] = useState(false)
   const detailsRef = useRef<HTMLDetailsElement>(null)
   const submitted = useRef(false)

@@ -52,6 +52,15 @@ return [
         'analytics_property_id' => env('GOOGLE_ANALYTICS_PROPERTY_ID'),
     ],
 
+    'google_auth' => [
+        'client_id' => env('GOOGLE_AUTH_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_AUTH_CLIENT_SECRET'),
+        'redirect_uri' => env('GOOGLE_AUTH_REDIRECT_URI', rtrim((string) env('APP_URL', 'http://127.0.0.1:8000'), '/').'/api/v1/auth/google/callback'),
+        'frontend_redirect' => env('GOOGLE_AUTH_FRONTEND_REDIRECT', rtrim((string) env('APP_URL', 'http://127.0.0.1:3000'), '/').'/login'),
+        'token_url' => 'https://oauth2.googleapis.com/token',
+        'userinfo_url' => 'https://openidconnect.googleapis.com/v1/userinfo',
+    ],
+
     'meta' => [
         'app_id' => env('META_APP_ID'),
         'app_secret' => env('META_APP_SECRET'),

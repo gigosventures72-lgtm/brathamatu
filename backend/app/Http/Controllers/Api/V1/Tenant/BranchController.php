@@ -9,6 +9,7 @@ use App\Models\Tenant;
 use App\Services\Audit\AuditLogger;
 use App\Services\Tenancy\DefaultHeadOfficeProvisioner;
 use App\Services\Tenancy\TenantBusinessProfileService;
+use App\Services\Tenancy\TenantStructureDeactivationGuard;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -94,6 +95,7 @@ final class BranchController extends Controller
         AuditLogger $audit,
         DefaultHeadOfficeProvisioner $headOffice,
         TenantBusinessProfileService $profiles,
+        TenantStructureDeactivationGuard $guard,
     ): JsonResponse {
         $this->assertCan($request, $tenant, 'branch.update');
         $this->assertBelongsToTenant($tenant, $branch);
@@ -122,6 +124,10 @@ final class BranchController extends Controller
             throw ValidationException::withMessages([
                 'status' => ['Choose another default branch before deactivating this one.'],
             ]);
+        }
+
+        if (($data['status'] ?? null) === 'inactive' && $branch->status !== 'inactive') {
+            $guard->assertBranchCanDeactivate($tenant, $branch);
         }
 
         $wasDefault = (bool) $branch->is_default;
@@ -156,8 +162,13 @@ final class BranchController extends Controller
         return ApiResponse::success($this->payload($branch->loadCount(['departments', 'warehouses', 'stockLocations'])));
     }
 
-    public function destroy(Request $request, Tenant $tenant, Branch $branch, AuditLogger $audit): JsonResponse
-    {
+    public function destroy(
+        Request $request,
+        Tenant $tenant,
+        Branch $branch,
+        AuditLogger $audit,
+        TenantStructureDeactivationGuard $guard,
+    ): JsonResponse {
         $this->assertCan($request, $tenant, 'branch.update');
         $this->assertBelongsToTenant($tenant, $branch);
 
@@ -166,6 +177,8 @@ final class BranchController extends Controller
                 'branch' => ['Choose another default branch before deactivating this one.'],
             ]);
         }
+
+        $guard->assertBranchCanDeactivate($tenant, $branch);
 
         $branch->update(['status' => 'inactive']);
         $audit->log('branch.deactivated', $branch, 'Branch marked inactive; history preserved.', null, ['status' => 'inactive'], $tenant->id);

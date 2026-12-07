@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\BusinessCapability;
 use App\Models\Payment;
 use App\Models\Tenant;
+use App\Models\TenantEntitlement;
 use App\Models\User;
 use App\Services\Finance\LedgerService;
 use Database\Seeders\RbacSeeder;
@@ -66,6 +68,17 @@ class FinanceTest extends TestCase
     {
         $tenant = Tenant::create(['name' => 'Acme Retail', 'status' => 'active']);
         $owner = $this->memberOf($tenant);
+
+        // Grant stocktaking capability for testing
+        $capability = BusinessCapability::query()->where('slug', 'stocktaking.core')->first();
+        if ($capability) {
+            TenantEntitlement::query()->create([
+                'tenant_id' => $tenant->id,
+                'capability_entitlement_id' => $capability->entitlement->id,
+                'status' => 'active',
+                'value' => true,
+            ]);
+        }
 
         $branch = $this->as($owner, $tenant)->postJson("/api/v1/tenants/{$tenant->uuid}/branches", [
             'name' => 'Nairobi HQ',

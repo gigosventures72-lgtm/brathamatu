@@ -10,8 +10,9 @@ use App\Models\Role;
 use App\Models\Tenant;
 use App\Models\TenantDomain;
 use App\Models\User;
+use App\Services\Capabilities\EntitlementService;
 use App\Services\Email\TransactionalEmailService;
-use App\Services\Tenancy\TenantBusinessProfileService;
+use App\Support\TenantUrl;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -53,6 +54,16 @@ final class TenantRegistrationService
                 }
             }
 
+            // Registration addresses must come from the domain engine so a
+            // tenant can never claim an arbitrary or already-registered slug.
+            try {
+                $this->domains->normalize($data['slug']);
+            } catch (\InvalidArgumentException $e) {
+                throw ValidationException::withMessages([
+                    'slug' => [$e->getMessage()],
+                ]);
+            }
+
             if (! $this->domains->isGeneratedSlug($data['slug'], $data['business_name'], $data['county'] ?? null)) {
                 throw ValidationException::withMessages([
                     'slug' => ['Choose one of the workspace addresses generated for your business.'],
@@ -66,11 +77,13 @@ final class TenantRegistrationService
                 throw ValidationException::withMessages(['owner_email' => ['An account already exists for this email address.']]);
             }
 
+            $attemptUuid = (string) Str::ulid();
+
             $reservation = $this->domains->reserve(
                 $data['slug'],
                 $data['business_name'],
                 $email,
-                null,
+                $attemptUuid,
                 $ipAddress,
                 (int) config('tenancy.domain_reservation_minutes', 30),
             );
@@ -80,6 +93,7 @@ final class TenantRegistrationService
             }
 
             $attempt = RegistrationAttempt::create([
+                'uuid' => $attemptUuid,
                 'idempotency_key' => $idempotencyKey,
                 'request_hash' => Hash::make($requestHash),
                 'business_name' => $data['business_name'],
@@ -151,6 +165,7 @@ final class TenantRegistrationService
             'tenant_uuid' => $attempt->tenant?->uuid,
             'slug' => $attempt->requested_slug,
             'subdomain' => $attempt->requested_slug.'.'.config('tenancy.base_domain', 'communitygroup.co.ke'),
+            'url' => TenantUrl::for($attempt->requested_slug),
             'expires_at' => $attempt->verification_expires_at?->toIso8601String(),
         ];
     }
@@ -271,6 +286,7 @@ final class TenantRegistrationService
 
             $reservation = DB::table('domain_reservations')
                 ->where('slug', $attempt->requested_slug)
+                ->where('registration_attempt_uuid', $attempt->uuid)
                 ->where('status', 'reserved')
                 ->where('expires_at', '>', now())
                 ->lockForUpdate()
@@ -290,70 +306,19 @@ final class TenantRegistrationService
             ]);
             $user->save();
 
-            $tenant = Tenant::create([
-                'name' => $attempt->display_name ?: $attempt->business_name,
-                'legal_name' => $attempt->business_name,
-                'slug' => $attempt->requested_slug,
+            $tenant = $this->provisionTenant($user, [
+                'display_name' => $attempt->display_name,
+                'business_name' => $attempt->business_name,
+                'requested_slug' => $attempt->requested_slug,
                 'industry' => $attempt->industry,
-                'email' => $attempt->owner_email,
-                'phone' => $attempt->owner_phone,
+                'owner_email' => $attempt->owner_email,
+                'owner_phone' => $attempt->owner_phone,
                 'country' => $attempt->country,
                 'county' => $attempt->county,
                 'operating_mode' => $attempt->operating_mode,
                 'requested_modules' => $attempt->requested_modules ?: ['stocktaking'],
-                'timezone' => 'Africa/Nairobi',
-                'status' => 'active',
-                'created_by' => $user->id,
-            ]);
-
-            $profiles = app(TenantBusinessProfileService::class);
-            $activities = $profiles->createInitialActivities(
-                $tenant,
-                $attempt->activity_category_slugs ?? [],
-                $attempt->industry,
-                $user->id,
-            );
-            $provisioned = app(DefaultHeadOfficeProvisioner::class)->provision($tenant);
-            $profiles->syncBranchActivities(
-                $provisioned['branch'],
-                $tenant,
-                $activities->pluck('uuid')->all(),
-            );
-
-            Role::firstOrCreate(
-                ['slug' => 'business-owner'],
-                ['name' => 'Business Owner', 'scope' => 'tenant'],
-            );
-
-            $tenant->memberships()->create([
-                'user_id' => $user->id,
-                'status' => 'active',
-                'joined_at' => now(),
-            ]);
-            $user->assignRole('business-owner', $tenant->id);
-
-            TenantDomain::updateOrCreate(
-                ['slug' => $attempt->requested_slug],
-                [
-                    'tenant_id' => $tenant->id,
-                    'subdomain' => $attempt->requested_slug,
-                    'status' => 'allocated',
-                    'allocated_at' => now(),
-                ],
-            );
-
-            DB::table('domain_reservations')->where('id', $reservation->id)->update([
-                'status' => 'allocated',
-                'updated_at' => now(),
-            ]);
-
-            DomainAllocationLog::create([
-                'tenant_id' => $tenant->id,
-                'slug' => $attempt->requested_slug,
-                'action' => 'allocated',
-                'source' => 'registration',
-                'metadata' => ['reservation_uuid' => $reservation->uuid],
-            ]);
+                'activity_category_slugs' => $attempt->activity_category_slugs ?? [],
+            ], $reservation);
 
             $pendingCode->update(['status' => 'used', 'used_at' => now()]);
             $attempt->forceFill([
@@ -372,8 +337,162 @@ final class TenantRegistrationService
                 'created_at' => now(),
             ]);
 
-            return ['completed' => true, 'tenant_uuid' => $tenant->uuid];
+            return [
+                'completed' => true,
+                'tenant_uuid' => $tenant->uuid,
+                'url' => TenantUrl::for($attempt->requested_slug),
+            ];
         });
+    }
+
+    /**
+     * Provisions a tenant workspace for an already-authenticated user (for
+     * example a Google-registered account) through the same domain reservation
+     * and provisioning engine used by email registration.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array{conflict?: bool, suggestions?: mixed, completed?: bool, tenant_uuid?: string, slug?: string, url?: string}
+     */
+    public function registerWorkspace(User $user, array $data, ?string $ipAddress): array
+    {
+        try {
+            $slug = $this->domains->normalize($data['slug']);
+        } catch (\InvalidArgumentException $e) {
+            throw ValidationException::withMessages(['slug' => [$e->getMessage()]]);
+        }
+
+        if (! $this->domains->isGeneratedSlug($slug, $data['business_name'], $data['county'] ?? null)) {
+            throw ValidationException::withMessages([
+                'slug' => ['Choose one of the workspace addresses generated for your business.'],
+            ]);
+        }
+
+        return DB::transaction(function () use ($user, $data, $slug, $ipAddress): array {
+            $reservation = $this->domains->reserve(
+                $slug,
+                $data['business_name'],
+                $user->email,
+                null,
+                $ipAddress,
+                (int) config('tenancy.domain_reservation_minutes', 30),
+            );
+
+            if ($reservation['conflict']) {
+                return ['conflict' => true, 'suggestions' => $reservation['suggestions']];
+            }
+
+            $row = DB::table('domain_reservations')
+                ->where('slug', $reservation['slug'])
+                ->where('status', 'reserved')
+                ->where('expires_at', '>', now())
+                ->lockForUpdate()
+                ->first();
+
+            if ($row === null) {
+                throw ValidationException::withMessages([
+                    'slug' => ['The selected business link could not be reserved. Please choose another suggestion.'],
+                ]);
+            }
+
+            $tenant = $this->provisionTenant($user, [
+                'display_name' => $data['display_name'] ?? null,
+                'business_name' => $data['business_name'],
+                'requested_slug' => $reservation['slug'],
+                'industry' => $data['industry'] ?? null,
+                'owner_email' => $user->email,
+                'owner_phone' => $data['owner_phone'] ?? null,
+                'country' => $data['country'] ?? null,
+                'county' => $data['county'] ?? null,
+                'operating_mode' => $data['operating_mode'] ?? 'manual',
+                'requested_modules' => $data['requested_modules'] ?? ['stocktaking'],
+                'activity_category_slugs' => $data['activity_category_slugs'] ?? [],
+            ], $row);
+
+            return [
+                'completed' => true,
+                'tenant_uuid' => $tenant->uuid,
+                'slug' => $reservation['slug'],
+                'url' => TenantUrl::for($reservation['slug']),
+            ];
+        });
+    }
+
+    /**
+     * Creates the tenant, business profile, membership, domain allocation and
+     * entitlement bundle for a user inside the caller's transaction.
+     *
+     * @param  array<string, mixed>  $details
+     */
+    private function provisionTenant(User $user, array $details, object $reservation): Tenant
+    {
+        $tenant = Tenant::create([
+            'name' => $details['display_name'] ?: $details['business_name'],
+            'legal_name' => $details['business_name'],
+            'slug' => $details['requested_slug'],
+            'industry' => $details['industry'],
+            'email' => $details['owner_email'],
+            'phone' => $details['owner_phone'],
+            'country' => $details['country'],
+            'county' => $details['county'],
+            'operating_mode' => $details['operating_mode'],
+            'requested_modules' => $details['requested_modules'] ?: ['stocktaking'],
+            'timezone' => 'Africa/Nairobi',
+            'status' => 'active',
+            'created_by' => $user->id,
+        ]);
+
+        $profiles = app(TenantBusinessProfileService::class);
+        $activities = $profiles->createInitialActivities(
+            $tenant,
+            $details['activity_category_slugs'] ?? [],
+            $details['industry'],
+            $user->id,
+        );
+        $provisioned = app(DefaultHeadOfficeProvisioner::class)->provision($tenant);
+        $profiles->syncBranchActivities(
+            $provisioned['branch'],
+            $tenant,
+            $activities->pluck('uuid')->all(),
+        );
+
+        Role::firstOrCreate(
+            ['slug' => 'business-owner'],
+            ['name' => 'Business Owner', 'scope' => 'tenant'],
+        );
+
+        $tenant->memberships()->create([
+            'user_id' => $user->id,
+            'status' => 'active',
+            'joined_at' => now(),
+        ]);
+        $user->assignRole('business-owner', $tenant->id);
+
+        app(EntitlementService::class)->grantCoreBundle($tenant, $user->id);
+
+        TenantDomain::updateOrCreate(
+            ['slug' => $details['requested_slug']],
+            [
+                'tenant_id' => $tenant->id,
+                'subdomain' => $details['requested_slug'],
+                'status' => 'allocated',
+                'allocated_at' => now(),
+            ],
+        );
+
+        DB::table('domain_reservations')->where('id', $reservation->id)->update([
+            'status' => 'allocated',
+            'updated_at' => now(),
+        ]);
+
+        DomainAllocationLog::create([
+            'tenant_id' => $tenant->id,
+            'slug' => $details['requested_slug'],
+            'action' => 'allocated',
+            'source' => 'registration',
+            'metadata' => ['reservation_uuid' => $reservation->uuid],
+        ]);
+
+        return $tenant;
     }
 
     private function issueCode(RegistrationAttempt $attempt, bool $initial): void

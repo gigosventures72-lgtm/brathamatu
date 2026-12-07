@@ -19,6 +19,15 @@ return [
         'paybill' => env('MPESA_PAYBILL', '174379'),
         'till' => env('MPESA_TILL'),
         'callback_url' => env('MPESA_CALLBACK_URL', 'http://127.0.0.1:8000/api/v1/payments/mpesa/callback'),
+        'daraja_sandbox' => (bool) env('MPESA_DARAJA_SANDBOX', true),
+        'consumer_key' => env('MPESA_CONSUMER_KEY'),
+        'consumer_secret' => env('MPESA_CONSUMER_SECRET'),
+        'passkey' => env('MPESA_PASSKEY'),
+        'initiator' => env('MPESA_INITIATOR'),
+        'initiator_password' => env('MPESA_INITIATOR_PASSWORD'),
+        'certificate_path' => env('MPESA_CERTIFICATE_PATH'),
+        'result_url' => env('MPESA_RESULT_URL'),
+        'timeout_url' => env('MPESA_TIMEOUT_URL'),
     ],
 
     'card' => [

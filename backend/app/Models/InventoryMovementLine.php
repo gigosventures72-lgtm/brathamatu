@@ -35,4 +35,9 @@ class InventoryMovementLine extends Model
     {
         return $this->belongsTo(InventorySerial::class, 'serial_id');
     }
+
+    public function activity(): BelongsTo
+    {
+        return $this->belongsTo(TenantActivity::class, 'activity_id');
+    }
 }

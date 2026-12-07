@@ -37,7 +37,7 @@ final class ReportController extends Controller
             ]);
 
         return ApiResponse::success([
-            'available' => $reports->availableReports('tenant'),
+            'available' => $reports->availableReports('tenant', $tenant),
             'runs' => $runs,
             'can_export' => $request->user()->hasPermission('report.export', $tenant->id),
         ]);

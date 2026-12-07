@@ -2,19 +2,16 @@
 
 namespace Tests\Feature;
 
-use App\Models\CountEntry;
-use App\Models\CountSession;
+use App\Models\BusinessCapability;
 use App\Models\DisputeMessage;
 use App\Models\JobAssignment;
 use App\Models\Product;
 use App\Models\ProductVariant;
-use App\Models\QaReview;
-use App\Models\ReconciliationReport;
 use App\Models\StocktakeJob;
 use App\Models\StockTakerProfile;
 use App\Models\StocktakingDispute;
 use App\Models\Tenant;
-use App\Models\TenantResultReview;
+use App\Models\TenantEntitlement;
 use App\Models\TenantResultReviewItem;
 use App\Models\UnitOfMeasure;
 use App\Models\User;
@@ -34,6 +31,17 @@ class TenantReviewTest extends TestCase
         parent::setUp();
         $this->seed([RbacSeeder::class, SopSeeder::class]);
         $this->tenant = Tenant::create(['name' => 'Acme Retail', 'status' => 'active']);
+
+        // Grant stocktaking capability for testing
+        $capability = BusinessCapability::query()->where('slug', 'stocktaking.core')->first();
+        if ($capability) {
+            TenantEntitlement::query()->create([
+                'tenant_id' => $this->tenant->id,
+                'capability_entitlement_id' => $capability->entitlement->id,
+                'status' => 'active',
+                'value' => true,
+            ]);
+        }
     }
 
     private function as(User $user): static

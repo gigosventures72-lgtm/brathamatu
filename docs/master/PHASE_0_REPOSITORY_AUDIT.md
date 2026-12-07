@@ -1,113 +1,174 @@
 # Phase 0 — Repository, architecture and production audit
 
-**Audit date:** 2026-11-21  
-**Status:** Blocked; static inspection is complete, but acceptance is blocked by unavailable local runtimes and browser services.  
-**Scope:** Static inspection of the supplied workspace and project documentation. No application
-code, database, or production system was changed.
+**Audit date:** 2026-12-04
+**Repository:** `brathamatustock depolyment` (branch `copilot/complete-platform-pos-upgrades`, HEAD `c1cd8df`)
+**Scope:** Static source inspection, route/schema validation, backend and frontend test runs, Electron security tests and a production build. No application code, database, or production system was changed.
+**Status:** Static and local-execution audit complete. Browser E2E against a running stack and live-database introspection were not performed. Production actions remain blocked.
 
 ## Executive summary
 
-The repository is not an empty stocktake application. It contains a mature Laravel multi-tenant
-stocktaking/POS platform, an existing React/TanStack application, offline count synchronization,
-RBAC, reporting, integrations, and a large public-site/marketing subsystem. The newly supplied
-adaptive-platform master plan is a broader target: several phases have substantial existing
-foundations, but multi-activity business profiles, a capability/configuration control plane, adaptive
-industry workflows, PWA installation, Electron, release management, and platform device management
-are not established by the code inspected.
+BrathaMatu is a mature Laravel 13 + React 19 multi-tenant platform, not a greenfield product. The repository already contains:
 
-The safe approach is to extend existing modules, not replay the older stocktake phases or create
-parallel POS/catalogue/finance systems. Phase 1 should not be scoped until the owner reviews this
-audit and the current baseline can be run and browser-checked.
+- Multi-tenant identity, RBAC, invitations, branches, departments, warehouses, stock locations, zones and bins.
+- Catalogue, inventory, stocktaking lifecycle, workforce, finance ledger, POS, reporting, integrations and a public marketing site.
+- A multi-activity foundation (industry taxonomy, `tenant_activities`, branch/department activity links, terminal assignment and catalogue-policy records).
+- Encrypted offline count capture with server sync, conflict handling and device sessions.
+- An installable PWA (manifest, service worker, offline fallback, update detection).
+- An Electron desktop shell with hardened IPC and OS-backed credential storage.
+- Public download centre, desktop device registry and desktop release management.
 
-## Evidence and limits
+The remaining work is concentrated in **operational enforcement and breadth**, not in rebuilding modules: POS activity selection/enforcement, discount approval policy, live M-Pesa/Daraja, Google authentication, branch/location deactivation guards, invitation scope breadth, reusable scanner/printer services, PWA installation tracking, and some Super Admin analytics.
 
-### Inspected
+## Evidence collected in this audit
 
-- New master plan and stocktake-specific master plan.
-- Repository `README.md`, `docs/BACKLOG.md`, `docs/VERIFICATION_2026-11-15.md`,
-  `docs/ERD.md`, `docs/PRODUCTION_CHECKLIST.md`, API OpenAPI file, phase reports, and E2E config.
-- Laravel route definitions, tenant and RBAC models/migrations/seeder, frontend onboarding/router,
-  Composer/npm manifests, migration filenames, and application model inventory.
-- Local `.env` **only for non-secret environment indicators**: `APP_ENV=local`, MySQL on
-  `127.0.0.1:3307`, database name `panda_stocktake`. No credentials were read or exposed.
+### Environment used
 
-### Not verified in this environment
+- PHP 8.4.27 (Windows), Node 26.13.0, npm 11.20.0.
+- The default PHP build lacks several bundled-in production builds extensions. Tests were executed with `mbstring`, `openssl`, `pdo_sqlite`, `sqlite3`, `fileinfo`, `curl`, `gd` and `zip` loaded, and `short_open_tag=0`.
 
-- `php`, `node`, `npm`, and `git` are not available in the command environment or the documented
-  expected locations (`C:\php84`, XAMPP PHP, and standard Node/Git install paths).
-- The Laravel API (`127.0.0.1:8000`) and Vite frontend (`127.0.0.1:5173`) were not running.
-  HTTP health/front-end probes failed to connect; opening the app in the integrated browser returned
-  `ERR_CONNECTION_REFUSED`.
-- Consequently no current backend, Vitest, TypeScript/build, route-list, OpenAPI contract, or
-  Playwright result can be claimed. The 2026-11-15 reports are historical evidence, not a current
-  run.
-- The database schema was not queried. Findings below are based on migrations/models, not a live
-  database introspection. No migration or seeder was run.
-- `.git` metadata exists and points to branch `main`, but `git` is unavailable; working-tree status
-  and uncommitted changes could not be established.
+### Commands and results
 
-## Verified current state
+| Check | Result |
+|---|---|
+| `php artisan route:list` | 549 method routes load successfully |
+| Backend PHPUnit (full suite) | **386 tests / 7,180 assertions pass** with required extensions (initial run had 1 error + 1 failure solely because `zip` was not loaded) |
+| Frontend Vitest | **53 / 68 tests pass**, 15 fail in 9 files |
+| Electron security tests (`npm run desktop:test`) | **5 / 5 pass** |
+| Frontend production build (`npm run build`) | **Succeeds** (client, SSR and Nitro output generated) |
+| Browser E2E / Playwright | Not run (no running API/web stack) |
+| Live database introspection | Not performed (migrations/models inspected only) |
 
-1. **Backend/API:** Laravel 13 application with Sanctum, API routes grouped under `/api/v1`,
-   tenant/platform/workforce route areas, Form Requests, middleware, services, and an OpenAPI
-   contract test.
-2. **Frontend:** React 19 + TypeScript + Vite, TanStack Router/Query, Zod v4, role-aware routes and
-   real API clients. Playwright E2E specs and Vitest tests are present in the repository.
-3. **Tenant/business:** tenants, memberships, branches, departments, warehouses, stock locations,
-   invitations, branch scopes, tenant settings and onboarding exist. Tenant `industry` is a
-   nullable free-text value and `operating_mode` is a single setting; no multi-activity relation or
-   approved industry taxonomy was located.
-4. **Existing commercial/operational platform:** catalogue/import/versioning, inventory snapshots
-   and movements, stocktaking lifecycle, workforce, finance ledger, payouts, POS, external
-   integrations, reporting, support, notifications, and marketing workflows have existing
-   migrations, models, services, screens, tests, and historical browser reports.
-5. **Existing offline work:** indexed local count data, sync logic, conflict handling and device
-   session records exist. This is not evidence of an installable PWA or Electron desktop client.
-6. **PWA/Electron/release management:** no frontend `public/` directory was found; searches did not
-   locate a service worker, web manifest, Electron runtime/`BrowserWindow`, or a download/release
-   management module. `electron-to-chromium` in a lockfile is transitive metadata, not an Electron
-   application.
-7. **Production readiness:** the checklist records owner/infrastructure actions still pending,
-   including legal/accounting sign-off, staging topology, production provider cut-over, and
-   penetration testing.
+The 15 frontend failures share one cause: `localStorage` is `undefined` inside Vitest's jsdom environment (`jsdom ^20` with Node 26). All failing tests call `localStorage.clear()` in setup; non-storage tests pass. This is a test-infrastructure defect, not evidence that the pages are broken in a browser. Representative failures: Login, Register, Locations, Finance workspace, Tenant stocktake, Workforce pages, Accept Invitation.
 
-Detailed artifacts:
+### Repository metrics
 
-- [Current-state architecture](CURRENT_STATE_ARCHITECTURE.md)
-- [API contract inventory](API_CONTRACT_INVENTORY.md)
-- [Database/entity inventory](DATABASE_ENTITY_INVENTORY.md)
-- [Role/permission matrix](ROLE_PERMISSION_MATRIX.md)
-- [Implementation gap matrix](IMPLEMENTATION_GAP_MATRIX.md)
+| Item | Count |
+|---|---|
+| Migrations | 62 |
+| Eloquent models | 174 |
+| API/Web controllers | 122 |
+| Service classes | 90 |
+| API routes (`/api/v1`) + web routes | 549 method routes |
+| Frontend route entries | 78 |
+| TSX components/pages | 242 |
 
-## Documentation drift to resolve during normal phase delivery
+## Verified current architecture
 
-- `docs/ERD.md` describes an early baseline and labels identity/tenancy as a planned phase, while
-  migrations and models show those systems implemented. It is not a complete current ERD.
-- `docs/VERIFICATION_2026-11-15.md` is explicitly a dated audit snapshot. README and phase reports
-  include later claims and different suite totals; none is a substitute for rerunning tests now.
-- OpenAPI currently contains 357 distinct path keys by static YAML inspection. The older Phase 21
-  report states 219 paths / 273 operations. Runtime route parity could not be checked, so the
-  discrepancy must be resolved by the contract test once PHP is available.
-- `docs/BACKLOG.md` describes the earlier stocktake/platform roadmap and follow-up tasks. It is not
-  equivalent to the new 17-phase adaptive-platform plan; use the task list in this folder for the
-  new plan and keep the older backlog intact.
+| Layer | Implementation |
+|---|---|
+| Backend | Laravel 13.17 (`php ^8.3`), Sanctum tokens, service/controller/request/resource layers, queued mail, audit logging |
+| Data | MySQL 8 documented (local port 3307), Redis/Predis documented; SQLite in-memory for tests |
+| Frontend | React 19, TypeScript, TanStack Router/Start/Query, Zod 4, Vite 8, Tailwind 4; TanStack Start SPA mode |
+| Public site | Laravel-rendered public pages/`/download` plus a React public site with CMS-backed marketing tools |
+| Desktop | Electron 45 shell loading the hosted frontend; `electron-updater`; electron-builder packaging |
+| Offline | IndexedDB queue with AES-GCM encryption; count-only job packages and batch sync |
+| Tenancy | `tenant_id` on tenant entities via `BelongsToTenant`; host resolution and platform/tenant/workforce middleware |
+| RBAC | Roles, permissions, per-tenant assignment, per-user overrides, branch scopes; `permission` middleware |
+| Control plane | Capabilities, entitlements, configuration packs/rules/versions, feature flags, catalogue pricing, stocktake policy |
 
-## Risk register
+## Feature classification (requested capability → current state)
 
-| Risk | Evidence / impact | Required control |
-|---|---|---|
-| Regression from duplicating completed modules | Existing catalogue, POS, inventory, marketplace and count modules are extensive | Trace call sites/contracts first; extend in place and preserve old flows |
-| New master assumptions conflict with deployed behavior | Current production topology/data were not accessible | Treat live behavior as authoritative; obtain owner approval before schema/data changes |
-| Phase gates cannot currently be demonstrated | PHP/Node/Git absent; both app servers unavailable | Restore supported local toolchain and isolated DB, then run tests and browser suite |
-| API contract documentation may be stale | Static path count conflicts with historical route-count report | Run route:list and `OpenApiContractTest`; reconcile docs without silently removing paths |
-| Industry field is currently unstructured | `tenants.industry` and onboarding accept text | Introduce taxonomy/activity mapping additively; preserve current values and tenant behavior |
-| PWA/Electron scope can expand data exposure | Existing offline count cache is narrow and scoped | Define cache allowlist, device lifecycle, encryption/retention, and sync threat model before implementation |
-| Production readiness is incomplete | Pending owner/infrastructure checklist items | Keep live providers, rollout, and production migration actions approval-gated |
+### Already implemented and working
+
+- **Multi-tenant SaaS core:** tenants, memberships, tenant settings, invitations, role/permission model, audit log, platform admin role.
+- **Branches:** create/edit, default-branch rule, activate/inactivate (`status`), historical records preserved, audit events.
+- **Departments, warehouses, stock locations, zones, bins:** CRUD plus deactivation; history preserved.
+- **Catalogue:** products, variants, barcodes, units/conversions, categories, imports/templates (XLSX), versions, declarations, pricing policies, attributes and recommendations.
+- **Inventory:** balances, movements, batches, serials, cut-offs and snapshots.
+- **Stocktaking:** request/quote/job lifecycle, assignments, SOPs/checklists, count sessions/entries/revisions, evidence/exceptions, QA/recount, tenant review, disputes, schedules.
+- **POS:** terminals, shifts, sales, sale items, receipts, split payments, returns, transfers, purchases, customers, suppliers, profile settings and idempotency keys.
+- **Offline count capture:** encrypted queue, job-package download, idempotent sync batches, conflict records, retries, device heartbeat.
+- **PWA:** `public/manifest.webmanifest`, icons, restricted service worker (no `/api` caching), offline fallback, update detection and PWA install page.
+- **Electron:** `contextIsolation`, `nodeIntegration: false`, `sandbox: true`, guarded navigation, narrow IPC with sender checks, `safeStorage` token encryption, notifications, printing, update gating on unsynced work, signed packaging config.
+- **Download centre:** `/download` route, public release API, platform detection, artifacts with version/architecture/format/size/SHA-256/signature metadata, release notes and channels.
+- **Desktop release management:** draft/publish/pause/resume/withdraw, channels (stable/beta/internal), minimum supported version, mandatory flag, rollout percent, artifact signature review.
+- **Desktop device registry:** per-installation/user/tenant record, platform/architecture/version, last seen/sync, update-failure counters, revocation, forced reauthentication, token invalidation middleware.
+- **Registration and provisioning:** domain normalization/suggestions/reserved words/availability, reservation with expiry, email/phone verification codes, idempotency keys, transactional tenant creation, initial activities, head-office provisioning, owner account and audit events.
+- **M-Pesa (sandbox):** STK-push-shaped sandbox provider, signed-callback pipeline with idempotent processing, amount/currency/ownership validation, sandbox simulation, tenant credential storage (encrypted) and settings UI.
+- **Finance:** double-entry journals, reconciliation, refunds, payout batches/approvals, platform finance workspace.
+
+### Partially implemented
+
+- **Multi-activity operations:** schema, taxonomy, activity creation at registration/onboarding, branch/department links, POS terminal assignment and catalogue-policy records exist. There is no POS runtime activity selector, no activity recorded on `pos_sales`, and product retrieval is tenant-wide rather than activity-scoped.
+- **Activity catalogue separation:** `tenant_activity_catalogue_policies.catalogue_scope` supports `shared|separated` and conflict detection, but products have no activity association and separated scope does not yet partition catalogue queries.
+- **Module selection:** registration/onboarding store `requested_modules` (`pos`, `stocktaking`, `both`); `EnsureCapabilityEntitlement` is registered but not applied to routes, so module access is not enforced server-side.
+- **Invitations:** email, role, single branch, expiry, resend, revoke, acceptance and audit exist. Activity/department/multi-branch assignment scopes are absent.
+- **Branch/department/location deactivation:** status flags and default-record guards exist; no blockers for open shifts, pending payments, active stocktakes, transfers or unsynchronised work.
+- **Discounts:** `discount_amount` exists on sale lines and totals, but the server accepts it directly from the client. There is no discount policy, reason capture, manager approval workflow, expiry or approval audit trail.
+- **Custom domains:** `tenant_domains.custom_domain` and host resolution fields exist; no DNS/TXT ownership-verification flow.
+- **Super Admin provisioning oversight:** registration attempts record status/events, but there is no Super Admin provisioning-status list or retry action.
+- **Device analytics:** totals, active/revoked, by-platform and by-version, last seen/sync and update failures exist. PWA installations, installation growth, sync-health aggregates, release success/rollout telemetry are absent.
+- **Hardware:** POS accepts keyboard-wedge barcode input; browser and Electron printing print the current page/receipt. There is no reusable scanner service, camera/Bluetooth/Wi-Fi scanner support, ESC/POS or label-printer support, or hardware settings area.
+- **Settings:** tenant branding and M-Pesa panels plus platform capability/configuration centre exist. A unified tenant settings experience for POS/inventory/security/application/finance scopes does not.
+- **Product creation:** name, SKU, barcode, brand, category, unit, pricing, options, image, status and audit exist. Activity/branch availability fields do not.
+- **Google authentication:** absent for staff/tenant accounts. A Google integration exists only inside the marketing module, and `laravel/socialite` is not installed.
+
+### Missing
+
+- POS activity selector, safe cart switching, activity-scoped product retrieval and transaction activity recording.
+- Server-side discount policy and manager approval workflow.
+- Live M-Pesa Daraja adapter (OAuth token, real STK push, reconciliation/enquiry/reversal). Current providers are sandbox/manual only.
+- Google OAuth sign-up/sign-in and account linking for platform users.
+- Reusable scanner abstraction and printer abstraction (including ESC/POS/labels).
+- PWA installation registry and PWA analytics.
+- Provisioning retry/status UI for Super Admin.
+- Deactivation dependency blockers for branches, departments and stock locations.
+- Custom-domain ownership verification.
+
+### Requires external credentials or hardware
+
+- Live M-Pesa Daraja credentials (consumer key/secret, passkey, shortcode, callback URL) and a publicly reachable HTTPS callback.
+- Artifact HTTPS host, signing certificates/notarisation and a trusted update feed for desktop releases.
+- Physical USB/Bluetooth/network scanners and ESC/POS/label printers for compatibility testing.
+- Google OAuth client credentials.
+
+### Requires architectural decisions
+
+- Whether products are tenant-shared, activity-scoped, or hybrid; and how `catalogue_scope=separated` is enforced without duplicating products.
+- Whether activity context is stored as a first-class `activity_id` on POS sales/lines or only inside `profile_context`.
+- Scope and approval thresholds for discounts (role, activity, branch, amount).
+- Whether PWA installations should be registered as devices and how they are identified without browser fingerprinting.
+
+## Security and correctness findings
+
+1. **Plaintext GitHub tokens on disk (high).** Two untracked files in `backend/` contain strings beginning `ghp_` (GitHub personal access tokens). They are not tracked by git, but they must be removed from the workspace and revoked. Values were not read into this report.
+2. **POS financial inputs trusted from the client (high).** `storeSale` accepts `discount_amount` and `tax_amount` per line and recomputes totals from them. There is no server-side discount policy or approval, contrary to the required cashier-discount workflow.
+3. **Module entitlements not enforced (medium).** `requested_modules` is stored but no route uses the `entitlement` middleware; a tenant registered for stocktaking only can still call POS endpoints if it holds the permission.
+4. **Activity isolation not enforced (medium).** Product search and sale creation do not validate activity/terminal assignment.
+5. **Branch/location deactivation lacks safety checks (medium).** Only the default-record guard exists.
+6. **Custom domain mapping lacks ownership verification (medium).**
+7. **Test environment drift (low/medium).** Frontend Vitest fails on `localStorage` because `jsdom ^20` is incompatible with the current Node runtime; backend requires extensions that the default Windows PHP build does not enable.
+8. **Blade XML declaration fails with `short_open_tag=On` (low).** `resources/views/public/sitemap.blade.php` returns 500 when short tags are enabled. Production should keep `short_open_tag=Off`; the view can also be hardened.
+9. **`.env` is present and ignored correctly.** No secrets were copied into this report.
+
+## Documentation drift
+
+- `docs/master/PHASE_0_REPOSITORY_AUDIT.md` (this file) supersedes the 2026-11-21 audit, whose "not located" statements predate the PWA, Electron, release, device and multi-activity work now present.
+- `docs/master/IMPLEMENTATION_GAP_MATRIX.md` has been refreshed to the 2026-12-04 state.
+- `docs/ERD.md` remains an early baseline and is not a complete current ERD.
+- `docs/BACKLOG.md` describes the earlier stocktake roadmap and remains historical.
+
+## Recommended implementation order
+
+1. **Close Phase 0 evidence gaps:** remove/rotate leaked tokens, fix the frontend test environment, run the app and Playwright smoke against an isolated local stack.
+2. **Phase 1 data decisions:** approve activity↔catalogue strategy, POS activity context, discount policy model and device identity for PWA.
+3. **Activity enforcement:** add `activity_id` to POS sales/lines, enforce terminal/activity assignment server-side, add POS selector and cart-switch warning.
+4. **Financial controls:** discount request/approval model bound to cart, server recalculation and audit; then live Daraja adapter behind credentials.
+5. **Tenant operations:** invitation activity/department/multi-branch scopes; deactivation blockers; provisioning retry UI.
+6. **Authentication:** Google OAuth with verified linking and onboarding.
+7. **Hardware:** scanner service and printer abstraction, then device settings and capability detection.
+8. **Platform telemetry:** PWA installation registration, release success/rollout metrics, sync health.
+9. **Hardening and release:** E2E regression, staging migration rehearsal, signed artifacts and rollout.
 
 ## Phase 0 exit gate
 
-**Not passed.** The current codebase has been statically inspected, but current test/browser evidence is
-unavailable and the master plan requires owner approval of verified findings and Phase 1 scope.
-Proceeding to Phase 1 implementation now would violate the phase gate. First restore the documented
-PHP/Node toolchain and local services, rerun the existing suites, and browser-smoke the current app.
-Then review this gap matrix and approve a narrowly scoped Phase 1 brief.
+**Local verification passed for backend, Electron, build and unit-level frontend checks; browser E2E and live-DB checks remain outstanding.**
+
+Implementation may proceed only after the owner:
+
+1. Reviews this audit and the refreshed gap matrix.
+2. Approves the activity/catalogue and discount-policy decisions above.
+3. Authorises removal/rotation of the leaked token files.
+4. Provides or confirms credentials/hardware for integrations that cannot be tested locally.
+
+No production data, migrations, deployments, M-Pesa transactions or desktop releases were performed during this audit.

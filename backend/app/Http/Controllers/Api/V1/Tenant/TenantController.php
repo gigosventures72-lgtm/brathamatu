@@ -9,6 +9,7 @@ use App\Http\Resources\TenantResource;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
+use App\Services\Capabilities\EntitlementService;
 use App\Services\Tenancy\DefaultHeadOfficeProvisioner;
 use App\Services\Tenancy\TenantBusinessProfileService;
 use App\Support\ApiResponse;
@@ -40,11 +41,12 @@ final class TenantController extends Controller
         AuditLogger $audit,
         DefaultHeadOfficeProvisioner $headOffice,
         TenantBusinessProfileService $profiles,
+        EntitlementService $entitlements,
     ): JsonResponse {
         /** @var User $user */
         $user = $request->user();
 
-        $tenant = DB::transaction(function () use ($request, $user, $headOffice, $profiles): Tenant {
+        $tenant = DB::transaction(function () use ($request, $user, $headOffice, $profiles, $entitlements): Tenant {
             $data = $request->validated();
             $moduleSelection = $data['module_selection'] ?? null;
             $activityCategorySlugs = $data['activity_category_slugs'] ?? [];
@@ -57,6 +59,8 @@ final class TenantController extends Controller
                 'status' => 'active',
                 'timezone' => $request->input('timezone', 'Africa/Nairobi'),
             ]);
+
+            $entitlements->grantCoreBundle($tenant, $user->id);
 
             $activities = $profiles->createInitialActivities(
                 $tenant,
@@ -95,8 +99,8 @@ final class TenantController extends Controller
         Tenant $tenant,
         AuditLogger $audit,
         TenantBusinessProfileService $profiles,
-    ): JsonResponse
-    {
+        EntitlementService $entitlements,
+    ): JsonResponse {
         $this->authorize('update', $tenant);
 
         $data = $request->validated();
@@ -119,6 +123,7 @@ final class TenantController extends Controller
 
         $before = $tenant->only(array_keys($data));
         $tenant->update($data);
+        $entitlements->syncPosSalesEntitlement($tenant, $request->user()->id);
 
         if ($tenant->wasChanged()) {
             $audit->log('tenant.updated', $tenant, null, $before, $tenant->only(array_keys($data)), $tenant->id);

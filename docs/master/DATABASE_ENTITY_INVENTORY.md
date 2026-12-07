@@ -45,6 +45,14 @@ introspection when the database service is available.
 - `count_device_sessions` supports count-device auditing, but does not establish a general
   platform-managed device registry or application-release model.
 
+## Phase 1 activity-scope additions (2026-12-04)
+
+Migration `2026_12_04_000100_add_activity_scope_to_catalogue_and_pos.php` adds
+`product_activities`, `product_variant_activity_prices` and nullable `activity_id` columns on POS
+sale/payment/return/purchase/transfer records plus inventory movements and lines. The same migration
+records `pos_sales.activity_resolution`. See
+[UPGRADE_IMPLEMENTATION_STATUS.md](./UPGRADE_IMPLEMENTATION_STATUS.md) for the backfill policy.
+
 ## Safe next schema work
 
 Before any migration: compare current code and deployed schema, inspect FKs/indexes, preserve legacy

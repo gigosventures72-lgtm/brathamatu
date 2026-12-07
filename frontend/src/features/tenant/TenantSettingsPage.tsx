@@ -75,6 +75,8 @@ export function TenantSettingsPage() {
         name: current.name,
         legal_name: current.legal_name || null,
         business_type: current.business_type || null,
+        registration_number: current.registration_number || null,
+        tax_pin: current.tax_pin || null,
         industry: current.industry || null,
         email: current.email || null,
         phone: current.phone || null,
@@ -365,6 +367,8 @@ export function TenantSettingsPage() {
             <Field label="Legal name" name="legal_name" value={current.legal_name ?? ''} error={errors.legal_name} onChange={(event) => set('legal_name', event.target.value)} />
             <Field label="Industry" name="industry" value={current.industry ?? ''} error={errors.industry} onChange={(event) => set('industry', event.target.value)} />
             <Field label="Business type" name="business_type" value={current.business_type ?? ''} error={errors.business_type} onChange={(event) => set('business_type', event.target.value)} />
+            <Field label="Registration number" name="registration_number" value={current.registration_number ?? ''} error={errors.registration_number} onChange={(event) => set('registration_number', event.target.value)} />
+            <Field label="Tax PIN" name="tax_pin" value={current.tax_pin ?? ''} error={errors.tax_pin} onChange={(event) => set('tax_pin', event.target.value)} />
             <Field label="Contact email" name="email" type="email" value={current.email ?? ''} error={errors.email} onChange={(event) => set('email', event.target.value)} />
             <Field label="Phone" name="phone" value={current.phone ?? ''} error={errors.phone} onChange={(event) => set('phone', event.target.value)} />
             <Field label="Address" name="address" value={current.address ?? ''} error={errors.address} onChange={(event) => set('address', event.target.value)} />

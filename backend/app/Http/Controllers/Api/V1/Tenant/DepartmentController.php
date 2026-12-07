@@ -8,7 +8,9 @@ use App\Models\Branch;
 use App\Models\Department;
 use App\Models\Tenant;
 use App\Services\Audit\AuditLogger;
+use App\Services\Tenancy\MemberAccessScope;
 use App\Services\Tenancy\TenantBusinessProfileService;
+use App\Services\Tenancy\TenantStructureDeactivationGuard;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -19,7 +21,7 @@ final class DepartmentController extends Controller
 {
     use ChecksTenantAccess;
 
-    public function index(Request $request, Tenant $tenant): JsonResponse
+    public function index(Request $request, Tenant $tenant, MemberAccessScope $scope): JsonResponse
     {
         $this->assertCan($request, $tenant, 'branch.view');
 
@@ -32,6 +34,10 @@ final class DepartmentController extends Controller
 
         if (($scopeIds = $request->user()->branchScopeIds($tenant->id)) !== null) {
             $query->whereIn('branch_id', $scopeIds);
+        }
+
+        if (($departmentIds = $scope->departmentIds($request->user(), $tenant)) !== null) {
+            $query->whereIn('id', $departmentIds);
         }
 
         $branches = Branch::where('tenant_id', $tenant->id)->get(['id', 'uuid', 'name'])->keyBy('id');
@@ -52,8 +58,7 @@ final class DepartmentController extends Controller
         Tenant $tenant,
         AuditLogger $audit,
         TenantBusinessProfileService $profiles,
-    ): JsonResponse
-    {
+    ): JsonResponse {
         $this->assertCan($request, $tenant, 'branch.update');
 
         $data = $request->validate([
@@ -100,10 +105,12 @@ final class DepartmentController extends Controller
         Department $department,
         AuditLogger $audit,
         TenantBusinessProfileService $profiles,
-    ): JsonResponse
-    {
+        TenantStructureDeactivationGuard $guard,
+        MemberAccessScope $scope,
+    ): JsonResponse {
         $this->assertCan($request, $tenant, 'branch.update');
         $this->assertBelongsToTenant($tenant, $department);
+        $scope->assertDepartmentAllowed($request->user(), $tenant, $department);
 
         $data = $request->validate([
             'name' => ['sometimes', 'string', 'max:160'],
@@ -116,6 +123,10 @@ final class DepartmentController extends Controller
 
         if (array_key_exists('branch_id', $data)) {
             $data['branch_id'] = $this->resolveBranch($tenant, $data['branch_id'])?->id;
+        }
+
+        if (($data['status'] ?? null) === 'inactive' && $department->status !== 'inactive') {
+            $guard->assertDepartmentCanDeactivate($tenant, $department);
         }
 
         $activityUuids = $data['activity_ids'] ?? null;
@@ -147,10 +158,19 @@ final class DepartmentController extends Controller
         ]);
     }
 
-    public function destroy(Request $request, Tenant $tenant, Department $department, AuditLogger $audit): JsonResponse
-    {
+    public function destroy(
+        Request $request,
+        Tenant $tenant,
+        Department $department,
+        AuditLogger $audit,
+        TenantStructureDeactivationGuard $guard,
+        MemberAccessScope $scope,
+    ): JsonResponse {
         $this->assertCan($request, $tenant, 'branch.update');
         $this->assertBelongsToTenant($tenant, $department);
+        $scope->assertDepartmentAllowed($request->user(), $tenant, $department);
+
+        $guard->assertDepartmentCanDeactivate($tenant, $department);
 
         $department->update(['status' => 'inactive']);
         $audit->log('department.deactivated', $department, null, null, ['status' => 'inactive'], $tenant->id);

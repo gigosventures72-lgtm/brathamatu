@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\Tenancy\DefaultHeadOfficeProvisioner;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
@@ -270,6 +271,55 @@ class OrganisationTest extends TestCase
         $this->assertDatabaseHas('user_branch_scopes', ['user_id' => $invitee->id, 'branch_id' => $branch->id]);
         $this->assertDatabaseHas('invitations', ['id' => Invitation::where('email', 'new.manager@example.test')->value('id'), 'status' => 'accepted']);
         $this->assertDatabaseHas('audit_logs', ['action' => 'invitation.accepted']);
+    }
+
+    public function test_archived_members_cannot_be_reinvited_or_self_reactivate(): void
+    {
+        Mail::fake();
+        $tenant = Tenant::create(['name' => 'Acme Retail', 'status' => 'active']);
+        $owner = $this->memberOf($tenant);
+
+        $this->as($owner, $tenant)->postJson("/api/v1/tenants/{$tenant->uuid}/invitations", [
+            'email' => 'archived.member@example.test',
+            'role' => 'branch-manager',
+        ])->assertCreated();
+
+        $member = User::factory()->create(['email' => 'archived.member@example.test']);
+        $tenant->memberships()->create([
+            'user_id' => $member->id,
+            'status' => 'active',
+            'joined_at' => now(),
+        ]);
+        $member->assignRole('tenant-read-only', $tenant->id);
+
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/members/{$member->uuid}/archive")
+            ->assertOk();
+
+        $this->as($owner, $tenant)->postJson("/api/v1/tenants/{$tenant->uuid}/invitations", [
+            'email' => 'archived.member@example.test',
+            'role' => 'inventory-manager',
+        ])->assertStatus(422);
+
+        $invitationToken = $this->queuedInvitationToken($member->email);
+        $token = $member->createToken('test')->plainTextToken;
+
+        $this->app->make('auth')->forgetGuards();
+
+        $this->withToken($token)
+            ->postJson("/api/v1/invitations/{$invitationToken}/accept")
+            ->assertStatus(422);
+
+        $this->assertFalse($member->fresh()->isMemberOf($tenant));
+        $this->assertDatabaseHas('tenant_memberships', [
+            'tenant_id' => $tenant->id,
+            'user_id' => $member->id,
+            'status' => 'archived',
+        ]);
+        $this->assertDatabaseMissing('user_roles', [
+            'user_id' => $member->id,
+            'tenant_id' => $tenant->id,
+        ]);
     }
 
     public function test_pending_invitation_access_can_be_updated_and_is_audited(): void
@@ -564,11 +614,114 @@ class OrganisationTest extends TestCase
 
         $this->as($owner, $tenant)->patchJson("/api/v1/tenants/{$tenant->uuid}/members/{$owner->uuid}", [
             'roles' => ['tenant-read-only'],
-        ])->assertStatus(422);
+        ])->assertStatus(403);
 
         $this->as($owner, $tenant)
             ->deleteJson("/api/v1/tenants/{$tenant->uuid}/members/{$owner->uuid}")
             ->assertStatus(422);
+    }
+
+    public function test_admin_cannot_change_own_roles_but_can_manage_other_members(): void
+    {
+        $tenant = Tenant::create(['name' => 'Acme Retail', 'status' => 'active']);
+        $owner = $this->memberOf($tenant);
+        $admin = $this->memberOf($tenant, 'business-admin');
+        $member = $this->memberOf($tenant, 'tenant-read-only');
+
+        $this->as($admin, $tenant)->patchJson("/api/v1/tenants/{$tenant->uuid}/members/{$admin->uuid}", [
+            'roles' => ['business-owner'],
+        ])->assertStatus(403);
+
+        $this->as($admin, $tenant)->patchJson("/api/v1/tenants/{$tenant->uuid}/members/{$member->uuid}", [
+            'roles' => ['inventory-manager'],
+        ])->assertOk()
+            ->assertJsonPath('data.roles.0.slug', 'inventory-manager');
+
+        $this->as($owner, $tenant)->patchJson("/api/v1/tenants/{$tenant->uuid}/members/{$owner->uuid}", [
+            'branch_ids' => [],
+        ])->assertOk();
+    }
+
+    public function test_member_with_financial_history_cannot_be_removed_but_can_be_archived_and_restored(): void
+    {
+        $tenant = Tenant::create(['name' => 'Acme Retail', 'status' => 'active']);
+        $owner = $this->memberOf($tenant);
+        $cashier = $this->memberOf($tenant, 'pos-cashier');
+
+        DB::table('financial_reconciliations')->insert([
+            'uuid' => (string) Str::ulid(),
+            'reference' => 'REC-TEST-1',
+            'provider' => 'mpesa',
+            'currency' => 'KES',
+            'period_start' => '2026-01-01',
+            'period_end' => '2026-01-31',
+            'status' => 'balanced',
+            'created_by' => $cashier->id,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->as($owner, $tenant)
+            ->deleteJson("/api/v1/tenants/{$tenant->uuid}/members/{$cashier->uuid}")
+            ->assertStatus(422);
+
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/members/{$cashier->uuid}/archive", [
+                'reason' => 'Left the business',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'archived');
+
+        $this->assertDatabaseHas('tenant_memberships', [
+            'tenant_id' => $tenant->id,
+            'user_id' => $cashier->id,
+            'status' => 'archived',
+        ]);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'member.archived']);
+
+        $this->as($owner, $tenant)->getJson("/api/v1/tenants/{$tenant->uuid}/members")
+            ->assertOk()
+            ->assertJsonMissing(['id' => $cashier->uuid]);
+
+        $this->as($owner, $tenant)->getJson("/api/v1/tenants/{$tenant->uuid}/members?view=archived")
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $cashier->uuid)
+            ->assertJsonPath('data.0.archive_reason', 'Left the business');
+
+        $this->as($cashier, $tenant)->getJson('/api/v1/tenants/'.$tenant->uuid.'/members')
+            ->assertForbidden();
+
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/members/{$cashier->uuid}/restore")
+            ->assertOk();
+
+        $this->assertDatabaseHas('tenant_memberships', [
+            'tenant_id' => $tenant->id,
+            'user_id' => $cashier->id,
+            'status' => 'active',
+        ]);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'member.restored']);
+        $this->assertDatabaseHas('financial_reconciliations', ['created_by' => $cashier->id]);
+    }
+
+    public function test_member_without_financial_history_can_be_removed_and_cannot_self_archive(): void
+    {
+        $tenant = Tenant::create(['name' => 'Acme Retail', 'status' => 'active']);
+        $owner = $this->memberOf($tenant);
+        $member = $this->memberOf($tenant, 'tenant-read-only');
+
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/members/{$owner->uuid}/archive")
+            ->assertStatus(422);
+
+        $this->as($owner, $tenant)
+            ->deleteJson("/api/v1/tenants/{$tenant->uuid}/members/{$member->uuid}")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'removed');
+
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/members/{$member->uuid}/restore")
+            ->assertStatus(404);
     }
 
     public function test_non_manager_cannot_invite_or_update_members(): void

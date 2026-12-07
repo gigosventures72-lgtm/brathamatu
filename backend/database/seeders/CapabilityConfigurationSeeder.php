@@ -48,6 +48,7 @@ class CapabilityConfigurationSeeder extends Seeder
         $relations = [
             ['offline.pos', 'pos.sales', 'requires'],
             ['managed-stocktaking', 'stocktaking.core', 'requires'],
+            ['pos.sales', 'stocktaking.core', 'includes'],
         ];
         foreach ($relations as [$slug, $relatedSlug, $relationship]) {
             $capability = BusinessCapability::query()->where('slug', $slug)->firstOrFail();

@@ -15,15 +15,19 @@ import {
 import { ApiError } from '../../lib/api/client'
 import type { Invitation, Member, TenantRole } from '../../lib/api/schemas'
 import {
+  useArchiveMember,
   useBranches,
   useCreateInvitation,
   useCurrentUser,
+  useDepartments,
   useInvitations,
   useMemberDirectory,
   useRemoveMember,
   useResendInvitation,
+  useRestoreMember,
   useRevokeInvitation,
   useUpdateInvitation,
+  useTenantActivities,
   useTenantRoles,
   useUpdateMember,
   usePlatformTenant,
@@ -157,28 +161,92 @@ function RoleChecklist({ roles }: { roles: TenantRole[] }) {
   )
 }
 
+interface ScopeOption {
+  id: string
+  name: string
+}
+
+function ScopePicker({
+  label,
+  options,
+  selectedIds,
+  onChange,
+  hint,
+}: {
+  label: string
+  options: ScopeOption[]
+  selectedIds: string[]
+  onChange: (selectedIds: string[]) => void
+  hint: string
+}) {
+  return (
+    <div>
+      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">{label}</p>
+      {options.length === 0 ? (
+        <p className="text-sm text-gray-500">No options available yet.</p>
+      ) : (
+        <>
+          <div className="flex flex-wrap gap-x-4 gap-y-1">
+            {options.map((option) => (
+              <label key={option.id} className="flex items-center gap-2 text-sm text-gray-700">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 rounded border-gray-300"
+                  checked={selectedIds.includes(option.id)}
+                  onChange={() =>
+                    onChange(
+                      selectedIds.includes(option.id)
+                        ? selectedIds.filter((id) => id !== option.id)
+                        : [...selectedIds, option.id],
+                    )
+                  }
+                />
+                {option.name}
+              </label>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-gray-500">{hint}</p>
+        </>
+      )}
+    </div>
+  )
+}
+
 function MemberEditor({
   tenantId,
   member,
+  isSelf,
   roles,
   branchOptions,
+  activityOptions,
+  departmentOptions,
   onDone,
   onError,
 }: {
   tenantId: string
   member: Member
+  isSelf: boolean
   roles: TenantRole[]
-  branchOptions: { id: string; name: string }[]
+  branchOptions: ScopeOption[]
+  activityOptions: ScopeOption[]
+  departmentOptions: ScopeOption[]
   onDone: () => void
   onError: (message: string) => void
 }) {
   const update = useUpdateMember(tenantId)
   const remove = useRemoveMember(tenantId)
+  const archive = useArchiveMember(tenantId)
   const [selectedRoles, setSelectedRoles] = useState<string[]>(
     member.roles.map((role) => role.slug),
   )
   const [selectedBranches, setSelectedBranches] = useState<string[]>(
     member.branch_scopes.map((scope) => scope.id),
+  )
+  const [selectedActivities, setSelectedActivities] = useState<string[]>(
+    member.activity_scopes.map((scope) => scope.id),
+  )
+  const [selectedDepartments, setSelectedDepartments] = useState<string[]>(
+    member.department_scopes.map((scope) => scope.id),
   )
 
   function toggle(list: string[], value: string): string[] {
@@ -190,6 +258,11 @@ function MemberEditor({
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Roles</p>
+          {isSelf && (
+            <p className="mb-2 text-xs text-gray-500">
+              You cannot change your own role assignments.
+            </p>
+          )}
           <div className="space-y-1">
             {roles.map((role) => (
               <div key={role.slug}>
@@ -198,6 +271,7 @@ function MemberEditor({
                     type="checkbox"
                     className="h-4 w-4 rounded border-gray-300"
                     checked={selectedRoles.includes(role.slug)}
+                    disabled={isSelf}
                     onChange={() => setSelectedRoles((current) => toggle(current, role.slug))}
                   />
                   {role.name}
@@ -238,12 +312,35 @@ function MemberEditor({
         </div>
       </div>
 
+      <div className="grid gap-4 sm:grid-cols-2">
+        <ScopePicker
+          label="Activity access"
+          options={activityOptions}
+          selectedIds={selectedActivities}
+          onChange={setSelectedActivities}
+          hint="Leave all unchecked for access to every activity."
+        />
+        <ScopePicker
+          label="Department access"
+          options={departmentOptions}
+          selectedIds={selectedDepartments}
+          onChange={setSelectedDepartments}
+          hint="Leave all unchecked for access to every department."
+        />
+      </div>
+
       <div className="flex flex-wrap gap-2">
         <Button
           loading={update.isPending}
           onClick={() => {
             update.mutate(
-              { userId: member.id, roles: selectedRoles, branch_ids: selectedBranches },
+              {
+                userId: member.id,
+                ...(isSelf ? {} : { roles: selectedRoles }),
+                branch_ids: selectedBranches,
+                activity_ids: selectedActivities,
+                department_ids: selectedDepartments,
+              },
               {
                 onSuccess: onDone,
                 onError: (error) => onError(describeError(error)),
@@ -256,19 +353,42 @@ function MemberEditor({
         <Button variant="secondary" onClick={onDone}>
           Cancel
         </Button>
-        <Button
-          variant="danger"
-          loading={remove.isPending}
-          onClick={() => {
-            if (!window.confirm(`Remove ${member.name} from this organisation?`)) return
-            remove.mutate(member.id, {
-              onSuccess: onDone,
-              onError: (error) => onError(describeError(error)),
-            })
-          }}
-        >
-          Remove member
-        </Button>
+        {!isSelf && (
+          <>
+            <Button
+              variant="secondary"
+              loading={archive.isPending}
+              onClick={() => {
+                const reason = window.prompt(
+                  `Archive ${member.name}? They will lose access but their history is preserved. Optional reason:`,
+                )
+                if (reason === null) return
+                archive.mutate(
+                  { userId: member.id, reason: reason || undefined },
+                  {
+                    onSuccess: onDone,
+                    onError: (error) => onError(describeError(error)),
+                  },
+                )
+              }}
+            >
+              Archive member
+            </Button>
+            <Button
+              variant="danger"
+              loading={remove.isPending}
+              onClick={() => {
+                if (!window.confirm(`Remove ${member.name} from this organisation?`)) return
+                remove.mutate(member.id, {
+                  onSuccess: onDone,
+                  onError: (error) => onError(describeError(error)),
+                })
+              }}
+            >
+              Remove member
+            </Button>
+          </>
+        )}
       </div>
     </div>
   )
@@ -279,13 +399,17 @@ function InvitationsSection({
   invitations,
   roles,
   branchOptions,
+  activityOptions,
+  departmentOptions,
   canManage,
   invitationsError,
 }: {
   tenantId: string
   invitations: Invitation[]
   roles: TenantRole[]
-  branchOptions: { id: string; name: string }[]
+  branchOptions: ScopeOption[]
+  activityOptions: ScopeOption[]
+  departmentOptions: ScopeOption[]
   canManage: boolean
   invitationsError: boolean
 }) {
@@ -293,9 +417,20 @@ function InvitationsSection({
   const resend = useResendInvitation(tenantId)
   const revoke = useRevokeInvitation(tenantId)
   const updateInvitation = useUpdateInvitation(tenantId)
-  const [values, setValues] = useState({ email: '', role: '', branch_id: '' })
+  const [values, setValues] = useState({
+    email: '',
+    role: '',
+    branch_ids: [] as string[],
+    activity_ids: [] as string[],
+    department_ids: [] as string[],
+  })
   const [editingInvitationId, setEditingInvitationId] = useState<string | null>(null)
-  const [editValues, setEditValues] = useState({ role: '', branch_id: '' })
+  const [editValues, setEditValues] = useState({
+    role: '',
+    branch_ids: [] as string[],
+    activity_ids: [] as string[],
+    department_ids: [] as string[],
+  })
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
@@ -320,11 +455,19 @@ function InvitationsSection({
       {
         email: values.email,
         role: values.role,
-        branch_id: values.branch_id || null,
+        branch_ids: values.branch_ids,
+        activity_ids: values.activity_ids,
+        department_ids: values.department_ids,
       },
       {
         onSuccess: (invitation) => {
-          setValues({ email: '', role: '', branch_id: '' })
+          setValues({
+            email: '',
+            role: '',
+            branch_ids: [],
+            activity_ids: [],
+            department_ids: [],
+          })
           setNotice(invitationEmailNotice(invitation.email, invitation.email_status))
         },
         onError: (err) => setError(describeError(err)),
@@ -341,7 +484,9 @@ function InvitationsSection({
       {
         invitationId: editingInvitationId,
         role: editValues.role,
-        branch_id: editValues.branch_id || null,
+        branch_ids: editValues.branch_ids,
+        activity_ids: editValues.activity_ids,
+        department_ids: editValues.department_ids,
       },
       {
         onSuccess: () => {
@@ -368,10 +513,7 @@ function InvitationsSection({
         )}
         {notice && <Alert kind="success">{notice}</Alert>}
         <CollapsibleForm>
-          <form
-            className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_200px_200px_auto] lg:items-end"
-            onSubmit={submit}
-          >
+          <form className="grid gap-4 sm:grid-cols-2" onSubmit={submit}>
             <Field
               label="Email address"
               name="invite_email"
@@ -394,22 +536,36 @@ function InvitationsSection({
                 </option>
               ))}
             </Select>
-            <Select
-              label="Branch access"
-              name="invite_branch"
-              value={values.branch_id}
-              onChange={(event) => setValues((v) => ({ ...v, branch_id: event.target.value }))}
-            >
-              <option value="">All branches</option>
-              {branchOptions.map((branch) => (
-                <option key={branch.id} value={branch.id}>
-                  {branch.name}
-                </option>
-              ))}
-            </Select>
-            <Button type="submit" loading={create.isPending}>
-              Create invitation
-            </Button>
+            <div className="sm:col-span-2">
+              <div className="grid gap-4 sm:grid-cols-3">
+                <ScopePicker
+                  label="Branch access"
+                  options={branchOptions}
+                  selectedIds={values.branch_ids}
+                  onChange={(branch_ids) => setValues((v) => ({ ...v, branch_ids }))}
+                  hint="Leave all unchecked for every branch."
+                />
+                <ScopePicker
+                  label="Activity access"
+                  options={activityOptions}
+                  selectedIds={values.activity_ids}
+                  onChange={(activity_ids) => setValues((v) => ({ ...v, activity_ids }))}
+                  hint="Leave all unchecked for every activity."
+                />
+                <ScopePicker
+                  label="Department access"
+                  options={departmentOptions}
+                  selectedIds={values.department_ids}
+                  onChange={(department_ids) => setValues((v) => ({ ...v, department_ids }))}
+                  hint="Leave all unchecked for every department."
+                />
+              </div>
+            </div>
+            <div>
+              <Button type="submit" loading={create.isPending}>
+                Create invitation
+              </Button>
+            </div>
           </form>
         </CollapsibleForm>
         {values.role &&
@@ -453,7 +609,20 @@ function InvitationsSection({
                       {invitation.role_name ?? invitation.role ?? '—'}
                     </td>
                     <td className="px-4 py-3 text-gray-600">
-                      {invitation.branch_name ?? 'All branches'}
+                      {invitation.branches.length > 0
+                        ? invitation.branches.map((branch) => branch.name).join(', ')
+                        : 'All branches'}
+                      {invitation.activities.length > 0 && (
+                        <p className="text-xs text-gray-500">
+                          Activities: {invitation.activities.map((activity) => activity.name).join(', ')}
+                        </p>
+                      )}
+                      {invitation.departments.length > 0 && (
+                        <p className="text-xs text-gray-500">
+                          Departments:{' '}
+                          {invitation.departments.map((department) => department.name).join(', ')}
+                        </p>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-gray-600">
                       {invitation.expires_at ? formatDateTime(invitation.expires_at) : '—'}
@@ -471,7 +640,9 @@ function InvitationsSection({
                             setEditingInvitationId(invitation.id)
                             setEditValues({
                               role: invitation.role ?? '',
-                              branch_id: invitation.branch_id ?? '',
+                              branch_ids: invitation.branch_ids,
+                              activity_ids: invitation.activity_ids,
+                              department_ids: invitation.department_ids,
                             })
                           }}
                         >
@@ -514,7 +685,7 @@ function InvitationsSection({
                     <tr>
                       <td colSpan={6} className="bg-gray-50 px-4 py-4">
                         <form className="space-y-4" onSubmit={submitInvitationEdit}>
-                          <div className="grid gap-3 sm:grid-cols-2">
+                          <div className="space-y-4">
                             <Select
                               label="Permission bundle"
                               name={`edit_invite_role_${invitation.id}`}
@@ -531,21 +702,35 @@ function InvitationsSection({
                                 </option>
                               ))}
                             </Select>
-                            <Select
-                              label="Branch access"
-                              name={`edit_invite_branch_${invitation.id}`}
-                              value={editValues.branch_id}
-                              onChange={(event) =>
-                                setEditValues((current) => ({ ...current, branch_id: event.target.value }))
-                              }
-                            >
-                              <option value="">All branches</option>
-                              {branchOptions.map((branch) => (
-                                <option key={branch.id} value={branch.id}>
-                                  {branch.name}
-                                </option>
-                              ))}
-                            </Select>
+                            <div className="grid gap-4 sm:grid-cols-3">
+                              <ScopePicker
+                                label="Branch access"
+                                options={branchOptions}
+                                selectedIds={editValues.branch_ids}
+                                onChange={(branch_ids) =>
+                                  setEditValues((current) => ({ ...current, branch_ids }))
+                                }
+                                hint="Leave all unchecked for every branch."
+                              />
+                              <ScopePicker
+                                label="Activity access"
+                                options={activityOptions}
+                                selectedIds={editValues.activity_ids}
+                                onChange={(activity_ids) =>
+                                  setEditValues((current) => ({ ...current, activity_ids }))
+                                }
+                                hint="Leave all unchecked for every activity."
+                              />
+                              <ScopePicker
+                                label="Department access"
+                                options={departmentOptions}
+                                selectedIds={editValues.department_ids}
+                                onChange={(department_ids) =>
+                                  setEditValues((current) => ({ ...current, department_ids }))
+                                }
+                                hint="Leave all unchecked for every department."
+                              />
+                            </div>
                           </div>
                           {roles.find((role) => role.slug === editValues.role) && (
                             <div className="rounded-lg border border-brand-200 bg-brand-50 p-3">
@@ -600,10 +785,14 @@ export function TeamPage() {
       (role) => role.scope === 'platform' && !role.tenant_id && role.slug === 'super-admin',
     ) ?? false
   const canManage = isPlatformAdmin || Boolean(user?.permissions.includes('tenant.users.manage'))
-  const directory = useMemberDirectory(tenantId, canManage)
+  const [view, setView] = useState<'active' | 'archived'>('active')
+  const directory = useMemberDirectory(tenantId, canManage, view)
   const roles = useTenantRoles(tenantId, canManage)
   const branches = useBranches(tenantId, canManage)
+  const activities = useTenantActivities(tenantId, canManage)
+  const departments = useDepartments(tenantId)
   const invitations = useInvitations(tenantId, canManage)
+  const restore = useRestoreMember(tenantId)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -624,6 +813,14 @@ export function TeamPage() {
     id: branch.id,
     name: branch.name,
   }))
+  const activityOptions = (activities.data ?? []).map((activity) => ({
+    id: activity.id,
+    name: activity.name,
+  }))
+  const departmentOptions = (departments.data ?? []).map((department) => ({
+    id: department.id,
+    name: department.name,
+  }))
   const isOwner = user?.roles.some((role) => role.slug === 'business-owner') ?? false
   const assignableRoles = (roles.data ?? []).filter(
     (role) => isOwner || role.slug !== 'business-owner',
@@ -637,18 +834,86 @@ export function TeamPage() {
         description={`People with access to ${tenant.name}. Roles and branch scopes are enforced by the backend.`}
       />
 
+      <div className="flex gap-2">
+        <Button
+          variant={view === 'active' ? 'primary' : 'secondary'}
+          onClick={() => setView('active')}
+        >
+          Active members
+        </Button>
+        <Button
+          variant={view === 'archived' ? 'primary' : 'secondary'}
+          onClick={() => setView('archived')}
+        >
+          Archived members
+        </Button>
+      </div>
+
       {error && <Alert kind="error">{error}</Alert>}
       {directory.isError && <Alert kind="error">Could not load team members.</Alert>}
       {directory.isLoading && <PageLoader label="Loading members…" />}
 
       {directory.data && members.length === 0 && (
         <EmptyState
-          title="No members yet"
-          description="Invite your branch and inventory managers below."
+          title={view === 'archived' ? 'No archived members' : 'No members yet'}
+          description={
+            view === 'archived'
+              ? 'Members you archive will appear here until they are restored.'
+              : 'Invite your branch and inventory managers below.'
+          }
         />
       )}
 
-      {directory.data && members.length > 0 && (
+      {directory.data && members.length > 0 && view === 'archived' && (
+        <Card title={`Archived members (${members.length})`}>
+          <Table headers={['Member', 'Previous roles', 'Archived', 'By', 'Reason', '']}>
+            {members.map((member) => (
+              <tr key={member.id} className="hover:bg-gray-50">
+                <td className="px-4 py-3">
+                  <p className="font-medium text-gray-900">{member.name}</p>
+                  <p className="text-xs text-gray-500">{member.email}</p>
+                </td>
+                <td className="px-4 py-3">
+                  <div className="flex flex-wrap gap-1">
+                    {member.roles.length === 0 && (
+                      <span className="text-xs text-gray-500">No role</span>
+                    )}
+                    {member.roles.map((role) => (
+                      <span
+                        key={role.slug}
+                        className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-700"
+                      >
+                        {role.name}
+                      </span>
+                    ))}
+                  </div>
+                </td>
+                <td className="px-4 py-3 text-gray-500">
+                  {member.archived_at ? formatDateTime(member.archived_at) : '—'}
+                </td>
+                <td className="px-4 py-3 text-gray-600">{member.archived_by ?? '—'}</td>
+                <td className="px-4 py-3 text-gray-600">{member.archive_reason ?? '—'}</td>
+                <td className="px-4 py-3 text-right">
+                  <Button
+                    variant="secondary"
+                    loading={restore.isPending}
+                    onClick={() =>
+                      restore.mutate(member.id, {
+                        onSuccess: () => setView('active'),
+                        onError: (restoreError) => setError(describeError(restoreError)),
+                      })
+                    }
+                  >
+                    Restore
+                  </Button>
+                </td>
+              </tr>
+            ))}
+          </Table>
+        </Card>
+      )}
+
+      {directory.data && members.length > 0 && view === 'active' && (
         <Card title={`Members (${members.length})`}>
           <Table headers={['Member', 'Roles', 'Branch access', 'Status', 'Joined', '']}>
             {members.map((member) => (
@@ -706,8 +971,11 @@ export function TeamPage() {
                       <MemberEditor
                         tenantId={tenantId}
                         member={member}
+                        isSelf={member.id === user?.id}
                         roles={assignableRoles}
                         branchOptions={branchOptions}
+                        activityOptions={activityOptions}
+                        departmentOptions={departmentOptions}
                         onDone={() => setEditingId(null)}
                         onError={(message) => setError(message)}
                       />
@@ -720,16 +988,20 @@ export function TeamPage() {
         </Card>
       )}
 
-      {canManage && roles.data && <RoleChecklist roles={invitationRoles} />}
+      {view === 'active' && canManage && roles.data && <RoleChecklist roles={invitationRoles} />}
 
+      {view === 'active' && (
       <InvitationsSection
         tenantId={tenantId}
         invitations={invitations.data ?? []}
         roles={invitationRoles}
         branchOptions={branchOptions}
+        activityOptions={activityOptions}
+        departmentOptions={departmentOptions}
         canManage={canManage}
         invitationsError={invitations.isError}
       />
+      )}
     </div>
   )
 }

@@ -27,6 +27,7 @@ function renderLogin() {
 describe('LoginPage', () => {
   beforeEach(() => {
     localStorage.clear()
+    window.history.replaceState({}, '', '/')
     window.brathamatuDesktop = undefined
     vi.restoreAllMocks()
   })
@@ -126,6 +127,43 @@ describe('LoginPage', () => {
       device_name: 'desktop',
       desktop_device: device,
     })
+  })
+
+  it('explains when a Google account has no BrathaMatu registration', async () => {
+    window.history.replaceState({}, '', '/login?google=error&reason=account_not_found')
+    renderLogin()
+
+    expect(
+      await screen.findByText(/No BrathaMatu account uses that Google email/),
+    ).toBeInTheDocument()
+    expect(window.location.search).toBe('')
+  })
+
+  it('exchanges a Google callback code for a session token', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          data: {
+            user: {
+              id: '01J9Z000000000000000000000',
+              name: 'Test User',
+              email: 'test@example.co.ke',
+              email_verified_at: '2026-11-11T00:00:00Z',
+              created_at: '2026-11-11T00:00:00Z',
+            },
+            token: '1|google',
+          },
+          meta: { request_id: 'req-3', timestamp: '2026-11-11T00:00:00Z' },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    )
+    window.history.replaceState({}, '', `/login?google_exchange=${'a'.repeat(64)}`)
+
+    renderLogin()
+
+    await waitFor(() => expect(localStorage.getItem('brathamatu.auth.token')).toBe('1|google'))
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/auth/google/exchange')
   })
 
   it('surfaces API validation errors', async () => {

@@ -1,6 +1,5 @@
 # Dependencies
 /backend/vendor/
-/backend/ACESSES TOKEN
 /frontend/node_modules/
 
 # Environment & secrets
@@ -8,6 +7,12 @@
 /frontend/.env
 /frontend/.env.*
 !/frontend/.env.example
+/backend/ACESSES TOKEN
+/backend/labooo
+*.pem
+*.key
+*token*.txt
+*secret*.txt
 
 # Build output
 /frontend/dist/
@@ -33,3 +38,9 @@ Thumbs.db
 /frontend/playwright-report/
 /backend/.phpunit.cache/
 /tmp/
+
+# Local build & debug artifacts
+/frontend/release/
+/*.tar.gz
+/frontend/cpanel-ssh*
+/frontend/e2e/.*.png

@@ -25,3 +25,11 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# Security: Never commit token files
+ACESSES TOKEN
+labooo
+*TOKEN*
+*token*
+*.pem
+*.key

@@ -4,10 +4,10 @@ namespace App\Http\Controllers\Api\V1\Tenant;
 
 use App\Http\Controllers\Api\V1\Tenant\Concerns\ChecksTenantAccess;
 use App\Http\Controllers\Controller;
-use App\Models\IndustryCategory;
 use App\Models\Tenant;
 use App\Models\TenantActivity;
 use App\Services\Audit\AuditLogger;
+use App\Services\Tenancy\MemberAccessScope;
 use App\Services\Tenancy\TenantBusinessProfileService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -20,17 +20,19 @@ final class TenantActivityController extends Controller
 {
     use ChecksTenantAccess;
 
-    public function index(Request $request, Tenant $tenant): JsonResponse
+    public function index(Request $request, Tenant $tenant, MemberAccessScope $scope): JsonResponse
     {
         $this->assertCan($request, $tenant, 'tenant.view');
 
+        $activities = TenantActivity::query()
+            ->where('tenant_id', $tenant->id)
+            ->with(['category.taxonomyVersion', 'branches:id,uuid', 'departments:id,uuid'])
+            ->orderByDesc('is_primary')
+            ->orderBy('id')
+            ->get();
+
         return ApiResponse::success(
-            TenantActivity::query()
-                ->where('tenant_id', $tenant->id)
-                ->with(['category.taxonomyVersion', 'branches:id,uuid', 'departments:id,uuid'])
-                ->orderByDesc('is_primary')
-                ->orderBy('id')
-                ->get()
+            $scope->filterActivities($request->user(), $tenant, $activities)
                 ->map(fn (TenantActivity $activity): array => $this->payload($activity))
                 ->values(),
         );
@@ -89,9 +91,11 @@ final class TenantActivityController extends Controller
         TenantActivity $activity,
         TenantBusinessProfileService $profiles,
         AuditLogger $audit,
+        MemberAccessScope $scope,
     ): JsonResponse {
         $this->assertCan($request, $tenant, 'tenant.update');
         $this->assertBelongsToTenant($tenant, $activity);
+        $scope->assertActivityAllowed($request->user(), $tenant, $activity);
 
         $data = $request->validate([
             'name' => ['sometimes', 'string', 'min:2', 'max:120'],
@@ -125,7 +129,7 @@ final class TenantActivityController extends Controller
             if (($data['is_primary'] ?? false) === true) {
                 $tenant->activities()
                     ->where('status', 'active')
-                        ->where('id', '!=', $activity->id)
+                    ->where('id', '!=', $activity->id)
                     ->update(['is_primary' => false]);
             } elseif (($data['status'] ?? null) === 'active' && ! $activity->is_primary
                 && ! $tenant->activities()->where('status', 'active')->where('is_primary', true)->exists()) {

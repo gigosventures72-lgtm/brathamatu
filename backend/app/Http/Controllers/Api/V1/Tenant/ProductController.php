@@ -12,6 +12,7 @@ use App\Models\ProductVariant;
 use App\Models\Tenant;
 use App\Models\UnitConversion;
 use App\Services\Audit\AuditLogger;
+use App\Services\Catalogue\ActivityCatalogueService;
 use App\Services\Catalogue\CatalogueVersionService;
 use App\Services\Catalogue\UnitService;
 use App\Support\ApiResponse;
@@ -35,12 +36,17 @@ final class ProductController extends Controller
             'status' => ['nullable', Rule::in(['active', 'inactive', 'discontinued'])],
             'category' => ['nullable', 'string'],
             'include' => ['nullable', Rule::in(['variants'])],
+            'activity' => ['nullable', 'string', 'max:64'],
             'page' => ['nullable', 'integer', 'min:1'],
         ]);
 
         $query = Product::query()
             ->where('tenant_id', $tenant->id)
-            ->with(['category', 'variants.baseUnit', 'variants.packagingUnit', 'variants.barcodes'])
+            ->with(['category', 'activities', 'variants.baseUnit', 'variants.packagingUnit', 'variants.barcodes'])
+            ->when($filters['activity'] ?? null, fn ($query, $activity) => $query->whereHas(
+                'activities',
+                fn ($activities) => $activities->where('tenant_activities.uuid', $activity),
+            ))
             ->when($filters['search'] ?? null, function ($query, $search): void {
                 $query->where(function ($inner) use ($search): void {
                     $inner->where('name', 'like', "%{$search}%")
@@ -76,7 +82,7 @@ final class ProductController extends Controller
         $this->assertCan($request, $tenant, 'catalogue.view');
         $this->assertBelongsToTenant($tenant, $product);
 
-        $product->load(['category', 'variants.baseUnit', 'variants.packagingUnit', 'variants.barcodes']);
+        $product->load(['category', 'activities', 'variants.baseUnit', 'variants.packagingUnit', 'variants.barcodes']);
 
         return ApiResponse::success($this->payload($product, $this->canViewCost($request, $tenant), true));
     }
@@ -87,6 +93,7 @@ final class ProductController extends Controller
         UnitService $units,
         CatalogueVersionService $versions,
         AuditLogger $audit,
+        ActivityCatalogueService $activityCatalogue,
     ): JsonResponse {
         $this->assertCan($request, $tenant, 'catalogue.create');
 
@@ -103,6 +110,7 @@ final class ProductController extends Controller
             'base_unit' => ['nullable', 'string', 'max:20'],
             'packaging_unit' => ['nullable', 'string', 'max:20'],
             'packaging_factor' => ['nullable', 'numeric', 'gt:0'],
+            'reorder_level' => ['nullable', 'numeric', 'min:0'],
             'tracking_mode' => ['nullable', Rule::in(['quantity', 'batch', 'serial', 'expiry', 'combination'])],
             'status' => ['nullable', Rule::in(['active', 'inactive', 'discontinued'])],
             'supplier_ref' => ['nullable', 'string', 'max:120'],
@@ -113,6 +121,18 @@ final class ProductController extends Controller
             'pos_options.*.id' => ['required', 'string', 'max:80', 'regex:/^[a-z0-9][a-z0-9_-]*$/', 'distinct'],
             'pos_options.*.label' => ['required', 'string', 'max:120'],
             'pos_options.*.price' => ['required', 'numeric', 'min:0', 'max:1000000'],
+            'activity_ids' => ['sometimes', 'array'],
+            'activity_ids.*' => ['string', 'max:64'],
+            'activities' => ['sometimes', 'array'],
+            'activities.*.id' => ['required_with:activities', 'string', 'max:64'],
+            'activities.*.is_available' => ['sometimes', 'boolean'],
+            'activities.*.price_override' => ['nullable', 'numeric', 'min:0'],
+            'activities.*.pos_settings' => ['sometimes', 'nullable', 'array'],
+            'activities.*.sort_order' => ['sometimes', 'integer', 'min:0'],
+            'variant_prices' => ['sometimes', 'array'],
+            'variant_prices.*.activity_id' => ['required_with:variant_prices', 'string', 'max:64'],
+            'variant_prices.*.variant_id' => ['required_with:variant_prices', 'string', 'max:64'],
+            'variant_prices.*.price' => ['required_with:variant_prices', 'numeric', 'gt:0'],
         ]);
 
         if (! empty($data['packaging_unit']) && empty($data['packaging_factor'])) {
@@ -164,6 +184,7 @@ final class ProductController extends Controller
                 'base_unit_id' => $baseUnit->id,
                 'packaging_unit_id' => $packagingUnit?->id,
                 'packaging_factor' => $factor,
+                'reorder_level' => isset($data['reorder_level']) ? (float) $data['reorder_level'] : null,
                 'attributes' => array_merge(
                     $data['attributes'] ?? [],
                     isset($data['selling_price']) ? ['retail_price' => (float) $data['selling_price']] : [],
@@ -192,7 +213,8 @@ final class ProductController extends Controller
             'sku' => $data['sku'],
         ], $tenant->id);
 
-        $product->load(['category', 'variants.baseUnit', 'variants.packagingUnit', 'variants.barcodes']);
+        $this->syncActivityAssignments($activityCatalogue, $product, $tenant, $data);
+        $product->load(['category', 'activities', 'variants.baseUnit', 'variants.packagingUnit', 'variants.barcodes']);
 
         return ApiResponse::success($this->payload($product, $this->canViewCost($request, $tenant), true), 201);
     }
@@ -204,6 +226,7 @@ final class ProductController extends Controller
         UnitService $units,
         CatalogueVersionService $versions,
         AuditLogger $audit,
+        ActivityCatalogueService $activityCatalogue,
     ): JsonResponse {
         $this->assertCan($request, $tenant, 'catalogue.update');
         $this->assertBelongsToTenant($tenant, $product);
@@ -219,6 +242,7 @@ final class ProductController extends Controller
             'base_unit' => ['nullable', 'string', 'max:20'],
             'packaging_unit' => ['nullable', 'string', 'max:20'],
             'packaging_factor' => ['nullable', 'numeric', 'gt:0'],
+            'reorder_level' => ['nullable', 'numeric', 'min:0'],
             'tracking_mode' => ['sometimes', Rule::in(['quantity', 'batch', 'serial', 'expiry', 'combination'])],
             'status' => ['sometimes', Rule::in(['active', 'inactive', 'discontinued'])],
             'supplier_ref' => ['nullable', 'string', 'max:120'],
@@ -228,6 +252,18 @@ final class ProductController extends Controller
             'pos_options.*.id' => ['required', 'string', 'max:80', 'regex:/^[a-z0-9][a-z0-9_-]*$/', 'distinct'],
             'pos_options.*.label' => ['required', 'string', 'max:120'],
             'pos_options.*.price' => ['required', 'numeric', 'min:0', 'max:1000000'],
+            'activity_ids' => ['sometimes', 'array'],
+            'activity_ids.*' => ['string', 'max:64'],
+            'activities' => ['sometimes', 'array'],
+            'activities.*.id' => ['required_with:activities', 'string', 'max:64'],
+            'activities.*.is_available' => ['sometimes', 'boolean'],
+            'activities.*.price_override' => ['nullable', 'numeric', 'min:0'],
+            'activities.*.pos_settings' => ['sometimes', 'nullable', 'array'],
+            'activities.*.sort_order' => ['sometimes', 'integer', 'min:0'],
+            'variant_prices' => ['sometimes', 'array'],
+            'variant_prices.*.activity_id' => ['required_with:variant_prices', 'string', 'max:64'],
+            'variant_prices.*.variant_id' => ['required_with:variant_prices', 'string', 'max:64'],
+            'variant_prices.*.price' => ['required_with:variant_prices', 'numeric', 'gt:0'],
         ]);
 
         $variant = $product->variants()->orderBy('id')->first();
@@ -287,6 +323,9 @@ final class ProductController extends Controller
                 if (isset($data['status'])) {
                     $variantChanges['status'] = $data['status'] === 'discontinued' ? 'inactive' : $data['status'];
                 }
+                if (array_key_exists('reorder_level', $data)) {
+                    $variantChanges['reorder_level'] = $data['reorder_level'] !== null ? (float) $data['reorder_level'] : null;
+                }
 
                 if ($variantChanges !== []) {
                     $variant->fill($variantChanges);
@@ -306,7 +345,8 @@ final class ProductController extends Controller
             return $changed;
         });
 
-        $product->load(['category', 'variants.baseUnit', 'variants.packagingUnit', 'variants.barcodes']);
+        $this->syncActivityAssignments($activityCatalogue, $product, $tenant, $data);
+        $product->load(['category', 'activities', 'variants.baseUnit', 'variants.packagingUnit', 'variants.barcodes']);
 
         return ApiResponse::success([
             ...$this->payload($product, $this->canViewCost($request, $tenant), true),
@@ -435,6 +475,28 @@ final class ProductController extends Controller
         return ApiResponse::success(['status' => 'removed']);
     }
 
+    private function syncActivityAssignments(
+        ActivityCatalogueService $activityCatalogue,
+        Product $product,
+        Tenant $tenant,
+        array $data,
+    ): void {
+        $settings = $data['activities'] ?? null;
+        if ($settings === null && ! empty($data['activity_ids'])) {
+            $settings = array_map(fn (string $id): array => ['id' => $id], $data['activity_ids']);
+        }
+
+        if ($settings !== null) {
+            $activityCatalogue->syncProduct($product->fresh(), $tenant, $settings);
+        } else {
+            $activityCatalogue->autoLinkSingleActivity($product->fresh(), $tenant);
+        }
+
+        if (! empty($data['variant_prices'])) {
+            $activityCatalogue->syncVariantPrices($product->fresh(), $tenant, $data['variant_prices']);
+        }
+    }
+
     private function payload(Product $product, bool $withCost, bool $detailed = false): array
     {
         $variants = $product->variants->sortBy('id')->values();
@@ -464,7 +526,17 @@ final class ProductController extends Controller
             'base_unit' => $primary?->baseUnit?->code,
             'packaging_unit' => $primary?->packagingUnit?->code,
             'packaging_factor' => $primary?->packaging_factor !== null ? (float) $primary->packaging_factor : null,
+            'reorder_level' => $primary?->reorder_level !== null ? (float) $primary->reorder_level : null,
             'selling_price' => $this->configuredSellingPrice($primary),
+            'activities' => $product->activities->map(fn ($activity): array => [
+                'id' => $activity->uuid,
+                'name' => $activity->name,
+                'is_available' => (bool) $activity->pivot->is_available,
+                'price_override' => $activity->pivot->price_override !== null
+                    ? (float) $activity->pivot->price_override
+                    : null,
+                'sort_order' => (int) $activity->pivot->sort_order,
+            ])->values()->all(),
             'variants_count' => $variants->count(),
             'created_at' => $product->created_at?->toIso8601String(),
             'updated_at' => $product->updated_at?->toIso8601String(),
@@ -481,6 +553,14 @@ final class ProductController extends Controller
                 'type' => $barcode->type,
                 'is_primary' => $barcode->is_primary,
             ])->values();
+            $payload['variant_activity_prices'] = $product->variantActivityPrices()
+                ->with('activity:id,uuid,name')
+                ->get()
+                ->map(fn ($price): array => [
+                    'activity_id' => $price->activity?->uuid,
+                    'variant_id' => $variants->firstWhere('id', $price->product_variant_id)?->uuid,
+                    'price' => (float) $price->price,
+                ])->values()->all();
             $payload['variants'] = $variants->map(fn (ProductVariant $variant) => [
                 'id' => $variant->uuid,
                 'name' => $variant->name,
@@ -489,6 +569,7 @@ final class ProductController extends Controller
                 'base_unit' => $variant->baseUnit?->code,
                 'packaging_unit' => $variant->packagingUnit?->code,
                 'packaging_factor' => $variant->packaging_factor !== null ? (float) $variant->packaging_factor : null,
+                'reorder_level' => $variant->reorder_level !== null ? (float) $variant->reorder_level : null,
                 'attributes' => (object) ($variant->attributes ?? []),
                 'barcodes' => $variant->barcodes->map(fn (ProductBarcode $barcode) => [
                     'id' => $barcode->uuid,

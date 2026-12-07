@@ -3,6 +3,7 @@
 namespace App\Services\Tenancy;
 
 use App\Models\Tenant;
+use App\Models\TenantDomain;
 use App\Models\User;
 use Illuminate\Http\Request;
 
@@ -50,6 +51,26 @@ final class TenantContext
 
         $requested = $this->request->headers->get('X-Tenant-Id');
         $hostTenantId = $this->request->attributes->get('tenant_host_id');
+        $tenantSlug = $this->request->attributes->get('tenant_slug')
+            ?? $this->request->headers->get('X-Tenant-Slug');
+
+        if ($tenantSlug !== null && $hostTenantId === null) {
+            $tenant = $this->tenantForSlug((string) $tenantSlug);
+            if ($tenant === null) {
+                return null;
+            }
+
+            if ($requested !== null) {
+                $requestedTenant = Tenant::where('uuid', $requested)->first();
+                if ($requestedTenant?->id !== $tenant->id) {
+                    return null;
+                }
+            }
+
+            return $user->isMemberOf($tenant) || $user->isPlatformAdmin()
+                ? $tenant
+                : null;
+        }
 
         if ($hostTenantId !== null) {
             $tenant = Tenant::find($hostTenantId);
@@ -87,5 +108,16 @@ final class TenantContext
         }
 
         return null;
+    }
+
+    private function tenantForSlug(string $slug): ?Tenant
+    {
+        $domain = TenantDomain::query()
+            ->where('slug', strtolower(trim($slug)))
+            ->where('status', 'allocated')
+            ->whereHas('tenant', fn ($query) => $query->where('status', 'active'))
+            ->first();
+
+        return $domain?->tenant;
     }
 }
