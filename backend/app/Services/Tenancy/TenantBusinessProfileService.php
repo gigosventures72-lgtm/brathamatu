@@ -18,7 +18,7 @@ final class TenantBusinessProfileService
     {
         return match ($selection ?? 'stocktaking') {
             'pos' => ['pos'],
-            'both' => ['pos', 'stocktaking'],
+            'both' => ['stocktaking', 'pos'],
             'stocktaking' => ['stocktaking'],
             default => throw ValidationException::withMessages([
                 'module_selection' => ['Choose POS, stocktaking, or both.'],

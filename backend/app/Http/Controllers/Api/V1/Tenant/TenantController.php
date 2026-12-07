@@ -105,7 +105,14 @@ final class TenantController extends Controller
 
         $data = $request->validated();
         if (array_key_exists('module_selection', $data)) {
-            $data['requested_modules'] = $profiles->normalizeModuleSelection($data['module_selection']);
+            $requested = $profiles->normalizeModuleSelection($data['module_selection']);
+            $existing = $tenant->requested_modules ?? [];
+            // Keep the tenant's original module first so the workspace keeps
+            // the module order they registered with when modules are added.
+            $data['requested_modules'] = array_values(array_unique(array_merge(
+                array_values(array_intersect($existing, $requested)),
+                array_values(array_diff($requested, $existing)),
+            )));
             unset($data['module_selection']);
         }
         $modeOrder = ['manual' => 0, 'external' => 1, 'brathamatu_pos' => 2];

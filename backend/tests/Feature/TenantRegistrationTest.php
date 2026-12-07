@@ -58,7 +58,7 @@ class TenantRegistrationTest extends TestCase
             'status' => 'active',
             'operating_mode' => 'brathamatu_pos',
         ]);
-        $this->assertSame(['pos', 'stocktaking'], $tenant->fresh()->requested_modules);
+        $this->assertSame(['stocktaking', 'pos'], $tenant->fresh()->requested_modules);
         $activities = $tenant->activities()->orderByDesc('is_primary')->get();
         $this->assertCount(2, $activities);
         $this->assertTrue($activities->first()->is_primary);

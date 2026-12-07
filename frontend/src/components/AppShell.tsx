@@ -400,6 +400,25 @@ function useNavigation() {
           ]),
         },
       );
+
+      // Tenants who added a module later keep their original module on top:
+      // POS-first workspaces show Point of sale above Stocktaking and
+      // stocktake-first workspaces keep Stocktaking on top.
+      const moduleOrder = currentTenant.requested_modules ?? [];
+      const posModuleIndex = moduleOrder.indexOf("pos");
+      const stocktakeModuleIndex = moduleOrder.indexOf("stocktaking");
+      if (
+        posModuleIndex !== -1 &&
+        stocktakeModuleIndex !== -1 &&
+        posModuleIndex < stocktakeModuleIndex
+      ) {
+        const posSectionIndex = sections.findIndex((section) => section.id === "point-of-sale");
+        const stocktakeSectionIndex = sections.findIndex((section) => section.id === "stocktaking");
+        if (posSectionIndex > stocktakeSectionIndex) {
+          const [posSection] = sections.splice(posSectionIndex, 1);
+          sections.splice(stocktakeSectionIndex, 0, posSection!);
+        }
+      }
     } else if (currentTenant) {
       sections.push({
         id: "business",
@@ -1036,6 +1055,61 @@ function StocktakingModuleLocked({ tenantName }: { tenantName: string }) {
   );
 }
 
+function StocktakeUpgradeBanner({ tenantId }: { tenantId: string }) {
+  const storageKey = `brathamatu.stocktake-upgrade-banner.dismissed:${tenantId}`;
+  const [dismissed, setDismissed] = useState(() => localStorage.getItem(storageKey) === "true");
+
+  if (dismissed) return null;
+
+  return (
+    <aside
+      className="relative mx-4 mt-4 flex flex-col gap-3 overflow-hidden rounded-2xl border border-ws-gold/25 bg-ws-gold-soft px-5 py-4 sm:mx-6 sm:flex-row sm:items-center sm:justify-between lg:mx-8"
+      aria-label="Add professional stock-taking"
+    >
+      <span
+        aria-hidden
+        className="pointer-events-none absolute -left-10 -top-16 h-40 w-40 rounded-full bg-ws-gold/20 blur-3xl"
+      />
+      <div className="relative">
+        <p className="font-semibold text-ws-text">
+          Add professional stock-taking to your POS workspace.
+        </p>
+        <p className="mt-1 text-sm text-ws-muted">
+          Request verified stock counts, approve quotes and reconcile variances — stock-taking
+          appears as its own module alongside Point of sale.
+        </p>
+      </div>
+      <div className="relative flex shrink-0 flex-wrap items-center gap-3">
+        <Link
+          to="/settings"
+          className="rounded-full bg-ws-gold px-4 py-2 text-sm font-medium text-ws-gold-ink hover:brightness-105"
+        >
+          Request stock-taking
+        </Link>
+        <a
+          href={publicSiteUrl("/stock-taking")}
+          target="_blank"
+          rel="noreferrer"
+          className="text-sm font-medium text-ws-gold underline-offset-4 hover:underline"
+        >
+          See how stock-taking works
+        </a>
+        <button
+          type="button"
+          aria-label="Dismiss stock-taking recommendation"
+          className="rounded-full px-3 py-1.5 text-sm text-ws-muted hover:bg-ws-raised hover:text-ws-text"
+          onClick={() => {
+            localStorage.setItem(storageKey, "true");
+            setDismissed(true);
+          }}
+        >
+          Dismiss
+        </button>
+      </div>
+    </aside>
+  );
+}
+
 function PosUpgradeBanner({ tenantId }: { tenantId: string }) {
   const storageKey = `brathamatu.pos-upgrade-banner.dismissed:${tenantId}`;
   const [dismissed, setDismissed] = useState(() => localStorage.getItem(storageKey) === "true");
@@ -1391,6 +1465,13 @@ export function AppShell({
             )}
           </div>
         </header>
+
+        {canManageSettings && currentTenant && !hasStocktakingModule && (
+          <StocktakeUpgradeBanner
+            key={`stocktake-${currentTenant.id}`}
+            tenantId={currentTenant.id}
+          />
+        )}
 
         {canManageSettings &&
           currentTenant &&

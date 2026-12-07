@@ -116,6 +116,36 @@ class TenantModuleAccessTest extends TestCase
             ->assertOk();
     }
 
+    public function test_pos_only_tenant_can_request_stocktaking_and_keeps_pos_first(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner] = $this->workspace(['pos']);
+
+        $this->as($owner, $tenant)
+            ->patchJson("/api/v1/tenants/{$tenant->uuid}", ['module_selection' => 'both'])
+            ->assertOk();
+
+        $this->assertSame(['pos', 'stocktaking'], $tenant->fresh()->requested_modules);
+
+        $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/stocktake-jobs")
+            ->assertOk();
+
+        $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals")
+            ->assertOk();
+    }
+
+    public function test_stocktaking_tenant_adding_pos_keeps_stocktaking_first(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner] = $this->workspace(['stocktaking'], 'manual');
+
+        $this->as($owner, $tenant)
+            ->patchJson("/api/v1/tenants/{$tenant->uuid}", ['module_selection' => 'both'])
+            ->assertOk();
+
+        $this->assertSame(['stocktaking', 'pos'], $tenant->fresh()->requested_modules);
+    }
+
     public function test_pos_only_tenant_reports_and_analytics_hide_stocktaking(): void
     {
         ['tenant' => $tenant, 'owner' => $owner] = $this->workspace(['pos']);

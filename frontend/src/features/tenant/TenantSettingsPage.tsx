@@ -1,28 +1,35 @@
-import { useQuery } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
-import { Alert, Button, Card, Field, PageHeader, PageLoader, Select } from '../../components/ui'
-import { ApiError, api } from '../../lib/api/client'
-import { industryTaxonomySchema } from '../../lib/api/schemas'
-import { useCreateTenantActivity, useCurrentUser, useTenantActivities, useTenants, useUpdateTenant, useUpdateTenantActivity } from '../../lib/auth/hooks'
-import type { Tenant } from '../../lib/api/schemas'
-import { CollapsibleForm } from '../../components/ui'
-import { TenantBrandingSettingsPanel } from './TenantBrandingSettingsPanel'
-import { TenantMpesaSettingsPanel } from './TenantMpesaSettingsPanel'
+import { useQuery } from "@tanstack/react-query";
+import { useState, type FormEvent } from "react";
+import { Alert, Button, Card, Field, PageHeader, PageLoader, Select } from "../../components/ui";
+import { ApiError, api } from "../../lib/api/client";
+import { industryTaxonomySchema } from "../../lib/api/schemas";
+import {
+  useCreateTenantActivity,
+  useCurrentUser,
+  useTenantActivities,
+  useTenants,
+  useUpdateTenant,
+  useUpdateTenantActivity,
+} from "../../lib/auth/hooks";
+import type { Tenant } from "../../lib/api/schemas";
+import { CollapsibleForm } from "../../components/ui";
+import { TenantBrandingSettingsPanel } from "./TenantBrandingSettingsPanel";
+import { TenantMpesaSettingsPanel } from "./TenantMpesaSettingsPanel";
 
 export function TenantSettingsPage() {
-  const { data: user, isLoading } = useCurrentUser()
-  const tenantId = user?.current_tenant?.id
-  const tenants = useTenants()
-  const tenant = tenants.data?.find((item) => item.id === tenantId)
-  const updateTenant = useUpdateTenant(tenantId)
-  const activities = useTenantActivities(tenantId)
+  const { data: user, isLoading } = useCurrentUser();
+  const tenantId = user?.current_tenant?.id;
+  const tenants = useTenants();
+  const tenant = tenants.data?.find((item) => item.id === tenantId);
+  const updateTenant = useUpdateTenant(tenantId);
+  const activities = useTenantActivities(tenantId);
   const taxonomy = useQuery({
-    queryKey: ['industry-taxonomy'],
-    queryFn: async () => industryTaxonomySchema.parse(await api.get('/public/industry-taxonomy')),
+    queryKey: ["industry-taxonomy"],
+    queryFn: async () => industryTaxonomySchema.parse(await api.get("/public/industry-taxonomy")),
     retry: false,
-  })
-  const categories = taxonomy.data?.categories ?? []
-  const categoryNames = new Map(categories.map((category) => [category.slug, category.name]))
+  });
+  const categories = taxonomy.data?.categories ?? [];
+  const categoryNames = new Map(categories.map((category) => [category.slug, category.name]));
   const categoryLabels = new Map(
     categories.map((category) => [
       category.slug,
@@ -30,46 +37,50 @@ export function TenantSettingsPage() {
         ? `${categoryNames.get(category.parent_slug)} / ${category.name}`
         : category.name,
     ]),
-  )
-  const createActivity = useCreateTenantActivity(tenantId)
-  const updateActivity = useUpdateTenantActivity(tenantId)
-  const [values, setValues] = useState<Partial<Tenant>>({})
-  const [moduleSelection, setModuleSelection] = useState<'pos' | 'stocktaking' | 'both' | null>(null)
-  const [newActivityName, setNewActivityName] = useState('')
-  const [newActivityCategory, setNewActivityCategory] = useState('')
-  const [activityError, setActivityError] = useState<string | null>(null)
-  const [activityNotice, setActivityNotice] = useState<string | null>(null)
-  const [moduleSaved, setModuleSaved] = useState(false)
-  const [selectedMode, setSelectedMode] = useState<'external' | 'brathamatu_pos'>('external')
-  const [errors, setErrors] = useState<Record<string, string>>({})
-  const [saved, setSaved] = useState(false)
-  const [modeSaved, setModeSaved] = useState(false)
+  );
+  const createActivity = useCreateTenantActivity(tenantId);
+  const updateActivity = useUpdateTenantActivity(tenantId);
+  const [values, setValues] = useState<Partial<Tenant>>({});
+  const [moduleSelection, setModuleSelection] = useState<"pos" | "stocktaking" | "both" | null>(
+    null,
+  );
+  const [newActivityName, setNewActivityName] = useState("");
+  const [newActivityCategory, setNewActivityCategory] = useState("");
+  const [activityError, setActivityError] = useState<string | null>(null);
+  const [activityNotice, setActivityNotice] = useState<string | null>(null);
+  const [moduleSaved, setModuleSaved] = useState(false);
+  const [selectedMode, setSelectedMode] = useState<"external" | "brathamatu_pos">("external");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [saved, setSaved] = useState(false);
+  const [modeSaved, setModeSaved] = useState(false);
 
-  if (isLoading || tenants.isLoading) return <PageLoader />
-  if (!tenantId) return <Alert kind="error">Select a business before editing settings.</Alert>
-  if (!tenant) return <Alert kind="error">Business profile could not be loaded.</Alert>
+  if (isLoading || tenants.isLoading) return <PageLoader />;
+  if (!tenantId) return <Alert kind="error">Select a business before editing settings.</Alert>;
+  if (!tenant) return <Alert kind="error">Business profile could not be loaded.</Alert>;
 
-  const canUpdate = Boolean(user?.permissions.includes('tenant.update'))
-  const current = { ...tenant, ...values }
-  const operatingModeLocked = tenant.operating_mode !== 'manual'
+  const canUpdate = Boolean(user?.permissions.includes("tenant.update"));
+  const current = { ...tenant, ...values };
+  const operatingModeLocked = tenant.operating_mode !== "manual";
   const operatingModeLabel = {
-    manual: 'Manual / spreadsheets',
-    external: 'External POS or ERP',
-    brathamatu_pos: 'BrathaMatu POS',
-  }[tenant.operating_mode]
-  const currentModuleSelection = tenant.requested_modules.includes('pos')
-    ? (tenant.requested_modules.includes('stocktaking') ? 'both' : 'pos')
-    : 'stocktaking'
-  const selectedModuleSelection = moduleSelection ?? currentModuleSelection
+    manual: "Manual / spreadsheets",
+    external: "External POS or ERP",
+    brathamatu_pos: "BrathaMatu POS",
+  }[tenant.operating_mode];
+  const currentModuleSelection = tenant.requested_modules.includes("pos")
+    ? tenant.requested_modules.includes("stocktaking")
+      ? "both"
+      : "pos"
+    : "stocktaking";
+  const selectedModuleSelection = moduleSelection ?? currentModuleSelection;
 
   function set(key: keyof Tenant, value: string) {
-    setValues((existing) => ({ ...existing, [key]: value }))
-    setSaved(false)
+    setValues((existing) => ({ ...existing, [key]: value }));
+    setSaved(false);
   }
 
   function onSubmit(event: FormEvent) {
-    event.preventDefault()
-    setErrors({})
+    event.preventDefault();
+    setErrors({});
     updateTenant.mutate(
       {
         name: current.name,
@@ -87,35 +98,35 @@ export function TenantSettingsPage() {
         onSuccess: () => setSaved(true),
         onError: (error) => {
           if (error instanceof ApiError) {
-            const fieldErrors: Record<string, string> = {}
+            const fieldErrors: Record<string, string> = {};
             for (const [field, messages] of Object.entries(error.details)) {
-              fieldErrors[field] = messages[0]
+              fieldErrors[field] = messages[0];
             }
-            setErrors({ ...fieldErrors, form: error.message })
+            setErrors({ ...fieldErrors, form: error.message });
           } else {
-            setErrors({ form: 'Could not save organisation settings.' })
+            setErrors({ form: "Could not save organisation settings." });
           }
         },
       },
-    )
+    );
   }
 
   function upgradeOperatingMode(event: FormEvent) {
-    event.preventDefault()
-    setErrors({})
+    event.preventDefault();
+    setErrors({});
     updateTenant.mutate(
       { operating_mode: selectedMode },
       {
         onSuccess: () => setModeSaved(true),
         onError: (error) => {
           if (error instanceof ApiError) {
-            setErrors({ operating_mode: error.details.operating_mode?.[0] ?? error.message })
+            setErrors({ operating_mode: error.details.operating_mode?.[0] ?? error.message });
           } else {
-            setErrors({ operating_mode: 'Could not upgrade the operating mode.' })
+            setErrors({ operating_mode: "Could not upgrade the operating mode." });
           }
         },
       },
-    )
+    );
   }
 
   return (
@@ -148,7 +159,10 @@ export function TenantSettingsPage() {
             </p>
           </div>
         ) : (
-          <form onSubmit={upgradeOperatingMode} className="flex flex-col gap-3 sm:flex-row sm:items-end">
+          <form
+            onSubmit={upgradeOperatingMode}
+            className="flex flex-col gap-3 sm:flex-row sm:items-end"
+          >
             <div className="flex-1">
               <Select
                 label="Upgrade operating mode"
@@ -157,10 +171,13 @@ export function TenantSettingsPage() {
                 disabled={!canUpdate}
                 error={errors.operating_mode}
                 onChange={(event) => {
-                  if (event.target.value === 'external' || event.target.value === 'brathamatu_pos') {
-                    setSelectedMode(event.target.value)
-                    setModeSaved(false)
-                    setErrors((currentErrors) => ({ ...currentErrors, operating_mode: '' }))
+                  if (
+                    event.target.value === "external" ||
+                    event.target.value === "brathamatu_pos"
+                  ) {
+                    setSelectedMode(event.target.value);
+                    setModeSaved(false);
+                    setErrors((currentErrors) => ({ ...currentErrors, operating_mode: "" }));
                   }
                 }}
               >
@@ -180,25 +197,27 @@ export function TenantSettingsPage() {
         {modeSaved && <p className="mt-3 text-sm text-green-700">Operating mode upgraded.</p>}
       </Card>
 
-      <Card title="Initial module request">
+      <Card title="Workspace modules">
         <form
           className="flex flex-col gap-3 sm:flex-row sm:items-end"
           onSubmit={(event) => {
-            event.preventDefault()
-            setErrors({})
+            event.preventDefault();
+            setErrors({});
             updateTenant.mutate(
               { module_selection: selectedModuleSelection },
               {
                 onSuccess: () => setModuleSaved(true),
                 onError: (error) => {
                   if (error instanceof ApiError) {
-                    setErrors({ module_selection: error.details.module_selection?.[0] ?? error.message })
+                    setErrors({
+                      module_selection: error.details.module_selection?.[0] ?? error.message,
+                    });
                   } else {
-                    setErrors({ module_selection: 'Could not save your module request.' })
+                    setErrors({ module_selection: "Could not save your module request." });
                   }
                 },
               },
-            )
+            );
           }}
         >
           <div className="flex-1">
@@ -208,11 +227,15 @@ export function TenantSettingsPage() {
               value={selectedModuleSelection}
               error={errors.module_selection}
               disabled={!canUpdate}
-              hint="This records a product request only; access remains subject to your subscription and platform policy."
+              hint="Controls which modules appear in this workspace. POS also needs the BrathaMatu POS operating mode, which can only be upgraded, never downgraded."
               onChange={(event) => {
-                if (event.target.value === 'pos' || event.target.value === 'stocktaking' || event.target.value === 'both') {
-                  setModuleSelection(event.target.value)
-                  setModuleSaved(false)
+                if (
+                  event.target.value === "pos" ||
+                  event.target.value === "stocktaking" ||
+                  event.target.value === "both"
+                ) {
+                  setModuleSelection(event.target.value);
+                  setModuleSaved(false);
                 }
               }}
             >
@@ -235,74 +258,114 @@ export function TenantSettingsPage() {
       <Card title="Business activities">
         <div className="space-y-4">
           <p className="text-sm text-gray-600">
-            Activities describe the different lines of business within this organisation. They do not create separate accounts or grant module access.
+            Activities describe the different lines of business within this organisation. They do
+            not create separate accounts or grant module access.
           </p>
           {activityError && <Alert kind="error">{activityError}</Alert>}
           {activityNotice && <Alert kind="success">{activityNotice}</Alert>}
-          {activities.isError && <Alert kind="error">Business activities could not be loaded.</Alert>}
-          {taxonomy.isError && <Alert kind="error">The industry taxonomy could not be loaded; you can still create an uncategorised activity.</Alert>}
+          {activities.isError && (
+            <Alert kind="error">Business activities could not be loaded.</Alert>
+          )}
+          {taxonomy.isError && (
+            <Alert kind="error">
+              The industry taxonomy could not be loaded; you can still create an uncategorised
+              activity.
+            </Alert>
+          )}
           <ul className="space-y-3">
             {(activities.data ?? []).map((activity) => (
-              <li key={activity.id} className="flex flex-col gap-3 rounded-lg border border-gray-200 p-3 sm:flex-row sm:items-center sm:justify-between">
+              <li
+                key={activity.id}
+                className="flex flex-col gap-3 rounded-lg border border-gray-200 p-3 sm:flex-row sm:items-center sm:justify-between"
+              >
                 <div>
                   <p className="font-medium text-gray-900">
-                    {activity.name} {activity.is_primary ? <span className="text-xs text-green-700">Primary</span> : null}
+                    {activity.name}{" "}
+                    {activity.is_primary ? (
+                      <span className="text-xs text-green-700">Primary</span>
+                    ) : null}
                   </p>
                   <p className="text-sm text-gray-500">
-                    {activity.category?.name ?? 'Uncategorised'} · {activity.status}
+                    {activity.category?.name ?? "Uncategorised"} · {activity.status}
                   </p>
                 </div>
                 {canUpdate && (
                   <div className="flex gap-2">
-                    {!activity.is_primary && activity.status === 'active' && (
+                    {!activity.is_primary && activity.status === "active" && (
                       <Button
                         variant="secondary"
-                        loading={updateActivity.isPending && updateActivity.variables?.activityId === activity.id}
+                        loading={
+                          updateActivity.isPending &&
+                          updateActivity.variables?.activityId === activity.id
+                        }
                         onClick={() => {
-                          setActivityError(null)
-                          setActivityNotice(null)
+                          setActivityError(null);
+                          setActivityNotice(null);
                           updateActivity.mutate(
                             { activityId: activity.id, input: { is_primary: true } },
                             {
-                              onSuccess: () => setActivityNotice(`${activity.name} is now the primary activity.`),
-                              onError: (error) => setActivityError(error instanceof ApiError ? error.message : 'Could not update the activity.'),
+                              onSuccess: () =>
+                                setActivityNotice(`${activity.name} is now the primary activity.`),
+                              onError: (error) =>
+                                setActivityError(
+                                  error instanceof ApiError
+                                    ? error.message
+                                    : "Could not update the activity.",
+                                ),
                             },
-                          )
+                          );
                         }}
                       >
                         Make primary
                       </Button>
                     )}
-                    {activity.status === 'active' && !activity.is_primary ? (
+                    {activity.status === "active" && !activity.is_primary ? (
                       <Button
                         variant="secondary"
-                        loading={updateActivity.isPending && updateActivity.variables?.activityId === activity.id}
+                        loading={
+                          updateActivity.isPending &&
+                          updateActivity.variables?.activityId === activity.id
+                        }
                         onClick={() => {
-                          setActivityError(null)
+                          setActivityError(null);
                           updateActivity.mutate(
-                            { activityId: activity.id, input: { status: 'inactive' } },
+                            { activityId: activity.id, input: { status: "inactive" } },
                             {
-                              onSuccess: () => setActivityNotice(`${activity.name} was deactivated.`),
-                              onError: (error) => setActivityError(error instanceof ApiError ? error.message : 'Could not update the activity.'),
+                              onSuccess: () =>
+                                setActivityNotice(`${activity.name} was deactivated.`),
+                              onError: (error) =>
+                                setActivityError(
+                                  error instanceof ApiError
+                                    ? error.message
+                                    : "Could not update the activity.",
+                                ),
                             },
-                          )
+                          );
                         }}
                       >
                         Deactivate
                       </Button>
-                    ) : activity.status === 'inactive' ? (
+                    ) : activity.status === "inactive" ? (
                       <Button
                         variant="secondary"
-                        loading={updateActivity.isPending && updateActivity.variables?.activityId === activity.id}
+                        loading={
+                          updateActivity.isPending &&
+                          updateActivity.variables?.activityId === activity.id
+                        }
                         onClick={() => {
-                          setActivityError(null)
+                          setActivityError(null);
                           updateActivity.mutate(
-                            { activityId: activity.id, input: { status: 'active' } },
+                            { activityId: activity.id, input: { status: "active" } },
                             {
                               onSuccess: () => setActivityNotice(`${activity.name} was activated.`),
-                              onError: (error) => setActivityError(error instanceof ApiError ? error.message : 'Could not update the activity.'),
+                              onError: (error) =>
+                                setActivityError(
+                                  error instanceof ApiError
+                                    ? error.message
+                                    : "Could not update the activity.",
+                                ),
                             },
-                          )
+                          );
                         }}
                       >
                         Activate
@@ -317,20 +380,25 @@ export function TenantSettingsPage() {
             <form
               className="grid gap-3 rounded-lg border border-dashed border-gray-300 p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
               onSubmit={(event) => {
-                event.preventDefault()
-                setActivityError(null)
-                setActivityNotice(null)
+                event.preventDefault();
+                setActivityError(null);
+                setActivityNotice(null);
                 createActivity.mutate(
                   { name: newActivityName.trim(), category_slug: newActivityCategory || null },
                   {
                     onSuccess: (activity) => {
-                      setNewActivityName('')
-                      setNewActivityCategory('')
-                      setActivityNotice(`${activity.name} added. Assign it to branches and departments in Branches & locations.`)
+                      setNewActivityName("");
+                      setNewActivityCategory("");
+                      setActivityNotice(
+                        `${activity.name} added. Assign it to branches and departments in Branches & locations.`,
+                      );
                     },
-                    onError: (error) => setActivityError(error instanceof ApiError ? error.message : 'Could not add the activity.'),
+                    onError: (error) =>
+                      setActivityError(
+                        error instanceof ApiError ? error.message : "Could not add the activity.",
+                      ),
                   },
-                )
+                );
               }}
             >
               <Field
@@ -348,10 +416,16 @@ export function TenantSettingsPage() {
               >
                 <option value="">Uncategorised</option>
                 {categories.map((category) => (
-                  <option key={category.slug} value={category.slug}>{categoryLabels.get(category.slug)}</option>
+                  <option key={category.slug} value={category.slug}>
+                    {categoryLabels.get(category.slug)}
+                  </option>
                 ))}
               </Select>
-              <Button type="submit" loading={createActivity.isPending} disabled={!newActivityName.trim()}>
+              <Button
+                type="submit"
+                loading={createActivity.isPending}
+                disabled={!newActivityName.trim()}
+              >
                 Add activity
               </Button>
             </form>
@@ -360,50 +434,116 @@ export function TenantSettingsPage() {
       </Card>
 
       <CollapsibleForm>
-      <form onSubmit={onSubmit} className="space-y-5 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-        <fieldset disabled={!canUpdate} className="space-y-5">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Trading name" name="name" value={current.name ?? ''} error={errors.name} onChange={(event) => set('name', event.target.value)} />
-            <Field label="Legal name" name="legal_name" value={current.legal_name ?? ''} error={errors.legal_name} onChange={(event) => set('legal_name', event.target.value)} />
-            <Field label="Industry" name="industry" value={current.industry ?? ''} error={errors.industry} onChange={(event) => set('industry', event.target.value)} />
-            <Field label="Business type" name="business_type" value={current.business_type ?? ''} error={errors.business_type} onChange={(event) => set('business_type', event.target.value)} />
-            <Field label="Registration number" name="registration_number" value={current.registration_number ?? ''} error={errors.registration_number} onChange={(event) => set('registration_number', event.target.value)} />
-            <Field label="Tax PIN" name="tax_pin" value={current.tax_pin ?? ''} error={errors.tax_pin} onChange={(event) => set('tax_pin', event.target.value)} />
-            <Field label="Contact email" name="email" type="email" value={current.email ?? ''} error={errors.email} onChange={(event) => set('email', event.target.value)} />
-            <Field label="Phone" name="phone" value={current.phone ?? ''} error={errors.phone} onChange={(event) => set('phone', event.target.value)} />
-            <Field label="Address" name="address" value={current.address ?? ''} error={errors.address} onChange={(event) => set('address', event.target.value)} />
-            <Field label="Timezone" name="timezone" value={current.timezone ?? ''} error={errors.timezone} onChange={(event) => set('timezone', event.target.value)} />
-            {operatingModeLocked ? (
-              <div className="space-y-1">
-                <p className="block text-sm font-medium text-gray-700">Operating mode</p>
-                <p className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-800">
-                  {current.operating_mode === 'brathamatu_pos' ? 'BrathaMatu POS' : 'External POS or ERP'}
-                </p>
-                <p className="text-xs text-gray-500">
-                  Operating mode is locked after upgrading from Manual / spreadsheets.
-                </p>
-              </div>
-            ) : (
-              <Select
-                label="Operating mode"
-                name="operating_mode"
-                value={current.operating_mode ?? 'manual'}
-                onChange={(event) => set('operating_mode', event.target.value)}
-              >
-                <option value="manual">Manual / spreadsheets</option>
-                <option value="external">External POS or ERP</option>
-                <option value="brathamatu_pos">BrathaMatu POS</option>
-              </Select>
-            )}
-          </div>
+        <form
+          onSubmit={onSubmit}
+          className="space-y-5 rounded-xl border border-gray-200 bg-white p-6 shadow-sm"
+        >
+          <fieldset disabled={!canUpdate} className="space-y-5">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field
+                label="Trading name"
+                name="name"
+                value={current.name ?? ""}
+                error={errors.name}
+                onChange={(event) => set("name", event.target.value)}
+              />
+              <Field
+                label="Legal name"
+                name="legal_name"
+                value={current.legal_name ?? ""}
+                error={errors.legal_name}
+                onChange={(event) => set("legal_name", event.target.value)}
+              />
+              <Field
+                label="Industry"
+                name="industry"
+                value={current.industry ?? ""}
+                error={errors.industry}
+                onChange={(event) => set("industry", event.target.value)}
+              />
+              <Field
+                label="Business type"
+                name="business_type"
+                value={current.business_type ?? ""}
+                error={errors.business_type}
+                onChange={(event) => set("business_type", event.target.value)}
+              />
+              <Field
+                label="Registration number"
+                name="registration_number"
+                value={current.registration_number ?? ""}
+                error={errors.registration_number}
+                onChange={(event) => set("registration_number", event.target.value)}
+              />
+              <Field
+                label="Tax PIN"
+                name="tax_pin"
+                value={current.tax_pin ?? ""}
+                error={errors.tax_pin}
+                onChange={(event) => set("tax_pin", event.target.value)}
+              />
+              <Field
+                label="Contact email"
+                name="email"
+                type="email"
+                value={current.email ?? ""}
+                error={errors.email}
+                onChange={(event) => set("email", event.target.value)}
+              />
+              <Field
+                label="Phone"
+                name="phone"
+                value={current.phone ?? ""}
+                error={errors.phone}
+                onChange={(event) => set("phone", event.target.value)}
+              />
+              <Field
+                label="Address"
+                name="address"
+                value={current.address ?? ""}
+                error={errors.address}
+                onChange={(event) => set("address", event.target.value)}
+              />
+              <Field
+                label="Timezone"
+                name="timezone"
+                value={current.timezone ?? ""}
+                error={errors.timezone}
+                onChange={(event) => set("timezone", event.target.value)}
+              />
+              {operatingModeLocked ? (
+                <div className="space-y-1">
+                  <p className="block text-sm font-medium text-gray-700">Operating mode</p>
+                  <p className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-800">
+                    {current.operating_mode === "brathamatu_pos"
+                      ? "BrathaMatu POS"
+                      : "External POS or ERP"}
+                  </p>
+                  <p className="text-xs text-gray-500">
+                    Operating mode is locked after upgrading from Manual / spreadsheets.
+                  </p>
+                </div>
+              ) : (
+                <Select
+                  label="Operating mode"
+                  name="operating_mode"
+                  value={current.operating_mode ?? "manual"}
+                  onChange={(event) => set("operating_mode", event.target.value)}
+                >
+                  <option value="manual">Manual / spreadsheets</option>
+                  <option value="external">External POS or ERP</option>
+                  <option value="brathamatu_pos">BrathaMatu POS</option>
+                </Select>
+              )}
+            </div>
 
-          <div className="flex justify-end">
-            <Button type="submit" loading={updateTenant.isPending} disabled={!canUpdate}>
-              Save changes
-            </Button>
-          </div>
-        </fieldset>
-      </form>
+            <div className="flex justify-end">
+              <Button type="submit" loading={updateTenant.isPending} disabled={!canUpdate}>
+                Save changes
+              </Button>
+            </div>
+          </fieldset>
+        </form>
       </CollapsibleForm>
 
       <TenantBrandingSettingsPanel tenantId={tenantId} canUpdate={canUpdate} />
@@ -411,9 +551,11 @@ export function TenantSettingsPage() {
 
       <Card title="Approval status">
         <p className="text-sm text-gray-600">
-          Current status: <span className="font-medium capitalize text-gray-900">{tenant.status}</span>. BrathaMatu reviews new organisations before marketplace services are fully enabled.
+          Current status:{" "}
+          <span className="font-medium capitalize text-gray-900">{tenant.status}</span>. BrathaMatu
+          reviews new organisations before marketplace services are fully enabled.
         </p>
       </Card>
     </div>
-  )
+  );
 }
