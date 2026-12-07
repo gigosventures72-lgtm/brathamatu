@@ -150,6 +150,35 @@ export async function hasUnsyncedOfflineWork(): Promise<boolean> {
   return records.some((record) => record.status !== 'synced')
 }
 
+export interface QueueSummary {
+  queued: number
+  failed: number
+  conflict: number
+}
+
+/** Counts unsynced queue records across every session for the signed-in user. */
+export async function getQueueSummary(
+  ownerUserId = getStoredUserId(),
+): Promise<QueueSummary> {
+  const summary: QueueSummary = { queued: 0, failed: 0, conflict: 0 }
+  if (!ownerUserId) return summary
+  try {
+    const db = await openDB()
+    const records = (await requestResult(
+      db.transaction(STORE, 'readonly').objectStore(STORE).getAll(),
+    )) as StoredQueueRecord[]
+    for (const record of records) {
+      if (record.owner_user_id !== ownerUserId) continue
+      if (record.status === 'queued') summary.queued += 1
+      else if (record.status === 'failed') summary.failed += 1
+      else if (record.status === 'conflict') summary.conflict += 1
+    }
+  } catch {
+    // IndexedDB may be unavailable (private mode, quota) — report empty.
+  }
+  return summary
+}
+
 async function getEncryptionKey(db: IDBDatabase): Promise<CryptoKey> {
   if (!globalThis.crypto?.subtle) {
     throw new Error(

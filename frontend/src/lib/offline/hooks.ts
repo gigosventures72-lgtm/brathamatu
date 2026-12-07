@@ -8,9 +8,12 @@ import {
   enqueue,
   getOfflineJobPackage,
   getQueueForSession,
+  getQueueSummary,
+  OFFLINE_QUEUE_CHANGE_EVENT,
   saveOfflineJobPackage,
   type OfflineQueueRecord,
   type QueueItem,
+  type QueueSummary,
   type SyncStatus,
 } from './db'
 import { getStoredUserId } from '../api/client'
@@ -198,6 +201,50 @@ export function useOfflineSync(assignmentId: string | null | undefined, sessionI
   }, [runSync])
 
   return { state, online, addToQueue, triggerSync, refreshCounts }
+}
+
+export interface ConnectionStatus {
+  online: boolean
+  queued: number
+  failed: number
+  conflict: number
+  /** Everything not yet confirmed by the server. */
+  pending: number
+}
+
+/**
+ * Global connectivity + unsynced-work status for the whole workspace.
+ * Refreshes on queue changes, connectivity events and a slow poll so the
+ * header indicator stays accurate on every page.
+ */
+export function useConnectionStatus(): ConnectionStatus {
+  const online = useOnlineStatus()
+  const [summary, setSummary] = useState<QueueSummary>({ queued: 0, failed: 0, conflict: 0 })
+
+  useEffect(() => {
+    let active = true
+    const refresh = () => {
+      void getQueueSummary()
+        .then((next) => {
+          if (active) setSummary(next)
+        })
+        .catch(() => undefined)
+    }
+    refresh()
+    window.addEventListener(OFFLINE_QUEUE_CHANGE_EVENT, refresh)
+    const interval = window.setInterval(refresh, 30_000)
+    return () => {
+      active = false
+      window.removeEventListener(OFFLINE_QUEUE_CHANGE_EVENT, refresh)
+      window.clearInterval(interval)
+    }
+  }, [])
+
+  return {
+    online,
+    ...summary,
+    pending: summary.queued + summary.failed + summary.conflict,
+  }
 }
 
 /** Returns the per-item sync status from the local queue. */

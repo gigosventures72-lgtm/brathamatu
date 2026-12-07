@@ -59,6 +59,7 @@ import { TENANT_STOCKTAKE_VIEW_PERMISSIONS } from "../lib/auth/permissions";
 import { formatOperatingMode } from "../lib/formatting";
 import { publicSiteUrl } from "../lib/publicSite";
 import { useNotifications } from "../lib/reporting/hooks";
+import { useConnectionStatus } from "../lib/offline/hooks";
 import { Badge, PageLoader } from "./ui";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "./ui/dialog";
 import { AppShellNavigationMenuContext } from "./AppShellNavigationMenu";
@@ -534,6 +535,35 @@ function useNavigation() {
       hasStocktakingModule,
     };
   }, [user]);
+}
+
+function HeaderConnectionStatus() {
+  const { online, pending, failed, conflict } = useConnectionStatus();
+  const unsynced = pending;
+  const label = !online ? "Offline" : unsynced > 0 ? `${unsynced} unsynced` : "Online";
+  const title = !online
+    ? "You are offline — count entries are saved on this device and will sync when you reconnect."
+    : unsynced > 0
+      ? `${unsynced} offline entr${unsynced === 1 ? "y" : "ies"} waiting to sync${failed > 0 ? ` (${failed} failed)` : ""}${conflict > 0 ? `, ${conflict} conflict${conflict === 1 ? "" : "s"}` : ""}.`
+      : "Connected — everything is synced.";
+  const dotClass = !online
+    ? "bg-amber-500"
+    : unsynced > 0
+      ? "bg-sky-500 animate-pulse"
+      : "bg-emerald-500";
+  const textClass = !online ? "text-amber-600" : unsynced > 0 ? "text-sky-600" : "text-emerald-600";
+
+  return (
+    <span
+      role="status"
+      aria-label={`Connection status: ${label}`}
+      title={title}
+      className="hidden h-9 items-center gap-2 rounded-full border border-ws-line-strong bg-ws-surface px-3 text-xs font-medium sm:inline-flex"
+    >
+      <span className={`h-2 w-2 rounded-full ${dotClass}`} aria-hidden="true" />
+      <span className={textClass}>{label}</span>
+    </span>
+  );
 }
 
 function isActivePath(pathname: string, to: string) {
@@ -1411,6 +1441,8 @@ export function AppShell({
                 </Badge>
               </span>
             )}
+
+            <HeaderConnectionStatus />
 
             <div className="flex items-center gap-1.5 rounded-full border border-ws-line-strong bg-ws-surface p-1">
               <button
