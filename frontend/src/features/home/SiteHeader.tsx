@@ -11,6 +11,9 @@ const sections = [
   { href: "#pos-inventory", label: "POS & inventory" },
 ];
 
+const navLinkClass =
+  "text-sm text-muted-foreground transition-colors hover:text-foreground";
+
 export function SiteHeader({ hasSession }: { hasSession: boolean }) {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -42,18 +45,20 @@ export function SiteHeader({ hasSession }: { hasSession: boolean }) {
 
         <nav aria-label="Primary" className="hidden items-center gap-8 lg:flex">
           {sections.map((item) => (
-            <a
+            <Link
               key={item.href}
-              href={item.href}
-              className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+              to="/"
+              hash={item.href.slice(1)}
+              className={navLinkClass}
             >
               {item.label}
-            </a>
+            </Link>
           ))}
           <Link
             to="/download"
             search={{}}
-            className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+            className={navLinkClass}
+            activeOptions={{ exact: true }}
           >
             Downloads
           </Link>
@@ -96,20 +101,22 @@ export function SiteHeader({ hasSession }: { hasSession: boolean }) {
         >
           <div className="container-site flex flex-col gap-1 py-4">
             {sections.map((item) => (
-              <a
+              <Link
                 key={item.href}
-                href={item.href}
+                to="/"
+                hash={item.href.slice(1)}
                 onClick={() => setOpen(false)}
                 className="rounded-lg px-3 py-3 text-[0.95rem] text-foreground hover:bg-muted"
               >
                 {item.label}
-              </a>
+              </Link>
             ))}
             <Link
               to="/download"
               search={{}}
               onClick={() => setOpen(false)}
               className="rounded-lg px-3 py-3 text-[0.95rem] text-foreground hover:bg-muted"
+              activeOptions={{ exact: true }}
             >
               Downloads
             </Link>
