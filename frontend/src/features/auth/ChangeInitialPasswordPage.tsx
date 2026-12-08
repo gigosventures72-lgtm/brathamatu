@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { Alert, Button, Field } from '../../components/ui'
 import { ApiError } from '../../lib/api/client'
 import { useChangeInitialPassword } from '../../lib/auth/hooks'
+import { passwordPolicyError } from '../../lib/auth/passwordPolicy'
 import { AuthLayout } from './LoginPage'
 
 export function ChangeInitialPasswordPage() {
@@ -15,8 +16,9 @@ export function ChangeInitialPasswordPage() {
   function submit(event: FormEvent) {
     event.preventDefault()
     setError(null)
-    if (password.length < 8) {
-      setError('Your new password must be at least 8 characters.')
+    const policyError = passwordPolicyError(password)
+    if (policyError) {
+      setError(policyError)
       return
     }
     if (password !== confirmation) {
