@@ -1315,6 +1315,45 @@ export function useCatalogueImport(
   });
 }
 
+const CHUNKED_UPLOAD_THRESHOLD = 100 * 1024 * 1024;
+const CATALOGUE_CHUNK_SIZE = 8 * 1024 * 1024;
+
+async function uploadCatalogueInChunks(
+  tenantId: string,
+  file: File,
+  partialPolicy?: "partial" | "all_or_nothing",
+): Promise<CatalogueImport> {
+  const init = await api.post<{ upload_id: string; chunk_size: number }>(
+    `/tenants/${tenantId}/catalogue/imports/uploads`,
+    {
+      filename: file.name,
+      size: file.size,
+      partial_policy: partialPolicy,
+      chunk_size: CATALOGUE_CHUNK_SIZE,
+    },
+  );
+
+  const totalChunks = Math.ceil(file.size / CATALOGUE_CHUNK_SIZE);
+  for (let index = 0; index < totalChunks; index++) {
+    const form = new FormData();
+    form.append("index", String(index));
+    form.append(
+      "chunk",
+      file.slice(index * CATALOGUE_CHUNK_SIZE, (index + 1) * CATALOGUE_CHUNK_SIZE),
+      `part-${index}`,
+    );
+    await api.upload(
+      `/tenants/${tenantId}/catalogue/imports/uploads/${init.upload_id}/chunks`,
+      form,
+    );
+  }
+
+  return api.post<CatalogueImport>(
+    `/tenants/${tenantId}/catalogue/imports/uploads/${init.upload_id}/complete`,
+    {},
+  );
+}
+
 export function useUploadCatalogueImport(tenantId: string | undefined) {
   const invalidate = useCatalogueInvalidator(tenantId);
   return useMutation({
@@ -1325,6 +1364,11 @@ export function useUploadCatalogueImport(tenantId: string | undefined) {
       file: File;
       partialPolicy?: "partial" | "all_or_nothing";
     }) => {
+      if (file.size > CHUNKED_UPLOAD_THRESHOLD) {
+        return catalogueImportSchema.parse(
+          await uploadCatalogueInChunks(tenantId as string, file, partialPolicy),
+        );
+      }
       const form = new FormData();
       form.append("file", file);
       if (partialPolicy) form.append("partial_policy", partialPolicy);

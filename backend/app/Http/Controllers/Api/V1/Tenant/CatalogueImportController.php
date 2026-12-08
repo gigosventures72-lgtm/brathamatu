@@ -15,6 +15,7 @@ use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -87,6 +88,145 @@ final class CatalogueImportController extends Controller
         ], $tenant->id);
 
         return ApiResponse::success($this->payload($import), 202);
+    }
+
+    /**
+     * Begin a chunked catalogue upload for files too large for a single request.
+     */
+    public function initChunkedUpload(Request $request, Tenant $tenant): JsonResponse
+    {
+        $this->assertCan($request, $tenant, 'catalogue.import');
+
+        $data = $request->validate([
+            'filename' => ['required', 'string', 'max:255'],
+            'size' => ['required', 'integer', 'min:1', 'max:2147483648'],
+            'partial_policy' => ['nullable', Rule::in(['partial', 'all_or_nothing'])],
+            'chunk_size' => ['required', 'integer', 'min:1024', 'max:20971520'],
+        ]);
+
+        $extension = strtolower(pathinfo($data['filename'], PATHINFO_EXTENSION) ?: 'csv');
+        if (! in_array($extension, ['csv', 'txt', 'xlsx'], true)) {
+            return ApiResponse::error('UNSUPPORTED_FILE', 'Upload a CSV or XLSX file.', 422);
+        }
+
+        $uploadId = (string) Str::ulid();
+        $directory = $this->chunkUploadDirectory($tenant, $uploadId);
+
+        Storage::disk('local')->makeDirectory($directory);
+        Storage::disk('local')->put("{$directory}/state.json", (string) json_encode([
+            'original_name' => $data['filename'],
+            'size' => (int) $data['size'],
+            'chunk_size' => (int) $data['chunk_size'],
+            'extension' => $extension,
+            'partial_policy' => $data['partial_policy'] ?? 'partial',
+            'tenant_id' => $tenant->id,
+        ]));
+
+        return ApiResponse::success([
+            'upload_id' => $uploadId,
+            'chunk_size' => (int) $data['chunk_size'],
+        ], 201);
+    }
+
+    /**
+     * Accept one chunk of a chunked upload.
+     */
+    public function storeChunk(Request $request, Tenant $tenant, string $uploadId): JsonResponse
+    {
+        $this->assertCan($request, $tenant, 'catalogue.import');
+
+        $data = $request->validate([
+            'index' => ['required', 'integer', 'min:0'],
+            'chunk' => ['required', 'file', 'max:20480'],
+        ]);
+
+        $directory = $this->chunkUploadDirectory($tenant, $uploadId);
+        abort_unless(Storage::disk('local')->exists("{$directory}/state.json"), 404);
+
+        $data['chunk']->storeAs("{$directory}/parts", 'part-'.(int) $data['index'], 'local');
+
+        return ApiResponse::success(['received' => (int) $data['index']], 201);
+    }
+
+    /**
+     * Assemble chunks into the import file and queue processing.
+     */
+    public function completeChunkedUpload(Request $request, Tenant $tenant, string $uploadId, AuditLogger $audit): JsonResponse
+    {
+        $this->assertCan($request, $tenant, 'catalogue.import');
+
+        $directory = $this->chunkUploadDirectory($tenant, $uploadId);
+        $disk = Storage::disk('local');
+        abort_unless($disk->exists("{$directory}/state.json"), 404);
+
+        /** @var array{original_name: string, size: int, chunk_size: int, extension: string, partial_policy: string, tenant_id: int}|null $state */
+        $state = json_decode((string) $disk->get("{$directory}/state.json"), true);
+        abort_if($state === null || (int) ($state['tenant_id'] ?? 0) !== $tenant->id, 404);
+
+        $size = (int) $state['size'];
+        $chunkSize = (int) $state['chunk_size'];
+        $totalChunks = (int) ceil($size / $chunkSize);
+
+        $parts = [];
+        $receivedBytes = 0;
+        for ($index = 0; $index < $totalChunks; $index++) {
+            $path = "{$directory}/parts/part-{$index}";
+            abort_unless($disk->exists($path), 422, "Chunk {$index} is missing — restart the upload.");
+            $parts[] = $path;
+            $receivedBytes += $disk->size($path);
+        }
+
+        if ($receivedBytes !== $size) {
+            return ApiResponse::error(
+                'UPLOAD_INCOMPLETE',
+                'The uploaded chunks do not add up to the declared file size — restart the upload.',
+                422,
+            );
+        }
+
+        $storedName = (string) Str::ulid().'.'.$state['extension'];
+        $finalPath = "catalogue-imports/{$tenant->id}/{$storedName}";
+
+        $output = fopen($disk->path($finalPath), 'wb');
+        abort_if($output === false, 500, 'The assembled file could not be written.');
+        foreach ($parts as $part) {
+            $input = fopen($disk->path($part), 'rb');
+            if ($input !== false) {
+                stream_copy_to_stream($input, $output);
+                fclose($input);
+            }
+        }
+        fclose($output);
+
+        $disk->deleteDirectory($directory);
+
+        $import = CatalogueImport::create([
+            'tenant_id' => $tenant->id,
+            'uploaded_by' => $request->user()->id,
+            'original_name' => $state['original_name'],
+            'path' => $finalPath,
+            'disk' => 'local',
+            'extension' => $state['extension'],
+            'mime' => null,
+            'size' => $size,
+            'status' => 'queued',
+            'partial_policy' => $state['partial_policy'],
+        ]);
+
+        ProcessCatalogueImport::dispatch($import->id);
+
+        $audit->log('catalogue.import.uploaded', $import, null, null, [
+            'file' => $import->original_name,
+            'size' => $import->size,
+            'chunked' => true,
+        ], $tenant->id);
+
+        return ApiResponse::success($this->payload($import), 202);
+    }
+
+    private function chunkUploadDirectory(Tenant $tenant, string $uploadId): string
+    {
+        return "catalogue-imports/{$tenant->id}/uploads/{$uploadId}";
     }
 
     public function show(Request $request, Tenant $tenant, CatalogueImport $catalogueImport, CatalogueImportProcessor $processor): JsonResponse

@@ -415,6 +415,66 @@ class CatalogueTest extends TestCase
         $this->assertDatabaseMissing('products', ['name' => 'Gadget']);
     }
 
+    public function test_chunked_upload_assembles_the_file_and_queues_processing(): void
+    {
+        Queue::fake();
+        Storage::fake('local');
+
+        $tenant = Tenant::create(['name' => 'Acme Retail', 'status' => 'active']);
+        $owner = $this->memberOf($tenant);
+
+        $csv = "Name,SKU,Unit\nWidget,W-1,piece\nGadget,G-1,piece\n".str_repeat("Pad item,PAD-1,piece\n", 120);
+        $chunkSize = 1024;
+        $totalChunks = (int) ceil(strlen($csv) / $chunkSize);
+        $this->assertGreaterThan(1, $totalChunks);
+
+        $init = $this->as($owner, $tenant)->postJson(
+            "/api/v1/tenants/{$tenant->uuid}/catalogue/imports/uploads",
+            [
+                'filename' => 'big-catalogue.csv',
+                'size' => strlen($csv),
+                'partial_policy' => 'partial',
+                'chunk_size' => $chunkSize,
+            ],
+        )->assertCreated()
+            ->assertJsonPath('data.chunk_size', $chunkSize)
+            ->json('data.upload_id');
+
+        $this->assertIsString($init);
+
+        for ($index = 0; $index < $totalChunks; $index++) {
+            $this->as($owner, $tenant)->post(
+                "/api/v1/tenants/{$tenant->uuid}/catalogue/imports/uploads/{$init}/chunks",
+                [
+                    'index' => $index,
+                    'chunk' => UploadedFile::fake()->createWithContent(
+                        "part-{$index}",
+                        (string) substr($csv, $index * $chunkSize, $chunkSize),
+                    ),
+                ],
+                ['Accept' => 'application/json'],
+            )->assertCreated()
+                ->assertJsonPath('data.received', $index);
+        }
+
+        $this->as($owner, $tenant)->postJson(
+            "/api/v1/tenants/{$tenant->uuid}/catalogue/imports/uploads/{$init}/complete",
+            [],
+        )->assertStatus(202)
+            ->assertJsonPath('data.status', 'queued')
+            ->assertJsonPath('data.original_name', 'big-catalogue.csv');
+
+        Queue::assertPushed(ProcessCatalogueImport::class);
+
+        $import = CatalogueImport::latest('id')->firstOrFail();
+        $this->assertSame(strlen($csv), $import->size);
+
+        app(CatalogueImportProcessor::class)->process($import);
+
+        $this->assertSame('ready', $import->fresh()->status);
+        $this->assertSame(122, $import->fresh()->total_rows);
+    }
+
     public function test_all_or_nothing_commit_is_blocked_while_errors_exist(): void
     {
         Queue::fake();

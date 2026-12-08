@@ -320,6 +320,9 @@ Route::prefix('v1')->group(function (): void {
 
         Route::get('/tenants/{tenant:uuid}/catalogue/imports', [CatalogueImportController::class, 'index']);
         Route::post('/tenants/{tenant:uuid}/catalogue/imports', [CatalogueImportController::class, 'store'])->middleware('throttle:20,1');
+        Route::post('/tenants/{tenant:uuid}/catalogue/imports/uploads', [CatalogueImportController::class, 'initChunkedUpload'])->middleware('throttle:20,1');
+        Route::post('/tenants/{tenant:uuid}/catalogue/imports/uploads/{uploadId}/chunks', [CatalogueImportController::class, 'storeChunk'])->middleware('throttle:120,1');
+        Route::post('/tenants/{tenant:uuid}/catalogue/imports/uploads/{uploadId}/complete', [CatalogueImportController::class, 'completeChunkedUpload'])->middleware('throttle:20,1');
         Route::get('/tenants/{tenant:uuid}/catalogue/imports/{catalogueImport:uuid}', [CatalogueImportController::class, 'show']);
         Route::patch('/tenants/{tenant:uuid}/catalogue/imports/{catalogueImport:uuid}/mapping', [CatalogueImportController::class, 'updateMapping']);
         Route::post('/tenants/{tenant:uuid}/catalogue/imports/{catalogueImport:uuid}/commit', [CatalogueImportController::class, 'commit']);
