@@ -56,6 +56,7 @@ import { Route as platformStocktakingJobsRouteImport } from './routes/platform/s
 import { Route as platformSupportRouteImport } from './routes/platform/support'
 import { Route as platformTaxonomyRouteImport } from './routes/platform/taxonomy'
 import { Route as platformTenantsRouteImport } from './routes/platform/tenants'
+import { Route as platformUsersRouteImport } from './routes/platform/users'
 import { Route as platformWorkforceRouteImport } from './routes/platform/workforce'
 import { Route as posBackOfficeRouteImport } from './routes/pos/back-office'
 import { Route as posConfigurationRouteImport } from './routes/pos/configuration'
@@ -341,6 +342,11 @@ const platformTaxonomyRoute = platformTaxonomyRouteImport.update({
 const platformTenantsRoute = platformTenantsRouteImport.update({
   id: '/platform/tenants',
   path: '/platform/tenants',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const platformUsersRoute = platformUsersRouteImport.update({
+  id: '/platform/users',
+  path: '/platform/users',
   getParentRoute: () => rootRouteImport,
 } as any)
 const platformWorkforceRoute = platformWorkforceRouteImport.update({
@@ -661,6 +667,7 @@ export interface FileRoutesByFullPath {
   '/platform/support': typeof platformSupportRoute
   '/platform/taxonomy': typeof platformTaxonomyRoute
   '/platform/tenants': typeof platformTenantsRoute
+  '/platform/users': typeof platformUsersRoute
   '/platform/workforce': typeof platformWorkforceRoute
   '/pos/back-office': typeof posBackOfficeRoute
   '/pos/configuration': typeof posConfigurationRoute
@@ -759,6 +766,7 @@ export interface FileRoutesByTo {
   '/platform/support': typeof platformSupportRoute
   '/platform/taxonomy': typeof platformTaxonomyRoute
   '/platform/tenants': typeof platformTenantsRoute
+  '/platform/users': typeof platformUsersRoute
   '/platform/workforce': typeof platformWorkforceRoute
   '/pos/back-office': typeof posBackOfficeRoute
   '/pos/configuration': typeof posConfigurationRoute
@@ -858,6 +866,7 @@ export interface FileRoutesById {
   '/platform/support': typeof platformSupportRoute
   '/platform/taxonomy': typeof platformTaxonomyRoute
   '/platform/tenants': typeof platformTenantsRoute
+  '/platform/users': typeof platformUsersRoute
   '/platform/workforce': typeof platformWorkforceRoute
   '/pos/back-office': typeof posBackOfficeRoute
   '/pos/configuration': typeof posConfigurationRoute
@@ -958,6 +967,7 @@ export interface FileRouteTypes {
     | '/platform/support'
     | '/platform/taxonomy'
     | '/platform/tenants'
+    | '/platform/users'
     | '/platform/workforce'
     | '/pos/back-office'
     | '/pos/configuration'
@@ -1056,6 +1066,7 @@ export interface FileRouteTypes {
     | '/platform/support'
     | '/platform/taxonomy'
     | '/platform/tenants'
+    | '/platform/users'
     | '/platform/workforce'
     | '/pos/back-office'
     | '/pos/configuration'
@@ -1154,6 +1165,7 @@ export interface FileRouteTypes {
     | '/platform/support'
     | '/platform/taxonomy'
     | '/platform/tenants'
+    | '/platform/users'
     | '/platform/workforce'
     | '/pos/back-office'
     | '/pos/configuration'
@@ -1253,6 +1265,7 @@ export interface RootRouteChildren {
   platformSupportRoute: typeof platformSupportRoute
   platformTaxonomyRoute: typeof platformTaxonomyRoute
   platformTenantsRoute: typeof platformTenantsRoute
+  platformUsersRoute: typeof platformUsersRoute
   platformWorkforceRoute: typeof platformWorkforceRoute
   posBackOfficeRoute: typeof posBackOfficeRoute
   posConfigurationRoute: typeof posConfigurationRoute
@@ -1633,6 +1646,13 @@ declare module '@tanstack/react-router' {
       path: '/platform/tenants'
       fullPath: '/platform/tenants'
       preLoaderRoute: typeof platformTenantsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/platform/users': {
+      id: '/platform/users'
+      path: '/platform/users'
+      fullPath: '/platform/users'
+      preLoaderRoute: typeof platformUsersRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/platform/workforce': {
@@ -2030,6 +2050,7 @@ const rootRouteChildren: RootRouteChildren = {
   platformSupportRoute: platformSupportRoute,
   platformTaxonomyRoute: platformTaxonomyRoute,
   platformTenantsRoute: platformTenantsRoute,
+  platformUsersRoute: platformUsersRoute,
   platformWorkforceRoute: platformWorkforceRoute,
   posBackOfficeRoute: posBackOfficeRoute,
   posConfigurationRoute: posConfigurationRoute,

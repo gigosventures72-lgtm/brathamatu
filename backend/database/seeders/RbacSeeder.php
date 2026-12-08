@@ -12,7 +12,7 @@ class RbacSeeder extends Seeder
      * Permission catalogue from master spec §2.4 plus domain extensions.
      */
     private const PERMISSIONS = [
-        'tenant.view', 'tenant.update', 'tenant.users.manage', 'tenant.approve',
+        'tenant.view', 'tenant.update', 'tenant.users.manage', 'tenant.approve', 'platform.users.manage',
         'branch.view', 'branch.create', 'branch.update',
         'catalogue.view', 'catalogue.create', 'catalogue.update', 'catalogue.import', 'catalogue.confirm',
         'catalogue.snapshot.view',
@@ -87,7 +87,7 @@ class RbacSeeder extends Seeder
         $roles = [
             // Platform
             ['super-admin', 'Platform Super Admin', 'platform', $all],
-            ['platform-owner', 'Platform Owner / Director', 'platform', ['report.view', 'report.export', 'finance.ledger.view', 'audit.view', 'tenant.view', 'stocktake.job.monitor', 'pricing.manage', 'settings.manage', 'configuration.view', 'configuration.approve', 'campaigns.view', 'campaigns.approve', 'analytics.view', 'automation.view', 'automation.manage']],
+            ['platform-owner', 'Platform Owner / Director', 'platform', ['report.view', 'report.export', 'finance.ledger.view', 'audit.view', 'tenant.view', 'stocktake.job.monitor', 'pricing.manage', 'settings.manage', 'platform.users.manage', 'configuration.view', 'configuration.approve', 'campaigns.view', 'campaigns.approve', 'analytics.view', 'automation.view', 'automation.manage']],
             ['operations-manager', 'Platform Operations Manager', 'platform', ['tenant.view', 'tenant.approve', 'stocktake.job.review', 'stocktake.job.approve', 'stocktake.job.assign', 'stocktake.job.monitor', 'stocktake.request.create', 'stocktake.request.submit', 'workforce.view', 'workforce.manage', 'stocktake.schedule.manage', 'report.view', 'catalogue.view', 'stocktake.quote.view', 'stocktake.quote.issue', 'sop.manage']],
             ['job-reviewer', 'Job Reviewer', 'platform', ['stocktake.job.review', 'catalogue.view', 'stocktake.quote.view', 'stocktake.request.submit', 'tenant.view']],
             ['workforce-manager', 'Workforce Manager', 'platform', ['workforce.view', 'workforce.manage', 'workforce.verify', 'stocktake.job.assign', 'assignment.view', 'report.view', 'sop.manage']],

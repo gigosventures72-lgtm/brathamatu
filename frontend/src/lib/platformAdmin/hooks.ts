@@ -16,6 +16,11 @@ import {
   updateDomainSettings,
   updateEmailSettings,
   updateTaxonomyCategory,
+  fetchPlatformUsers,
+  fetchPlatformRoles,
+  invitePlatformUser,
+  assignPlatformRole,
+  revokePlatformRole,
 } from "../api/platformAdmin";
 
 const key = (...parts: unknown[]) => ["platform-admin", ...parts] as const;
@@ -137,5 +142,43 @@ export function usePublishTaxonomy() {
   return useMutation({
     mutationFn: publishTaxonomy,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: key("taxonomies") }),
+  });
+}
+
+export function usePlatformUsers(search: string, page: number) {
+  return useQuery({
+    queryKey: key("platform-users", search, page),
+    queryFn: () => fetchPlatformUsers(search || undefined, page),
+    retry: false,
+  });
+}
+
+export function usePlatformRoles() {
+  return useQuery({ queryKey: key("platform-roles"), queryFn: fetchPlatformRoles, retry: false });
+}
+
+export function useInvitePlatformUser() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: invitePlatformUser,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: key("platform-users") }),
+  });
+}
+
+export function useAssignPlatformRole() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, roleSlug }: { userId: string; roleSlug: string }) =>
+      assignPlatformRole(userId, roleSlug),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: key("platform-users") }),
+  });
+}
+
+export function useRevokePlatformRole() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, roleSlug }: { userId: string; roleSlug: string }) =>
+      revokePlatformRole(userId, roleSlug),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: key("platform-users") }),
   });
 }

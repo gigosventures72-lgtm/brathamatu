@@ -284,6 +284,11 @@ function useNavigation() {
             icon: UserCheck,
           },
           can("audit.view") && { to: "/platform/audit", label: "Audit trail", icon: FileSearch },
+          can("platform.users.manage") && {
+            to: "/platform/users",
+            label: "Platform users",
+            icon: Users,
+          },
           can("email.manage") && { to: "/platform/email", label: "Email delivery", icon: Mail },
           can("domain.manage") && { to: "/platform/domains", label: "Domains", icon: Globe },
           can("industry.taxonomy.manage") && {

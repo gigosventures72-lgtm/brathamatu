@@ -55,6 +55,7 @@ use App\Http\Controllers\Api\V1\Platform\PlatformEntitlementController;
 use App\Http\Controllers\Api\V1\Platform\PlatformFeatureFlagController;
 use App\Http\Controllers\Api\V1\Platform\PlatformReportController;
 use App\Http\Controllers\Api\V1\Platform\PlatformTenantController;
+use App\Http\Controllers\Api\V1\Platform\PlatformUserController;
 use App\Http\Controllers\Api\V1\Platform\ProcedureTemplateController as PlatformProcedureTemplateController;
 use App\Http\Controllers\Api\V1\Platform\QAController as PlatformQAController;
 use App\Http\Controllers\Api\V1\Platform\StocktakeJobController as PlatformStocktakeJobController;
@@ -646,6 +647,16 @@ Route::prefix('v1')->group(function (): void {
                 ->middleware('permission:tenant.view');
             Route::get('/tenants', [PlatformTenantController::class, 'index'])
                 ->middleware('permission:tenant.view');
+            Route::get('/users', [PlatformUserController::class, 'index'])
+                ->middleware('permission:platform.users.manage');
+            Route::get('/roles', [PlatformUserController::class, 'roles'])
+                ->middleware('permission:platform.users.manage');
+            Route::post('/users', [PlatformUserController::class, 'store'])
+                ->middleware('permission:platform.users.manage');
+            Route::post('/users/{user:uuid}/roles', [PlatformUserController::class, 'assignRole'])
+                ->middleware('permission:platform.users.manage');
+            Route::delete('/users/{user:uuid}/roles/{roleSlug}', [PlatformUserController::class, 'revokeRole'])
+                ->middleware('permission:platform.users.manage');
             Route::get('/audit-logs', [AuditLogController::class, 'index'])
                 ->middleware('permission:audit.view');
             Route::get('/domains', [DomainManagementController::class, 'index'])

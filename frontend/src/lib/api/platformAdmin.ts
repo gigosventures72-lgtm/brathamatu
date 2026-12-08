@@ -236,3 +236,55 @@ export function updateTaxonomyCategory(
 export function publishTaxonomy(versionId: number): Promise<TaxonomyVersion> {
   return api.post<TaxonomyVersion>(`/platform/industry-taxonomies/${versionId}/publish`, {});
 }
+
+export const platformUserSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  email: z.string(),
+  email_verified: z.boolean(),
+  must_change_password: z.boolean(),
+  tenant_memberships: z.number(),
+  roles: z.array(z.object({ slug: z.string(), name: z.string() })),
+  created_at: z.string().nullable().optional(),
+});
+export type PlatformUser = z.infer<typeof platformUserSchema>;
+export type PlatformUserPage = z.infer<
+  ReturnType<typeof paginatedSchema<typeof platformUserSchema>>
+>;
+
+export const platformRoleSchema = z.object({
+  slug: z.string(),
+  name: z.string(),
+  permissions_count: z.number(),
+});
+export type PlatformRole = z.infer<typeof platformRoleSchema>;
+
+export function fetchPlatformUsers(search?: string, page = 1): Promise<PlatformUserPage> {
+  return api
+    .get(`/platform/users${qs({ search, page, per_page: 20 })}`)
+    .then((data) => paginatedSchema(platformUserSchema).parse(data));
+}
+
+export function fetchPlatformRoles(): Promise<PlatformRole[]> {
+  return api.get("/platform/roles").then((data) => z.array(platformRoleSchema).parse(data));
+}
+
+export function invitePlatformUser(input: {
+  name: string;
+  email: string;
+  role_slug: string;
+}): Promise<PlatformUser> {
+  return api.post("/platform/users", input).then((data) => platformUserSchema.parse(data));
+}
+
+export function assignPlatformRole(userId: string, roleSlug: string): Promise<PlatformUser> {
+  return api
+    .post(`/platform/users/${userId}/roles`, { role_slug: roleSlug })
+    .then((data) => platformUserSchema.parse(data));
+}
+
+export function revokePlatformRole(userId: string, roleSlug: string): Promise<PlatformUser> {
+  return api
+    .delete(`/platform/users/${userId}/roles/${roleSlug}`)
+    .then((data) => platformUserSchema.parse(data));
+}
