@@ -51,6 +51,60 @@ final class TabularFileReader
     }
 
     /**
+     * Stream a CSV file row-by-row without loading it into memory.
+     *
+     * @return array{headers: list<string>, rows: \Generator<int, array<string, string>>}
+     */
+    public function streamCsv(string $absolutePath): array
+    {
+        $handle = fopen($absolutePath, 'rb');
+        if ($handle === false) {
+            throw new RuntimeException('The uploaded file could not be opened.');
+        }
+
+        $firstLine = (string) fgets($handle);
+        rewind($handle);
+        $delimiter = $this->detectDelimiter($firstLine);
+
+        $headerRow = fgetcsv($handle, 0, $delimiter, '"', '\\');
+        if ($headerRow === false) {
+            fclose($handle);
+            throw new RuntimeException('The file does not contain a header row.');
+        }
+
+        $headers = $this->normaliseHeaders(array_map(
+            fn ($value) => $this->cleanCell((string) $value),
+            $headerRow,
+        ));
+
+        $rows = (function () use ($handle, $headers, $delimiter): \Generator {
+            $rowNumber = 1;
+            try {
+                while (($row = fgetcsv($handle, 0, $delimiter, '"', '\\')) !== false) {
+                    $rowNumber++;
+                    $cells = array_map(fn ($value) => $this->cleanCell((string) $value), $row);
+
+                    if (! $this->rowHasContent($cells)) {
+                        continue;
+                    }
+
+                    $assoc = [];
+                    foreach ($headers as $column => $header) {
+                        $assoc[$header] = trim((string) ($cells[$column] ?? ''));
+                    }
+                    $assoc['__row_number'] = (string) $rowNumber;
+
+                    yield $assoc;
+                }
+            } finally {
+                fclose($handle);
+            }
+        })();
+
+        return ['headers' => $headers, 'rows' => $rows];
+    }
+
+    /**
      * @return list<list<string>>
      */
     private function readCsv(string $path): array

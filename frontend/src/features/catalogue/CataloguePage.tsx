@@ -69,7 +69,7 @@ function downloadBlob(blob: Blob, filename: string) {
 function statusTone(status: string): "gray" | "green" | "red" | "amber" {
   if (["active", "ready", "committed", "issued"].includes(status)) return "green";
   if (["failed", "error", "discontinued"].includes(status)) return "red";
-  if (["queued", "processing", "draft"].includes(status)) return "amber";
+  if (["queued", "processing", "committing", "draft"].includes(status)) return "amber";
   return "gray";
 }
 
@@ -635,7 +635,11 @@ function ImportDetail({ tenantId, importId }: { tenantId: string; importId: stri
 
   const itemId = item.id;
   const currentMapping = Object.keys(mapping).length > 0 ? mapping : item.mapping;
-  const locked = item.status === "committed" || item.status === "processing";
+  const locked =
+    item.status === "committed" ||
+    item.status === "processing" ||
+    item.status === "committing" ||
+    item.status === "queued";
 
   function setMappingField(field: string, header: string) {
     setMapping({ ...currentMapping, [field]: header });
@@ -680,6 +684,12 @@ function ImportDetail({ tenantId, importId }: { tenantId: string; importId: stri
         {notice && <Alert kind="success">{notice}</Alert>}
         {item.status === "failed" && item.error_message && (
           <Alert kind="error">{item.error_message}</Alert>
+        )}
+        {item.status === "committing" && (
+          <Alert kind="info">
+            Import is being committed to the catalogue — this page updates automatically when it
+            finishes. Very large files can take several minutes.
+          </Alert>
         )}
 
         <div className="grid gap-3 sm:grid-cols-4">
@@ -798,7 +808,9 @@ function ImportDetail({ tenantId, importId }: { tenantId: string; importId: stri
                   { importId: item.id, strategy },
                   {
                     onSuccess: () =>
-                      setNotice("Import committed and a new catalogue version published."),
+                      setNotice(
+                        "Commit started — large imports can take a while. The status updates automatically when finished.",
+                      ),
                     onError: (err) => setError(describeError(err)),
                   },
                 );
@@ -891,7 +903,7 @@ function ImportsPanel({ tenantId, canImport }: { tenantId: string; canImport: bo
                   type="file"
                   accept=".csv,.txt,.xlsx"
                   onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-                  hint="Maximum 10 MB. Include a product name and SKU column."
+                  hint="CSV or XLSX up to 200 MB — CSV is recommended for very large catalogues. Include a product name and SKU column."
                 />
                 <Select
                   label="Invalid rows"

@@ -239,10 +239,23 @@ final class CatalogueController extends Controller
             'status' => $product->status,
             'supplier_ref' => $product->supplier_ref,
             'cost_price' => $product->cost_price,
+            'selling_price' => $this->variantSellingPrice($variant),
             'quantity' => $variant !== null ? (float) ($stockByVariant?->get($variant->id) ?? 0) : null,
         ];
 
         return array_values(array_intersect_key($values, array_flip($fields)));
+    }
+
+    private function variantSellingPrice(?ProductVariant $variant): ?float
+    {
+        foreach (['retail_price', 'selling_price', 'unit_price', 'price'] as $key) {
+            $price = $variant?->attributes[$key] ?? null;
+            if (is_numeric($price) && (float) $price > 0) {
+                return round((float) $price, 2);
+            }
+        }
+
+        return null;
     }
 
     private function versionPayload(CatalogueVersion $version): array

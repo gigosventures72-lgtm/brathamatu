@@ -13,7 +13,7 @@ class ProcessCatalogueImport implements ShouldQueue
 
     public int $tries = 1;
 
-    public int $timeout = 300;
+    public int $timeout = 3600;
 
     public function __construct(public int $importId) {}
 

@@ -2,13 +2,16 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\CommitCatalogueImport;
 use App\Jobs\ProcessCatalogueImport;
 use App\Models\Catalogue;
 use App\Models\CatalogueAttributeDefinition;
 use App\Models\CatalogueImport;
 use App\Models\CatalogueRecommendation;
+use App\Models\CatalogueVersion;
 use App\Models\Product;
 use App\Models\ProductCategory;
+use App\Models\ProductVariant;
 use App\Models\StockLocation;
 use App\Models\Tenant;
 use App\Models\User;
@@ -50,6 +53,12 @@ class CatalogueTest extends TestCase
         $this->app->make('auth')->forgetGuards();
 
         return $this->withToken($user->createToken('test')->plainTextToken)->withHeader('X-Tenant-Id', $tenant->uuid);
+    }
+
+    private function runCommitJob(CatalogueImport $import, User $user, string $strategy = 'skip'): void
+    {
+        (new CommitCatalogueImport($import->id, $user->id, $strategy))
+            ->handle(app(CatalogueImportProcessor::class));
     }
 
     public function test_owner_can_create_product_declare_catalogue_and_receive_catalogue_invoice(): void
@@ -180,8 +189,13 @@ class CatalogueTest extends TestCase
         $this->as($owner, $tenant)->postJson(
             "/api/v1/tenants/{$tenant->uuid}/catalogue/imports/{$import->uuid}/commit",
             ['duplicate_strategy' => 'skip'],
-        )->assertCreated()
-            ->assertJsonPath('data.version.product_count', 2);
+        )->assertStatus(202)
+            ->assertJsonPath('data.status', 'committing');
+
+        $this->runCommitJob($import, $owner, 'skip');
+
+        $version = CatalogueVersion::findOrFail($import->fresh()->committed_version_id);
+        $this->assertSame(2, $version->product_count);
 
         $this->assertDatabaseHas('products', ['name' => 'Sugar 1kg']);
         $this->assertDatabaseHas('product_variants', ['sku' => 'SUG-1']);
@@ -277,7 +291,8 @@ class CatalogueTest extends TestCase
         $import = CatalogueImport::latest('id')->firstOrFail();
         app(CatalogueImportProcessor::class)->process($import);
         $this->as($owner, $tenant)->postJson("/api/v1/tenants/{$tenant->uuid}/catalogue/imports/{$import->uuid}/commit")
-            ->assertCreated();
+            ->assertStatus(202);
+        $this->runCommitJob($import, $owner);
 
         $this->as($owner, $tenant)->post(
             "/api/v1/tenants/{$tenant->uuid}/catalogue/imports",
@@ -295,7 +310,8 @@ class CatalogueTest extends TestCase
 
         $this->as($owner, $tenant)->postJson("/api/v1/tenants/{$tenant->uuid}/catalogue/imports/{$second->uuid}/commit", [
             'duplicate_strategy' => 'update',
-        ])->assertCreated();
+        ])->assertStatus(202);
+        $this->runCommitJob($second, $owner, 'update');
 
         $this->assertDatabaseHas('products', ['name' => 'Soap Bar XL']);
         $this->assertDatabaseHas('product_variants', ['sku' => 'TOW-1']);
@@ -329,7 +345,8 @@ class CatalogueTest extends TestCase
 
         $this->as($owner, $tenant)->postJson(
             "/api/v1/tenants/{$tenant->uuid}/catalogue/imports/{$import->uuid}/commit",
-        )->assertCreated();
+        )->assertStatus(202);
+        $this->runCommitJob($import, $owner);
 
         $this->assertDatabaseHas('inventory_movements', [
             'tenant_id' => $tenant->id,
@@ -358,6 +375,44 @@ class CatalogueTest extends TestCase
             ->assertOk();
         $readerSugar = collect($readerView->json('data'))->firstWhere('name', 'Sugar 1kg');
         $this->assertArrayNotHasKey('stock_on_hand', $readerSugar);
+    }
+
+    public function test_import_selling_price_is_stored_on_the_variant_and_invalid_prices_are_rejected(): void
+    {
+        Queue::fake();
+        Storage::fake('local');
+
+        $tenant = Tenant::create(['name' => 'Acme Retail', 'status' => 'active']);
+        $owner = $this->memberOf($tenant);
+
+        $csv = implode("\n", [
+            'Product Name,SKU,Selling Price,Retail',
+            'Widget,W-1,250,999',
+            'Gadget,G-1,not-a-price,',
+        ]);
+
+        $this->as($owner, $tenant)->post(
+            "/api/v1/tenants/{$tenant->uuid}/catalogue/imports",
+            ['file' => UploadedFile::fake()->createWithContent('prices.csv', $csv)],
+            ['Accept' => 'application/json'],
+        )->assertStatus(202);
+
+        $import = CatalogueImport::latest('id')->firstOrFail();
+        app(CatalogueImportProcessor::class)->process($import);
+
+        $this->as($owner, $tenant)->getJson("/api/v1/tenants/{$tenant->uuid}/catalogue/imports/{$import->uuid}")
+            ->assertOk()
+            ->assertJsonPath('data.mapping.selling_price', 'Selling Price')
+            ->assertJsonPath('data.error_rows', 1);
+
+        $this->as($owner, $tenant)->postJson(
+            "/api/v1/tenants/{$tenant->uuid}/catalogue/imports/{$import->uuid}/commit",
+        )->assertStatus(202);
+        $this->runCommitJob($import, $owner);
+
+        $variant = ProductVariant::where('tenant_id', $tenant->id)->where('sku', 'W-1')->firstOrFail();
+        $this->assertSame(250.0, (float) $variant->attributes['retail_price']);
+        $this->assertDatabaseMissing('products', ['name' => 'Gadget']);
     }
 
     public function test_all_or_nothing_commit_is_blocked_while_errors_exist(): void

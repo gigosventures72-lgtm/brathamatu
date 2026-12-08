@@ -39,6 +39,7 @@ final class CatalogueImportProcessor
         'status' => 'Status',
         'supplier_ref' => 'Supplier reference',
         'cost_price' => 'Cost price',
+        'selling_price' => 'Selling price',
         'quantity' => 'Opening stock quantity (base units)',
     ];
 
@@ -58,7 +59,8 @@ final class CatalogueImportProcessor
         'tracking_mode' => ['tracking mode', 'tracking', 'inventory tracking'],
         'status' => ['status', 'product status'],
         'supplier_ref' => ['supplier reference', 'supplier ref', 'supplier'],
-        'cost_price' => ['cost price', 'cost', 'buying price', 'unit cost'],
+        'cost_price' => ['cost price', 'cost', 'buying price', 'unit cost', 'purchase price'],
+        'selling_price' => ['selling price', 'sale price', 'sales price', 'retail price', 'unit price', 'price', 'selling', 'retail'],
         'quantity' => ['quantity', 'opening stock', 'opening stock quantity', 'opening quantity', 'stock quantity', 'qty', 'on hand', 'on-hand quantity', 'initial stock'],
     ];
 
@@ -111,18 +113,31 @@ final class CatalogueImportProcessor
 
         try {
             $absolutePath = Storage::disk($import->disk)->path($import->path);
-            $parsed = $this->reader->read($absolutePath, $import->extension);
 
-            $mapping = $this->sanitiseMapping($import->mapping ?: $this->autoMap($parsed['headers']), $parsed['headers']);
+            if (in_array($import->extension, ['csv', 'txt'], true)) {
+                ['headers' => $headers, 'rows' => $stream] = $this->reader->streamCsv($absolutePath);
+                $mapping = $this->sanitiseMapping($import->mapping ?: $this->autoMap($headers), $headers);
 
-            $import->forceFill([
-                'headers' => $parsed['headers'],
-                'mapping' => $mapping,
-            ])->save();
+                $import->forceFill([
+                    'headers' => $headers,
+                    'mapping' => $mapping,
+                ])->save();
 
-            $this->storeRows($import, $parsed['rows']);
+                $this->storeRowsFromStream($import, $stream);
+            } else {
+                $parsed = $this->reader->read($absolutePath, $import->extension);
 
-            return $this->revalidate($import, $mapping);
+                $mapping = $this->sanitiseMapping($import->mapping ?: $this->autoMap($parsed['headers']), $parsed['headers']);
+
+                $import->forceFill([
+                    'headers' => $parsed['headers'],
+                    'mapping' => $mapping,
+                ])->save();
+
+                $this->storeRows($import, $parsed['rows']);
+            }
+
+            return $this->revalidate($import, $import->mapping ?? []);
         } catch (Throwable $exception) {
             $import->update([
                 'status' => 'failed',
@@ -139,7 +154,6 @@ final class CatalogueImportProcessor
     public function revalidate(CatalogueImport $import, array $mapping): CatalogueImport
     {
         $mapping = $this->sanitiseMapping($mapping, $import->headers ?? []);
-        $rows = $import->rows()->get();
 
         $skuCounts = [];
         $barcodeCounts = [];
@@ -147,22 +161,28 @@ final class CatalogueImportProcessor
         $barcodeFirstRow = [];
         $rawSkus = [];
         $rawBarcodes = [];
-        foreach ($rows as $row) {
-            $rawSku = trim($this->value($row->data, $mapping, 'sku'));
-            $rawBarcode = trim($this->value($row->data, $mapping, 'barcode'));
-            $sku = $this->normaliseValue($rawSku);
-            $barcode = $this->normaliseValue($rawBarcode);
-            if ($sku !== '') {
-                $skuCounts[$sku] = ($skuCounts[$sku] ?? 0) + 1;
-                $skuFirstRow[$sku] ??= $row->row_number;
-                $rawSkus[$sku] = $rawSku;
+
+        // Pass 1: collect in-file duplicate keys without loading every row.
+        $import->rows()->chunkById(500, function ($chunk) use (
+            &$skuCounts, &$barcodeCounts, &$skuFirstRow, &$barcodeFirstRow, &$rawSkus, &$rawBarcodes, $mapping,
+        ): void {
+            foreach ($chunk as $row) {
+                $rawSku = trim($this->value($row->data, $mapping, 'sku'));
+                $rawBarcode = trim($this->value($row->data, $mapping, 'barcode'));
+                $sku = $this->normaliseValue($rawSku);
+                $barcode = $this->normaliseValue($rawBarcode);
+                if ($sku !== '') {
+                    $skuCounts[$sku] = ($skuCounts[$sku] ?? 0) + 1;
+                    $skuFirstRow[$sku] ??= $row->row_number;
+                    $rawSkus[$sku] = $rawSku;
+                }
+                if ($barcode !== '') {
+                    $barcodeCounts[$barcode] = ($barcodeCounts[$barcode] ?? 0) + 1;
+                    $barcodeFirstRow[$barcode] ??= $row->row_number;
+                    $rawBarcodes[$barcode] = $rawBarcode;
+                }
             }
-            if ($barcode !== '') {
-                $barcodeCounts[$barcode] = ($barcodeCounts[$barcode] ?? 0) + 1;
-                $barcodeFirstRow[$barcode] ??= $row->row_number;
-                $rawBarcodes[$barcode] = $rawBarcode;
-            }
-        }
+        });
 
         $tenantId = $import->tenant_id;
         $existingSkus = ProductVariant::query()
@@ -178,29 +198,55 @@ final class CatalogueImportProcessor
             ->map(fn ($barcode) => $this->normaliseValue((string) $barcode))
             ->all();
 
+        // Pass 2: validate each row and persist statuses in bulk.
         $counts = ['valid' => 0, 'error' => 0, 'duplicate' => 0];
+        $totalRows = 0;
 
-        foreach ($rows as $row) {
-            [$errors, $status] = $this->validateRow(
-                $row->data,
-                $mapping,
-                $row->row_number,
-                $skuCounts,
-                $skuFirstRow,
-                $barcodeCounts,
-                $barcodeFirstRow,
-                $existingSkus,
-                $existingBarcodes,
+        $import->rows()->chunkById(500, function ($chunk) use (
+            &$counts, &$totalRows, $mapping, $skuCounts, $skuFirstRow, $barcodeCounts, $barcodeFirstRow, $existingSkus, $existingBarcodes,
+        ): void {
+            $updates = [];
+            $now = now();
+
+            foreach ($chunk as $row) {
+                [$errors, $status] = $this->validateRow(
+                    $row->data,
+                    $mapping,
+                    $row->row_number,
+                    $skuCounts,
+                    $skuFirstRow,
+                    $barcodeCounts,
+                    $barcodeFirstRow,
+                    $existingSkus,
+                    $existingBarcodes,
+                );
+
+                $counts[$status]++;
+                $totalRows++;
+                $updates[] = [
+                    'id' => $row->id,
+                    'tenant_id' => $row->tenant_id,
+                    'import_id' => $row->import_id,
+                    'row_number' => $row->row_number,
+                    'data' => json_encode($row->data),
+                    'status' => $status,
+                    'errors' => $errors !== [] ? json_encode($errors) : null,
+                    'created_at' => $row->created_at,
+                    'updated_at' => $now,
+                ];
+            }
+
+            DB::table('catalogue_import_rows')->upsert(
+                $updates,
+                ['id'],
+                ['status', 'errors', 'updated_at'],
             );
-
-            $row->update(['status' => $status, 'errors' => $errors ?: null]);
-            $counts[$status]++;
-        }
+        });
 
         $import->forceFill([
             'mapping' => $mapping,
             'status' => 'ready',
-            'total_rows' => $rows->count(),
+            'total_rows' => $totalRows,
             'valid_rows' => $counts['valid'],
             'error_rows' => $counts['error'],
             'duplicate_rows' => $counts['duplicate'],
@@ -230,11 +276,12 @@ final class CatalogueImportProcessor
 
     public function commit(CatalogueImport $import, string $strategy, ?User $actor = null): CatalogueVersion
     {
-        if (! in_array($import->status, ['ready', 'failed'], true)) {
+        if (! in_array($import->status, ['ready', 'failed', 'committing'], true)) {
             throw ValidationException::withMessages(['import' => ['This import is not ready to commit.']]);
         }
 
         $import = $this->revalidate($import, $import->mapping ?? []);
+        $import->forceFill(['status' => 'committing'])->save();
 
         if ($import->partial_policy === 'all_or_nothing' && $import->error_rows > 0) {
             throw ValidationException::withMessages([
@@ -244,247 +291,271 @@ final class CatalogueImportProcessor
 
         $strategy = in_array($strategy, ['skip', 'update'], true) ? $strategy : 'skip';
 
-        $rows = $import->rows()
-            ->where(function ($query) use ($strategy): void {
-                $query->where('status', 'valid');
+        $query = $import->rows()
+            ->where(function ($q) use ($strategy): void {
+                $q->where('status', 'valid');
                 if ($strategy === 'update') {
-                    $query->orWhere('status', 'duplicate');
+                    $q->orWhere('status', 'duplicate');
                 }
             })
-            ->orderBy('row_number')
-            ->get();
+            ->orderBy('row_number');
 
-        if ($rows->isEmpty()) {
+        if (! $query->exists()) {
             throw ValidationException::withMessages(['import' => ['There are no rows available to import.']]);
         }
 
-        return DB::transaction(function () use ($import, $rows, $strategy, $actor): CatalogueVersion {
-            $tenantId = $import->tenant_id;
-            $mapping = $import->mapping ?? [];
+        $tenantId = $import->tenant_id;
+        $mapping = $import->mapping ?? [];
 
-            $catalogue = Catalogue::query()
-                ->where('tenant_id', $tenantId)
-                ->orderByDesc('id')
-                ->first();
+        $catalogue = Catalogue::query()
+            ->where('tenant_id', $tenantId)
+            ->orderByDesc('id')
+            ->first();
 
-            if ($catalogue === null) {
-                $catalogue = Catalogue::create([
-                    'tenant_id' => $tenantId,
-                    'name' => 'Main catalogue',
-                    'status' => 'draft',
-                    'created_by' => $actor?->id,
-                ]);
-            }
+        if ($catalogue === null) {
+            $catalogue = Catalogue::create([
+                'tenant_id' => $tenantId,
+                'name' => 'Main catalogue',
+                'status' => 'draft',
+                'created_by' => $actor?->id,
+            ]);
+        }
 
-            $categoryCache = [];
-            $unitCache = [];
-            $openingLines = [];
+        $tenant = Tenant::findOrFail($tenantId);
+        $location = StockLocation::query()
+            ->where('tenant_id', $tenantId)
+            ->where('status', 'active')
+            ->orderBy('id')
+            ->first();
 
-            foreach ($rows as $row) {
-                $data = $row->data;
-                $name = trim($this->value($data, $mapping, 'name'));
-                $sku = trim($this->value($data, $mapping, 'sku'));
+        $categoryCache = [];
+        $unitCache = [];
+        $openingLines = [];
+        $openingReference = "catalogue-import:{$import->uuid}";
 
-                if ($name === '' || $sku === '') {
-                    continue;
-                }
-
-                $brand = trim($this->value($data, $mapping, 'brand')) ?: null;
-                $categoryName = trim($this->value($data, $mapping, 'category'));
-                $subcategoryName = trim($this->value($data, $mapping, 'subcategory'));
-
-                $category = null;
-                if ($categoryName !== '') {
-                    $category = $categoryCache[$categoryName] ??= ProductCategory::firstOrCreate(
-                        ['tenant_id' => $tenantId, 'name' => $categoryName],
-                        ['status' => 'active'],
-                    );
-                }
-
-                $subcategory = null;
-                if ($subcategoryName !== '' && $category !== null) {
-                    $subcategory = ProductCategory::firstOrCreate(
-                        ['tenant_id' => $tenantId, 'parent_id' => $category->id, 'name' => $subcategoryName],
-                        ['status' => 'active'],
-                    );
-                }
-                $effectiveCategory = $subcategory ?? $category;
-
-                $unitCode = $this->unitCode($this->value($data, $mapping, 'unit')) ?: 'piece';
-                $unit = $unitCache[$unitCode] ??= $this->units->ensure($tenantId, $unitCode);
-
-                $tracking = strtolower(trim($this->value($data, $mapping, 'tracking_mode'))) ?: 'quantity';
-                $status = strtolower(trim($this->value($data, $mapping, 'status'))) ?: 'active';
-                $cost = $this->value($data, $mapping, 'cost_price');
-                $variantName = trim($this->value($data, $mapping, 'variant_name')) ?: null;
-                $description = trim($this->value($data, $mapping, 'description')) ?: null;
-
-                $product = Product::firstOrCreate(
-                    ['tenant_id' => $tenantId, 'name' => $name, 'brand' => $brand],
+        $flushOpeningStock = function () use (&$openingLines, $tenant, $location, $actor, $openingReference): void {
+            if ($openingLines !== [] && $location !== null) {
+                app(InventoryService::class)->recordMovement(
+                    $tenant,
                     [
-                        'category_id' => $effectiveCategory?->id,
-                        'description' => $description,
-                        'status' => $status,
-                        'tracking_mode' => $tracking,
-                        'supplier_ref' => trim($this->value($data, $mapping, 'supplier_ref')) ?: null,
-                        'cost_price' => is_numeric($cost) ? $cost : null,
-                        'source_system' => 'import',
-                        'created_by' => $actor?->id,
+                        'stock_location_id' => $location->uuid,
+                        'type' => 'opening',
+                        'reference' => $openingReference,
+                        'notes' => 'Opening stock quantities imported with the catalogue.',
+                        'lines' => $openingLines,
                     ],
+                    $actor,
+                    'import',
                 );
+            }
+            $openingLines = [];
+        };
 
-                if ($strategy === 'update' && ! $product->wasRecentlyCreated) {
-                    $product->fill([
-                        'category_id' => $effectiveCategory?->id ?? $product->category_id,
-                        'description' => $description ?? $product->description,
-                        'status' => $status,
-                        'tracking_mode' => $tracking,
-                    ]);
-                    if ($product->isDirty()) {
-                        $product->save();
+        // Rows are committed in chunks so very large files do not exhaust
+        // memory or hold one giant transaction open.
+        $query->chunkById(500, function ($rows) use (
+            &$categoryCache, &$unitCache, &$openingLines, $flushOpeningStock,
+            $tenantId, $mapping, $strategy, $actor,
+        ): void {
+            DB::transaction(function () use (
+                $rows, &$categoryCache, &$unitCache, &$openingLines, $flushOpeningStock,
+                $tenantId, $mapping, $strategy, $actor,
+            ): void {
+                foreach ($rows as $row) {
+                    $data = $row->data;
+                    $name = trim($this->value($data, $mapping, 'name'));
+                    $sku = trim($this->value($data, $mapping, 'sku'));
+
+                    if ($name === '' || $sku === '') {
+                        continue;
                     }
-                }
 
-                $packagingCode = $this->unitCode($this->value($data, $mapping, 'packaging_unit'));
-                $packagingUnit = null;
-                $packagingFactor = null;
+                    $brand = trim($this->value($data, $mapping, 'brand')) ?: null;
+                    $categoryName = trim($this->value($data, $mapping, 'category'));
+                    $subcategoryName = trim($this->value($data, $mapping, 'subcategory'));
 
-                if ($packagingCode !== '' && $packagingCode !== $unitCode) {
-                    $packagingUnit = $unitCache[$packagingCode] ??= $this->units->ensure($tenantId, $packagingCode);
-                    $factor = $this->value($data, $mapping, 'packaging_factor');
-                    $packagingFactor = is_numeric($factor) && (float) $factor > 0 ? (float) $factor : null;
-
-                    if ($packagingFactor !== null) {
-                        UnitConversion::firstOrCreate(
-                            [
-                                'tenant_id' => $tenantId,
-                                'from_unit_id' => $packagingUnit->id,
-                                'to_unit_id' => $unit->id,
-                            ],
-                            ['factor' => $packagingFactor],
+                    $category = null;
+                    if ($categoryName !== '') {
+                        $category = $categoryCache[$categoryName] ??= ProductCategory::firstOrCreate(
+                            ['tenant_id' => $tenantId, 'name' => $categoryName],
+                            ['status' => 'active'],
                         );
                     }
-                }
 
-                $variant = ProductVariant::query()
-                    ->where('tenant_id', $tenantId)
-                    ->whereRaw('lower(sku) = ?', [mb_strtolower($sku)])
-                    ->first();
-
-                if ($variant === null) {
-                    $variant = new ProductVariant(['tenant_id' => $tenantId, 'sku' => $sku]);
-                    $variant->fill([
-                        'product_id' => $product->id,
-                        'name' => $variantName,
-                        'base_unit_id' => $unit->id,
-                        'packaging_unit_id' => $packagingUnit?->id,
-                        'packaging_factor' => $packagingFactor,
-                        'attributes' => $subcategoryName !== '' ? ['subcategory' => $subcategoryName] : null,
-                        'status' => $status === 'discontinued' ? 'inactive' : $status,
-                    ]);
-                    $variant->save();
-                } elseif ($strategy === 'update') {
-                    $variant->fill([
-                        'product_id' => $product->id,
-                        'name' => $variantName ?? $variant->name,
-                        'base_unit_id' => $unit->id,
-                        'packaging_unit_id' => $packagingUnit?->id ?? $variant->packaging_unit_id,
-                        'packaging_factor' => $packagingFactor ?? $variant->packaging_factor,
-                        'status' => $status === 'discontinued' ? 'inactive' : $status,
-                    ]);
-                    if ($variant->isDirty()) {
-                        $variant->save();
+                    $subcategory = null;
+                    if ($subcategoryName !== '' && $category !== null) {
+                        $subcategory = ProductCategory::firstOrCreate(
+                            ['tenant_id' => $tenantId, 'parent_id' => $category->id, 'name' => $subcategoryName],
+                            ['status' => 'active'],
+                        );
                     }
-                }
+                    $effectiveCategory = $subcategory ?? $category;
 
-                $quantityRaw = $this->value($data, $mapping, 'quantity');
-                if ($variant->wasRecentlyCreated && $tracking === 'quantity' && is_numeric($quantityRaw) && (float) $quantityRaw > 0) {
-                    $openingLines[] = ['variant_id' => $variant->uuid, 'quantity' => (float) $quantityRaw];
-                }
+                    $unitCode = $this->unitCode($this->value($data, $mapping, 'unit')) ?: 'piece';
+                    $unit = $unitCache[$unitCode] ??= $this->units->ensure($tenantId, $unitCode);
 
-                $barcode = trim($this->value($data, $mapping, 'barcode'));
-                if ($barcode !== '') {
-                    $type = strtolower(trim($this->value($data, $mapping, 'barcode_type'))) ?: 'internal';
-                    $existingBarcode = ProductBarcode::query()
+                    $tracking = strtolower(trim($this->value($data, $mapping, 'tracking_mode'))) ?: 'quantity';
+                    $status = strtolower(trim($this->value($data, $mapping, 'status'))) ?: 'active';
+                    $cost = $this->value($data, $mapping, 'cost_price');
+                    $variantName = trim($this->value($data, $mapping, 'variant_name')) ?: null;
+                    $description = trim($this->value($data, $mapping, 'description')) ?: null;
+
+                    $product = Product::firstOrCreate(
+                        ['tenant_id' => $tenantId, 'name' => $name, 'brand' => $brand],
+                        [
+                            'category_id' => $effectiveCategory?->id,
+                            'description' => $description,
+                            'status' => $status,
+                            'tracking_mode' => $tracking,
+                            'supplier_ref' => trim($this->value($data, $mapping, 'supplier_ref')) ?: null,
+                            'cost_price' => is_numeric($cost) ? $cost : null,
+                            'source_system' => 'import',
+                            'created_by' => $actor?->id,
+                        ],
+                    );
+
+                    if ($strategy === 'update' && ! $product->wasRecentlyCreated) {
+                        $product->fill([
+                            'category_id' => $effectiveCategory?->id ?? $product->category_id,
+                            'description' => $description ?? $product->description,
+                            'status' => $status,
+                            'tracking_mode' => $tracking,
+                        ]);
+                        if ($product->isDirty()) {
+                            $product->save();
+                        }
+                    }
+
+                    $packagingCode = $this->unitCode($this->value($data, $mapping, 'packaging_unit'));
+                    $packagingUnit = null;
+                    $packagingFactor = null;
+
+                    if ($packagingCode !== '' && $packagingCode !== $unitCode) {
+                        $packagingUnit = $unitCache[$packagingCode] ??= $this->units->ensure($tenantId, $packagingCode);
+                        $factor = $this->value($data, $mapping, 'packaging_factor');
+                        $packagingFactor = is_numeric($factor) && (float) $factor > 0 ? (float) $factor : null;
+
+                        if ($packagingFactor !== null) {
+                            UnitConversion::firstOrCreate(
+                                [
+                                    'tenant_id' => $tenantId,
+                                    'from_unit_id' => $packagingUnit->id,
+                                    'to_unit_id' => $unit->id,
+                                ],
+                                ['factor' => $packagingFactor],
+                            );
+                        }
+                    }
+
+                    $variant = ProductVariant::query()
                         ->where('tenant_id', $tenantId)
-                        ->whereRaw('lower(barcode) = ?', [mb_strtolower($barcode)])
+                        ->whereRaw('lower(sku) = ?', [mb_strtolower($sku)])
                         ->first();
 
-                    if ($existingBarcode === null) {
-                        ProductBarcode::create([
-                            'tenant_id' => $tenantId,
-                            'variant_id' => $variant->id,
-                            'barcode' => $barcode,
-                            'type' => in_array($type, ['ean13', 'upc', 'code128', 'internal'], true) ? $type : 'internal',
-                            'is_primary' => true,
+                    $sellingPrice = $this->value($data, $mapping, 'selling_price');
+                    $variantAttributes = $subcategoryName !== '' ? ['subcategory' => $subcategoryName] : [];
+                    if (is_numeric($sellingPrice) && (float) $sellingPrice > 0) {
+                        $variantAttributes['retail_price'] = round((float) $sellingPrice, 2);
+                    }
+
+                    if ($variant === null) {
+                        $variant = new ProductVariant(['tenant_id' => $tenantId, 'sku' => $sku]);
+                        $variant->fill([
+                            'product_id' => $product->id,
+                            'name' => $variantName,
+                            'base_unit_id' => $unit->id,
+                            'packaging_unit_id' => $packagingUnit?->id,
+                            'packaging_factor' => $packagingFactor,
+                            'attributes' => $variantAttributes !== [] ? $variantAttributes : null,
+                            'status' => $status === 'discontinued' ? 'inactive' : $status,
                         ]);
+                        $variant->save();
+                    } elseif ($strategy === 'update') {
+                        $attributes = $variant->attributes ?? [];
+                        foreach ($variantAttributes as $key => $value) {
+                            $attributes[$key] = $value;
+                        }
+                        $variant->fill([
+                            'product_id' => $product->id,
+                            'name' => $variantName ?? $variant->name,
+                            'base_unit_id' => $unit->id,
+                            'packaging_unit_id' => $packagingUnit?->id ?? $variant->packaging_unit_id,
+                            'packaging_factor' => $packagingFactor ?? $variant->packaging_factor,
+                            'attributes' => $attributes !== [] ? $attributes : null,
+                            'status' => $status === 'discontinued' ? 'inactive' : $status,
+                        ]);
+                        if ($variant->isDirty()) {
+                            $variant->save();
+                        }
+                    }
+
+                    $quantityRaw = $this->value($data, $mapping, 'quantity');
+                    if ($variant->wasRecentlyCreated && $tracking === 'quantity' && is_numeric($quantityRaw) && (float) $quantityRaw > 0) {
+                        $openingLines[] = ['variant_id' => $variant->uuid, 'quantity' => (float) $quantityRaw];
+                    }
+
+                    $barcode = trim($this->value($data, $mapping, 'barcode'));
+                    if ($barcode !== '') {
+                        $type = strtolower(trim($this->value($data, $mapping, 'barcode_type'))) ?: 'internal';
+                        $existingBarcode = ProductBarcode::query()
+                            ->where('tenant_id', $tenantId)
+                            ->whereRaw('lower(barcode) = ?', [mb_strtolower($barcode)])
+                            ->first();
+
+                        if ($existingBarcode === null) {
+                            ProductBarcode::create([
+                                'tenant_id' => $tenantId,
+                                'variant_id' => $variant->id,
+                                'barcode' => $barcode,
+                                'type' => in_array($type, ['ean13', 'upc', 'code128', 'internal'], true) ? $type : 'internal',
+                                'is_primary' => true,
+                            ]);
+                        }
                     }
                 }
-            }
-
-            if ($openingLines !== []) {
-                $location = StockLocation::query()
-                    ->where('tenant_id', $tenantId)
-                    ->where('status', 'active')
-                    ->orderBy('id')
-                    ->first();
-
-                if ($location !== null) {
-                    app(InventoryService::class)->recordMovement(
-                        Tenant::findOrFail($tenantId),
-                        [
-                            'stock_location_id' => $location->uuid,
-                            'type' => 'opening',
-                            'reference' => "catalogue-import:{$import->uuid}",
-                            'notes' => 'Opening stock quantities imported with the catalogue.',
-                            'lines' => $openingLines,
-                        ],
-                        $actor,
-                        'import',
-                    );
-                }
-            }
-
-            $productCount = ProductVariant::query()
-                ->where('tenant_id', $tenantId)
-                ->where('status', 'active')
-                ->count();
-
-            $lastVersion = (int) CatalogueVersion::query()
-                ->where('catalogue_id', $catalogue->id)
-                ->max('version_number');
-
-            CatalogueVersion::query()
-                ->where('catalogue_id', $catalogue->id)
-                ->where('status', 'active')
-                ->update(['status' => 'superseded']);
-
-            $version = CatalogueVersion::create([
-                'tenant_id' => $tenantId,
-                'catalogue_id' => $catalogue->id,
-                'version_number' => $lastVersion + 1,
-                'status' => 'active',
-                'product_count' => $productCount,
-                'source' => 'import',
-                'import_id' => $import->id,
-                'created_by' => $actor?->id,
-                'notes' => "Imported from {$import->original_name}",
-            ]);
-
-            $catalogue->update([
-                'current_version_id' => $version->id,
-                'status' => 'active',
-                'confirmed_at' => null,
-            ]);
-
-            $import->update([
-                'catalogue_id' => $catalogue->id,
-                'status' => 'committed',
-                'committed_version_id' => $version->id,
-            ]);
-
-            return $version;
+                $flushOpeningStock();
+            });
         });
+
+        $productCount = ProductVariant::query()
+            ->where('tenant_id', $tenantId)
+            ->where('status', 'active')
+            ->count();
+
+        $lastVersion = (int) CatalogueVersion::query()
+            ->where('catalogue_id', $catalogue->id)
+            ->max('version_number');
+
+        CatalogueVersion::query()
+            ->where('catalogue_id', $catalogue->id)
+            ->where('status', 'active')
+            ->update(['status' => 'superseded']);
+
+        $version = CatalogueVersion::create([
+            'tenant_id' => $tenantId,
+            'catalogue_id' => $catalogue->id,
+            'version_number' => $lastVersion + 1,
+            'status' => 'active',
+            'product_count' => $productCount,
+            'source' => 'import',
+            'import_id' => $import->id,
+            'created_by' => $actor?->id,
+            'notes' => "Imported from {$import->original_name}",
+        ]);
+
+        $catalogue->update([
+            'current_version_id' => $version->id,
+            'status' => 'active',
+            'confirmed_at' => null,
+        ]);
+
+        $import->update([
+            'catalogue_id' => $catalogue->id,
+            'status' => 'committed',
+            'committed_version_id' => $version->id,
+        ]);
+
+        return $version;
     }
 
     public function errorReport(CatalogueImport $import): string
@@ -494,13 +565,18 @@ final class CatalogueImportProcessor
         $headers = ['row_number', 'status', 'errors', ...array_values(self::CANONICAL_FIELDS)];
         fputcsv($handle, $headers, ',', '"', '\\');
 
-        foreach ($import->rows()->whereIn('status', ['error', 'duplicate'])->orderBy('row_number')->get() as $row) {
-            $line = [$row->row_number, $row->status, implode(' | ', $row->errors ?? [])];
-            foreach (array_keys(self::CANONICAL_FIELDS) as $field) {
-                $line[] = $this->value($row->data, $mapping, $field);
-            }
-            fputcsv($handle, $line, ',', '"', '\\');
-        }
+        $import->rows()
+            ->whereIn('status', ['error', 'duplicate'])
+            ->orderBy('row_number')
+            ->chunkById(500, function ($chunk) use ($handle, $mapping): void {
+                foreach ($chunk as $row) {
+                    $line = [$row->row_number, $row->status, implode(' | ', $row->errors ?? [])];
+                    foreach (array_keys(self::CANONICAL_FIELDS) as $field) {
+                        $line[] = $this->value($row->data, $mapping, $field);
+                    }
+                    fputcsv($handle, $line, ',', '"', '\\');
+                }
+            });
 
         rewind($handle);
         $csv = stream_get_contents($handle) ?: '';
@@ -527,6 +603,42 @@ final class CatalogueImportProcessor
         }
 
         return $clean;
+    }
+
+    /**
+     * Persist streamed CSV rows in batches so arbitrarily large files
+     * never accumulate in memory.
+     *
+     * @param  \Generator<int, array<string, string>>  $stream
+     */
+    private function storeRowsFromStream(CatalogueImport $import, \Generator $stream): void
+    {
+        $import->rows()->delete();
+
+        $records = [];
+        $rowNumber = 0;
+
+        foreach ($stream as $row) {
+            $rowNumber++;
+            $records[] = [
+                'tenant_id' => $import->tenant_id,
+                'import_id' => $import->id,
+                'row_number' => (int) ($row['__row_number'] ?? $rowNumber + 1),
+                'data' => json_encode($row),
+                'status' => 'valid',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ];
+
+            if (count($records) >= 1000) {
+                DB::table('catalogue_import_rows')->insert($records);
+                $records = [];
+            }
+        }
+
+        if ($records !== []) {
+            DB::table('catalogue_import_rows')->insert($records);
+        }
     }
 
     /**
@@ -611,6 +723,11 @@ final class CatalogueImportProcessor
         $cost = $this->value($data, $mapping, 'cost_price');
         if ($cost !== '' && (! is_numeric($cost) || (float) $cost < 0)) {
             $errors[] = 'Cost price must be a non-negative number.';
+        }
+
+        $selling = $this->value($data, $mapping, 'selling_price');
+        if ($selling !== '' && (! is_numeric($selling) || (float) $selling <= 0)) {
+            $errors[] = 'Selling price must be a positive number.';
         }
 
         $quantity = $this->value($data, $mapping, 'quantity');

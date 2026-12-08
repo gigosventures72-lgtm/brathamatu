@@ -1287,6 +1287,12 @@ export function useCatalogueImports(tenantId: string | null | undefined) {
     },
     enabled: Boolean(tenantId),
     retry: false,
+    refetchInterval: (query) =>
+      (query.state.data ?? []).some((item) =>
+        ["queued", "processing", "committing"].includes(item.status),
+      )
+        ? 3000
+        : false,
   });
 }
 
@@ -1304,7 +1310,7 @@ export function useCatalogueImport(
     retry: false,
     refetchInterval: (query) => {
       const status = query.state.data?.status;
-      return status === "queued" || status === "processing" ? 1500 : false;
+      return ["queued", "processing", "committing"].includes(status ?? "") ? 1500 : false;
     },
   });
 }
@@ -1351,7 +1357,7 @@ export function useCommitCatalogueImport(tenantId: string | undefined) {
   const invalidate = useCatalogueInvalidator(tenantId);
   return useMutation({
     mutationFn: async ({ importId, strategy }: { importId: string; strategy: "skip" | "update" }) =>
-      api.post<{ import: CatalogueImport; version: Record<string, unknown> }>(
+      api.post<{ import: CatalogueImport }>(
         `/tenants/${tenantId}/catalogue/imports/${importId}/commit`,
         { duplicate_strategy: strategy },
       ),

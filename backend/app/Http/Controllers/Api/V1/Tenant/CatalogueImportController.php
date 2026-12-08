@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Tenant;
 
 use App\Http\Controllers\Api\V1\Tenant\Concerns\ChecksTenantAccess;
 use App\Http\Controllers\Controller;
+use App\Jobs\CommitCatalogueImport;
 use App\Jobs\ProcessCatalogueImport;
 use App\Models\CatalogueImport;
 use App\Models\Tenant;
@@ -56,7 +57,7 @@ final class CatalogueImportController extends Controller
         $this->assertCan($request, $tenant, 'catalogue.import');
 
         $data = $request->validate([
-            'file' => ['required', 'file', 'max:10240', 'mimes:csv,txt,xlsx'],
+            'file' => ['required', 'file', 'max:204800', 'mimes:csv,txt,xlsx'],
             'partial_policy' => ['nullable', Rule::in(['partial', 'all_or_nothing'])],
         ]);
 
@@ -134,7 +135,7 @@ final class CatalogueImportController extends Controller
         return ApiResponse::success($this->payload($import));
     }
 
-    public function commit(Request $request, Tenant $tenant, CatalogueImport $catalogueImport, CatalogueImportProcessor $processor, AuditLogger $audit): JsonResponse
+    public function commit(Request $request, Tenant $tenant, CatalogueImport $catalogueImport, AuditLogger $audit): JsonResponse
     {
         $this->assertCan($request, $tenant, 'catalogue.import');
         $this->assertBelongsToTenant($tenant, $catalogueImport);
@@ -143,23 +144,26 @@ final class CatalogueImportController extends Controller
             'duplicate_strategy' => ['nullable', Rule::in(['skip', 'update'])],
         ]);
 
-        $version = $processor->commit($catalogueImport, $data['duplicate_strategy'] ?? 'skip', $request->user());
+        if (! in_array($catalogueImport->status, ['ready', 'failed'], true)) {
+            return ApiResponse::error('IMPORT_NOT_READY', 'This import is not ready to commit.', 422);
+        }
 
-        $audit->log('catalogue.import.committed', $catalogueImport, null, null, [
-            'version_number' => $version->version_number,
-            'product_count' => $version->product_count,
-            'source' => $catalogueImport->original_name,
+        if ($catalogueImport->partial_policy === 'all_or_nothing' && $catalogueImport->error_rows > 0) {
+            return ApiResponse::error('IMPORT_HAS_ERRORS', 'This import is set to all-or-nothing and still has rows with errors.', 422);
+        }
+
+        $strategy = $data['duplicate_strategy'] ?? 'skip';
+
+        $catalogueImport->forceFill(['status' => 'committing'])->save();
+
+        CommitCatalogueImport::dispatch($catalogueImport->id, $request->user()->id, $strategy);
+
+        $audit->log('catalogue.import.commit_queued', $catalogueImport, null, null, [
+            'duplicate_strategy' => $strategy,
+            'total_rows' => $catalogueImport->total_rows,
         ], $tenant->id);
 
-        return ApiResponse::success([
-            'import' => $this->payload($catalogueImport->fresh()),
-            'version' => [
-                'id' => $version->uuid,
-                'version_number' => $version->version_number,
-                'product_count' => $version->product_count,
-                'status' => $version->status,
-            ],
-        ], 201);
+        return ApiResponse::success($this->payload($catalogueImport->fresh()), 202);
     }
 
     public function errors(Request $request, Tenant $tenant, CatalogueImport $catalogueImport, CatalogueImportProcessor $processor): Response
@@ -188,25 +192,25 @@ final class CatalogueImportController extends Controller
                 'Coca-Cola 500ml', '500ml bottle', 'SKU-1001', '5449000001008', 'ean13', 'Coca-Cola',
                 'Beverages', 'Soft drinks',
                 'Classic sparkling soft drink in a 500ml PET bottle. Refreshing cola flavour, individually wrapped for retail display.',
-                'piece', 'carton', '24', 'quantity', 'active', 'SUP-001', '45.00', '240',
+                'piece', 'carton', '24', 'quantity', 'active', 'SUP-001', '45.00', '60.00', '240',
             ],
             [
                 'Soda Water 500ml', '500ml bottle', 'SKU-1002', '5449000001015', 'ean13', 'Generic',
                 'Beverages', 'Soft drinks',
                 'Plain carbonated water in a 500ml bottle. Unsweetened and unflavoured, suitable for mixing or direct consumption.',
-                'piece', 'carton', '24', 'quantity', 'active', 'SUP-001', '38.00', '180',
+                'piece', 'carton', '24', 'quantity', 'active', 'SUP-001', '38.00', '50.00', '180',
             ],
             [
                 'White Sugar 1kg', '1kg pack', 'SKU-2001', '', '', 'Generic',
                 'Groceries', 'Baking',
                 'Refined white granulated sugar in a 1kg food-grade pack. Suitable for baking, beverages and general cooking.',
-                'pack', 'carton', '12', 'quantity', 'active', 'SUP-002', '120.00', '60',
+                'pack', 'carton', '12', 'quantity', 'active', 'SUP-002', '120.00', '150.00', '60',
             ],
             [
                 'Bath Soap 175g', '', 'SKU-3001', '6001107012345', 'ean13', 'FreshCo',
                 'Personal care', 'Soaps',
                 'Moisturising bath soap bar, 175g. Gentle formula for daily bathing.',
-                'piece', '', '', 'quantity', 'active', 'SUP-003', '85.00', '48',
+                'piece', '', '', 'quantity', 'active', 'SUP-003', '85.00', '110.00', '48',
             ],
         ];
     }
