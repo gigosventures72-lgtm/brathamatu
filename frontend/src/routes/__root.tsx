@@ -14,6 +14,7 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { ErrorBoundary } from "../components/ErrorBoundary";
+import { Toaster } from "../components/ui/sonner";
 import { PwaLifecycle } from "../components/PwaLifecycle";
 import { hasUnsyncedOfflineWork, OFFLINE_QUEUE_CHANGE_EVENT } from "../lib/offline/db";
 import { enterWorkspace } from "../lib/tenant-path";
@@ -154,6 +155,7 @@ function RootComponent() {
         <PwaLifecycle />
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
         <Outlet />
+        <Toaster position="top-right" richColors closeButton />
       </QueryClientProvider>
     </ErrorBoundary>
   );

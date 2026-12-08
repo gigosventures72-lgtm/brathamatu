@@ -841,6 +841,7 @@ export function useInvitations(tenantId: string | null | undefined, enabled = tr
 export function useCreateInvitation(tenantId: string | undefined) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { successMessage: "Invitation sent" },
     mutationFn: async (input: {
       email: string;
       role: string;
@@ -889,6 +890,7 @@ export function useUpdateInvitation(tenantId: string | undefined) {
 export function useRevokeInvitation(tenantId: string | undefined) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { successMessage: "Invitation revoked" },
     mutationFn: async (invitationId: string) =>
       api.post<{ status: string }>(`/tenants/${tenantId}/invitations/${invitationId}/revoke`),
     onSuccess: () => {
@@ -900,6 +902,7 @@ export function useRevokeInvitation(tenantId: string | undefined) {
 export function useResendInvitation(tenantId: string | undefined) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { successMessage: "Invitation resent" },
     mutationFn: async (invitationId: string) =>
       api.post<{ email_status: string; status: string }>(
         `/tenants/${tenantId}/invitations/${invitationId}/resend`,
@@ -980,6 +983,7 @@ export function useMemberDirectory(
 export function useUpdateMember(tenantId: string | undefined) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { successMessage: "Member updated" },
     mutationFn: async ({
       userId,
       roles,
@@ -1012,6 +1016,7 @@ export function useUpdateMember(tenantId: string | undefined) {
 export function useRemoveMember(tenantId: string | undefined) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { successMessage: "Member removed" },
     mutationFn: async (userId: string) =>
       api.delete<{ status: string }>(`/tenants/${tenantId}/members/${userId}`),
     onSuccess: () => {
@@ -1025,6 +1030,7 @@ export function useRemoveMember(tenantId: string | undefined) {
 export function useArchiveMember(tenantId: string | undefined) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { successMessage: "Member archived" },
     mutationFn: async ({ userId, reason }: { userId: string; reason?: string }) =>
       api.post<{ status: string }>(`/tenants/${tenantId}/members/${userId}/archive`, {
         ...(reason ? { reason } : {}),
@@ -1150,6 +1156,7 @@ export function useProduct(
 export function useCreateProduct(tenantId: string | undefined) {
   const invalidate = useCatalogueInvalidator(tenantId);
   return useMutation({
+    meta: { successMessage: "Product created" },
     mutationFn: async (input: ProductInput) =>
       productSchema.parse(await api.post(`/tenants/${tenantId}/products`, input)),
     onSuccess: invalidate,
@@ -1159,6 +1166,7 @@ export function useCreateProduct(tenantId: string | undefined) {
 export function useUpdateProduct(tenantId: string | undefined) {
   const invalidate = useCatalogueInvalidator(tenantId);
   return useMutation({
+    meta: { successMessage: "Product updated" },
     mutationFn: async ({ productId, input }: { productId: string; input: Partial<ProductInput> }) =>
       productSchema.parse(await api.patch(`/tenants/${tenantId}/products/${productId}`, input)),
     onSuccess: invalidate,
@@ -1182,6 +1190,7 @@ export function useUploadProductImage(tenantId: string | undefined) {
 export function useDiscontinueProduct(tenantId: string | undefined) {
   const invalidate = useCatalogueInvalidator(tenantId);
   return useMutation({
+    meta: { successMessage: "Product discontinued" },
     mutationFn: async (productId: string) =>
       api.delete<{ status: string }>(`/tenants/${tenantId}/products/${productId}`),
     onSuccess: invalidate,
@@ -1237,6 +1246,7 @@ export function useProductCategories(tenantId: string | null | undefined) {
 export function useCreateProductCategory(tenantId: string | undefined) {
   const invalidate = useCatalogueInvalidator(tenantId);
   return useMutation({
+    meta: { successMessage: "Category created" },
     mutationFn: async (input: { name: string; code?: string | null; parent_id?: string | null }) =>
       productCategorySchema.parse(await api.post(`/tenants/${tenantId}/product-categories`, input)),
     onSuccess: invalidate,
@@ -1400,6 +1410,7 @@ export function useUpdateImportMapping(tenantId: string | undefined) {
 export function useCommitCatalogueImport(tenantId: string | undefined) {
   const invalidate = useCatalogueInvalidator(tenantId);
   return useMutation({
+    meta: { successMessage: "Import started — processing in the background" },
     mutationFn: async ({ importId, strategy }: { importId: string; strategy: "skip" | "update" }) =>
       api.post<{ import: CatalogueImport }>(
         `/tenants/${tenantId}/catalogue/imports/${importId}/commit`,
@@ -1412,6 +1423,7 @@ export function useCommitCatalogueImport(tenantId: string | undefined) {
 export function useDeclareCatalogue(tenantId: string | undefined) {
   const invalidate = useCatalogueInvalidator(tenantId);
   return useMutation({
+    meta: { successMessage: "Declaration submitted" },
     mutationFn: async ({
       catalogueId,
       declarationText,

@@ -104,6 +104,7 @@ export function useOpenPosShift(
 ) {
   const queryClient = useQueryClient()
   return useMutation({
+    meta: { successMessage: 'Shift opened' },
     mutationFn: (input: OpenShiftInput) =>
       openPosShift(tenantId as string, terminalId as string, input),
     onSuccess: () => {
@@ -123,6 +124,7 @@ export function useOpenPosShift(
 export function useClosePosShift(tenantId: string | undefined) {
   const queryClient = useQueryClient()
   return useMutation({
+    meta: { successMessage: 'Shift closed' },
     mutationFn: ({ shiftId, input }: { shiftId: string; input: CloseShiftInput }) =>
       closePosShift(tenantId as string, shiftId, input),
     onSuccess: () => {
@@ -222,6 +224,7 @@ export function usePosCategories(tenantId: string | null | undefined, enabled = 
 export function useCreatePosSale(tenantId: string | undefined) {
   const queryClient = useQueryClient()
   return useMutation({
+    meta: { successMessage: 'Sale completed' },
     mutationFn: (input: CreateSaleInput) =>
       createPosSale(tenantId as string, input),
     onSuccess: () => {
@@ -321,6 +324,7 @@ export function usePosReturns(tenantId: string | null | undefined) {
 export function useCreatePosReturn(tenantId: string | undefined) {
   const queryClient = useQueryClient()
   return useMutation({
+    meta: { successMessage: 'Return recorded' },
     mutationFn: (input: CreateReturnInput) => createPosReturn(tenantId as string, input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'pos', 'returns'] })
@@ -342,6 +346,7 @@ export function usePosTransfers(tenantId: string | null | undefined) {
 export function useCreatePosTransfer(tenantId: string | undefined) {
   const queryClient = useQueryClient()
   return useMutation({
+    meta: { successMessage: 'Transfer created' },
     mutationFn: (input: CreateTransferInput) => createPosTransfer(tenantId as string, input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'pos', 'transfers'] })
@@ -353,6 +358,7 @@ export function useCreatePosTransfer(tenantId: string | undefined) {
 export function useReceivePosTransfer(tenantId: string | undefined) {
   const queryClient = useQueryClient()
   return useMutation({
+    meta: { successMessage: 'Transfer received' },
     mutationFn: (transferId: string) => receivePosTransfer(tenantId as string, transferId),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'pos', 'transfers'] })

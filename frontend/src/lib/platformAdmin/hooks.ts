@@ -32,13 +32,17 @@ export function useEmailSettings() {
 export function useUpdateEmailSettings() {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { successMessage: "Email settings saved" },
     mutationFn: updateEmailSettings,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: key("email-settings") }),
   });
 }
 
 export function useSendTestEmail() {
-  return useMutation({ mutationFn: sendTestEmail });
+  return useMutation({
+    meta: { successMessage: "Test email sent" },
+    mutationFn: sendTestEmail,
+  });
 }
 
 export function useEmailLogs(page: number) {
@@ -88,6 +92,7 @@ export function useUpdateDomainSettings() {
 export function useAllocateDomain() {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { successMessage: "Domain allocated" },
     mutationFn: ({ tenantUuid, slug }: { tenantUuid: string; slug: string }) =>
       allocateDomain(tenantUuid, slug),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: key("domains") }),
@@ -140,6 +145,7 @@ export function useUpdateTaxonomyCategory(versionId: number | null) {
 export function usePublishTaxonomy() {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { successMessage: "Taxonomy published" },
     mutationFn: publishTaxonomy,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: key("taxonomies") }),
   });
@@ -160,6 +166,7 @@ export function usePlatformRoles() {
 export function useInvitePlatformUser() {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { successMessage: "Invitation sent" },
     mutationFn: invitePlatformUser,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: key("platform-users") }),
   });

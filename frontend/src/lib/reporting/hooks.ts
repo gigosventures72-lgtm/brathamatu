@@ -43,6 +43,7 @@ export function useReportsIndex(tenantId: string | null | undefined) {
 export function useGenerateReport(tenantId: string | undefined) {
   const queryClient = useQueryClient()
   return useMutation({
+    meta: { successMessage: 'Report generated' },
     mutationFn: ({ type, query }: { type: string; query?: ReportQuery }) =>
       generateReport(tenantId as string, type, query),
     onSuccess: () => {
@@ -106,6 +107,7 @@ export function useSupportTicket(
 export function useCreateSupportTicket(tenantId: string | undefined) {
   const queryClient = useQueryClient()
   return useMutation({
+    meta: { successMessage: 'Ticket submitted' },
     mutationFn: (input: SupportTicketInput) => createSupportTicket(tenantId as string, input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: tenantKey(tenantId, 'support-tickets') })
