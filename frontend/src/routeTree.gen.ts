@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as indexRouteImport } from './routes/index'
 import { Route as appRouteImport } from './routes/app'
+import { Route as brathamatuPosRouteImport } from './routes/brathamatu-pos'
 import { Route as changeInitialPasswordRouteImport } from './routes/change-initial-password'
 import { Route as downloadRouteImport } from './routes/download'
 import { Route as forgotPasswordRouteImport } from './routes/forgot-password'
@@ -22,9 +23,12 @@ import { Route as posRouteImport } from './routes/pos'
 import { Route as profileRouteImport } from './routes/profile'
 import { Route as pwaInstallRouteImport } from './routes/pwa-install'
 import { Route as registerRouteImport } from './routes/register'
+import { Route as resetPasswordRouteImport } from './routes/reset-password'
 import { Route as settingsRouteImport } from './routes/settings'
+import { Route as stockTakingRouteImport } from './routes/stock-taking'
 import { Route as supportRouteImport } from './routes/support'
 import { Route as verifyRouteImport } from './routes/verify'
+import { Route as brathamatuPosStocktakingIntegrationRouteImport } from './routes/brathamatu-pos/stocktaking-integration'
 import { Route as businessCatalogueRouteImport } from './routes/business/catalogue'
 import { Route as businessIntegrationsRouteImport } from './routes/business/integrations'
 import { Route as businessInventoryRouteImport } from './routes/business/inventory'
@@ -109,6 +113,11 @@ const appRoute = appRouteImport.update({
   path: '/app',
   getParentRoute: () => rootRouteImport,
 } as any)
+const brathamatuPosRoute = brathamatuPosRouteImport.update({
+  id: '/brathamatu-pos',
+  path: '/brathamatu-pos',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const changeInitialPasswordRoute = changeInitialPasswordRouteImport.update({
   id: '/change-initial-password',
   path: '/change-initial-password',
@@ -164,9 +173,19 @@ const registerRoute = registerRouteImport.update({
   path: '/register',
   getParentRoute: () => rootRouteImport,
 } as any)
+const resetPasswordRoute = resetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const settingsRoute = settingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const stockTakingRoute = stockTakingRouteImport.update({
+  id: '/stock-taking',
+  path: '/stock-taking',
   getParentRoute: () => rootRouteImport,
 } as any)
 const supportRoute = supportRouteImport.update({
@@ -179,6 +198,12 @@ const verifyRoute = verifyRouteImport.update({
   path: '/verify',
   getParentRoute: () => rootRouteImport,
 } as any)
+const brathamatuPosStocktakingIntegrationRoute =
+  brathamatuPosStocktakingIntegrationRouteImport.update({
+    id: '/brathamatu-pos/stocktaking-integration',
+    path: '/brathamatu-pos/stocktaking-integration',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const businessCatalogueRoute = businessCatalogueRouteImport.update({
   id: '/business/catalogue',
   path: '/business/catalogue',
@@ -573,6 +598,7 @@ const workforceAssignmentsAssignmentIdOperationsRoute =
 export interface FileRoutesByFullPath {
   '/': typeof indexRoute
   '/app': typeof appRoute
+  '/brathamatu-pos': typeof brathamatuPosRoute
   '/change-initial-password': typeof changeInitialPasswordRoute
   '/download': typeof downloadRoute
   '/forgot-password': typeof forgotPasswordRoute
@@ -584,9 +610,12 @@ export interface FileRoutesByFullPath {
   '/profile': typeof profileRoute
   '/pwa-install': typeof pwaInstallRoute
   '/register': typeof registerRoute
+  '/reset-password': typeof resetPasswordRoute
   '/settings': typeof settingsRoute
+  '/stock-taking': typeof stockTakingRoute
   '/support': typeof supportRoute
   '/verify': typeof verifyRoute
+  '/brathamatu-pos/stocktaking-integration': typeof brathamatuPosStocktakingIntegrationRoute
   '/business/catalogue': typeof businessCatalogueRoute
   '/business/integrations': typeof businessIntegrationsRoute
   '/business/inventory': typeof businessInventoryRoute
@@ -664,6 +693,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof indexRoute
   '/app': typeof appRoute
+  '/brathamatu-pos': typeof brathamatuPosRoute
   '/change-initial-password': typeof changeInitialPasswordRoute
   '/download': typeof downloadRoute
   '/forgot-password': typeof forgotPasswordRoute
@@ -675,9 +705,12 @@ export interface FileRoutesByTo {
   '/profile': typeof profileRoute
   '/pwa-install': typeof pwaInstallRoute
   '/register': typeof registerRoute
+  '/reset-password': typeof resetPasswordRoute
   '/settings': typeof settingsRoute
+  '/stock-taking': typeof stockTakingRoute
   '/support': typeof supportRoute
   '/verify': typeof verifyRoute
+  '/brathamatu-pos/stocktaking-integration': typeof brathamatuPosStocktakingIntegrationRoute
   '/business/catalogue': typeof businessCatalogueRoute
   '/business/integrations': typeof businessIntegrationsRoute
   '/business/inventory': typeof businessInventoryRoute
@@ -756,6 +789,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof indexRoute
   '/app': typeof appRoute
+  '/brathamatu-pos': typeof brathamatuPosRoute
   '/change-initial-password': typeof changeInitialPasswordRoute
   '/download': typeof downloadRoute
   '/forgot-password': typeof forgotPasswordRoute
@@ -767,9 +801,12 @@ export interface FileRoutesById {
   '/profile': typeof profileRoute
   '/pwa-install': typeof pwaInstallRoute
   '/register': typeof registerRoute
+  '/reset-password': typeof resetPasswordRoute
   '/settings': typeof settingsRoute
+  '/stock-taking': typeof stockTakingRoute
   '/support': typeof supportRoute
   '/verify': typeof verifyRoute
+  '/brathamatu-pos/stocktaking-integration': typeof brathamatuPosStocktakingIntegrationRoute
   '/business/catalogue': typeof businessCatalogueRoute
   '/business/integrations': typeof businessIntegrationsRoute
   '/business/inventory': typeof businessInventoryRoute
@@ -849,6 +886,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/app'
+    | '/brathamatu-pos'
     | '/change-initial-password'
     | '/download'
     | '/forgot-password'
@@ -860,9 +898,12 @@ export interface FileRouteTypes {
     | '/profile'
     | '/pwa-install'
     | '/register'
+    | '/reset-password'
     | '/settings'
+    | '/stock-taking'
     | '/support'
     | '/verify'
+    | '/brathamatu-pos/stocktaking-integration'
     | '/business/catalogue'
     | '/business/integrations'
     | '/business/inventory'
@@ -940,6 +981,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/app'
+    | '/brathamatu-pos'
     | '/change-initial-password'
     | '/download'
     | '/forgot-password'
@@ -951,9 +993,12 @@ export interface FileRouteTypes {
     | '/profile'
     | '/pwa-install'
     | '/register'
+    | '/reset-password'
     | '/settings'
+    | '/stock-taking'
     | '/support'
     | '/verify'
+    | '/brathamatu-pos/stocktaking-integration'
     | '/business/catalogue'
     | '/business/integrations'
     | '/business/inventory'
@@ -1031,6 +1076,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/app'
+    | '/brathamatu-pos'
     | '/change-initial-password'
     | '/download'
     | '/forgot-password'
@@ -1042,9 +1088,12 @@ export interface FileRouteTypes {
     | '/profile'
     | '/pwa-install'
     | '/register'
+    | '/reset-password'
     | '/settings'
+    | '/stock-taking'
     | '/support'
     | '/verify'
+    | '/brathamatu-pos/stocktaking-integration'
     | '/business/catalogue'
     | '/business/integrations'
     | '/business/inventory'
@@ -1123,6 +1172,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   indexRoute: typeof indexRoute
   appRoute: typeof appRoute
+  brathamatuPosRoute: typeof brathamatuPosRoute
   changeInitialPasswordRoute: typeof changeInitialPasswordRoute
   downloadRoute: typeof downloadRoute
   forgotPasswordRoute: typeof forgotPasswordRoute
@@ -1134,9 +1184,12 @@ export interface RootRouteChildren {
   profileRoute: typeof profileRoute
   pwaInstallRoute: typeof pwaInstallRoute
   registerRoute: typeof registerRoute
+  resetPasswordRoute: typeof resetPasswordRoute
   settingsRoute: typeof settingsRoute
+  stockTakingRoute: typeof stockTakingRoute
   supportRoute: typeof supportRoute
   verifyRoute: typeof verifyRoute
+  brathamatuPosStocktakingIntegrationRoute: typeof brathamatuPosStocktakingIntegrationRoute
   businessCatalogueRoute: typeof businessCatalogueRoute
   businessIntegrationsRoute: typeof businessIntegrationsRoute
   businessInventoryRoute: typeof businessInventoryRoute
@@ -1228,6 +1281,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof appRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/brathamatu-pos': {
+      id: '/brathamatu-pos'
+      path: '/brathamatu-pos'
+      fullPath: '/brathamatu-pos'
+      preLoaderRoute: typeof brathamatuPosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/change-initial-password': {
       id: '/change-initial-password'
       path: '/change-initial-password'
@@ -1305,11 +1365,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof registerRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof resetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings': {
       id: '/settings'
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof settingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/stock-taking': {
+      id: '/stock-taking'
+      path: '/stock-taking'
+      fullPath: '/stock-taking'
+      preLoaderRoute: typeof stockTakingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/support': {
@@ -1324,6 +1398,13 @@ declare module '@tanstack/react-router' {
       path: '/verify'
       fullPath: '/verify'
       preLoaderRoute: typeof verifyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/brathamatu-pos/stocktaking-integration': {
+      id: '/brathamatu-pos/stocktaking-integration'
+      path: '/brathamatu-pos/stocktaking-integration'
+      fullPath: '/brathamatu-pos/stocktaking-integration'
+      preLoaderRoute: typeof brathamatuPosStocktakingIntegrationRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/business/catalogue': {
@@ -1843,6 +1924,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   indexRoute: indexRoute,
   appRoute: appRoute,
+  brathamatuPosRoute: brathamatuPosRoute,
   changeInitialPasswordRoute: changeInitialPasswordRoute,
   downloadRoute: downloadRoute,
   forgotPasswordRoute: forgotPasswordRoute,
@@ -1854,9 +1936,13 @@ const rootRouteChildren: RootRouteChildren = {
   profileRoute: profileRoute,
   pwaInstallRoute: pwaInstallRoute,
   registerRoute: registerRoute,
+  resetPasswordRoute: resetPasswordRoute,
   settingsRoute: settingsRoute,
+  stockTakingRoute: stockTakingRoute,
   supportRoute: supportRoute,
   verifyRoute: verifyRoute,
+  brathamatuPosStocktakingIntegrationRoute:
+    brathamatuPosStocktakingIntegrationRoute,
   businessCatalogueRoute: businessCatalogueRoute,
   businessIntegrationsRoute: businessIntegrationsRoute,
   businessInventoryRoute: businessInventoryRoute,

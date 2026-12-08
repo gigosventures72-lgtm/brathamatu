@@ -8,6 +8,8 @@ use App\Models\CatalogueAttributeDefinition;
 use App\Models\CatalogueImport;
 use App\Models\CatalogueRecommendation;
 use App\Models\Product;
+use App\Models\ProductCategory;
+use App\Models\StockLocation;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\Catalogue\CatalogueImportProcessor;
@@ -224,6 +226,18 @@ class CatalogueTest extends TestCase
         );
         $templateBody = $template->streamedContent();
         $this->assertStringStartsWith('PK', $templateBody);
+        $templatePath = tempnam(sys_get_temp_dir(), 'catalogue-template-');
+        $this->assertNotFalse($templatePath);
+        file_put_contents($templatePath, $templateBody);
+        $templateArchive = new ZipArchive;
+        $this->assertSame(true, $templateArchive->open($templatePath));
+        $templateSheet = $templateArchive->getFromName('xl/worksheets/sheet1.xml');
+        $templateArchive->close();
+        unlink($templatePath);
+        $this->assertIsString($templateSheet);
+        $this->assertStringContainsString('Coca-Cola 500ml', $templateSheet);
+        $this->assertStringContainsString('SKU-1001', $templateSheet);
+        $this->assertStringContainsString('sparkling soft drink', $templateSheet);
 
         $export = $this->as($owner, $tenant)
             ->get("/api/v1/tenants/{$tenant->uuid}/catalogue/export")
@@ -285,6 +299,65 @@ class CatalogueTest extends TestCase
 
         $this->assertDatabaseHas('products', ['name' => 'Soap Bar XL']);
         $this->assertDatabaseHas('product_variants', ['sku' => 'TOW-1']);
+    }
+
+    public function test_import_quantity_creates_opening_stock_and_stock_is_visible_by_permission(): void
+    {
+        Queue::fake();
+        Storage::fake('local');
+
+        $tenant = Tenant::create(['name' => 'Acme Retail', 'status' => 'active']);
+        $owner = $this->memberOf($tenant);
+        $reader = $this->memberOf($tenant, 'tenant-read-only');
+
+        StockLocation::create(['tenant_id' => $tenant->id, 'name' => 'Shop floor']);
+
+        $csv = implode("\n", [
+            'Product Name,SKU,Category,Subcategory,Unit,Opening Stock Quantity',
+            'Sugar 1kg,SUG-1,Groceries,Baking,piece,50',
+            'Soap Bar,SOAP-1,Personal care,Soaps,piece,20',
+        ]);
+
+        $this->as($owner, $tenant)->post(
+            "/api/v1/tenants/{$tenant->uuid}/catalogue/imports",
+            ['file' => UploadedFile::fake()->createWithContent('stock.csv', $csv), 'partial_policy' => 'partial'],
+            ['Accept' => 'application/json'],
+        )->assertStatus(202);
+
+        $import = CatalogueImport::latest('id')->firstOrFail();
+        app(CatalogueImportProcessor::class)->process($import);
+
+        $this->as($owner, $tenant)->postJson(
+            "/api/v1/tenants/{$tenant->uuid}/catalogue/imports/{$import->uuid}/commit",
+        )->assertCreated();
+
+        $this->assertDatabaseHas('inventory_movements', [
+            'tenant_id' => $tenant->id,
+            'type' => 'opening',
+            'source' => 'import',
+            'status' => 'posted',
+        ]);
+        $this->assertDatabaseHas('inventory_movement_lines', ['quantity' => 50]);
+        $this->assertDatabaseHas('inventory_movement_lines', ['quantity' => 20]);
+        $this->assertDatabaseHas('inventory_balances', ['quantity' => 50]);
+        $this->assertDatabaseHas('inventory_balances', ['quantity' => 20]);
+
+        $category = ProductCategory::where('tenant_id', $tenant->id)->where('name', 'Baking')->firstOrFail();
+        $this->assertNotNull($category->parent_id);
+        $this->assertSame('Groceries', $category->parent->name);
+        $this->assertDatabaseHas('products', ['name' => 'Sugar 1kg', 'category_id' => $category->id]);
+
+        $ownerView = $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/products")
+            ->assertOk();
+        $sugar = collect($ownerView->json('data'))->firstWhere('name', 'Sugar 1kg');
+        $this->assertSame(50.0, (float) $sugar['stock_on_hand']);
+
+        $readerView = $this->as($reader, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/products")
+            ->assertOk();
+        $readerSugar = collect($readerView->json('data'))->firstWhere('name', 'Sugar 1kg');
+        $this->assertArrayNotHasKey('stock_on_hand', $readerSugar);
     }
 
     public function test_all_or_nothing_commit_is_blocked_while_errors_exist(): void

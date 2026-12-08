@@ -18,6 +18,7 @@ use App\Services\Catalogue\UnitService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -64,9 +65,17 @@ final class ProductController extends Controller
         $page = $query->paginate(24);
         $withCost = $this->canViewCost($request, $tenant);
         $detailed = ($filters['include'] ?? null) === 'variants';
+        $stockMap = $this->canViewStock($request, $tenant)
+            ? $this->stockTotals(collect($page->items()))
+            : null;
 
         return ApiResponse::success(
-            collect($page->items())->map(fn (Product $product) => $this->payload($product, $withCost, $detailed))->values(),
+            collect($page->items())->map(fn (Product $product) => $this->payload(
+                $product,
+                $withCost,
+                $detailed,
+                $stockMap?->get($product->id),
+            ))->values(),
             200,
             [
                 'current_page' => $page->currentPage(),
@@ -84,7 +93,11 @@ final class ProductController extends Controller
 
         $product->load(['category', 'activities', 'variants.baseUnit', 'variants.packagingUnit', 'variants.barcodes']);
 
-        return ApiResponse::success($this->payload($product, $this->canViewCost($request, $tenant), true));
+        $stock = $this->canViewStock($request, $tenant)
+            ? $this->stockTotals(collect([$product]))->get($product->id)
+            : null;
+
+        return ApiResponse::success($this->payload($product, $this->canViewCost($request, $tenant), true, $stock));
     }
 
     public function store(
@@ -497,7 +510,7 @@ final class ProductController extends Controller
         }
     }
 
-    private function payload(Product $product, bool $withCost, bool $detailed = false): array
+    private function payload(Product $product, bool $withCost, bool $detailed = false, ?array $stock = null): array
     {
         $variants = $product->variants->sortBy('id')->values();
         $primary = $variants->first();
@@ -544,6 +557,11 @@ final class ProductController extends Controller
 
         if ($withCost) {
             $payload['cost_price'] = $product->cost_price !== null ? (float) $product->cost_price : null;
+        }
+
+        if ($stock !== null) {
+            $payload['stock_on_hand'] = $stock['on_hand'];
+            $payload['stock_reserved'] = $stock['reserved'];
         }
 
         if ($detailed) {
@@ -612,6 +630,39 @@ final class ProductController extends Controller
     private function canViewCost(Request $request, Tenant $tenant): bool
     {
         return $request->user()->hasPermission('catalogue.update', $tenant->id);
+    }
+
+    private function canViewStock(Request $request, Tenant $tenant): bool
+    {
+        return $request->user()->hasPermission('inventory.view', $tenant->id)
+            || $request->user()->hasPermission('pos.sales.create', $tenant->id);
+    }
+
+    /**
+     * @param  Collection<int, Product>  $products
+     * @return Collection<int, array{on_hand: float, reserved: float}>
+     */
+    private function stockTotals(Collection $products): Collection
+    {
+        $variantIds = $products->flatMap(fn (Product $product) => $product->variants->pluck('id'));
+
+        if ($variantIds->isEmpty()) {
+            return collect();
+        }
+
+        return DB::table('inventory_balances')
+            ->join('product_variants', 'product_variants.id', '=', 'inventory_balances.variant_id')
+            ->whereIn('inventory_balances.variant_id', $variantIds)
+            ->groupBy('product_variants.product_id')
+            ->selectRaw('product_variants.product_id, COALESCE(SUM(inventory_balances.quantity), 0) as on_hand')
+            ->selectRaw('COALESCE(SUM(inventory_balances.reserved_quantity), 0) as reserved')
+            ->get()
+            ->mapWithKeys(fn ($row): array => [
+                (int) $row->product_id => [
+                    'on_hand' => (float) $row->on_hand,
+                    'reserved' => (float) $row->reserved,
+                ],
+            ]);
     }
 
     private function catalogueFor(Tenant $tenant, ?int $userId): Catalogue

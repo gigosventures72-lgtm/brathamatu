@@ -195,17 +195,17 @@ function useNavigation() {
           label: "Customers",
           icon: Users,
         },
-        canAny("pos.sales.create", "pos.manage") && {
+        can("pos.manage") && {
           to: "/pos/suppliers",
           label: "Suppliers",
           icon: Truck,
         },
-        canAny("pos.sales.create", "pos.manage") && {
+        can("pos.manage") && {
           to: "/pos/purchases",
           label: "Purchases",
           icon: ShoppingBag,
         },
-        canAny("pos.sales.create", "pos.manage") && {
+        canAny("pos.manage", "inventory.movement.create") && {
           to: "/pos/transfers",
           label: "Stock transfers",
           icon: ArrowLeftRight,

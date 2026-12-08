@@ -6,7 +6,6 @@ use App\Http\Controllers\Api\V1\Tenant\Concerns\ChecksTenantAccess;
 use App\Http\Controllers\Controller;
 use App\Jobs\ProcessCatalogueImport;
 use App\Models\CatalogueImport;
-use App\Models\CatalogueVersion;
 use App\Models\Tenant;
 use App\Services\Audit\AuditLogger;
 use App\Services\Catalogue\CatalogueImportProcessor;
@@ -15,9 +14,9 @@ use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class CatalogueImportController extends Controller
 {
@@ -40,13 +39,13 @@ final class CatalogueImportController extends Controller
         Request $request,
         Tenant $tenant,
         CatalogueSpreadsheet $spreadsheet,
-    ): \Symfony\Component\HttpFoundation\StreamedResponse {
+    ): StreamedResponse {
         $this->assertCan($request, $tenant, 'catalogue.import');
 
         $path = $spreadsheet->createWorkbook(
             'Import Template',
             array_values(CatalogueImportProcessor::CANONICAL_FIELDS),
-            [],
+            $this->sampleRows(),
         );
 
         return $spreadsheet->download($path, 'catalogue-import-template.xlsx');
@@ -174,6 +173,42 @@ final class CatalogueImportController extends Controller
             'Content-Type' => 'text/csv; charset=UTF-8',
             'Content-Disposition' => 'attachment; filename="catalogue-import-errors-'.$catalogueImport->uuid.'.csv"',
         ]);
+    }
+
+    /**
+     * Example rows demonstrating every useful column, including descriptions.
+     * Ordered to match CatalogueImportProcessor::CANONICAL_FIELDS.
+     *
+     * @return array<int, array<int, string>>
+     */
+    private function sampleRows(): array
+    {
+        return [
+            [
+                'Coca-Cola 500ml', '500ml bottle', 'SKU-1001', '5449000001008', 'ean13', 'Coca-Cola',
+                'Beverages', 'Soft drinks',
+                'Classic sparkling soft drink in a 500ml PET bottle. Refreshing cola flavour, individually wrapped for retail display.',
+                'piece', 'carton', '24', 'quantity', 'active', 'SUP-001', '45.00', '240',
+            ],
+            [
+                'Soda Water 500ml', '500ml bottle', 'SKU-1002', '5449000001015', 'ean13', 'Generic',
+                'Beverages', 'Soft drinks',
+                'Plain carbonated water in a 500ml bottle. Unsweetened and unflavoured, suitable for mixing or direct consumption.',
+                'piece', 'carton', '24', 'quantity', 'active', 'SUP-001', '38.00', '180',
+            ],
+            [
+                'White Sugar 1kg', '1kg pack', 'SKU-2001', '', '', 'Generic',
+                'Groceries', 'Baking',
+                'Refined white granulated sugar in a 1kg food-grade pack. Suitable for baking, beverages and general cooking.',
+                'pack', 'carton', '12', 'quantity', 'active', 'SUP-002', '120.00', '60',
+            ],
+            [
+                'Bath Soap 175g', '', 'SKU-3001', '6001107012345', 'ean13', 'FreshCo',
+                'Personal care', 'Soaps',
+                'Moisturising bath soap bar, 175g. Gentle formula for daily bathing.',
+                'piece', '', '', 'quantity', 'active', 'SUP-003', '85.00', '48',
+            ],
+        ];
     }
 
     private function payload(CatalogueImport $import): array

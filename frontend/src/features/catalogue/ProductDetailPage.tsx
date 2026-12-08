@@ -600,6 +600,17 @@ export function ProductDetailPage() {
         <Card title="Variants">
           <p className="text-2xl font-semibold text-gray-900">{item.variants_count}</p>
         </Card>
+        <Card title="In stock">
+          <p className="text-2xl font-semibold text-gray-900">
+            {item.stock_on_hand != null ? item.stock_on_hand.toLocaleString() : "—"}
+          </p>
+          {item.stock_reserved != null && item.stock_reserved > 0 && (
+            <p className="mt-1 text-xs text-gray-500">
+              {item.stock_reserved.toLocaleString()} reserved
+            </p>
+          )}
+          <p className="mt-1 text-xs text-gray-500">{item.base_unit ?? "base units"}</p>
+        </Card>
         <Card title="Cost price">
           <p className="text-sm text-gray-700">
             {item.cost_price !== undefined && item.cost_price !== null

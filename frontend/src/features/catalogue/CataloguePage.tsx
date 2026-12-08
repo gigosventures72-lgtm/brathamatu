@@ -250,6 +250,7 @@ function ProductsPanel({
                   "Category",
                   "Packaging",
                   "Selling price",
+                  "In stock",
                   "Status",
                   "",
                 ]}
@@ -283,6 +284,11 @@ function ProductsPanel({
                     </td>
                     <td className="px-4 py-3 text-gray-600">
                       {product.selling_price != null ? formatKes(product.selling_price) : "—"}
+                    </td>
+                    <td className="px-4 py-3 text-gray-600">
+                      {product.stock_on_hand != null
+                        ? `${product.stock_on_hand.toLocaleString()}${product.stock_reserved ? ` (${product.stock_reserved.toLocaleString()} reserved)` : ""}`
+                        : "—"}
                     </td>
                     <td className="px-4 py-3">
                       <Badge tone={statusTone(product.status)}>{product.status}</Badge>

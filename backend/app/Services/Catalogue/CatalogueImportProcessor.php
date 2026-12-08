@@ -10,8 +10,11 @@ use App\Models\Product;
 use App\Models\ProductBarcode;
 use App\Models\ProductCategory;
 use App\Models\ProductVariant;
+use App\Models\StockLocation;
+use App\Models\Tenant;
 use App\Models\UnitConversion;
 use App\Models\User;
+use App\Services\Inventory\InventoryService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -36,6 +39,7 @@ final class CatalogueImportProcessor
         'status' => 'Status',
         'supplier_ref' => 'Supplier reference',
         'cost_price' => 'Cost price',
+        'quantity' => 'Opening stock quantity (base units)',
     ];
 
     private const ALIASES = [
@@ -55,6 +59,7 @@ final class CatalogueImportProcessor
         'status' => ['status', 'product status'],
         'supplier_ref' => ['supplier reference', 'supplier ref', 'supplier'],
         'cost_price' => ['cost price', 'cost', 'buying price', 'unit cost'],
+        'quantity' => ['quantity', 'opening stock', 'opening stock quantity', 'opening quantity', 'stock quantity', 'qty', 'on hand', 'on-hand quantity', 'initial stock'],
     ];
 
     public function __construct(
@@ -273,6 +278,7 @@ final class CatalogueImportProcessor
 
             $categoryCache = [];
             $unitCache = [];
+            $openingLines = [];
 
             foreach ($rows as $row) {
                 $data = $row->data;
@@ -295,6 +301,15 @@ final class CatalogueImportProcessor
                     );
                 }
 
+                $subcategory = null;
+                if ($subcategoryName !== '' && $category !== null) {
+                    $subcategory = ProductCategory::firstOrCreate(
+                        ['tenant_id' => $tenantId, 'parent_id' => $category->id, 'name' => $subcategoryName],
+                        ['status' => 'active'],
+                    );
+                }
+                $effectiveCategory = $subcategory ?? $category;
+
                 $unitCode = $this->unitCode($this->value($data, $mapping, 'unit')) ?: 'piece';
                 $unit = $unitCache[$unitCode] ??= $this->units->ensure($tenantId, $unitCode);
 
@@ -307,7 +322,7 @@ final class CatalogueImportProcessor
                 $product = Product::firstOrCreate(
                     ['tenant_id' => $tenantId, 'name' => $name, 'brand' => $brand],
                     [
-                        'category_id' => $category?->id,
+                        'category_id' => $effectiveCategory?->id,
                         'description' => $description,
                         'status' => $status,
                         'tracking_mode' => $tracking,
@@ -320,7 +335,7 @@ final class CatalogueImportProcessor
 
                 if ($strategy === 'update' && ! $product->wasRecentlyCreated) {
                     $product->fill([
-                        'category_id' => $category?->id ?? $product->category_id,
+                        'category_id' => $effectiveCategory?->id ?? $product->category_id,
                         'description' => $description ?? $product->description,
                         'status' => $status,
                         'tracking_mode' => $tracking,
@@ -382,6 +397,11 @@ final class CatalogueImportProcessor
                     }
                 }
 
+                $quantityRaw = $this->value($data, $mapping, 'quantity');
+                if ($variant->wasRecentlyCreated && $tracking === 'quantity' && is_numeric($quantityRaw) && (float) $quantityRaw > 0) {
+                    $openingLines[] = ['variant_id' => $variant->uuid, 'quantity' => (float) $quantityRaw];
+                }
+
                 $barcode = trim($this->value($data, $mapping, 'barcode'));
                 if ($barcode !== '') {
                     $type = strtolower(trim($this->value($data, $mapping, 'barcode_type'))) ?: 'internal';
@@ -399,6 +419,29 @@ final class CatalogueImportProcessor
                             'is_primary' => true,
                         ]);
                     }
+                }
+            }
+
+            if ($openingLines !== []) {
+                $location = StockLocation::query()
+                    ->where('tenant_id', $tenantId)
+                    ->where('status', 'active')
+                    ->orderBy('id')
+                    ->first();
+
+                if ($location !== null) {
+                    app(InventoryService::class)->recordMovement(
+                        Tenant::findOrFail($tenantId),
+                        [
+                            'stock_location_id' => $location->uuid,
+                            'type' => 'opening',
+                            'reference' => "catalogue-import:{$import->uuid}",
+                            'notes' => 'Opening stock quantities imported with the catalogue.',
+                            'lines' => $openingLines,
+                        ],
+                        $actor,
+                        'import',
+                    );
                 }
             }
 
@@ -568,6 +611,11 @@ final class CatalogueImportProcessor
         $cost = $this->value($data, $mapping, 'cost_price');
         if ($cost !== '' && (! is_numeric($cost) || (float) $cost < 0)) {
             $errors[] = 'Cost price must be a non-negative number.';
+        }
+
+        $quantity = $this->value($data, $mapping, 'quantity');
+        if ($quantity !== '' && (! is_numeric($quantity) || (float) $quantity < 0)) {
+            $errors[] = 'Opening stock quantity must be a non-negative number.';
         }
 
         if ($errors !== []) {

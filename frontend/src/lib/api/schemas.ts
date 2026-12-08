@@ -507,6 +507,8 @@ export const productSchema = z.object({
   selling_price: z.number().nullable().optional(),
   variants_count: z.number().default(1),
   cost_price: z.number().nullable().optional(),
+  stock_on_hand: z.number().nullable().optional(),
+  stock_reserved: z.number().nullable().optional(),
   created_at: z.string().nullable().optional(),
   updated_at: z.string().nullable().optional(),
   barcodes: z.array(productBarcodeSchema).default([]),

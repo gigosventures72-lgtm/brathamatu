@@ -19,6 +19,9 @@ use App\Services\Catalogue\CatalogueSpreadsheet;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class CatalogueController extends Controller
 {
@@ -104,13 +107,19 @@ final class CatalogueController extends Controller
         Request $request,
         Tenant $tenant,
         CatalogueSpreadsheet $spreadsheet,
-    ): \Symfony\Component\HttpFoundation\StreamedResponse {
+    ): StreamedResponse {
         $this->assertCan($request, $tenant, 'catalogue.view');
 
         $fields = array_keys(CatalogueImportProcessor::CANONICAL_FIELDS);
-        $withCost = $request->user()->hasPermission('catalogue.update', $tenant->id);
+        $user = $request->user();
+        $withCost = $user->hasPermission('catalogue.update', $tenant->id);
         if (! $withCost) {
             $fields = array_values(array_diff($fields, ['cost_price']));
+        }
+        $withStock = $user->hasPermission('inventory.view', $tenant->id)
+            || $user->hasPermission('pos.sales.create', $tenant->id);
+        if (! $withStock) {
+            $fields = array_values(array_diff($fields, ['quantity']));
         }
 
         $headers = array_map(
@@ -177,15 +186,22 @@ final class CatalogueController extends Controller
                 ->limit(200)
                 ->get();
 
+            $stockByVariant = DB::table('inventory_balances')
+                ->whereIn('variant_id', $products->flatMap->variants->pluck('id'))
+                ->groupBy('variant_id')
+                ->selectRaw('variant_id, COALESCE(SUM(quantity), 0) as on_hand')
+                ->pluck('on_hand', 'variant_id');
+
             foreach ($products as $product) {
                 $variants = $product->variants->sortBy('id');
                 if ($variants->isEmpty()) {
-                    yield $this->exportProductRow($product, null, $fields);
+                    yield $this->exportProductRow($product, null, $fields, $stockByVariant);
+
                     continue;
                 }
 
                 foreach ($variants as $variant) {
-                    yield $this->exportProductRow($product, $variant, $fields);
+                    yield $this->exportProductRow($product, $variant, $fields, $stockByVariant);
                 }
             }
 
@@ -197,7 +213,7 @@ final class CatalogueController extends Controller
      * @param  array<int, string>  $fields
      * @return array<int, scalar|null>
      */
-    private function exportProductRow(Product $product, ?ProductVariant $variant, array $fields): array
+    private function exportProductRow(Product $product, ?ProductVariant $variant, array $fields, ?Collection $stockByVariant = null): array
     {
         $category = $product->category;
         $barcode = $variant?->barcodes
@@ -223,6 +239,7 @@ final class CatalogueController extends Controller
             'status' => $product->status,
             'supplier_ref' => $product->supplier_ref,
             'cost_price' => $product->cost_price,
+            'quantity' => $variant !== null ? (float) ($stockByVariant?->get($variant->id) ?? 0) : null,
         ];
 
         return array_values(array_intersect_key($values, array_flip($fields)));
