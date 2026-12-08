@@ -20,6 +20,7 @@ import {
   ExternalLink,
   FileSearch,
   FileText,
+  FolderTree,
   Gauge,
   Globe,
   Image,
@@ -27,6 +28,7 @@ import {
   LifeBuoy,
   ListTree,
   LogOut,
+  Mail,
   Megaphone,
   Menu,
   MonitorSmartphone,
@@ -282,6 +284,13 @@ function useNavigation() {
             icon: UserCheck,
           },
           can("audit.view") && { to: "/platform/audit", label: "Audit trail", icon: FileSearch },
+          can("email.manage") && { to: "/platform/email", label: "Email delivery", icon: Mail },
+          can("domain.manage") && { to: "/platform/domains", label: "Domains", icon: Globe },
+          can("industry.taxonomy.manage") && {
+            to: "/platform/taxonomy",
+            label: "Industry taxonomy",
+            icon: FolderTree,
+          },
         ]),
       });
 

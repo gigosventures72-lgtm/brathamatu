@@ -652,6 +652,8 @@ Route::prefix('v1')->group(function (): void {
                 ->middleware('permission:domain.manage|tenant.view');
             Route::get('/domains/reservations', [DomainManagementController::class, 'reservations'])
                 ->middleware('permission:domain.manage|tenant.view');
+            Route::get('/domains/settings', [DomainManagementController::class, 'settings'])
+                ->middleware('permission:domain.manage|tenant.view');
             Route::post('/domains/settings', [DomainManagementController::class, 'settings'])
                 ->middleware('permission:domain.manage');
             Route::post('/domains/allocate', [DomainManagementController::class, 'allocate'])

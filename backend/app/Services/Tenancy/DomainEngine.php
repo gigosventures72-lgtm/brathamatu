@@ -17,6 +17,16 @@ final class DomainEngine
      */
     public function __construct(private readonly DomainNameNormalizer $normalizer) {}
 
+    public function reservationMinutes(): int
+    {
+        $stored = DB::table('domain_settings')->where('key', 'reservation_minutes')->value('value');
+        $minutes = $stored !== null ? (int) json_decode((string) $stored, true) : null;
+
+        return $minutes !== null && $minutes >= 5 && $minutes <= 1440
+            ? $minutes
+            : (int) config('tenancy.domain_reservation_minutes', 30);
+    }
+
     public function normalize(string $businessName): string
     {
         return $this->normalizer->normalize($businessName);

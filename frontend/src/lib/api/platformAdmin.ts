@@ -1,0 +1,238 @@
+import { z } from "zod";
+import { api } from "./client";
+
+const paginatedSchema = <T extends z.ZodTypeAny>(row: T) =>
+  z.object({
+    data: z.array(row),
+    current_page: z.number(),
+    last_page: z.number(),
+    total: z.number(),
+  });
+
+export const emailSettingsSchema = z.object({
+  provider: z.string(),
+  host: z.string().nullable().optional(),
+  port: z.number().nullable().optional(),
+  encryption: z.string().nullable().optional(),
+  username: z.string().nullable().optional(),
+  password_set: z.boolean(),
+  from_address: z.string().nullable().optional(),
+  from_name: z.string().nullable().optional(),
+  reply_to_address: z.string().nullable().optional(),
+  active: z.boolean(),
+});
+export type EmailSettings = z.infer<typeof emailSettingsSchema>;
+
+export const emailDeliveryLogSchema = z.object({
+  uuid: z.string(),
+  recipient: z.string(),
+  template: z.string(),
+  status: z.string(),
+  attempt_count: z.number(),
+  failure_reason: z.string().nullable().optional(),
+  provider_message_id: z.string().nullable().optional(),
+  queued_at: z.string().nullable().optional(),
+  accepted_at: z.string().nullable().optional(),
+  delivered_at: z.string().nullable().optional(),
+  created_at: z.string().nullable().optional(),
+});
+export type EmailDeliveryLog = z.infer<typeof emailDeliveryLogSchema>;
+export type EmailDeliveryLogPage = z.infer<
+  ReturnType<typeof paginatedSchema<typeof emailDeliveryLogSchema>>
+>;
+
+export const tenantDomainSchema = z.object({
+  uuid: z.string(),
+  slug: z.string(),
+  subdomain: z.string().nullable().optional(),
+  custom_domain: z.string().nullable().optional(),
+  status: z.string(),
+  allocated_at: z.string().nullable().optional(),
+  tenant: z.object({ uuid: z.string(), name: z.string() }).nullable().optional(),
+});
+export type TenantDomain = z.infer<typeof tenantDomainSchema>;
+
+export const domainReservationSchema = z.object({
+  uuid: z.string(),
+  slug: z.string(),
+  business_name: z.string(),
+  owner_email: z.string().nullable().optional(),
+  status: z.string(),
+  expires_at: z.string().nullable().optional(),
+  created_at: z.string().nullable().optional(),
+});
+export type DomainReservation = z.infer<typeof domainReservationSchema>;
+
+export const domainSettingsSchema = z.object({
+  reservation_minutes: z.number(),
+  verification_minutes: z.number(),
+  invitation_days: z.number(),
+});
+export type DomainSettings = z.infer<typeof domainSettingsSchema>;
+
+export const taxonomyCategorySchema = z.object({
+  id: z.number(),
+  stable_key: z.string(),
+  slug: z.string(),
+  parent_slug: z.string().nullable().optional(),
+  name: z.string(),
+  description: z.string().nullable().optional(),
+  status: z.string(),
+  icon: z.string().nullable().optional(),
+  risk_classification: z.string().nullable().optional(),
+  sort_order: z.number(),
+});
+export type TaxonomyCategory = z.infer<typeof taxonomyCategorySchema>;
+
+export const taxonomyVersionSchema = z.object({
+  id: z.number(),
+  version: z.string(),
+  status: z.string(),
+  published_at: z.string().nullable().optional(),
+  categories_count: z.number().optional(),
+  categories: z.array(taxonomyCategorySchema).default([]),
+});
+export type TaxonomyVersion = z.infer<typeof taxonomyVersionSchema>;
+
+function qs(params: Record<string, string | number | undefined>): string {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== "") query.set(key, String(value));
+  }
+  const text = query.toString();
+  return text ? `?${text}` : "";
+}
+
+export function fetchEmailSettings(): Promise<EmailSettings> {
+  return api
+    .get<EmailSettings>("/platform/email/settings")
+    .then((data) => emailSettingsSchema.parse(data));
+}
+
+export function updateEmailSettings(input: {
+  provider: string;
+  host?: string | null;
+  port?: number | null;
+  encryption?: string | null;
+  username?: string | null;
+  password?: string | null;
+  from_address: string;
+  from_name: string;
+  reply_to_address?: string | null;
+}): Promise<EmailSettings> {
+  return api
+    .post<EmailSettings>("/platform/email/settings", input)
+    .then((data) => emailSettingsSchema.parse(data));
+}
+
+export function sendTestEmail(recipient: string): Promise<{ status: string; delivery_id: string }> {
+  return api.post("/platform/email/test", { recipient });
+}
+
+export function fetchEmailLogs(page = 1): Promise<EmailDeliveryLogPage> {
+  return api
+    .get<EmailDeliveryLogPage>(`/platform/email/logs${qs({ page, per_page: 30 })}`)
+    .then((data) => paginatedSchema(emailDeliveryLogSchema).parse(data));
+}
+
+export function retryEmailLog(uuid: string): Promise<{ status: string; delivery_id: string }> {
+  return api.post(`/platform/email/logs/${uuid}/retry`, {});
+}
+
+export function fetchTenantDomains(
+  search?: string,
+  page = 1,
+): Promise<z.infer<ReturnType<typeof paginatedSchema<typeof tenantDomainSchema>>>> {
+  return api
+    .get(`/platform/domains${qs({ search, page, per_page: 30 })}`)
+    .then((data) => paginatedSchema(tenantDomainSchema).parse(data));
+}
+
+export function fetchDomainReservations(
+  status?: string,
+  page = 1,
+): Promise<z.infer<ReturnType<typeof paginatedSchema<typeof domainReservationSchema>>>> {
+  return api
+    .get(`/platform/domains/reservations${qs({ status, page, per_page: 30 })}`)
+    .then((data) => paginatedSchema(domainReservationSchema).parse(data));
+}
+
+export function fetchDomainSettings(): Promise<DomainSettings> {
+  return api
+    .get<DomainSettings>("/platform/domains/settings")
+    .then((data) => domainSettingsSchema.parse(data));
+}
+
+export function updateDomainSettings(input: Partial<DomainSettings>): Promise<DomainSettings> {
+  return api
+    .post<DomainSettings>("/platform/domains/settings", input)
+    .then((data) => domainSettingsSchema.parse(data));
+}
+
+export function allocateDomain(
+  tenantUuid: string,
+  slug: string,
+): Promise<{ slug: string; subdomain: string }> {
+  return api.post("/platform/domains/allocate", { tenant_uuid: tenantUuid, slug });
+}
+
+export function blockDomain(
+  slug: string,
+  reason?: string,
+): Promise<{ blocked: boolean; slug: string }> {
+  return api.post("/platform/domains/block", { slug, reason });
+}
+
+export function fetchTaxonomies(): Promise<TaxonomyVersion[]> {
+  return api
+    .get<TaxonomyVersion[]>("/platform/industry-taxonomies")
+    .then((data) => z.array(taxonomyVersionSchema).parse(data));
+}
+
+export function createTaxonomyVersion(version: string): Promise<TaxonomyVersion> {
+  return api.post<TaxonomyVersion>("/platform/industry-taxonomies", { version });
+}
+
+export function createTaxonomyCategory(
+  versionId: number,
+  input: {
+    stable_key: string;
+    slug: string;
+    parent_slug?: string | null;
+    name: string;
+    description?: string | null;
+    status?: string;
+    sort_order?: number;
+    risk_classification?: string;
+  },
+): Promise<TaxonomyCategory> {
+  return api
+    .post<TaxonomyCategory>(`/platform/industry-taxonomies/${versionId}/categories`, input)
+    .then((data) => taxonomyCategorySchema.parse(data));
+}
+
+export function updateTaxonomyCategory(
+  versionId: number,
+  categoryId: number,
+  input: Partial<{
+    stable_key: string;
+    slug: string;
+    parent_slug: string | null;
+    name: string;
+    description: string | null;
+    status: string;
+    sort_order: number;
+    risk_classification: string;
+  }>,
+): Promise<TaxonomyCategory> {
+  return api
+    .patch<TaxonomyCategory>(
+      `/platform/industry-taxonomies/${versionId}/categories/${categoryId}`,
+      input,
+    )
+    .then((data) => taxonomyCategorySchema.parse(data));
+}
+
+export function publishTaxonomy(versionId: number): Promise<TaxonomyVersion> {
+  return api.post<TaxonomyVersion>(`/platform/industry-taxonomies/${versionId}/publish`, {});
+}

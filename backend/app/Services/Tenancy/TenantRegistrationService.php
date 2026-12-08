@@ -85,7 +85,7 @@ final class TenantRegistrationService
                 $email,
                 $attemptUuid,
                 $ipAddress,
-                (int) config('tenancy.domain_reservation_minutes', 30),
+                $this->domains->reservationMinutes(),
             );
 
             if ($reservation['conflict']) {
@@ -111,7 +111,7 @@ final class TenantRegistrationService
                 'requested_slug' => $reservation['slug'],
                 'domain_accepted_at' => now(),
                 'status' => 'verification_pending',
-                'expires_at' => now()->addMinutes((int) config('tenancy.domain_reservation_minutes', 30)),
+                'expires_at' => now()->addMinutes($this->domains->reservationMinutes()),
             ]);
 
             $domainReservation = DomainReservation::query()
@@ -374,7 +374,7 @@ final class TenantRegistrationService
                 $user->email,
                 null,
                 $ipAddress,
-                (int) config('tenancy.domain_reservation_minutes', 30),
+                $this->domains->reservationMinutes(),
             );
 
             if ($reservation['conflict']) {

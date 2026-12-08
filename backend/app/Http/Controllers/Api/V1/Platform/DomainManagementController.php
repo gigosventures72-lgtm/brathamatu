@@ -38,6 +38,18 @@ final class DomainManagementController extends Controller
 
     public function settings(Request $request): JsonResponse
     {
+        if ($request->isMethod('get')) {
+            $stored = DB::table('domain_settings')->pluck('value', 'key')
+                ->map(fn ($value) => json_decode((string) $value, true))
+                ->all();
+
+            return ApiResponse::success([
+                'reservation_minutes' => $stored['reservation_minutes'] ?? config('tenancy.domain_reservation_minutes', 30),
+                'verification_minutes' => $stored['verification_minutes'] ?? config('tenancy.domain_verification_minutes', 30),
+                'invitation_days' => $stored['invitation_days'] ?? config('tenancy.invitation_days', 7),
+            ]);
+        }
+
         $data = $request->validate([
             'base_domain' => ['prohibited'],
             'reservation_minutes' => ['nullable', 'integer', 'between:5,1440'],

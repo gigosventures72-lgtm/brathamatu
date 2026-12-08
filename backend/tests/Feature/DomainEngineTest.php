@@ -185,6 +185,35 @@ class DomainEngineTest extends TestCase
         $this->assertDatabaseCount('tenant_domains', 0);
     }
 
+    public function test_platform_domain_settings_round_trip_and_drive_reservation_window(): void
+    {
+        $this->seed(RbacSeeder::class);
+        $admin = User::factory()->create();
+        $admin->assignRole('super-admin');
+        $token = $admin->createToken('test')->plainTextToken;
+
+        $this->withToken($token)
+            ->getJson('/api/v1/platform/domains/settings')
+            ->assertOk()
+            ->assertJsonPath('data.reservation_minutes', 30);
+
+        $this->withToken($token)
+            ->postJson('/api/v1/platform/domains/settings', [
+                'reservation_minutes' => 120,
+                'verification_minutes' => 45,
+                'invitation_days' => 10,
+            ])->assertOk()
+            ->assertJsonPath('data.reservation_minutes', 120);
+
+        $this->withToken($token)
+            ->getJson('/api/v1/platform/domains/settings')
+            ->assertOk()
+            ->assertJsonPath('data.reservation_minutes', 120)
+            ->assertJsonPath('data.invitation_days', 10);
+
+        $this->assertSame(120, app(DomainEngine::class)->reservationMinutes());
+    }
+
     public function test_expired_reservation_can_be_reused(): void
     {
         $domains = app(DomainEngine::class);

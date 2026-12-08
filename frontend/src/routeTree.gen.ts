@@ -43,6 +43,8 @@ import { Route as platformAuditRouteImport } from './routes/platform/audit'
 import { Route as platformCataloguePricingRouteImport } from './routes/platform/catalogue-pricing'
 import { Route as platformConfigurationRouteImport } from './routes/platform/configuration'
 import { Route as platformDevicesRouteImport } from './routes/platform/devices'
+import { Route as platformDomainsRouteImport } from './routes/platform/domains'
+import { Route as platformEmailRouteImport } from './routes/platform/email'
 import { Route as platformFinanceRouteImport } from './routes/platform/finance'
 import { Route as platformMarketingRouteImport } from './routes/platform/marketing'
 import { Route as platformOperationsRouteImport } from './routes/platform/operations'
@@ -52,6 +54,7 @@ import { Route as platformSopsRouteImport } from './routes/platform/sops'
 import { Route as platformStocktakePolicyRouteImport } from './routes/platform/stocktake-policy'
 import { Route as platformStocktakingJobsRouteImport } from './routes/platform/stocktaking-jobs'
 import { Route as platformSupportRouteImport } from './routes/platform/support'
+import { Route as platformTaxonomyRouteImport } from './routes/platform/taxonomy'
 import { Route as platformTenantsRouteImport } from './routes/platform/tenants'
 import { Route as platformWorkforceRouteImport } from './routes/platform/workforce'
 import { Route as posBackOfficeRouteImport } from './routes/pos/back-office'
@@ -275,6 +278,16 @@ const platformDevicesRoute = platformDevicesRouteImport.update({
   path: '/platform/devices',
   getParentRoute: () => rootRouteImport,
 } as any)
+const platformDomainsRoute = platformDomainsRouteImport.update({
+  id: '/platform/domains',
+  path: '/platform/domains',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const platformEmailRoute = platformEmailRouteImport.update({
+  id: '/platform/email',
+  path: '/platform/email',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const platformFinanceRoute = platformFinanceRouteImport.update({
   id: '/platform/finance',
   path: '/platform/finance',
@@ -318,6 +331,11 @@ const platformStocktakingJobsRoute = platformStocktakingJobsRouteImport.update({
 const platformSupportRoute = platformSupportRouteImport.update({
   id: '/platform/support',
   path: '/platform/support',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const platformTaxonomyRoute = platformTaxonomyRouteImport.update({
+  id: '/platform/taxonomy',
+  path: '/platform/taxonomy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const platformTenantsRoute = platformTenantsRouteImport.update({
@@ -630,6 +648,8 @@ export interface FileRoutesByFullPath {
   '/platform/catalogue-pricing': typeof platformCataloguePricingRoute
   '/platform/configuration': typeof platformConfigurationRoute
   '/platform/devices': typeof platformDevicesRoute
+  '/platform/domains': typeof platformDomainsRoute
+  '/platform/email': typeof platformEmailRoute
   '/platform/finance': typeof platformFinanceRoute
   '/platform/marketing': typeof platformMarketingRoute
   '/platform/operations': typeof platformOperationsRoute
@@ -639,6 +659,7 @@ export interface FileRoutesByFullPath {
   '/platform/stocktake-policy': typeof platformStocktakePolicyRoute
   '/platform/stocktaking-jobs': typeof platformStocktakingJobsRoute
   '/platform/support': typeof platformSupportRoute
+  '/platform/taxonomy': typeof platformTaxonomyRoute
   '/platform/tenants': typeof platformTenantsRoute
   '/platform/workforce': typeof platformWorkforceRoute
   '/pos/back-office': typeof posBackOfficeRoute
@@ -725,6 +746,8 @@ export interface FileRoutesByTo {
   '/platform/catalogue-pricing': typeof platformCataloguePricingRoute
   '/platform/configuration': typeof platformConfigurationRoute
   '/platform/devices': typeof platformDevicesRoute
+  '/platform/domains': typeof platformDomainsRoute
+  '/platform/email': typeof platformEmailRoute
   '/platform/finance': typeof platformFinanceRoute
   '/platform/marketing': typeof platformMarketingRoute
   '/platform/operations': typeof platformOperationsRoute
@@ -734,6 +757,7 @@ export interface FileRoutesByTo {
   '/platform/stocktake-policy': typeof platformStocktakePolicyRoute
   '/platform/stocktaking-jobs': typeof platformStocktakingJobsRoute
   '/platform/support': typeof platformSupportRoute
+  '/platform/taxonomy': typeof platformTaxonomyRoute
   '/platform/tenants': typeof platformTenantsRoute
   '/platform/workforce': typeof platformWorkforceRoute
   '/pos/back-office': typeof posBackOfficeRoute
@@ -821,6 +845,8 @@ export interface FileRoutesById {
   '/platform/catalogue-pricing': typeof platformCataloguePricingRoute
   '/platform/configuration': typeof platformConfigurationRoute
   '/platform/devices': typeof platformDevicesRoute
+  '/platform/domains': typeof platformDomainsRoute
+  '/platform/email': typeof platformEmailRoute
   '/platform/finance': typeof platformFinanceRoute
   '/platform/marketing': typeof platformMarketingRoute
   '/platform/operations': typeof platformOperationsRoute
@@ -830,6 +856,7 @@ export interface FileRoutesById {
   '/platform/stocktake-policy': typeof platformStocktakePolicyRoute
   '/platform/stocktaking-jobs': typeof platformStocktakingJobsRoute
   '/platform/support': typeof platformSupportRoute
+  '/platform/taxonomy': typeof platformTaxonomyRoute
   '/platform/tenants': typeof platformTenantsRoute
   '/platform/workforce': typeof platformWorkforceRoute
   '/pos/back-office': typeof posBackOfficeRoute
@@ -918,6 +945,8 @@ export interface FileRouteTypes {
     | '/platform/catalogue-pricing'
     | '/platform/configuration'
     | '/platform/devices'
+    | '/platform/domains'
+    | '/platform/email'
     | '/platform/finance'
     | '/platform/marketing'
     | '/platform/operations'
@@ -927,6 +956,7 @@ export interface FileRouteTypes {
     | '/platform/stocktake-policy'
     | '/platform/stocktaking-jobs'
     | '/platform/support'
+    | '/platform/taxonomy'
     | '/platform/tenants'
     | '/platform/workforce'
     | '/pos/back-office'
@@ -1013,6 +1043,8 @@ export interface FileRouteTypes {
     | '/platform/catalogue-pricing'
     | '/platform/configuration'
     | '/platform/devices'
+    | '/platform/domains'
+    | '/platform/email'
     | '/platform/finance'
     | '/platform/marketing'
     | '/platform/operations'
@@ -1022,6 +1054,7 @@ export interface FileRouteTypes {
     | '/platform/stocktake-policy'
     | '/platform/stocktaking-jobs'
     | '/platform/support'
+    | '/platform/taxonomy'
     | '/platform/tenants'
     | '/platform/workforce'
     | '/pos/back-office'
@@ -1108,6 +1141,8 @@ export interface FileRouteTypes {
     | '/platform/catalogue-pricing'
     | '/platform/configuration'
     | '/platform/devices'
+    | '/platform/domains'
+    | '/platform/email'
     | '/platform/finance'
     | '/platform/marketing'
     | '/platform/operations'
@@ -1117,6 +1152,7 @@ export interface FileRouteTypes {
     | '/platform/stocktake-policy'
     | '/platform/stocktaking-jobs'
     | '/platform/support'
+    | '/platform/taxonomy'
     | '/platform/tenants'
     | '/platform/workforce'
     | '/pos/back-office'
@@ -1204,6 +1240,8 @@ export interface RootRouteChildren {
   platformCataloguePricingRoute: typeof platformCataloguePricingRoute
   platformConfigurationRoute: typeof platformConfigurationRoute
   platformDevicesRoute: typeof platformDevicesRoute
+  platformDomainsRoute: typeof platformDomainsRoute
+  platformEmailRoute: typeof platformEmailRoute
   platformFinanceRoute: typeof platformFinanceRoute
   platformMarketingRoute: typeof platformMarketingRoute
   platformOperationsRoute: typeof platformOperationsRoute
@@ -1213,6 +1251,7 @@ export interface RootRouteChildren {
   platformStocktakePolicyRoute: typeof platformStocktakePolicyRoute
   platformStocktakingJobsRoute: typeof platformStocktakingJobsRoute
   platformSupportRoute: typeof platformSupportRoute
+  platformTaxonomyRoute: typeof platformTaxonomyRoute
   platformTenantsRoute: typeof platformTenantsRoute
   platformWorkforceRoute: typeof platformWorkforceRoute
   posBackOfficeRoute: typeof posBackOfficeRoute
@@ -1505,6 +1544,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof platformDevicesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/platform/domains': {
+      id: '/platform/domains'
+      path: '/platform/domains'
+      fullPath: '/platform/domains'
+      preLoaderRoute: typeof platformDomainsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/platform/email': {
+      id: '/platform/email'
+      path: '/platform/email'
+      fullPath: '/platform/email'
+      preLoaderRoute: typeof platformEmailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/platform/finance': {
       id: '/platform/finance'
       path: '/platform/finance'
@@ -1566,6 +1619,13 @@ declare module '@tanstack/react-router' {
       path: '/platform/support'
       fullPath: '/platform/support'
       preLoaderRoute: typeof platformSupportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/platform/taxonomy': {
+      id: '/platform/taxonomy'
+      path: '/platform/taxonomy'
+      fullPath: '/platform/taxonomy'
+      preLoaderRoute: typeof platformTaxonomyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/platform/tenants': {
@@ -1957,6 +2017,8 @@ const rootRouteChildren: RootRouteChildren = {
   platformCataloguePricingRoute: platformCataloguePricingRoute,
   platformConfigurationRoute: platformConfigurationRoute,
   platformDevicesRoute: platformDevicesRoute,
+  platformDomainsRoute: platformDomainsRoute,
+  platformEmailRoute: platformEmailRoute,
   platformFinanceRoute: platformFinanceRoute,
   platformMarketingRoute: platformMarketingRoute,
   platformOperationsRoute: platformOperationsRoute,
@@ -1966,6 +2028,7 @@ const rootRouteChildren: RootRouteChildren = {
   platformStocktakePolicyRoute: platformStocktakePolicyRoute,
   platformStocktakingJobsRoute: platformStocktakingJobsRoute,
   platformSupportRoute: platformSupportRoute,
+  platformTaxonomyRoute: platformTaxonomyRoute,
   platformTenantsRoute: platformTenantsRoute,
   platformWorkforceRoute: platformWorkforceRoute,
   posBackOfficeRoute: posBackOfficeRoute,

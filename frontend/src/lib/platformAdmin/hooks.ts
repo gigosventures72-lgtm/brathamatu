@@ -1,0 +1,141 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  allocateDomain,
+  blockDomain,
+  createTaxonomyCategory,
+  createTaxonomyVersion,
+  fetchDomainReservations,
+  fetchDomainSettings,
+  fetchEmailLogs,
+  fetchEmailSettings,
+  fetchTaxonomies,
+  fetchTenantDomains,
+  publishTaxonomy,
+  retryEmailLog,
+  sendTestEmail,
+  updateDomainSettings,
+  updateEmailSettings,
+  updateTaxonomyCategory,
+} from "../api/platformAdmin";
+
+const key = (...parts: unknown[]) => ["platform-admin", ...parts] as const;
+
+export function useEmailSettings() {
+  return useQuery({ queryKey: key("email-settings"), queryFn: fetchEmailSettings, retry: false });
+}
+
+export function useUpdateEmailSettings() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: updateEmailSettings,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: key("email-settings") }),
+  });
+}
+
+export function useSendTestEmail() {
+  return useMutation({ mutationFn: sendTestEmail });
+}
+
+export function useEmailLogs(page: number) {
+  return useQuery({
+    queryKey: key("email-logs", page),
+    queryFn: () => fetchEmailLogs(page),
+    retry: false,
+  });
+}
+
+export function useRetryEmailLog() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: retryEmailLog,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: key("email-logs") }),
+  });
+}
+
+export function useTenantDomains(search: string, page: number) {
+  return useQuery({
+    queryKey: key("domains", search, page),
+    queryFn: () => fetchTenantDomains(search || undefined, page),
+    retry: false,
+  });
+}
+
+export function useDomainReservations(status: string, page: number) {
+  return useQuery({
+    queryKey: key("domain-reservations", status, page),
+    queryFn: () => fetchDomainReservations(status || undefined, page),
+    retry: false,
+  });
+}
+
+export function useDomainSettings() {
+  return useQuery({ queryKey: key("domain-settings"), queryFn: fetchDomainSettings, retry: false });
+}
+
+export function useUpdateDomainSettings() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: updateDomainSettings,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: key("domain-settings") }),
+  });
+}
+
+export function useAllocateDomain() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ tenantUuid, slug }: { tenantUuid: string; slug: string }) =>
+      allocateDomain(tenantUuid, slug),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: key("domains") }),
+  });
+}
+
+export function useBlockDomain() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ slug, reason }: { slug: string; reason?: string }) => blockDomain(slug, reason),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["platform-admin"] }),
+  });
+}
+
+export function useTaxonomies() {
+  return useQuery({ queryKey: key("taxonomies"), queryFn: fetchTaxonomies, retry: false });
+}
+
+export function useCreateTaxonomyVersion() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: createTaxonomyVersion,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: key("taxonomies") }),
+  });
+}
+
+export function useCreateTaxonomyCategory(versionId: number | null) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: Parameters<typeof createTaxonomyCategory>[1]) =>
+      createTaxonomyCategory(versionId as number, input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: key("taxonomies") }),
+  });
+}
+
+export function useUpdateTaxonomyCategory(versionId: number | null) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      categoryId,
+      input,
+    }: {
+      categoryId: number;
+      input: Parameters<typeof updateTaxonomyCategory>[2];
+    }) => updateTaxonomyCategory(versionId as number, categoryId, input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: key("taxonomies") }),
+  });
+}
+
+export function usePublishTaxonomy() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: publishTaxonomy,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: key("taxonomies") }),
+  });
+}
