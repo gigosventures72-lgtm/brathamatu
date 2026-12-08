@@ -8,6 +8,7 @@ use App\Services\Audit\AuditLogger;
 use App\Services\Catalogue\CatalogueImportProcessor;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Queue\Middleware\WithoutOverlapping;
 
 class CommitCatalogueImport implements ShouldQueue
 {
@@ -23,10 +24,22 @@ class CommitCatalogueImport implements ShouldQueue
         public string $strategy,
     ) {}
 
+    /**
+     * Long-running commits must never run twice concurrently: the database
+     * queue re-offers reserved jobs after retry_after (90s), so the overlap
+     * lock keeps duplicate cron workers from picking the same import up.
+     *
+     * @return array<int, object>
+     */
+    public function middleware(): array
+    {
+        return [new WithoutOverlapping("catalogue-import-{$this->importId}", 0, 3700)];
+    }
+
     public function handle(CatalogueImportProcessor $processor): void
     {
         $import = CatalogueImport::withoutGlobalScopes()->find($this->importId);
-        if ($import === null || $import->status === 'committed') {
+        if ($import === null || ! in_array($import->status, ['ready', 'failed', 'committing'], true)) {
             return;
         }
 

@@ -6,6 +6,7 @@ use App\Models\CatalogueImport;
 use App\Services\Catalogue\CatalogueImportProcessor;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Queue\Middleware\WithoutOverlapping;
 
 class ProcessCatalogueImport implements ShouldQueue
 {
@@ -17,10 +18,18 @@ class ProcessCatalogueImport implements ShouldQueue
 
     public function __construct(public int $importId) {}
 
+    /**
+     * @return array<int, object>
+     */
+    public function middleware(): array
+    {
+        return [new WithoutOverlapping("catalogue-import-{$this->importId}", 0, 3700)];
+    }
+
     public function handle(CatalogueImportProcessor $processor): void
     {
         $import = CatalogueImport::withoutGlobalScopes()->find($this->importId);
-        if ($import === null) {
+        if ($import === null || $import->status !== 'queued') {
             return;
         }
 
