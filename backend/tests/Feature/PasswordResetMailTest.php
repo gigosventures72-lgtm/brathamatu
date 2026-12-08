@@ -90,6 +90,16 @@ class PasswordResetMailTest extends TestCase
         ])->assertUnprocessable();
     }
 
+    public function test_delivery_tracking_header_survives_queue_serialization(): void
+    {
+        $mailable = new PasswordResetMail('Member', 'https://example.com/reset-password?token=t&email=e', 60);
+        $mailable->trackDelivery('delivery-uuid-1');
+
+        $restored = unserialize(serialize($mailable));
+
+        $this->assertSame('delivery-uuid-1', $restored->headers()->text['X-BrathaMatu-Delivery-Id']);
+    }
+
     public function test_reset_password_enforces_password_policy(): void
     {
         Mail::fake();

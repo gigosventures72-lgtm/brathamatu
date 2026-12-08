@@ -18,7 +18,7 @@ abstract class TrackedMailable extends Mailable implements ShouldQueue
 
     public $backoff = [30, 120, 600];
 
-    private ?string $deliveryLogUuid = null;
+    protected ?string $deliveryLogUuid = null;
 
     public function trackDelivery(string $uuid): static
     {
