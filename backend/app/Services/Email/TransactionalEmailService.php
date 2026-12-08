@@ -3,6 +3,7 @@
 namespace App\Services\Email;
 
 use App\Mail\AdminEmailTestMail;
+use App\Mail\PasswordResetMail;
 use App\Mail\TrackedMailable;
 use App\Mail\UserInvitationMail;
 use App\Mail\VerificationCodeMail;
@@ -57,6 +58,11 @@ final class TransactionalEmailService
             'auth.verification' => new VerificationCodeMail(
                 (string) ($payload['recipient_name'] ?? ''),
                 (string) ($payload['code'] ?? ''),
+            ),
+            'auth.password_reset' => new PasswordResetMail(
+                (string) ($payload['recipient_name'] ?? ''),
+                (string) ($payload['reset_url'] ?? ''),
+                (int) ($payload['expires_in_minutes'] ?? 60),
             ),
             'tenant.invitation' => new UserInvitationMail(
                 (string) ($payload['recipient_email'] ?? ''),

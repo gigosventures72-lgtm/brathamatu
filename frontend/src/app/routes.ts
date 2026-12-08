@@ -13,6 +13,7 @@ export const routes = rootRoute("__root.tsx", [
   route("/brathamatu-pos/stocktaking-integration", "brathamatu-pos/stocktaking-integration.tsx"),
   route("/workforce/register", "workforce/register.tsx"),
   route("/forgot-password", "forgot-password.tsx"),
+  route("/reset-password", "reset-password.tsx"),
   route("/change-initial-password", "change-initial-password.tsx"),
   route("/verify", "verify.tsx"),
   route("/onboarding", "onboarding.tsx"),

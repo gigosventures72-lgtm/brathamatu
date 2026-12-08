@@ -204,6 +204,24 @@ export function useChangeInitialPassword() {
   });
 }
 
+export function useForgotPassword() {
+  return useMutation({
+    mutationFn: async (input: { email: string }) =>
+      api.post<{ sent: boolean }>("/auth/forgot-password", input),
+  });
+}
+
+export function useResetPassword() {
+  return useMutation({
+    mutationFn: async (input: {
+      email: string;
+      token: string;
+      password: string;
+      password_confirmation: string;
+    }) => api.post<{ password_reset: boolean }>("/auth/reset-password", input),
+  });
+}
+
 export function useLogout() {
   const queryClient = useQueryClient();
   return useMutation({

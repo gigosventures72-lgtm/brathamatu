@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Mail\PasswordResetMail;
+use App\Services\Email\TransactionalEmailService;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -38,6 +40,30 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    /**
+     * Send the password reset notification through the tracked transactional
+     * email pipeline so delivery is logged and retryable like other mail.
+     */
+    public function sendPasswordResetNotification($token): void
+    {
+        $expiresInMinutes = (int) config('auth.passwords.users.expire', 60);
+        $frontendUrl = rtrim((string) env('FRONTEND_URL', config('app.url')), '/');
+        $resetUrl = $frontendUrl.'/reset-password?token='.urlencode((string) $token)
+            .'&email='.urlencode((string) $this->email);
+
+        app(TransactionalEmailService::class)->queue(
+            new PasswordResetMail((string) $this->name, $resetUrl, $expiresInMinutes),
+            (string) $this->email,
+            'auth.password_reset',
+            [
+                'recipient_name' => (string) $this->name,
+                'reset_url' => $resetUrl,
+                'expires_in_minutes' => $expiresInMinutes,
+            ],
+            now()->addMinutes($expiresInMinutes),
+        );
     }
 
     public function roles(): BelongsToMany
