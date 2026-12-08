@@ -31,7 +31,7 @@ final class WorkforceSignupController extends Controller
 
         if (User::query()->whereRaw('LOWER(email) = ?', [$email])->exists()) {
             throw ValidationException::withMessages([
-                'email' => ['An account already exists for this email address.'],
+                'email' => ['This email address is already registered. Kindly use another email address — or sign in if this is your account.'],
             ]);
         }
 

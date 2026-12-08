@@ -74,7 +74,7 @@ final class TenantRegistrationService
                 User::whereRaw('LOWER(email) = ?', [$email])->exists()
                 || RegistrationAttempt::where('active_owner_email', $email)->exists()
             ) {
-                throw ValidationException::withMessages(['owner_email' => ['An account already exists for this email address.']]);
+                throw ValidationException::withMessages(['owner_email' => ['This email address is already registered. Kindly use another email address — or sign in if this is your account.']]);
             }
 
             $attemptUuid = (string) Str::ulid();

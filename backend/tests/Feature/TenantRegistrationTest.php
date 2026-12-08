@@ -186,7 +186,7 @@ class TenantRegistrationTest extends TestCase
 
         $this->postJson('/api/v1/public/registration', $payload)
             ->assertStatus(422)
-            ->assertJsonPath('error.details.owner_email.0', 'An account already exists for this email address.');
+            ->assertJsonPath('error.details.owner_email.0', 'This email address is already registered. Kindly use another email address — or sign in if this is your account.');
     }
 
     public function test_registration_rejects_an_unsupported_operating_mode(): void
