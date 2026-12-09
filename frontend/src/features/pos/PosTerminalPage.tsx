@@ -2153,7 +2153,7 @@ export function PosTerminalPage() {
           </div>
 
           <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
-            {customer ? (
+            {customer && (
               <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2">
                 <div className="flex min-w-0 items-center gap-2">
                   <User className="h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
@@ -2173,15 +2173,6 @@ export function PosTerminalPage() {
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setShowCustomerDialog(true)}
-                className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 px-3 py-2 text-xs font-semibold text-slate-500 transition hover:border-amber-400 hover:text-amber-700"
-              >
-                <User className="h-3.5 w-3.5" aria-hidden="true" />
-                Add customer
-              </button>
             )}
 
             {activeTerminal?.profile_key === "restaurant" && selectedOrderType === "Dine in" && (
@@ -2639,6 +2630,46 @@ export function PosTerminalPage() {
                   )}
                 </div>
               )}
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+                <div className="min-w-0">
+                  {effectiveAppliedDiscount ? (
+                    <>
+                      <p className="truncate text-xs font-semibold text-emerald-700">
+                        {effectiveAppliedDiscount.label}
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        Discount −{money(effectiveAppliedDiscount.amount, currency)}
+                      </p>
+                    </>
+                  ) : (
+                    <p className="text-xs font-semibold text-slate-600">No discount applied</p>
+                  )}
+                  {discountStale && (
+                    <p className="text-[11px] text-amber-600">
+                      The discounted item left the cart — remove or re-request the discount.
+                    </p>
+                  )}
+                </div>
+                {effectiveAppliedDiscount ? (
+                  <Button variant="secondary" onClick={() => setAppliedDiscount(null)}>
+                    Remove
+                  </Button>
+                ) : (
+                  <Button
+                    variant="secondary"
+                    disabled={!canOpenDiscountDialog}
+                    onClick={() => {
+                      if (discountAllowanceBlocked && appliedDiscount === null) {
+                        setError(DISCOUNT_LIMIT_MESSAGE);
+                      } else {
+                        setShowDiscountDialog(true);
+                      }
+                    }}
+                  >
+                    Discount
+                  </Button>
+                )}
+              </div>
             </div>
           </div>
 
@@ -2667,25 +2698,14 @@ export function PosTerminalPage() {
                   />
                   Print receipt automatically after payment
                 </label>
-                <div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (discountAllowanceBlocked && appliedDiscount === null) {
-                        setError(DISCOUNT_LIMIT_MESSAGE);
-                      } else {
-                        setShowDiscountDialog(true);
-                      }
-                    }}
-                    disabled={!canOpenDiscountDialog}
-                    className="flex h-12 w-full flex-col items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600 transition hover:bg-slate-100 disabled:opacity-40"
-                  >
-                    <span className="text-base font-bold leading-4">Discount</span>
-                    <span className="mt-0.5 text-[9px] text-slate-400">
-                      {freshAppliedDiscount ? "Approved" : "Request"}
-                    </span>
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowCustomerDialog(true)}
+                  className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 text-sm font-semibold text-slate-500 transition hover:border-amber-400 hover:text-amber-700"
+                >
+                  <User className="h-4 w-4" aria-hidden="true" />
+                  {customer ? `Customer · ${customer.name}` : "Add customer"}
+                </button>
                 <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-2">
                   <button
                     type="button"
