@@ -213,6 +213,11 @@ function useNavigation() {
           label: "Stock transfers",
           icon: ArrowLeftRight,
         },
+        canAny("pos.manage", "pos.sales.create") && {
+          to: "/business/imports",
+          label: "Import data",
+          icon: FileUp,
+        },
         canAny("pos.manage", "tenant.update") && {
           to: "/pos/configuration",
           label: "POS configuration",

@@ -6,12 +6,17 @@ use App\Mail\UserInvitationMail;
 use App\Models\Branch;
 use App\Models\DataImport;
 use App\Models\PosCustomer;
+use App\Models\PosSale;
+use App\Models\PosSaleItem;
+use App\Models\PosSalePayment;
 use App\Models\PosSupplier;
+use App\Models\ProductVariant;
 use App\Models\Role;
 use App\Models\StockLocation;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\Email\TransactionalEmailService;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -35,6 +40,13 @@ final class DataImportCommitter
     {
         $tenant = $import->tenant;
         abort_unless(in_array($strategy, ['skip', 'update'], true), 422);
+
+        if ($import->type === 'pos_sales') {
+            $this->commitPosSales($import, $tenant, $actor, $strategy);
+            $import->forceFill(['status' => 'committed'])->save();
+
+            return;
+        }
 
         $import->rows()
             ->where(function ($query) use ($strategy): void {
@@ -364,6 +376,289 @@ final class DataImportCommitter
         );
 
         return 'created';
+    }
+
+    /**
+     * POS sales rows are grouped into sales by their receipt reference: every
+     * row sharing a reference becomes one line item on a single PosSale. Rows
+     * without a reference each become their own sale. Historical sales never
+     * touch stock, shifts or terminals.
+     */
+    private function commitPosSales(DataImport $import, Tenant $tenant, User $actor, string $strategy): void
+    {
+        $rows = $import->rows()
+            ->where(function ($query) use ($strategy): void {
+                $query->where('status', 'valid');
+                if ($strategy === 'update') {
+                    $query->orWhere('status', 'duplicate');
+                }
+            })
+            ->orderBy('row_number')
+            ->get(['id', 'row_number', 'data', 'status', 'errors']);
+
+        $groups = [];
+        foreach ($rows as $row) {
+            $values = $row->data ?? [];
+            $reference = trim((string) ($values['reference'] ?? ''));
+            $key = $reference !== ''
+                ? 'ref:'.mb_strtolower($reference)
+                : 'row:'.$row->row_number;
+            $groups[$key][] = ['row' => $row, 'values' => $values];
+        }
+
+        foreach ($groups as $entries) {
+            try {
+                $outcome = DB::transaction(
+                    fn (): string => $this->applyPosSaleGroup($tenant, $actor, $entries, $import),
+                );
+            } catch (Throwable $exception) {
+                $outcome = 'failed:'.$exception->getMessage();
+            }
+
+            [$status, $note] = str_contains($outcome, ':')
+                ? explode(':', $outcome, 2)
+                : [$outcome, null];
+
+            foreach ($entries as $entry) {
+                $row = $entry['row'];
+                $row->forceFill([
+                    'status' => $status,
+                    'errors' => $note === null ? $row->errors : array_merge($row->errors ?? [], [$note]),
+                ])->save();
+            }
+        }
+    }
+
+    /**
+     * @param  list<array{row: mixed, values: array<string, string>}>  $entries
+     */
+    private function applyPosSaleGroup(Tenant $tenant, User $actor, array $entries, DataImport $import): string
+    {
+        $first = $entries[0]['values'];
+        $externalReference = trim((string) ($first['reference'] ?? ''));
+
+        if ($externalReference !== ''
+            && PosSale::where('tenant_id', $tenant->id)
+                ->where('external_reference', $externalReference)
+                ->exists()) {
+            return 'skipped';
+        }
+
+        $branch = $this->resolveImportBranch($tenant, (string) ($first['branch'] ?? ''));
+        if ($branch === null) {
+            return 'failed:No branch exists for this business.';
+        }
+
+        $soldAt = $this->parseSaleDate((string) ($first['sold_at'] ?? '')) ?? $import->created_at ?? now();
+        $customer = $this->resolveImportCustomer($tenant, $first);
+        $cashier = $this->resolveImportCashier($tenant, (string) ($first['cashier'] ?? ''));
+
+        $lines = [];
+        $subtotal = $tax = $discount = 0.0;
+        foreach ($entries as $entry) {
+            $values = $entry['values'];
+            $quantity = (float) $values['quantity'];
+            $unitPrice = (float) $values['unit_price'];
+            $lineTotal = ($values['line_total'] ?? '') !== ''
+                ? (float) $values['line_total']
+                : round($quantity * $unitPrice, 2);
+            $lineTax = ($values['tax_amount'] ?? '') !== '' ? (float) $values['tax_amount'] : 0.0;
+            $lineDiscount = ($values['discount_amount'] ?? '') !== '' ? (float) $values['discount_amount'] : 0.0;
+
+            $subtotal += $lineTotal;
+            $tax += $lineTax;
+            $discount += $lineDiscount;
+            $lines[] = ['values' => $values, 'line_total' => $lineTotal, 'tax' => $lineTax, 'discount' => $lineDiscount];
+        }
+
+        $subtotal = round($subtotal, 2);
+        $tax = round($tax, 2);
+        $discount = round($discount, 2);
+        $total = round($subtotal + $tax - $discount, 2);
+
+        $paymentMethod = $this->normalisePaymentMethod((string) ($first['payment_method'] ?? ''));
+        $tendered = ($first['amount_tendered'] ?? '') !== '' ? (float) $first['amount_tendered'] : null;
+
+        $sale = new PosSale;
+        $sale->forceFill([
+            'tenant_id' => $tenant->id,
+            'branch_id' => $branch->id,
+            'terminal_id' => null,
+            'shift_id' => null,
+            'user_id' => $cashier?->id,
+            'customer_id' => $customer?->id,
+            'reference' => $this->uniqueSaleReference(),
+            'external_reference' => $externalReference !== '' ? $externalReference : null,
+            'source' => 'import',
+            'status' => 'completed',
+            'subtotal' => $subtotal,
+            'tax_amount' => $tax,
+            'discount_amount' => $discount,
+            'total_amount' => $total,
+            'currency' => 'KES',
+            'payment_method' => $paymentMethod,
+            'cash_tendered' => $tendered,
+            'cash_change' => $paymentMethod === 'cash' && $tendered !== null
+                ? round(max(0.0, $tendered - $total), 2)
+                : null,
+            'notes' => $this->blank($first['notes'] ?? null),
+            'created_at' => $soldAt,
+            'updated_at' => $soldAt,
+        ]);
+        $sale->save();
+
+        foreach ($lines as $line) {
+            $values = $line['values'];
+            $variant = $this->matchVariant($tenant, (string) ($values['sku'] ?? ''), (string) ($values['barcode'] ?? ''));
+
+            $item = new PosSaleItem;
+            $item->forceFill([
+                'sale_id' => $sale->id,
+                'variant_id' => $variant?->id,
+                'product_name' => $values['product_name'],
+                'sku' => $this->blank($values['sku'] ?? null),
+                'barcode' => $this->blank($values['barcode'] ?? null),
+                'quantity' => (float) $values['quantity'],
+                'unit' => 'pcs',
+                'unit_price' => (float) $values['unit_price'],
+                'price_overridden' => true,
+                'line_total' => $line['line_total'],
+                'tax_amount' => $line['tax'],
+                'discount_amount' => $line['discount'],
+                'created_at' => $soldAt,
+                'updated_at' => $soldAt,
+            ]);
+            $item->save();
+        }
+
+        PosSalePayment::create([
+            'tenant_id' => $tenant->id,
+            'sale_id' => $sale->id,
+            'method' => $paymentMethod,
+            'amount' => $total,
+            'reference' => $externalReference !== '' ? $externalReference : null,
+            'created_at' => $soldAt,
+            'updated_at' => $soldAt,
+        ]);
+
+        return 'created';
+    }
+
+    private function resolveImportBranch(Tenant $tenant, string $name): ?Branch
+    {
+        if ($name !== '') {
+            $branch = Branch::where('tenant_id', $tenant->id)
+                ->whereRaw('LOWER(name) = ?', [mb_strtolower(trim($name))])
+                ->first();
+            if ($branch !== null) {
+                return $branch;
+            }
+        }
+
+        return Branch::where('tenant_id', $tenant->id)->where('is_default', true)->first()
+            ?? Branch::where('tenant_id', $tenant->id)->orderBy('id')->first();
+    }
+
+    /**
+     * @param  array<string, string>  $values
+     */
+    private function resolveImportCustomer(Tenant $tenant, array $values): ?PosCustomer
+    {
+        $phone = trim((string) ($values['customer_phone'] ?? ''));
+        if ($phone !== '') {
+            $digits = preg_replace('/\D+/', '', $phone) ?? '';
+            $match = PosCustomer::where('tenant_id', $tenant->id)->get(['id', 'phone'])
+                ->first(fn (PosCustomer $customer): bool => $this->phoneKey((string) ($customer->phone ?? '')) === $digits);
+            if ($match !== null) {
+                return PosCustomer::find($match->id);
+            }
+        }
+
+        $name = trim((string) ($values['customer_name'] ?? ''));
+        if ($name !== '') {
+            return PosCustomer::where('tenant_id', $tenant->id)
+                ->whereRaw('LOWER(name) = ?', [mb_strtolower($name)])
+                ->first();
+        }
+
+        return null;
+    }
+
+    private function resolveImportCashier(Tenant $tenant, string $name): ?User
+    {
+        $name = trim($name);
+        if ($name === '') {
+            return null;
+        }
+
+        return User::whereHas('memberships', fn ($q) => $q->where('tenant_id', $tenant->id))
+            ->where(fn ($q) => $q->whereRaw('LOWER(name) = ?', [mb_strtolower($name)])
+                ->orWhereRaw('LOWER(email) = ?', [mb_strtolower($name)]))
+            ->first();
+    }
+
+    private function matchVariant(Tenant $tenant, string $sku, string $barcode): ?ProductVariant
+    {
+        $base = ProductVariant::query()
+            ->whereHas('product', fn ($q) => $q->where('tenant_id', $tenant->id));
+
+        if ($sku !== '') {
+            $variant = (clone $base)->where('sku', $sku)->first();
+            if ($variant !== null) {
+                return $variant;
+            }
+        }
+
+        if ($barcode !== '') {
+            return (clone $base)->whereHas('barcodes', fn ($q) => $q->where('barcode', $barcode))->first();
+        }
+
+        return null;
+    }
+
+    private function parseSaleDate(string $value): ?Carbon
+    {
+        $value = trim($value);
+        if ($value === '') {
+            return null;
+        }
+
+        try {
+            return Carbon::parse($value);
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    private function normalisePaymentMethod(string $value): string
+    {
+        $method = mb_strtolower(trim($value));
+        if ($method === '') {
+            return 'other';
+        }
+        if (str_contains($method, 'mpesa') || str_contains($method, 'm-pesa') || str_contains($method, 'mobile')) {
+            return 'mpesa';
+        }
+        if (str_contains($method, 'card') || str_contains($method, 'credit') || str_contains($method, 'debit')) {
+            return 'card';
+        }
+        if (str_contains($method, 'cash')) {
+            return 'cash';
+        }
+        if (str_contains($method, 'bank') || str_contains($method, 'transfer')) {
+            return 'bank';
+        }
+
+        return in_array($method, ['cash', 'card', 'mpesa', 'bank', 'credit', 'other'], true) ? $method : 'other';
+    }
+
+    private function uniqueSaleReference(): string
+    {
+        do {
+            $reference = 'POS-IMP-'.Str::upper(Str::random(8));
+        } while (PosSale::where('reference', $reference)->exists());
+
+        return $reference;
     }
 
     private function normaliseStatus(string $value): string

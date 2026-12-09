@@ -5,8 +5,10 @@ namespace Tests\Feature;
 use App\Jobs\CommitDataImport;
 use App\Models\Branch;
 use App\Models\DataImport;
+use App\Models\InventoryMovement;
 use App\Models\Invitation;
 use App\Models\PosCustomer;
+use App\Models\PosSale;
 use App\Models\PosSupplier;
 use App\Models\Tenant;
 use App\Models\User;
@@ -85,7 +87,7 @@ class DataImportTest extends TestCase
             ->json('data');
 
         $this->assertEqualsCanonicalizing(
-            ['suppliers', 'customers', 'staff', 'branches', 'stock_locations'],
+            ['suppliers', 'customers', 'staff', 'branches', 'stock_locations', 'pos_sales'],
             array_column($ownerTypes, 'type'),
         );
 
@@ -233,6 +235,78 @@ class DataImportTest extends TestCase
 
         $this->assertDatabaseHas('stock_locations', ['tenant_id' => $tenant->id, 'name' => 'Main Store', 'type' => 'zone']);
         $this->assertDatabaseHas('stock_locations', ['tenant_id' => $tenant->id, 'name' => 'Shelf A1', 'type' => 'shelf']);
+    }
+
+    public function test_pos_sales_import_groups_lines_into_sales_without_touching_stock(): void
+    {
+        Queue::fake();
+        Storage::fake('local');
+
+        $tenant = Tenant::create(['name' => 'Acme Retail', 'status' => 'active']);
+        $owner = $this->memberOf($tenant);
+
+        Branch::create([
+            'tenant_id' => $tenant->id,
+            'name' => 'Main',
+            'code' => 'MAIN',
+            'status' => 'active',
+            'is_default' => true,
+        ]);
+
+        PosCustomer::create([
+            'tenant_id' => $tenant->id,
+            'name' => 'Jane Muthoni',
+            'phone' => '+254733123456',
+            'active' => true,
+        ]);
+
+        $csv = implode("\n", [
+            'Receipt,Date,Item,Qty,Price,Total,Tax,Payment,Tendered,Customer Phone,Cashier',
+            'RCPT-1001,2025-11-03 09:14,Coca-Cola 500ml,2,120,240,28.8,cash,500,+254733123456,Amina',
+            'RCPT-1001,2025-11-03 09:14,Bath Soap,1,80,80,9.6,cash,,,Amina',
+            'RCPT-1002,2025-11-03 09:31,Sugar 1kg,1,210,210,25.2,mpesa,210,,Brian',
+            'RCPT-1003,2025-11-03 10:02,No price item,x,abc,,,,,,,',
+        ]);
+
+        $import = $this->uploadAndProcess($owner, $tenant, 'pos_sales', $csv);
+
+        $this->assertSame('ready', $import->status);
+        $this->assertSame(4, $import->total_rows);
+        $this->assertSame(3, $import->valid_rows);
+        $this->assertSame(1, $import->error_rows);
+
+        $this->commit($import, $owner);
+
+        $this->assertSame('committed', $import->fresh()->status);
+
+        // Two receipts → two sales; RCPT-1001 has two line items.
+        $sales = PosSale::where('tenant_id', $tenant->id)->orderBy('id')->get();
+        $this->assertCount(2, $sales);
+
+        $first = $sales->firstWhere('external_reference', 'RCPT-1001');
+        $this->assertNotNull($first);
+        $this->assertSame('import', $first->source);
+        $this->assertSame(2, $first->items()->count());
+        $this->assertEquals(320.0, (float) $first->subtotal);
+        $this->assertEquals(358.4, (float) $first->total_amount);
+        $this->assertSame('2025-11-03', $first->created_at?->toDateString());
+        $this->assertSame('cash', $first->payment_method);
+        $this->assertNotNull($first->customer_id);
+        $this->assertNull($first->terminal_id);
+        $this->assertNull($first->shift_id);
+
+        $second = $sales->firstWhere('external_reference', 'RCPT-1002');
+        $this->assertSame('mpesa', $second->payment_method);
+        $this->assertEquals(235.2, (float) $second->total_amount);
+
+        // Imported sales never create stock movements.
+        $this->assertSame(0, InventoryMovement::where('tenant_id', $tenant->id)->count());
+
+        // Re-committing the same file skips already-imported receipts.
+        $import2 = $this->uploadAndProcess($owner, $tenant, 'pos_sales', $csv);
+        $this->assertSame(3, $import2->valid_rows);
+        $this->commit($import2, $owner);
+        $this->assertSame(2, PosSale::where('tenant_id', $tenant->id)->count());
     }
 
     public function test_mapping_can_be_corrected_and_rows_revalidated(): void

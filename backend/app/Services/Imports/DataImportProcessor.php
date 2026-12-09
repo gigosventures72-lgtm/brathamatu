@@ -322,6 +322,22 @@ final class DataImportProcessor
                 $errors[] = "{$spec['label']} is not a valid email address.";
             }
 
+            if (($spec['format'] ?? null) === 'number') {
+                if (! is_numeric($value)) {
+                    $errors[] = "{$spec['label']} must be a number.";
+                } elseif ((float) $value < 0) {
+                    $errors[] = "{$spec['label']} cannot be negative.";
+                }
+            }
+
+            if (($spec['format'] ?? null) === 'datetime' && strtotime($value) === false) {
+                $errors[] = "{$spec['label']} must be a valid date/time (e.g. 2025-11-03 09:14).";
+            }
+
+            if ($field === 'quantity' && $type === 'pos_sales' && is_numeric($value) && (float) $value <= 0) {
+                $errors[] = 'Quantity must be greater than zero.';
+            }
+
             if ($field === 'role' && $type === 'staff'
                 && ! isset($roles[$this->types->normalise($this->types->resolveRoleSlug($value))])) {
                 $errors[] = "Unknown role [{$value}]. Use a role slug such as pos-cashier, pos-manager or business-admin.";
