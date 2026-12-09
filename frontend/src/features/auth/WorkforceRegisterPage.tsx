@@ -98,6 +98,7 @@ export function WorkforceRegisterPage() {
           <Field
             label="Full name"
             name="name"
+            required
             autoComplete="name"
             value={values.name}
             error={errors.name}
@@ -106,6 +107,7 @@ export function WorkforceRegisterPage() {
           <Field
             label="Email"
             name="email"
+            required
             type="email"
             autoComplete="email"
             value={values.email}
@@ -117,6 +119,7 @@ export function WorkforceRegisterPage() {
           <Field
             label="Password"
             name="password"
+            required
             type="password"
             autoComplete="new-password"
             value={values.password}
@@ -128,6 +131,7 @@ export function WorkforceRegisterPage() {
           <Field
             label="Confirm password"
             name="password_confirmation"
+            required
             type="password"
             autoComplete="new-password"
             value={values.password_confirmation}

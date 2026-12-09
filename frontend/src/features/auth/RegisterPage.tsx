@@ -900,6 +900,7 @@ export function RegisterPage() {
           <Field
             label="Business name"
             name="business_name"
+            required
             autoComplete="organization"
             value={values.business_name}
             error={errors.business_name}
@@ -1074,6 +1075,7 @@ export function RegisterPage() {
           <Field
             label="Owner’s full name"
             name="owner_name"
+            required
             autoComplete="name"
             value={values.owner_name}
             error={errors.owner_name}
@@ -1099,6 +1101,7 @@ export function RegisterPage() {
             <Field
               label="Owner’s email"
               name="owner_email"
+              required
               type="email"
               autoComplete="email"
               value={values.owner_email}
@@ -1108,6 +1111,7 @@ export function RegisterPage() {
             <Field
               label="Password"
               name="password"
+              required
               type="password"
               autoComplete="new-password"
               hint="At least 8 characters, including upper- and lowercase letters, a number and a symbol."
@@ -1121,6 +1125,7 @@ export function RegisterPage() {
           <Field
             label="Confirm password"
             name="password_confirmation"
+            required
             type="password"
             autoComplete="new-password"
             value={values.password_confirmation}

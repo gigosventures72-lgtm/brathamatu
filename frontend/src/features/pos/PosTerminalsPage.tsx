@@ -190,6 +190,7 @@ export function PosTerminalsPage() {
             <div className="space-y-4">
               <Field
                 label="Name"
+                required
                 value={name}
                 onChange={(event) => setName(event.target.value)}
                 placeholder="Till 1"

@@ -428,3 +428,12 @@ header nav a[aria-current="page"] {
 header nav#mobile-nav a[aria-current="page"] {
   background: var(--muted);
 }
+
+/* Required-field marker for hand-rolled label/control pairs that bypass
+   the Field/Select components (Field and Select render their own mark). */
+label:not(.ws-field-label):has(+ :is(input, select, textarea)[required])::after,
+label:not(.ws-field-label):has(+ span > :is(input, select, textarea)[required])::after,
+.ws-required::after {
+  content: " *";
+  color: var(--ws-danger);
+}

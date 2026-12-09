@@ -107,6 +107,7 @@ export function VerifyPage() {
           <Field
             label="Six-digit code"
             name="code"
+            required
             inputMode="numeric"
             maxLength={6}
             value={code}

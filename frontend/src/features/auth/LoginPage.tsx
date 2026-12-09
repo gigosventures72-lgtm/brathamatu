@@ -183,6 +183,7 @@ export function LoginPage() {
         <Field
           label="Email"
           name="email"
+          required
           type="email"
           autoComplete="email"
           placeholder="you@business.co.ke"
@@ -192,7 +193,10 @@ export function LoginPage() {
         />
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
-            <label htmlFor="password" className="block text-[13px] font-medium text-ws-muted">
+            <label
+              htmlFor="password"
+              className="ws-required block text-[13px] font-medium text-ws-muted"
+            >
               Password
             </label>
             <Link
@@ -206,6 +210,7 @@ export function LoginPage() {
             <input
               id="password"
               name="password"
+              required
               type={showPassword ? "text" : "password"}
               autoComplete="current-password"
               placeholder="••••••••"

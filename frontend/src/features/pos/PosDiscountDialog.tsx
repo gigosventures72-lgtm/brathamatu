@@ -258,6 +258,7 @@ export function PosDiscountDialog({
           <Field
             label={discountType === 'percentage' ? 'Percentage' : 'Amount'}
             name="discount_value"
+            required
             type="number"
             min={0}
             step="0.01"
@@ -269,6 +270,7 @@ export function PosDiscountDialog({
         <Field
           label="Reason"
           name="discount_reason"
+          required
           value={reason}
           onChange={(event) => setReason(event.target.value)}
           placeholder="Why is this discount being given?"

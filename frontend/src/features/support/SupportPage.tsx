@@ -168,6 +168,7 @@ export function SupportPage() {
               <Field
                 label="Subject"
                 name="subject"
+                required
                 value={subject}
                 onChange={(event) => setSubject(event.target.value)}
                 placeholder="Short summary of the issue"
@@ -189,9 +190,10 @@ export function SupportPage() {
                   <option value="urgent">Urgent (4h SLA)</option>
                 </Select>
               </div>
-              <Field label="Description" id="support-description">
+              <Field label="Description" id="support-description" required>
                 <textarea
                   id="support-description"
+                  required
                   className="block min-h-28 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm shadow-sm focus:outline-2 focus:outline-brand-600"
                   value={description}
                   onChange={(event) => setDescription(event.target.value)}

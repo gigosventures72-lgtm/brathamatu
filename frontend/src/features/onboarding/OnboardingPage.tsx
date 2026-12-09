@@ -161,6 +161,7 @@ export function OnboardingPage() {
         <Field
           label="Organisation name"
           name="name"
+          required
           value={values.name}
           error={errors.name}
           onChange={set('name')}

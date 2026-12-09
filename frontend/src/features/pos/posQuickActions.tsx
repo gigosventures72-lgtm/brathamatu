@@ -55,6 +55,7 @@ export function NewCustomerForm({ tenantId, onSuccess, onCancel }: QuickActionPr
       <Field
         label="Name"
         name="customer_name"
+        required
         value={name}
         onChange={(event) => setName(event.target.value)}
         placeholder="Enter customer name"
@@ -124,6 +125,7 @@ export function NewSupplierForm({ tenantId, onSuccess, onCancel }: QuickActionPr
       <Field
         label="Name"
         name="supplier_name"
+        required
         value={name}
         onChange={(event) => setName(event.target.value)}
         placeholder="Enter supplier name"
@@ -391,6 +393,7 @@ export function RecordPurchaseForm({ tenantId, onSuccess, onCancel }: QuickActio
         <Select
           label="Supplier"
           name="purchase_supplier"
+          required
           value={supplierId}
           onChange={(event) => setSupplierId(event.target.value)}
         >
@@ -466,6 +469,7 @@ export function RecordPurchaseForm({ tenantId, onSuccess, onCancel }: QuickActio
                 <Field
                   label="Qty"
                   name={`purchase_qty_${line.key}`}
+                  required
                   type="number"
                   min="0.001"
                   step="0.001"
@@ -475,6 +479,7 @@ export function RecordPurchaseForm({ tenantId, onSuccess, onCancel }: QuickActio
                 <Field
                   label="Unit cost"
                   name={`purchase_cost_${line.key}`}
+                  required
                   type="number"
                   min="0"
                   step="0.01"
@@ -582,6 +587,7 @@ export function ProcessReturnForm({ tenantId, onSuccess, onCancel }: QuickAction
       <Select
         label="Sale"
         name="return_sale"
+        required
         value={saleId}
         onChange={(event) => {
           setSaleId(event.target.value);
@@ -705,6 +711,7 @@ export function NewTransferForm({ tenantId, onSuccess, onCancel }: QuickActionPr
         <Select
           label="From branch"
           name="transfer_from_branch"
+          required
           value={fromBranchId}
           onChange={(event) => setFromBranchId(event.target.value)}
         >
@@ -718,6 +725,7 @@ export function NewTransferForm({ tenantId, onSuccess, onCancel }: QuickActionPr
         <Select
           label="To branch"
           name="transfer_to_branch"
+          required
           value={toBranchId}
           onChange={(event) => setToBranchId(event.target.value)}
         >
@@ -739,6 +747,7 @@ export function NewTransferForm({ tenantId, onSuccess, onCancel }: QuickActionPr
         <Field
           label="Quantity"
           name="transfer_quantity"
+          required
           type="number"
           min="0.001"
           step="0.001"

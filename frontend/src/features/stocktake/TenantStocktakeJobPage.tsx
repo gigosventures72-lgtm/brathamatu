@@ -96,6 +96,7 @@ function PaymentForm({
       <div className="grid gap-3 sm:grid-cols-2">
         <Field
           label="Amount"
+          required
           type="number"
           min={0}
           step="0.01"

@@ -134,7 +134,12 @@ export function Field({
   const inputId = id ?? props.name;
   return (
     <div className="space-y-1.5">
-      <label htmlFor={inputId} className="block text-[13px] font-medium text-ws-muted">
+      <label
+        htmlFor={inputId}
+        className={`ws-field-label block text-[13px] font-medium text-ws-muted ${
+          props.required ? "ws-required" : ""
+        }`}
+      >
         {label}
       </label>
       {children ?? (
@@ -176,7 +181,12 @@ export function Select({
   const selectId = id ?? props.name;
   return (
     <div className="space-y-1.5">
-      <label htmlFor={selectId} className="block text-[13px] font-medium text-ws-muted">
+      <label
+        htmlFor={selectId}
+        className={`ws-field-label block text-[13px] font-medium text-ws-muted ${
+          props.required ? "ws-required" : ""
+        }`}
+      >
         {label}
       </label>
       <select
