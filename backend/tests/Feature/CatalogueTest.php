@@ -480,7 +480,7 @@ class CatalogueTest extends TestCase
                 'attributes' => ['retail_price' => 999],
             ])
             ->assertUnprocessable()
-            ->assertJsonPath('error.details.attributes.0', 'Selling prices cannot be changed after a product is created. Cashiers can enter a different price at checkout.');
+            ->assertJsonPath('error.details.attributes.0', 'Selling prices cannot be changed after a product is created.');
 
         // Resending unrelated attributes keeps the stored price.
         $this->as($owner, $tenant)
@@ -510,6 +510,27 @@ class CatalogueTest extends TestCase
             80.0,
             (float) ProductVariant::where('tenant_id', $tenant->id)->where('sku', 'UNP-1')->firstOrFail()->attributes['retail_price'],
         );
+
+        // selling_price sets the first price on an unpriced product and is
+        // rejected once a different price already exists.
+        $neverPriced = $this->as($owner, $tenant)->postJson("/api/v1/tenants/{$tenant->uuid}/products", [
+            'name' => 'Never Priced',
+            'sku' => 'NOP-1',
+            'base_unit' => 'piece',
+        ])->assertCreated()->json('data');
+
+        $this->as($owner, $tenant)
+            ->patchJson("/api/v1/tenants/{$tenant->uuid}/products/{$neverPriced['id']}", [
+                'selling_price' => 95,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.selling_price', 95);
+
+        $this->as($owner, $tenant)
+            ->patchJson("/api/v1/tenants/{$tenant->uuid}/products/{$neverPriced['id']}", [
+                'selling_price' => 120,
+            ])
+            ->assertUnprocessable();
     }
 
     public function test_import_update_strategy_never_changes_an_existing_selling_price(): void

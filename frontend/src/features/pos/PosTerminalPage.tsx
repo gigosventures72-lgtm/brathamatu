@@ -78,7 +78,6 @@ interface CartLine {
   quantity: number;
   unit: string;
   unit_price: number;
-  price_overridden?: boolean;
   options: Array<{ id: string; label: string; price: number }>;
   tax_amount: number;
   discount_amount: number;
@@ -222,7 +221,7 @@ export function PosTerminalPage() {
   const [showDiscountDialog, setShowDiscountDialog] = useState(false);
   const [appliedDiscount, setAppliedDiscount] = useState<AppliedDiscount | null>(null);
   const [numPad, setNumPad] = useState<{
-    mode: "quantity" | "cash" | "price";
+    mode: "quantity" | "cash";
     lineIndex: number | null;
     draft: string;
   } | null>(null);
@@ -890,7 +889,6 @@ export function PosTerminalPage() {
         options: line.options.map((option) => option.id),
         tax_amount: line.tax_amount,
         discount_amount: line.discount_amount,
-        unit_price: line.price_overridden ? line.unit_price : undefined,
       })),
     };
 
@@ -1140,7 +1138,7 @@ export function PosTerminalPage() {
   const cartItemCount = cart.reduce((sum, line) => sum + line.quantity, 0);
   const customers = customersQuery.data ?? [];
   const numPadDoneDisabled =
-    numPad?.mode === "quantity" || numPad?.mode === "price" ? !(Number(numPad.draft) > 0) : false;
+    numPad?.mode === "quantity" ? !(Number(numPad.draft) > 0) : false;
 
   function scrollCategoryRail(direction: -1 | 1) {
     document.getElementById("pos-category-rail")?.scrollBy({
@@ -1152,15 +1150,6 @@ export function PosTerminalPage() {
   function openQuantityPad(index: number) {
     setActiveCartIndex(index);
     setNumPad({ mode: "quantity", lineIndex: index, draft: String(cart[index]?.quantity ?? 1) });
-  }
-
-  function openPricePad(index: number) {
-    setActiveCartIndex(index);
-    setNumPad({
-      mode: "price",
-      lineIndex: index,
-      draft: String(cart[index]?.unit_price ?? 0),
-    });
   }
 
   function openCashPad() {
@@ -1188,19 +1177,6 @@ export function PosTerminalPage() {
         return;
       }
       updateLine(numPad.lineIndex, quantity);
-    } else if (numPad.mode === "price") {
-      const price = Number(numPad.draft);
-      if (numPad.lineIndex === null || !Number.isFinite(price) || price <= 0) {
-        setError("Enter a selling price greater than zero.");
-        return;
-      }
-      setCart((current) =>
-        current.map((line, index) =>
-          index === numPad.lineIndex
-            ? { ...line, unit_price: price, price_overridden: true }
-            : line,
-        ),
-      );
     } else {
       const amount = numPad.draft.trim();
       if (amount !== "" && (!Number.isFinite(Number(amount)) || Number(amount) < 0)) {
@@ -2405,18 +2381,9 @@ export function PosTerminalPage() {
                           </button>
                         </div>
                         <div className="text-right">
-                          <button
-                            type="button"
-                            aria-label={`Edit selling price for ${line.product_name}`}
-                            onClick={() => {
-                              setActiveCartIndex(index);
-                              openPricePad(index);
-                            }}
-                            className="text-[10px] text-slate-400 underline-offset-2 transition hover:text-amber-600 hover:underline"
-                          >
+                          <p className="text-[10px] text-slate-400">
                             {money(unitTotal, currency)} each
-                            {line.price_overridden ? " · custom" : ""}
-                          </button>
+                          </p>
                           <p className="text-xs font-bold text-slate-800">
                             {money(line.quantity * unitTotal, currency)}
                           </p>
@@ -2660,9 +2627,7 @@ export function PosTerminalPage() {
                 title={
                   numPad.mode === "quantity"
                     ? `Quantity — ${padLine?.product_name ?? "item"}`
-                    : numPad.mode === "price"
-                      ? `Selling price — ${padLine?.product_name ?? "item"}`
-                      : "Cash tendered"
+                    : "Cash tendered"
                 }
                 value={numPad.draft}
                 onKey={handleNumPadKey}

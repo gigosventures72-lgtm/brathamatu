@@ -29,6 +29,7 @@ import {
   fetchPosTerminals,
   fetchPosTransfers,
   openPosShift,
+  receivePosPurchase,
   receivePosTransfer,
   rejectPosDiscountRequest,
   reconcilePosShift,
@@ -350,6 +351,18 @@ export function useCreatePosTransfer(tenantId: string | undefined) {
     mutationFn: (input: CreateTransferInput) => createPosTransfer(tenantId as string, input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'pos', 'transfers'] })
+      void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'inventory'] })
+    },
+  })
+}
+
+export function useReceivePosPurchase(tenantId: string | undefined) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    meta: { successMessage: 'Purchase received — stock updated' },
+    mutationFn: (purchaseId: string) => receivePosPurchase(tenantId as string, purchaseId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'pos', 'purchases'] })
       void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'inventory'] })
     },
   })

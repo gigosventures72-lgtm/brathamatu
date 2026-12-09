@@ -320,12 +320,12 @@ class PosDiscountTest extends TestCase
         $this->assertEquals(60.0, $sale['items'][0]['discount_amount']);
     }
 
-    public function test_cashier_price_override_is_applied_and_flagged_on_the_sale_item(): void
+    public function test_client_supplied_selling_price_is_rejected_at_pos(): void
     {
         $context = $this->posTenant();
         ['tenant' => $tenant, 'cashier' => $cashier] = $context;
 
-        $sale = $this->as($cashier, $tenant)
+        $response = $this->as($cashier, $tenant)
             ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", $this->salePayload(
                 $context['terminal'],
                 $context['variant'],
@@ -337,36 +337,8 @@ class PosDiscountTest extends TestCase
                     ]],
                 ],
             ))
-            ->assertCreated()
-            ->json('data');
-
-        $this->assertEquals(120.0, $sale['items'][0]['unit_price']);
-        $this->assertTrue($sale['items'][0]['price_overridden']);
-        $this->assertEquals(240.0, $sale['items'][0]['line_total']);
-        $this->assertEquals(240.0, $sale['subtotal']);
-    }
-
-    public function test_cashier_price_override_matching_catalogue_price_is_not_flagged(): void
-    {
-        $context = $this->posTenant();
-        ['tenant' => $tenant, 'cashier' => $cashier] = $context;
-
-        $sale = $this->as($cashier, $tenant)
-            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", $this->salePayload(
-                $context['terminal'],
-                $context['variant'],
-                [
-                    'items' => [[
-                        'variant_id' => $context['variant'],
-                        'quantity' => 1,
-                        'unit_price' => 150,
-                    ]],
-                ],
-            ))
-            ->assertCreated()
-            ->json('data');
-
-        $this->assertFalse($sale['items'][0]['price_overridden']);
+            ->assertStatus(422);
+        $this->assertArrayHasKey('items.0.unit_price', $response->json('error.details') ?? []);
     }
 
     public function test_discount_policy_caps_and_can_auto_approve_within_limits(): void

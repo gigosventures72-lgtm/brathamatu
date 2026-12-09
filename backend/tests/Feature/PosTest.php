@@ -766,6 +766,57 @@ class PosTest extends TestCase
         $this->assertSame(10.0, (float) $balance->quantity);
     }
 
+    public function test_ordered_purchase_receives_stock_only_once(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variant] = $this->tenantWithProduct();
+
+        $branch = Branch::create([
+            'tenant_id' => $tenant->id,
+            'name' => 'Westlands Branch',
+            'status' => 'active',
+        ]);
+
+        $supplier = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/suppliers", ['name' => 'Nairobi Wholesalers'])
+            ->json('data');
+
+        $purchase = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/purchases", [
+                'supplier_id' => $supplier['id'],
+                'branch_id' => $branch->uuid,
+                'status' => 'ordered',
+                'items' => [[
+                    'variant_id' => $variant,
+                    'product_name' => 'Sugar 1kg',
+                    'quantity' => 10,
+                    'unit_cost' => 90,
+                ]],
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.status', 'ordered')
+            ->json('data');
+
+        $this->assertDatabaseMissing('inventory_movements', [
+            'tenant_id' => $tenant->id,
+            'reference' => $purchase['reference'],
+        ]);
+
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/purchases/{$purchase['id']}/receive")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'received');
+
+        $this->assertDatabaseHas('inventory_movements', [
+            'tenant_id' => $tenant->id,
+            'type' => 'purchase',
+            'reference' => $purchase['reference'],
+        ]);
+
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/purchases/{$purchase['id']}/receive")
+            ->assertStatus(422);
+    }
+
     public function test_customers_can_be_created_and_listed(): void
     {
         ['tenant' => $tenant, 'owner' => $owner] = $this->tenantWithProduct();

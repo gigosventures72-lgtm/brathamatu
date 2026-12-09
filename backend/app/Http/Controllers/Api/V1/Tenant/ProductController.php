@@ -31,7 +31,7 @@ final class ProductController extends Controller
 
     /**
      * Variant attribute keys that hold the product's selling price. Once set
-     * they cannot be edited — cashiers enter custom prices at checkout instead.
+     * they cannot be edited — the POS always charges the catalogue price.
      */
     private const PRICE_ATTRIBUTE_KEYS = ['retail_price', 'selling_price', 'unit_price', 'price'];
 
@@ -59,7 +59,10 @@ final class ProductController extends Controller
                 $query->where(function ($inner) use ($search): void {
                     $inner->where('name', 'like', "%{$search}%")
                         ->orWhere('brand', 'like', "%{$search}%")
-                        ->orWhereHas('variants', fn ($variant) => $variant->where('sku', 'like', "%{$search}%"))
+                        ->orWhereHas('variants', fn ($variant) => $variant
+                            ->where('sku', 'like', "%{$search}%")
+                            ->orWhere('name', 'like', "%{$search}%")
+                            ->orWhere('attributes->subcategory', 'like', "%{$search}%"))
                         ->orWhereHas('variants.barcodes', fn ($barcode) => $barcode->where('barcode', 'like', "%{$search}%"));
                 });
             })
@@ -269,6 +272,7 @@ final class ProductController extends Controller
             'status' => ['sometimes', Rule::in(['active', 'inactive', 'discontinued'])],
             'supplier_ref' => ['nullable', 'string', 'max:120'],
             'cost_price' => ['nullable', 'numeric', 'min:0'],
+            'selling_price' => ['nullable', 'numeric', 'gt:0'],
             'attributes' => ['nullable', 'array'],
             'pos_options' => ['sometimes', 'array', 'max:30'],
             'pos_options.*.id' => ['required', 'string', 'max:80', 'regex:/^[a-z0-9][a-z0-9_-]*$/', 'distinct'],
@@ -358,6 +362,28 @@ final class ProductController extends Controller
                 }
                 if (array_key_exists('reorder_level', $data)) {
                     $variantChanges['reorder_level'] = $data['reorder_level'] !== null ? (float) $data['reorder_level'] : null;
+                }
+
+                if (isset($data['selling_price'])) {
+                    $existingAttributes = $variant->attributes ?? [];
+                    $existingPrice = null;
+                    foreach (self::PRICE_ATTRIBUTE_KEYS as $priceKey) {
+                        $raw = $existingAttributes[$priceKey] ?? null;
+                        if (is_numeric($raw) && (float) $raw > 0) {
+                            $existingPrice = round((float) $raw, 2);
+                            break;
+                        }
+                    }
+                    $requestedPrice = round((float) $data['selling_price'], 2);
+                    if ($existingPrice !== null && abs($existingPrice - $requestedPrice) > 0.004) {
+                        throw ValidationException::withMessages([
+                            'selling_price' => ['Selling prices cannot be changed after a product is created.'],
+                        ]);
+                    }
+                    $variantChanges['attributes'] = array_merge(
+                        is_array($variantChanges['attributes'] ?? null) ? $variantChanges['attributes'] : $existingAttributes,
+                        ['retail_price' => $requestedPrice],
+                    );
                 }
 
                 if ($variantChanges !== []) {
@@ -513,7 +539,7 @@ final class ProductController extends Controller
      * - A business with a single active branch sells each product at one price,
      *   so priced POS checkout options (extra selling prices) are rejected.
      * - Selling prices are write-once: after creation they cannot be changed
-     *   through product updates. Cashiers enter custom prices at checkout.
+     *   through product updates. The POS always charges the catalogue price.
      */
     private function assertPricingRules(Tenant $tenant, array $data, ?Product $product = null): void
     {
@@ -572,7 +598,7 @@ final class ProductController extends Controller
                         && (float) ($data['attributes'][$priceKey] ?? 0) !== (float) ($existingAttributes[$priceKey] ?? 0)
                     ) {
                         throw ValidationException::withMessages([
-                            'attributes' => ['Selling prices cannot be changed after a product is created. Cashiers can enter a different price at checkout.'],
+                            'attributes' => ['Selling prices cannot be changed after a product is created.'],
                         ]);
                     }
                 }

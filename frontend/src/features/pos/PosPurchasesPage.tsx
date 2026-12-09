@@ -4,6 +4,7 @@ import { ArrowLeft, PackageCheck, Search, ShoppingBag, Wallet } from "lucide-rea
 import {
   Alert,
   Badge,
+  Button,
   Card,
   EmptyState,
   PageHeader,
@@ -14,7 +15,7 @@ import {
 import { ApiError } from "../../lib/api/client";
 import { useCurrentUser } from "../../lib/auth/hooks";
 import { formatDateTime, formatMoney } from "../../lib/formatting";
-import { usePosPurchases } from "../../lib/pos/hooks";
+import { usePosPurchases, useReceivePosPurchase } from "../../lib/pos/hooks";
 import { RecordPurchaseForm } from "./posQuickActions";
 
 const STATUS_TONES: Record<string, "green" | "amber" | "gray" | "red"> = {
@@ -32,8 +33,10 @@ export function PosPurchasesPage() {
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const purchases = usePosPurchases(canManage ? tenantId : undefined);
+  const receivePurchase = useReceivePosPurchase(canManage ? tenantId : undefined);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 300);
@@ -152,6 +155,11 @@ export function PosPurchasesPage() {
               </div>
             }
           >
+            {actionError && (
+              <div className="mb-3">
+                <Alert kind="error">{actionError}</Alert>
+              </div>
+            )}
             {purchases.isLoading ? (
               <PageLoader label="Loading purchases…" />
             ) : purchases.isError ? (
@@ -170,7 +178,17 @@ export function PosPurchasesPage() {
                 }
               />
             ) : (
-              <Table headers={["Reference", "Supplier", "Status", "Total", "Recorded by", "Created"]}>
+              <Table
+                headers={[
+                  "Reference",
+                  "Supplier",
+                  "Status",
+                  "Total",
+                  "Recorded by",
+                  "Created",
+                  "",
+                ]}
+              >
                 {filtered.map((purchase) => (
                   <tr key={purchase.id} className="hover:bg-ws-raised/50">
                     <td className="px-4 py-3 font-medium text-ws-text">{purchase.reference}</td>
@@ -186,6 +204,30 @@ export function PosPurchasesPage() {
                     <td className="px-4 py-3 text-ws-muted">{purchase.user ?? "—"}</td>
                     <td className="px-4 py-3 text-ws-muted">
                       {purchase.created_at ? formatDateTime(purchase.created_at) : "—"}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      {purchase.status === "ordered" && (
+                        <Button
+                          variant="secondary"
+                          loading={
+                            receivePurchase.isPending &&
+                            receivePurchase.variables === purchase.id
+                          }
+                          onClick={() => {
+                            setActionError(null);
+                            receivePurchase.mutate(purchase.id, {
+                              onError: (err) =>
+                                setActionError(
+                                  err instanceof ApiError
+                                    ? err.message
+                                    : "Could not receive this purchase.",
+                                ),
+                            });
+                          }}
+                        >
+                          Receive
+                        </Button>
+                      )}
                     </td>
                   </tr>
                 ))}

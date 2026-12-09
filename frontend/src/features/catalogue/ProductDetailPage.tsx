@@ -138,6 +138,10 @@ function EditProductForm({ tenantId, product }: { tenantId: string; product: Pro
       product.cost_price !== undefined && product.cost_price !== null
         ? String(product.cost_price)
         : "",
+    selling_price:
+      product.selling_price !== undefined && product.selling_price !== null
+        ? String(product.selling_price)
+        : "",
   });
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -172,6 +176,7 @@ function EditProductForm({ tenantId, product }: { tenantId: string; product: Pro
           status: values.status,
           supplier_ref: values.supplier_ref || null,
           cost_price: values.cost_price ? Number(values.cost_price) : null,
+          selling_price: values.selling_price ? Number(values.selling_price) : null,
         },
       },
       {
@@ -289,6 +294,20 @@ function EditProductForm({ tenantId, product }: { tenantId: string; product: Pro
               value={values.cost_price}
               onChange={(e) => set("cost_price", e.target.value)}
               hint="Visible to catalogue managers only"
+            />
+            <Field
+              label="Selling price (KSh)"
+              name="edit_selling_price"
+              type="number"
+              min="0"
+              step="any"
+              value={values.selling_price}
+              onChange={(e) => set("selling_price", e.target.value)}
+              hint={
+                product.selling_price != null
+                  ? "Locked after first set — POS always uses this price"
+                  : "Required before the product can be sold at POS"
+              }
             />
           </div>
           <div className="space-y-1">
@@ -620,6 +639,16 @@ export function ProductDetailPage() {
           {item.updated_at && (
             <p className="mt-1 text-xs text-gray-500">Updated {formatDateTime(item.updated_at)}</p>
           )}
+        </Card>
+        <Card title="Selling price">
+          <p className="text-sm text-gray-700">
+            {item.selling_price != null ? formatKes(item.selling_price) : "Not set"}
+          </p>
+          <p className="mt-1 text-xs text-gray-500">
+            {item.selling_price != null
+              ? "Used as the POS unit price"
+              : "Set a selling price before this product can be sold at POS"}
+          </p>
         </Card>
       </div>
 

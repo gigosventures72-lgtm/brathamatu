@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Tenant;
 use App\Http\Controllers\Api\V1\Tenant\Concerns\ChecksTenantAccess;
 use App\Http\Controllers\Controller;
 use App\Models\PosCustomer;
+use App\Models\PosPurchase;
 use App\Models\PosSale;
 use App\Models\PosShift;
 use App\Models\PosTerminal;
@@ -181,7 +182,7 @@ final class PosController extends Controller
             'items.*.product_name' => ['prohibited'],
             'items.*.sku' => ['prohibited'],
             'items.*.unit' => ['prohibited'],
-            'items.*.unit_price' => ['nullable', 'numeric', 'gt:0', 'max:10000000'],
+            'items.*.unit_price' => ['prohibited'],
             'items.*.tax_amount' => ['nullable', 'numeric', 'min:0'],
             'items.*.discount_amount' => ['nullable', 'numeric', 'min:0'],
             'discount_request_id' => ['nullable', 'string', 'max:64'],
@@ -254,6 +255,14 @@ final class PosController extends Controller
         ]);
 
         return ApiResponse::success($pos->createPurchase($tenant, $data, $request->user()), 201);
+    }
+
+    public function receivePurchase(Request $request, Tenant $tenant, PosPurchase $purchase, PosService $pos): JsonResponse
+    {
+        $this->assertAnyCan($request, $tenant, ['pos.manage']);
+        abort_unless($purchase->tenant_id === $tenant->id, 404);
+
+        return ApiResponse::success($pos->receivePurchase($tenant, $purchase, $request->user()));
     }
 
     public function customers(Request $request, Tenant $tenant, PosService $pos): JsonResponse

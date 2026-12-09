@@ -143,7 +143,10 @@ final class PosService
                         ->orWhere('brand', 'like', "%{$search}%")
                         ->orWhereHas('variants', fn ($variants) => $variants
                             ->where('tenant_id', $tenant->id)
-                            ->where('sku', 'like', "%{$search}%"))
+                            ->where(fn ($variant) => $variant
+                                ->where('sku', 'like', "%{$search}%")
+                                ->orWhere('name', 'like', "%{$search}%")
+                                ->orWhere('attributes->subcategory', 'like', "%{$search}%")))
                         ->orWhereHas('variants.barcodes', fn ($barcodes) => $barcodes
                             ->where('tenant_id', $tenant->id)
                             ->where('barcode', 'like', "%{$search}%"));
@@ -157,21 +160,24 @@ final class PosService
                     ->first();
 
                 if ($selectedCategory !== null) {
-                    $categoryIds = ProductCategory::query()
-                        ->where('tenant_id', $tenant->id)
-                        ->where(fn ($query) => $query
-                            ->whereKey($selectedCategory->id)
-                            ->orWhere('parent_id', $selectedCategory->id))
-                        ->pluck('id');
+                    $categoryIds = $this->categoryDescendantIds($tenant, $selectedCategory->id);
 
                     $products->whereIn('category_id', $categoryIds);
 
                     return;
                 }
 
-                $products->whereHas('category', fn ($query) => $query
+                $namedCategoryIds = ProductCategory::query()
                     ->where('tenant_id', $tenant->id)
-                    ->where('name', $category));
+                    ->where('name', $category)
+                    ->pluck('id');
+
+                $categoryIds = $namedCategoryIds
+                    ->flatMap(fn (int $id): array => $this->categoryDescendantIds($tenant, $id))
+                    ->unique()
+                    ->values();
+
+                $products->whereIn('category_id', $categoryIds);
             })
             ->when($filters['letter'] ?? null, function ($products, $letter): void {
                 if (strtoupper($letter) === '#') {
@@ -613,11 +619,7 @@ final class PosService
                 throw ValidationException::withMessages(['items' => ['Item quantities must be greater than zero.']]);
             }
 
-            $configuredPrice = $this->configuredSellingPrice($variant, $activity);
-            $priceOverride = isset($item['unit_price']) && is_numeric($item['unit_price'])
-                ? round((float) $item['unit_price'], 2)
-                : null;
-            $unitPrice = $priceOverride ?? $configuredPrice;
+            $unitPrice = $this->configuredSellingPrice($variant, $activity);
             if ($unitPrice === null) {
                 throw ValidationException::withMessages([
                     'items' => ["No selling price is configured for {$variant->product->name}. Add a retail_price, selling_price, unit_price or price to the catalogue variant before selling."],
@@ -626,8 +628,7 @@ final class PosService
             if ($unitPrice <= 0) {
                 throw ValidationException::withMessages(['items' => ['Item prices must be greater than zero.']]);
             }
-            $priceOverridden = $priceOverride !== null
-                && ($configuredPrice === null || abs($priceOverride - $configuredPrice) > 0.004);
+            $priceOverridden = false;
 
             $options = $this->resolveProductOptions($variant->product, $item['options'] ?? []);
             $optionTotal = array_sum(array_column($options, 'price'));
@@ -1132,6 +1133,45 @@ final class PosService
         return $this->purchasePayload($purchase->fresh(['supplier', 'user', 'items']));
     }
 
+    public function receivePurchase(Tenant $tenant, PosPurchase $purchase, User $user): array
+    {
+        if ($purchase->tenant_id !== $tenant->id) {
+            throw ValidationException::withMessages(['purchase' => ['Purchase not found.']]);
+        }
+        if ($purchase->status !== 'ordered') {
+            throw ValidationException::withMessages(['purchase' => ['Only ordered purchases can be received.']]);
+        }
+
+        return DB::transaction(function () use ($tenant, $purchase, $user): array {
+            $purchase->loadMissing('items.variant');
+
+            foreach ($purchase->items as $item) {
+                if ($item->variant === null) {
+                    continue;
+                }
+                $this->recordMovement(
+                    $tenant,
+                    $purchase->branch_id,
+                    $item->variant,
+                    (float) $item->quantity,
+                    $purchase->reference,
+                    'purchase',
+                    'brathamatu_pos',
+                    $purchase->uuid,
+                    $user,
+                    (float) $item->unit_cost,
+                    $item->batch_id !== null ? (int) $item->batch_id : null,
+                    ['purchase_id' => $purchase->id],
+                    $purchase->activity_id,
+                );
+            }
+
+            $purchase->update(['status' => 'received']);
+
+            return $this->purchasePayload($purchase->fresh(['supplier', 'user', 'items']));
+        });
+    }
+
     public function listPurchases(Tenant $tenant): array
     {
         return PosPurchase::where('tenant_id', $tenant->id)
@@ -1589,6 +1629,29 @@ final class PosService
         }
 
         return (int) $id;
+    }
+
+    /**
+     * @return array<int, int>
+     */
+    private function categoryDescendantIds(Tenant $tenant, int $categoryId): array
+    {
+        $ids = [$categoryId];
+        $frontier = [$categoryId];
+
+        while ($frontier !== []) {
+            $children = ProductCategory::query()
+                ->where('tenant_id', $tenant->id)
+                ->whereIn('parent_id', $frontier)
+                ->pluck('id')
+                ->all();
+
+            $children = array_values(array_diff($children, $ids));
+            $ids = array_merge($ids, $children);
+            $frontier = $children;
+        }
+
+        return $ids;
     }
 
     private function configuredSellingPrice(ProductVariant $variant, ?TenantActivity $activity = null): ?float

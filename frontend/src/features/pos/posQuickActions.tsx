@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Alert, Button, Field, Select } from "../../components/ui";
 import { ApiError } from "../../lib/api/client";
 import { useBranches, useProducts } from "../../lib/auth/hooks";
+import type { Product } from "../../lib/api/schemas";
 import {
   useCreatePosCustomer,
   useCreatePosPurchase,
@@ -165,101 +166,218 @@ export function NewSupplierForm({ tenantId, onSuccess, onCancel }: QuickActionPr
   );
 }
 
-function VariantSelect({
-  tenantId,
-  value,
-  onChange,
-  name = "variant_id",
-}: {
-  tenantId: string | undefined;
-  value: string;
-  onChange: (value: string) => void;
-  name?: string;
-}) {
-  const products = useProducts(tenantId, { status: "active", include: "variants" });
-  const variants = (products.data?.products ?? []).flatMap((product) =>
-    product.variants.map((variant) => ({
-      id: variant.id,
-      label:
-        product.variants.length > 1
-          ? `${product.name} — ${variant.name ?? variant.sku}`
-          : product.name,
-    })),
-  );
+export interface VariantOption {
+  variantId: string;
+  productName: string;
+  variantName: string | null;
+  sku: string | null;
+  unit: string | null;
+  category: string | null;
+}
 
-  return (
-    <Select
-      label="Product"
-      name={name}
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-    >
-      <option value="">Select a product…</option>
-      {variants.map((variant) => (
-        <option key={variant.id} value={variant.id}>
-          {variant.label}
-        </option>
-      ))}
-    </Select>
+function variantOptions(products: Product[] | undefined): VariantOption[] {
+  return (products ?? []).flatMap((product) =>
+    product.variants
+      .filter((variant) => variant.status === "active")
+      .map((variant) => ({
+        variantId: variant.id,
+        productName: product.name,
+        variantName: variant.name,
+        sku: variant.sku || product.sku || null,
+        unit: variant.base_unit ?? product.base_unit ?? null,
+        category: product.category?.name ?? null,
+      })),
   );
 }
 
-function variantLabel(
-  products:
-    | Array<{
-        name: string;
-        variants: Array<{ id: string; name?: string | null; sku?: string | null }>;
-      }>
-    | undefined,
-  variantId: string,
-): string {
-  for (const product of products ?? []) {
-    const variant = product.variants.find((candidate) => candidate.id === variantId);
-    if (variant) {
-      return product.variants.length > 1 && variant.name
-        ? `${product.name} — ${variant.name}`
-        : product.name;
-    }
+function variantOptionLabel(option: VariantOption): string {
+  return option.variantName
+    ? `${option.productName} — ${option.variantName}`
+    : option.productName;
+}
+
+/**
+ * Searchable catalogue variant picker. Searches the full product catalogue
+ * server-side so every product — across all categories and pages — can be
+ * found and selected.
+ */
+function CatalogVariantPicker({
+  tenantId,
+  selected,
+  onSelect,
+  name,
+}: {
+  tenantId: string | undefined;
+  selected: VariantOption | null;
+  onSelect: (option: VariantOption | null) => void;
+  name?: string;
+}) {
+  const [term, setTerm] = useState("");
+  const [debouncedTerm, setDebouncedTerm] = useState("");
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedTerm(term.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [term]);
+
+  const products = useProducts(tenantId, {
+    status: "active",
+    include: "variants",
+    search: debouncedTerm || undefined,
+  });
+  const options = useMemo(() => variantOptions(products.data?.products), [products.data]);
+
+  if (selected) {
+    return (
+      <div className="flex items-center justify-between gap-2 rounded-lg border border-ws-line bg-ws-sunken/50 px-3 py-2">
+        <div className="min-w-0">
+          <p className="truncate text-sm font-medium text-ws-text">
+            {variantOptionLabel(selected)}
+          </p>
+          <p className="truncate text-xs text-ws-muted">
+            {[selected.sku, selected.unit, selected.category].filter(Boolean).join(" · ")}
+          </p>
+        </div>
+        <Button variant="ghost" onClick={() => onSelect(null)}>
+          Change
+        </Button>
+      </div>
+    );
   }
-  return "Product";
+
+  return (
+    <div className="relative">
+      <input
+        type="text"
+        name={name}
+        value={term}
+        onChange={(event) => {
+          setTerm(event.target.value);
+          setOpen(true);
+        }}
+        onFocus={() => setOpen(true)}
+        onBlur={() => window.setTimeout(() => setOpen(false), 150)}
+        placeholder="Search product name, SKU or barcode…"
+        className="w-full rounded-lg border border-ws-line bg-white px-3 py-2 text-sm text-ws-text placeholder:text-ws-faint focus:border-amber-500 focus:outline-none"
+      />
+      {open && (
+        <ul className="absolute z-30 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-ws-line bg-white shadow-lg">
+          {products.isFetching && (
+            <li className="px-3 py-2 text-xs text-ws-muted">Searching…</li>
+          )}
+          {!products.isFetching && options.length === 0 && (
+            <li className="px-3 py-2 text-xs text-ws-muted">
+              {debouncedTerm ? "No matching products." : "Type to search the catalogue…"}
+            </li>
+          )}
+          {options.slice(0, 12).map((option) => (
+            <li key={option.variantId}>
+              <button
+                type="button"
+                className="flex w-full flex-col px-3 py-2 text-left hover:bg-amber-50"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  onSelect(option);
+                  setTerm("");
+                  setOpen(false);
+                }}
+              >
+                <span className="text-sm font-medium text-ws-text">
+                  {variantOptionLabel(option)}
+                </span>
+                <span className="text-xs text-ws-muted">
+                  {[option.sku, option.unit, option.category].filter(Boolean).join(" · ")}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+interface PurchaseLine {
+  key: number;
+  option: VariantOption | null;
+  quantity: string;
+  unitCost: string;
 }
 
 export function RecordPurchaseForm({ tenantId, onSuccess, onCancel }: QuickActionProps) {
   const purchases = useCreatePosPurchase(tenantId);
   const suppliers = usePosSuppliers(tenantId);
   const branches = useBranches(tenantId);
-  const products = useProducts(tenantId, { status: "active", include: "variants" });
 
   const [supplierId, setSupplierId] = useState("");
   const [branchId, setBranchId] = useState("");
-  const [variantId, setVariantId] = useState("");
-  const [quantity, setQuantity] = useState("1");
-  const [unitCost, setUnitCost] = useState("0");
+  const [status, setStatus] = useState<"ordered" | "received">("received");
+  const [taxAmount, setTaxAmount] = useState("0");
+  const [notes, setNotes] = useState("");
+  const [lines, setLines] = useState<PurchaseLine[]>([
+    { key: 1, option: null, quantity: "1", unitCost: "0" },
+  ]);
+  const [nextKey, setNextKey] = useState(2);
   const [error, setError] = useState<string | null>(null);
 
+  const subtotal = lines.reduce((sum, line) => {
+    const quantity = Number(line.quantity);
+    const cost = Number(line.unitCost);
+    if (!line.option || !Number.isFinite(quantity) || !Number.isFinite(cost)) return sum;
+    return sum + quantity * cost;
+  }, 0);
+  const total = subtotal + (Number(taxAmount) || 0);
+
+  function updateLine(key: number, patch: Partial<PurchaseLine>) {
+    setLines((current) =>
+      current.map((line) => (line.key === key ? { ...line, ...patch } : line)),
+    );
+  }
+
   function submit() {
-    const variant = variantLabel(products.data?.products, variantId);
+    const items = lines
+      .filter((line) => line.option !== null)
+      .map((line) => ({
+        variant_id: line.option!.variantId,
+        product_name: variantOptionLabel(line.option!),
+        sku: line.option!.sku ?? undefined,
+        quantity: Number(line.quantity),
+        unit: line.option!.unit ?? undefined,
+        unit_cost: Number(line.unitCost),
+      }));
+
+    if (items.length === 0) {
+      setError("Add at least one product to the purchase.");
+      return;
+    }
+    if (items.some((item) => !Number.isFinite(item.quantity) || item.quantity <= 0)) {
+      setError("Every line needs a quantity greater than zero.");
+      return;
+    }
+
     setError(null);
     purchases.mutate(
       {
         supplier_id: supplierId,
         branch_id: branchId || undefined,
-        status: "received",
-        items: [
-          {
-            variant_id: variantId,
-            product_name: variant,
-            quantity: Number(quantity),
-            unit_cost: Number(unitCost),
-          },
-        ],
+        status,
+        tax_amount: Number(taxAmount) || 0,
+        total_amount: total,
+        notes: notes.trim() || undefined,
+        items,
       },
       {
         onSuccess: () => {
-          setVariantId("");
-          setQuantity("1");
-          setUnitCost("0");
-          onSuccess?.("Purchase recorded and stock received.");
+          setLines([{ key: nextKey, option: null, quantity: "1", unitCost: "0" }]);
+          setNextKey((key) => key + 1);
+          setTaxAmount("0");
+          setNotes("");
+          onSuccess?.(
+            status === "received"
+              ? "Purchase received and stock updated."
+              : "Purchase order recorded.",
+          );
         },
         onError: (err) => setError(errorText(err, "Could not record the purchase.")),
       },
@@ -297,32 +415,109 @@ export function RecordPurchaseForm({ tenantId, onSuccess, onCancel }: QuickActio
           ))}
         </Select>
       </div>
-      <VariantSelect
-        tenantId={tenantId}
-        name="purchase_variant"
-        value={variantId}
-        onChange={setVariantId}
-      />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Select
+          label="Status"
+          name="purchase_status"
+          value={status}
+          onChange={(event) => setStatus(event.target.value as "ordered" | "received")}
+        >
+          <option value="received">Received — add stock now</option>
+          <option value="ordered">Ordered — stock arrives later</option>
+        </Select>
         <Field
-          label="Quantity"
-          name="purchase_quantity"
-          type="number"
-          min="0.001"
-          step="0.001"
-          value={quantity}
-          onChange={(event) => setQuantity(event.target.value)}
-        />
-        <Field
-          label="Unit cost"
-          name="purchase_unit_cost"
+          label="Tax / charges (KSh)"
+          name="purchase_tax"
           type="number"
           min="0"
           step="0.01"
-          value={unitCost}
-          onChange={(event) => setUnitCost(event.target.value)}
+          value={taxAmount}
+          onChange={(event) => setTaxAmount(event.target.value)}
         />
       </div>
+
+      <div className="space-y-3">
+        <p className="text-sm font-medium text-ws-text">Items</p>
+        {lines.map((line) => (
+          <div
+            key={line.key}
+            className="space-y-2 rounded-xl border border-ws-line bg-ws-sunken/40 p-3"
+          >
+            <div className="flex items-start gap-2">
+              <div className="min-w-0 flex-1">
+                <CatalogVariantPicker
+                  tenantId={tenantId}
+                  name={`purchase_item_${line.key}`}
+                  selected={line.option}
+                  onSelect={(option) => updateLine(line.key, { option })}
+                />
+              </div>
+              {lines.length > 1 && (
+                <Button
+                  variant="ghost"
+                  onClick={() => setLines((current) => current.filter((l) => l.key !== line.key))}
+                >
+                  Remove
+                </Button>
+              )}
+            </div>
+            {line.option && (
+              <div className="grid grid-cols-3 gap-2">
+                <Field
+                  label="Qty"
+                  name={`purchase_qty_${line.key}`}
+                  type="number"
+                  min="0.001"
+                  step="0.001"
+                  value={line.quantity}
+                  onChange={(event) => updateLine(line.key, { quantity: event.target.value })}
+                />
+                <Field
+                  label="Unit cost"
+                  name={`purchase_cost_${line.key}`}
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={line.unitCost}
+                  onChange={(event) => updateLine(line.key, { unitCost: event.target.value })}
+                />
+                <div className="flex items-end pb-2 text-sm font-semibold text-ws-text">
+                  {formatMoney(
+                    (Number(line.quantity) || 0) * (Number(line.unitCost) || 0),
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        ))}
+        <Button
+          variant="secondary"
+          onClick={() => {
+            setLines((current) => [...current, { key: nextKey, option: null, quantity: "1", unitCost: "0" }]);
+            setNextKey((key) => key + 1);
+          }}
+        >
+          Add another item
+        </Button>
+      </div>
+
+      <Field
+        label="Notes"
+        name="purchase_notes"
+        value={notes}
+        onChange={(event) => setNotes(event.target.value)}
+        placeholder="Supplier invoice ref, delivery notes…"
+      />
+
+      <div className="flex items-center justify-between rounded-xl bg-ws-sunken/60 px-4 py-3 text-sm">
+        <span className="text-ws-muted">Subtotal</span>
+        <span className="font-semibold text-ws-text">{formatMoney(subtotal)}</span>
+      </div>
+      <div className="flex items-center justify-between rounded-xl bg-ws-sunken/60 px-4 py-3 text-sm">
+        <span className="text-ws-muted">Total incl. tax</span>
+        <span className="text-base font-bold text-ws-text">{formatMoney(total)}</span>
+      </div>
+
       <div className="flex flex-wrap justify-end gap-2">
         {onCancel && (
           <Button variant="ghost" onClick={onCancel}>
@@ -332,9 +527,9 @@ export function RecordPurchaseForm({ tenantId, onSuccess, onCancel }: QuickActio
         <Button
           onClick={submit}
           loading={purchases.isPending}
-          disabled={supplierId === "" || variantId === ""}
+          disabled={supplierId === "" || lines.every((line) => line.option === null)}
         >
-          Receive purchase
+          {status === "received" ? "Receive purchase" : "Save purchase order"}
         </Button>
       </div>
     </div>
@@ -470,7 +665,7 @@ export function NewTransferForm({ tenantId, onSuccess, onCancel }: QuickActionPr
   const branches = useBranches(tenantId);
   const [fromBranchId, setFromBranchId] = useState("");
   const [toBranchId, setToBranchId] = useState("");
-  const [variantId, setVariantId] = useState("");
+  const [variant, setVariant] = useState<VariantOption | null>(null);
   const [quantity, setQuantity] = useState("1");
   const [status, setStatus] = useState<"received" | "in_transit">("received");
   const [error, setError] = useState<string | null>(null);
@@ -480,17 +675,21 @@ export function NewTransferForm({ tenantId, onSuccess, onCancel }: QuickActionPr
       setError("Source and destination branches must differ.");
       return;
     }
+    if (variant === null) {
+      setError("Select a product to transfer.");
+      return;
+    }
     setError(null);
     createTransfer.mutate(
       {
         from_branch_id: fromBranchId,
         to_branch_id: toBranchId,
         status,
-        items: [{ variant_id: variantId, quantity: Number(quantity) }],
+        items: [{ variant_id: variant.variantId, quantity: Number(quantity) }],
       },
       {
         onSuccess: () => {
-          setVariantId("");
+          setVariant(null);
           setQuantity("1");
           onSuccess?.("Transfer created.");
         },
@@ -530,11 +729,11 @@ export function NewTransferForm({ tenantId, onSuccess, onCancel }: QuickActionPr
           ))}
         </Select>
       </div>
-      <VariantSelect
+      <CatalogVariantPicker
         tenantId={tenantId}
         name="transfer_variant"
-        value={variantId}
-        onChange={setVariantId}
+        selected={variant}
+        onSelect={setVariant}
       />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field
@@ -565,7 +764,7 @@ export function NewTransferForm({ tenantId, onSuccess, onCancel }: QuickActionPr
         <Button
           onClick={submit}
           loading={createTransfer.isPending}
-          disabled={fromBranchId === "" || toBranchId === "" || variantId === ""}
+          disabled={fromBranchId === "" || toBranchId === "" || variant === null}
         >
           Create transfer
         </Button>

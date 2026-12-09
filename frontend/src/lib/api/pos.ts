@@ -284,7 +284,6 @@ export const createSaleItemInputSchema = z.object({
   options: z.array(z.string().max(80)).max(30).optional(),
   tax_amount: z.number().min(0).optional(),
   discount_amount: z.number().min(0).optional(),
-  unit_price: z.number().positive().optional(),
 });
 export type CreateSaleItemInput = z.infer<typeof createSaleItemInputSchema>;
 
@@ -812,6 +811,15 @@ export async function createPosTransfer(
   createTransferInputSchema.parse(input);
   return posTransferSchema.parse(
     await api.post<unknown>(`/tenants/${tenantId}/pos/transfers`, input),
+  );
+}
+
+export async function receivePosPurchase(
+  tenantId: string,
+  purchaseId: string,
+): Promise<PosPurchase> {
+  return posPurchaseSchema.parse(
+    await api.post<unknown>(`/tenants/${tenantId}/pos/purchases/${purchaseId}/receive`),
   );
 }
 
