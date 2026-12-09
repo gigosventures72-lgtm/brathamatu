@@ -195,6 +195,7 @@ final class DataImportProcessor
 
         $roles = $this->staffRoles();
         $branches = $this->branchNames($tenant);
+        $suppliers = $import->type === 'pos_purchases' ? $this->supplierNames($tenant) : [];
         $existingKeys = $this->existingDedupeKeys($tenant, $import->type, $dedupe);
         $seenKeys = [];
         $batch = [];
@@ -203,7 +204,7 @@ final class DataImportProcessor
         foreach ($rows as $raw) {
             $total++;
             $values = $this->extractValues($raw, $mapping, $fields);
-            $rowErrors = $this->validateValues($values, $fields, $roles, $branches, $import->type);
+            $rowErrors = $this->validateValues($values, $fields, $roles, $branches, $suppliers, $import->type);
             $key = $this->dedupeKey($values, $dedupe);
 
             $status = 'valid';
@@ -294,9 +295,10 @@ final class DataImportProcessor
      * @param  array<string, array<string, mixed>>  $fields
      * @param  array<string, bool>  $roles
      * @param  array<string, bool>  $branches
+     * @param  array<string, bool>  $suppliers
      * @return list<string>
      */
-    private function validateValues(array $values, array $fields, array $roles, array $branches, string $type): array
+    private function validateValues(array $values, array $fields, array $roles, array $branches, array $suppliers, string $type): array
     {
         $errors = [];
 
@@ -353,6 +355,10 @@ final class DataImportProcessor
 
             if ($field === 'branch' && $value !== '' && ! isset($branches[$this->types->normalise($value)])) {
                 $errors[] = "Unknown branch [{$value}]. Import the branch first or check the spelling.";
+            }
+
+            if ($field === 'supplier' && $type === 'pos_purchases' && $value !== '' && ! isset($suppliers[$this->types->normalise($value)])) {
+                $errors[] = "Unknown supplier [{$value}]. Import the supplier first or check the spelling.";
             }
         }
 
@@ -455,6 +461,17 @@ final class DataImportProcessor
     private function branchNames(Tenant $tenant): array
     {
         return Branch::where('tenant_id', $tenant->id)
+            ->pluck('name')
+            ->mapWithKeys(fn (string $name): array => [$this->types->normalise($name) => true])
+            ->all();
+    }
+
+    /**
+     * @return array<string, bool> normalised supplier name => true
+     */
+    private function supplierNames(Tenant $tenant): array
+    {
+        return PosSupplier::where('tenant_id', $tenant->id)
             ->pluck('name')
             ->mapWithKeys(fn (string $name): array => [$this->types->normalise($name) => true])
             ->all();

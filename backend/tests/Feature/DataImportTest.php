@@ -8,6 +8,7 @@ use App\Models\DataImport;
 use App\Models\InventoryMovement;
 use App\Models\Invitation;
 use App\Models\PosCustomer;
+use App\Models\PosPurchase;
 use App\Models\PosSale;
 use App\Models\PosSupplier;
 use App\Models\Tenant;
@@ -87,7 +88,7 @@ class DataImportTest extends TestCase
             ->json('data');
 
         $this->assertEqualsCanonicalizing(
-            ['suppliers', 'customers', 'staff', 'branches', 'stock_locations', 'pos_sales'],
+            ['suppliers', 'customers', 'staff', 'branches', 'stock_locations', 'pos_sales', 'pos_purchases'],
             array_column($ownerTypes, 'type'),
         );
 
@@ -307,6 +308,50 @@ class DataImportTest extends TestCase
         $this->assertSame(3, $import2->valid_rows);
         $this->commit($import2, $owner);
         $this->assertSame(2, PosSale::where('tenant_id', $tenant->id)->count());
+    }
+
+    public function test_pos_purchases_import_groups_lines_and_skips_unknown_suppliers(): void
+    {
+        Queue::fake();
+        Storage::fake('local');
+
+        $tenant = Tenant::create(['name' => 'Acme Retail', 'status' => 'active']);
+        $owner = $this->memberOf($tenant);
+
+        PosSupplier::create([
+            'tenant_id' => $tenant->id,
+            'name' => 'Nairobi Wholesale Ltd',
+            'active' => true,
+        ]);
+
+        $csv = implode("\n", [
+            'GRN,Supplier,Item,Qty,Unit Cost,Total,Tax,Date',
+            'GRN-1,Nairobi Wholesale Ltd,Coca-Cola carton,10,2400,24000,2880,2025-11-02',
+            'GRN-1,Nairobi Wholesale Ltd,Bath Soap carton,5,1800,9000,1080,2025-11-02',
+            'GRN-2,Unknown Supplier Ltd,Milk,24,54,1296,0,2025-11-04',
+        ]);
+
+        $import = $this->uploadAndProcess($owner, $tenant, 'pos_purchases', $csv);
+
+        $this->assertSame('ready', $import->status);
+        $this->assertSame(2, $import->valid_rows);
+        $this->assertSame(1, $import->error_rows); // unknown supplier flagged at validation
+
+        $this->commit($import, $owner);
+
+        $purchases = PosPurchase::where('tenant_id', $tenant->id)->get();
+        $this->assertCount(1, $purchases);
+
+        $purchase = $purchases->first();
+        $this->assertSame('import', $purchase->source);
+        $this->assertSame('imported', $purchase->status);
+        $this->assertSame('GRN-1', $purchase->external_reference);
+        $this->assertSame(2, $purchase->items()->count());
+        $this->assertEquals(36960.0, (float) $purchase->total_amount);
+        $this->assertSame('2025-11-02', $purchase->created_at?->toDateString());
+
+        // Imported purchases never move stock.
+        $this->assertSame(0, InventoryMovement::where('tenant_id', $tenant->id)->count());
     }
 
     public function test_mapping_can_be_corrected_and_rows_revalidated(): void

@@ -1,5 +1,15 @@
 import { useState, type FormEvent } from "react";
-import { Download, FileUp, Store, Truck, UserPlus, Users, Warehouse } from "lucide-react";
+import {
+  Download,
+  FileUp,
+  Receipt,
+  ShoppingBag,
+  Store,
+  Truck,
+  UserPlus,
+  Users,
+  Warehouse,
+} from "lucide-react";
 import {
   Alert,
   Badge,
@@ -60,6 +70,8 @@ const TYPE_ICONS: Record<string, typeof Truck> = {
   staff: UserPlus,
   branches: Store,
   stock_locations: Warehouse,
+  pos_sales: Receipt,
+  pos_purchases: ShoppingBag,
 };
 
 function TypePicker({

@@ -6,6 +6,8 @@ use App\Mail\UserInvitationMail;
 use App\Models\Branch;
 use App\Models\DataImport;
 use App\Models\PosCustomer;
+use App\Models\PosPurchase;
+use App\Models\PosPurchaseItem;
 use App\Models\PosSale;
 use App\Models\PosSaleItem;
 use App\Models\PosSalePayment;
@@ -43,6 +45,13 @@ final class DataImportCommitter
 
         if ($import->type === 'pos_sales') {
             $this->commitPosSales($import, $tenant, $actor, $strategy);
+            $import->forceFill(['status' => 'committed'])->save();
+
+            return;
+        }
+
+        if ($import->type === 'pos_purchases') {
+            $this->commitPosPurchases($import, $tenant, $actor, $strategy);
             $import->forceFill(['status' => 'committed'])->save();
 
             return;
@@ -386,6 +395,42 @@ final class DataImportCommitter
      */
     private function commitPosSales(DataImport $import, Tenant $tenant, User $actor, string $strategy): void
     {
+        foreach ($this->posRowGroups($import, $strategy) as $entries) {
+            try {
+                $outcome = DB::transaction(
+                    fn (): string => $this->applyPosSaleGroup($tenant, $actor, $entries, $import),
+                );
+            } catch (Throwable $exception) {
+                $outcome = 'failed:'.$exception->getMessage();
+            }
+
+            $this->markGroupOutcome($entries, $outcome);
+        }
+    }
+
+    private function commitPosPurchases(DataImport $import, Tenant $tenant, User $actor, string $strategy): void
+    {
+        foreach ($this->posRowGroups($import, $strategy) as $entries) {
+            try {
+                $outcome = DB::transaction(
+                    fn (): string => $this->applyPosPurchaseGroup($tenant, $actor, $entries, $import),
+                );
+            } catch (Throwable $exception) {
+                $outcome = 'failed:'.$exception->getMessage();
+            }
+
+            $this->markGroupOutcome($entries, $outcome);
+        }
+    }
+
+    /**
+     * Groups validated rows into sales/purchases by receipt reference; rows
+     * without a reference each form their own group.
+     *
+     * @return iterable<int, list<array{row: mixed, values: array<string, string>}>>
+     */
+    private function posRowGroups(DataImport $import, string $strategy): iterable
+    {
         $rows = $import->rows()
             ->where(function ($query) use ($strategy): void {
                 $query->where('status', 'valid');
@@ -406,26 +451,24 @@ final class DataImportCommitter
             $groups[$key][] = ['row' => $row, 'values' => $values];
         }
 
-        foreach ($groups as $entries) {
-            try {
-                $outcome = DB::transaction(
-                    fn (): string => $this->applyPosSaleGroup($tenant, $actor, $entries, $import),
-                );
-            } catch (Throwable $exception) {
-                $outcome = 'failed:'.$exception->getMessage();
-            }
+        return array_values($groups);
+    }
 
-            [$status, $note] = str_contains($outcome, ':')
-                ? explode(':', $outcome, 2)
-                : [$outcome, null];
+    /**
+     * @param  list<array{row: mixed, values: array<string, string>}>  $entries
+     */
+    private function markGroupOutcome(array $entries, string $outcome): void
+    {
+        [$status, $note] = str_contains($outcome, ':')
+            ? explode(':', $outcome, 2)
+            : [$outcome, null];
 
-            foreach ($entries as $entry) {
-                $row = $entry['row'];
-                $row->forceFill([
-                    'status' => $status,
-                    'errors' => $note === null ? $row->errors : array_merge($row->errors ?? [], [$note]),
-                ])->save();
-            }
+        foreach ($entries as $entry) {
+            $row = $entry['row'];
+            $row->forceFill([
+                'status' => $status,
+                'errors' => $note === null ? $row->errors : array_merge($row->errors ?? [], [$note]),
+            ])->save();
         }
     }
 
@@ -542,6 +585,104 @@ final class DataImportCommitter
         ]);
 
         return 'created';
+    }
+
+    /**
+     * @param  list<array{row: mixed, values: array<string, string>}>  $entries
+     */
+    private function applyPosPurchaseGroup(Tenant $tenant, User $actor, array $entries, DataImport $import): string
+    {
+        $first = $entries[0]['values'];
+        $externalReference = trim((string) ($first['reference'] ?? ''));
+
+        if ($externalReference !== ''
+            && PosPurchase::where('tenant_id', $tenant->id)
+                ->where('external_reference', $externalReference)
+                ->exists()) {
+            return 'skipped';
+        }
+
+        $supplierName = trim((string) ($first['supplier'] ?? ''));
+        $supplier = PosSupplier::where('tenant_id', $tenant->id)
+            ->whereRaw('LOWER(name) = ?', [mb_strtolower($supplierName)])
+            ->first();
+        if ($supplier === null) {
+            return "failed:Unknown supplier [{$supplierName}]. Import the supplier first.";
+        }
+
+        $branch = $this->resolveImportBranch($tenant, (string) ($first['branch'] ?? ''));
+        $purchasedAt = $this->parseSaleDate((string) ($first['purchase_date'] ?? '')) ?? $import->created_at ?? now();
+        $buyer = $this->resolveImportCashier($tenant, (string) ($first['cashier'] ?? '')) ?? $actor;
+
+        $lines = [];
+        $subtotal = $tax = 0.0;
+        foreach ($entries as $entry) {
+            $values = $entry['values'];
+            $quantity = (float) $values['quantity'];
+            $unitCost = (float) $values['unit_cost'];
+            $lineTotal = ($values['line_total'] ?? '') !== ''
+                ? (float) $values['line_total']
+                : round($quantity * $unitCost, 2);
+            $lineTax = ($values['tax_amount'] ?? '') !== '' ? (float) $values['tax_amount'] : 0.0;
+
+            $subtotal += $lineTotal;
+            $tax += $lineTax;
+            $lines[] = ['values' => $values, 'line_total' => $lineTotal, 'tax' => $lineTax];
+        }
+
+        $subtotal = round($subtotal, 2);
+        $tax = round($tax, 2);
+
+        $purchase = new PosPurchase;
+        $purchase->forceFill([
+            'tenant_id' => $tenant->id,
+            'reference' => $this->uniquePurchaseReference(),
+            'external_reference' => $externalReference !== '' ? $externalReference : null,
+            'branch_id' => $branch?->id,
+            'supplier_id' => $supplier->id,
+            'user_id' => $buyer->id,
+            'source' => 'import',
+            'status' => 'imported',
+            'subtotal' => $subtotal,
+            'tax_amount' => $tax,
+            'total_amount' => round($subtotal + $tax, 2),
+            'currency' => 'KES',
+            'notes' => $this->blank($first['notes'] ?? null),
+            'created_at' => $purchasedAt,
+            'updated_at' => $purchasedAt,
+        ]);
+        $purchase->save();
+
+        foreach ($lines as $line) {
+            $values = $line['values'];
+            $variant = $this->matchVariant($tenant, (string) ($values['sku'] ?? ''), '');
+
+            $item = new PosPurchaseItem;
+            $item->forceFill([
+                'purchase_id' => $purchase->id,
+                'variant_id' => $variant?->id,
+                'product_name' => $values['product_name'],
+                'sku' => $this->blank($values['sku'] ?? null),
+                'quantity' => (float) $values['quantity'],
+                'unit' => 'pcs',
+                'unit_cost' => (float) $values['unit_cost'],
+                'line_total' => $line['line_total'],
+                'created_at' => $purchasedAt,
+                'updated_at' => $purchasedAt,
+            ]);
+            $item->save();
+        }
+
+        return 'created';
+    }
+
+    private function uniquePurchaseReference(): string
+    {
+        do {
+            $reference = 'PUR-IMP-'.Str::upper(Str::random(8));
+        } while (PosPurchase::where('reference', $reference)->exists());
+
+        return $reference;
     }
 
     private function resolveImportBranch(Tenant $tenant, string $name): ?Branch
