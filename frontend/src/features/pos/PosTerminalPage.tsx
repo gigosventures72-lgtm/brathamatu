@@ -14,6 +14,7 @@ import {
   Pause,
   Play,
   Plus,
+  Printer,
   ScanLine,
   ShoppingCart,
   Store,
@@ -207,6 +208,8 @@ export function PosTerminalPage() {
   });
   const [error, setError] = useState<string | null>(null);
   const [lastSale, setLastSale] = useState<PosSale | null>(null);
+  const [receiptPopupDismissed, setReceiptPopupDismissed] = useState(false);
+  const [receiptPrintedAt, setReceiptPrintedAt] = useState<number | null>(null);
   const [cartHydrated, setCartHydrated] = useState(false);
   const [profileContext, setProfileContext] = useState<Record<string, string>>({});
   const [detailsProduct, setDetailsProduct] = useState<PosProduct | null>(null);
@@ -297,6 +300,14 @@ export function PosTerminalPage() {
       // Storage unavailable — the preference just will not persist.
     }
   }, [autoPrintReceipt]);
+
+  // The receipt notice stays up while printing and for a few seconds after
+  // the print job finishes, then retires itself.
+  useEffect(() => {
+    if (receiptPrintedAt === null) return;
+    const timeout = window.setTimeout(() => setReceiptPopupDismissed(true), 5000);
+    return () => window.clearTimeout(timeout);
+  }, [receiptPrintedAt]);
 
   const activeTerminal = terminals.find((terminal) => terminal.id === terminalId) ?? terminals[0];
   const activeSettings =
@@ -887,6 +898,8 @@ export function PosTerminalPage() {
     createSale.mutate(input, {
       onSuccess: (sale) => {
         setLastSale(sale);
+        setReceiptPopupDismissed(false);
+        setReceiptPrintedAt(null);
         setCart([]);
         setAppliedDiscount(null);
         setCustomer(null);
@@ -1003,6 +1016,14 @@ export function PosTerminalPage() {
       receiptWindow.focus();
       receiptWindow.print();
     }, 250);
+    receiptWindow.addEventListener("afterprint", () => setReceiptPrintedAt(Date.now()), {
+      once: true,
+    });
+    // Failsafe for browsers that never fire afterprint (e.g. print cancelled
+    // or the popup was blocked after opening) so the notice still retires.
+    window.setTimeout(() => {
+      setReceiptPrintedAt((printed) => printed ?? Date.now());
+    }, 12000);
   }
 
   if (tenantsQuery.isPending) {
@@ -1602,26 +1623,6 @@ export function PosTerminalPage() {
         {productCategoriesQuery.isError && (
           <Alert kind="error">
             Catalogue categories could not be loaded. Product search is still available.
-          </Alert>
-        )}
-        {lastSale && (
-          <Alert kind="success">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <span>
-                Sale {lastSale.reference} completed — receipt {lastSale.receipt_number ?? "missing"}
-                . Total {money(lastSale.total_amount, lastSale.currency)}
-                {lastSale.cash_change !== null && lastSale.cash_change > 0
-                  ? ` · change ${money(lastSale.cash_change, lastSale.currency)}`
-                  : ""}
-                {lastSale.mpesa?.status === "pending" &&
-                  " · M-Pesa STK push sent — waiting for phone approval"}
-                {lastSale.mpesa?.status === "failed" &&
-                  ` · M-Pesa STK push failed${lastSale.mpesa.message ? `: ${lastSale.mpesa.message}` : ""}`}
-              </span>
-              <Button variant="secondary" onClick={() => printReceipt(lastSale)}>
-                Print receipt
-              </Button>
-            </div>
           </Alert>
         )}
       </div>
@@ -3323,6 +3324,77 @@ export function PosTerminalPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {lastSale && !receiptPopupDismissed && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed inset-x-4 bottom-4 z-[95] mx-auto w-auto max-w-md lg:inset-x-auto lg:bottom-6 lg:right-6"
+        >
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl ring-1 ring-slate-900/5">
+            <div
+              className="flex items-center gap-3 px-4 py-2.5"
+              style={{
+                backgroundColor: brandingQuery.data?.primary_color || "#0f1f1a",
+              }}
+            >
+              {brandingQuery.data?.logo_url ? (
+                <img
+                  src={brandingQuery.data.logo_url}
+                  alt=""
+                  className="h-8 w-8 shrink-0 rounded-lg bg-white/90 object-contain p-0.5"
+                />
+              ) : (
+                <Store className="h-8 w-8 shrink-0 text-white/90" aria-hidden="true" />
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs font-bold text-white">
+                  {brandingQuery.data?.receipt_title ||
+                    user?.current_tenant?.name ||
+                    "BrathaMatu POS"}
+                </p>
+                <p className="truncate text-[10px] text-white/75">
+                  POS powered by BrathaMatu
+                  {brandingQuery.data?.footer_text ? ` · ${brandingQuery.data.footer_text}` : ""}
+                </p>
+              </div>
+              <span className="shrink-0 rounded-full bg-white/15 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white">
+                Ad
+              </span>
+            </div>
+            <div className="flex items-center gap-3 p-3.5">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-slate-900">
+                  Sale {lastSale.reference} completed — receipt{" "}
+                  {lastSale.receipt_number ?? "missing"}
+                </p>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Total {money(lastSale.total_amount, lastSale.currency)}
+                  {lastSale.cash_change !== null && lastSale.cash_change > 0
+                    ? ` · change ${money(lastSale.cash_change, lastSale.currency)}`
+                    : ""}
+                  {lastSale.mpesa?.status === "pending" &&
+                    " · M-Pesa STK push sent — waiting for phone approval"}
+                  {lastSale.mpesa?.status === "failed" &&
+                    ` · M-Pesa STK push failed${lastSale.mpesa.message ? `: ${lastSale.mpesa.message}` : ""}`}
+                </p>
+              </div>
+              <Button onClick={() => printReceipt(lastSale)}>
+                <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+                Print receipt
+              </Button>
+              <button
+                type="button"
+                aria-label="Dismiss receipt notice"
+                onClick={() => setReceiptPopupDismissed(true)}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
