@@ -121,6 +121,11 @@ class Tenant extends Model
         return $this->hasMany(CatalogueImport::class);
     }
 
+    public function dataImports(): HasMany
+    {
+        return $this->hasMany(DataImport::class);
+    }
+
     public function movements(): HasMany
     {
         return $this->hasMany(InventoryMovement::class);

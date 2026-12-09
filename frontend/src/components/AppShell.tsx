@@ -20,6 +20,7 @@ import {
   ExternalLink,
   FileSearch,
   FileText,
+  FileUp,
   FolderTree,
   Gauge,
   Globe,
@@ -411,6 +412,11 @@ function useNavigation() {
               label: "Team members",
               icon: Users,
             },
+            canAny("pos.manage", "pos.sales.create", "tenant.users.manage", "branch.create") && {
+              to: "/business/imports",
+              label: "Import data",
+              icon: FileUp,
+            },
           ]),
         },
         {
@@ -488,6 +494,11 @@ function useNavigation() {
             to: "/business/team",
             label: "Team members",
             icon: Users,
+          },
+          canAny("pos.manage", "pos.sales.create", "tenant.users.manage", "branch.create") && {
+            to: "/business/imports",
+            label: "Import data",
+            icon: FileUp,
           },
           ...stocktakeNavSecondary(),
           can("report.view") && {

@@ -39,6 +39,7 @@ export const routes = rootRoute("__root.tsx", [
   route("/business/locations", "business/locations.tsx"),
   route("/business/catalogue", "business/catalogue.tsx"),
   route("/business/catalogue/products/$productId", "business/catalogue/products/$productId.tsx"),
+  route("/business/imports", "business/imports.tsx"),
   route("/business/inventory", "business/inventory.tsx"),
   route("/business/inventory/alerts", "business/inventory/alerts.tsx"),
   route("/business/integrations", "business/integrations.tsx"),

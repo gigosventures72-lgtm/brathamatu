@@ -537,6 +537,53 @@ export const catalogueImportSchema = catalogueImportSummarySchema.extend({
 });
 export type CatalogueImport = z.infer<typeof catalogueImportSchema>;
 
+export const dataImportTypeSchema = z.object({
+  type: z.string(),
+  label: z.string(),
+  description: z.string(),
+  fields: z
+    .array(z.object({ field: z.string(), label: z.string(), required: z.boolean() }))
+    .default([]),
+});
+export type DataImportType = z.infer<typeof dataImportTypeSchema>;
+
+export const dataImportSummarySchema = z.object({
+  id: z.string(),
+  type: z.string(),
+  type_label: z.string().optional(),
+  original_name: z.string(),
+  extension: z.string().optional(),
+  size: z.number().optional(),
+  status: z.string(),
+  partial_policy: z.string().optional(),
+  duplicate_strategy: z.string().nullable().optional(),
+  total_rows: z.number().default(0),
+  valid_rows: z.number().default(0),
+  error_rows: z.number().default(0),
+  duplicate_rows: z.number().default(0),
+  error_message: z.string().nullable().optional(),
+  created_at: z.string().nullable().optional(),
+});
+export type DataImportSummary = z.infer<typeof dataImportSummarySchema>;
+
+export const dataImportRowSchema = z.object({
+  row_number: z.number(),
+  status: z.string(),
+  errors: z.array(z.string()).default([]),
+  values: z.record(z.string(), z.string()).default({}),
+});
+export type DataImportRow = z.infer<typeof dataImportRowSchema>;
+
+export const dataImportSchema = dataImportSummarySchema.extend({
+  headers: z.array(z.string()).default([]),
+  mapping: z.record(z.string(), z.string()).default({}),
+  canonical_fields: z
+    .array(z.object({ field: z.string(), label: z.string(), required: z.boolean().optional() }))
+    .default([]),
+  rows: z.array(dataImportRowSchema).default([]),
+});
+export type DataImport = z.infer<typeof dataImportSchema>;
+
 export const unitDirectorySchema = z.object({
   units: z.array(
     z.object({

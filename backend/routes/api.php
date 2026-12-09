@@ -79,6 +79,7 @@ use App\Http\Controllers\Api\V1\Tenant\CatalogueDeclarationController;
 use App\Http\Controllers\Api\V1\Tenant\CatalogueImportController;
 use App\Http\Controllers\Api\V1\Tenant\CatalogueIntelligenceController;
 use App\Http\Controllers\Api\V1\Tenant\CataloguePricingController;
+use App\Http\Controllers\Api\V1\Tenant\DataImportController;
 use App\Http\Controllers\Api\V1\Tenant\DepartmentController;
 use App\Http\Controllers\Api\V1\Tenant\IntegrationController;
 use App\Http\Controllers\Api\V1\Tenant\IntelligenceController;
@@ -327,6 +328,15 @@ Route::prefix('v1')->group(function (): void {
         Route::patch('/tenants/{tenant:uuid}/catalogue/imports/{catalogueImport:uuid}/mapping', [CatalogueImportController::class, 'updateMapping']);
         Route::post('/tenants/{tenant:uuid}/catalogue/imports/{catalogueImport:uuid}/commit', [CatalogueImportController::class, 'commit']);
         Route::get('/tenants/{tenant:uuid}/catalogue/imports/{catalogueImport:uuid}/errors', [CatalogueImportController::class, 'errors']);
+
+        Route::get('/tenants/{tenant:uuid}/imports/types', [DataImportController::class, 'types']);
+        Route::get('/tenants/{tenant:uuid}/imports/types/{type}/template', [DataImportController::class, 'template']);
+        Route::get('/tenants/{tenant:uuid}/imports', [DataImportController::class, 'index']);
+        Route::post('/tenants/{tenant:uuid}/imports', [DataImportController::class, 'store'])->middleware('throttle:20,1');
+        Route::get('/tenants/{tenant:uuid}/imports/{dataImport:uuid}', [DataImportController::class, 'show']);
+        Route::patch('/tenants/{tenant:uuid}/imports/{dataImport:uuid}/mapping', [DataImportController::class, 'updateMapping']);
+        Route::post('/tenants/{tenant:uuid}/imports/{dataImport:uuid}/commit', [DataImportController::class, 'commit']);
+        Route::get('/tenants/{tenant:uuid}/imports/{dataImport:uuid}/errors', [DataImportController::class, 'errors']);
 
         Route::get('/tenants/{tenant:uuid}/catalogue/attributes', [CatalogueIntelligenceController::class, 'attributes']);
         Route::post('/tenants/{tenant:uuid}/catalogue/attributes', [CatalogueIntelligenceController::class, 'storeAttribute']);
