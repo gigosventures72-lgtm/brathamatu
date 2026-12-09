@@ -41,7 +41,15 @@ export function RequireTenant({ children }: { children: ReactNode }) {
 
   if (isLoading) return <PageLoader />
   if (!user?.current_tenant) {
-    return <GateFailure message="Select or create a business before opening this page." />
+    return (
+      <GateFailure
+        message={
+          (user?.tenants.length ?? 0) > 0
+            ? 'This workspace is not available to your account. Use the business switcher above to open one of your businesses.'
+            : 'Select or create a business before opening this page.'
+        }
+      />
+    )
   }
 
   return <>{children}</>

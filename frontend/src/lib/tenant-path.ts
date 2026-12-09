@@ -70,6 +70,55 @@ export interface WorkspaceResolution {
   url: string;
 }
 
+export interface WorkspaceContext {
+  slug: string;
+  name: string;
+  tenant_uuid: string;
+  /** Inner app path the visitor originally requested (e.g. /pos/terminal). */
+  path?: string;
+}
+
+const WORKSPACE_CONTEXT_KEY = "brathamatu.workspace.context";
+
+/**
+ * Remembers which workspace the visitor entered through a /{slug} URL so the
+ * sign-in page can show the tenant identity and verify membership after
+ * authentication. Session-scoped: it must not leak into later visits.
+ */
+export function setWorkspaceContext(context: WorkspaceContext): void {
+  if (typeof window === "undefined") return;
+  sessionStorage.setItem(WORKSPACE_CONTEXT_KEY, JSON.stringify(context));
+}
+
+export function getWorkspaceContext(): WorkspaceContext | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = sessionStorage.getItem(WORKSPACE_CONTEXT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<WorkspaceContext>;
+    if (
+      typeof parsed.slug === "string" &&
+      typeof parsed.name === "string" &&
+      typeof parsed.tenant_uuid === "string"
+    ) {
+      return {
+        slug: parsed.slug,
+        name: parsed.name,
+        tenant_uuid: parsed.tenant_uuid,
+        ...(typeof parsed.path === "string" ? { path: parsed.path } : {}),
+      };
+    }
+  } catch {
+    // Corrupt context is ignored — the platform login still works.
+  }
+  return null;
+}
+
+export function clearWorkspaceContext(): void {
+  if (typeof window === "undefined") return;
+  sessionStorage.removeItem(WORKSPACE_CONTEXT_KEY);
+}
+
 /**
  * Resolves a workspace slug via the public API. Returns null for unknown or
  * inactive workspaces so the caller can fall through to normal routing.
@@ -98,7 +147,14 @@ export async function enterWorkspace(pathname: string): Promise<string | null> {
     return null;
   }
 
+  const inner = workspaceInnerPath(pathname);
+  setWorkspaceContext({
+    slug: workspace.slug,
+    name: workspace.name,
+    tenant_uuid: workspace.tenant_uuid,
+    path: inner,
+  });
   setStoredTenantId(workspace.tenant_uuid);
 
-  return workspaceInnerPath(pathname);
+  return inner;
 }

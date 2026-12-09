@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\Tenant;
+use App\Support\TenantUrl;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -18,6 +19,8 @@ final class TenantResource extends JsonResource
     {
         return [
             'id' => $this->uuid,
+            'slug' => $this->slug,
+            'url' => TenantUrl::forTenant($this),
             'name' => $this->name,
             'legal_name' => $this->legal_name,
             'business_type' => $this->business_type,

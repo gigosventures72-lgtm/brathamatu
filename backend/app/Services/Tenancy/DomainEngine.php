@@ -4,6 +4,8 @@ namespace App\Services\Tenancy;
 
 use App\Models\DomainAllocationLog;
 use App\Models\DomainReservation;
+use App\Models\Tenant;
+use App\Models\TenantDomain;
 use App\Support\TenantUrl;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -285,6 +287,76 @@ final class DomainEngine
 
             return $this->reservationResponse($reservation, $businessName);
         });
+    }
+
+    /**
+     * Allocates a workspace domain (/{slug}) for an existing tenant that does
+     * not have one yet — for example tenants created through POST /tenants
+     * rather than the public registration flow. Idempotent and concurrency
+     * safe: the unique constraints on tenant_domains.slug/subdomain decide
+     * races, and losing candidates are skipped.
+     *
+     * Must be called inside a database transaction when the caller needs the
+     * allocation to roll back with other writes.
+     */
+    public function allocateForTenant(Tenant $tenant): ?string
+    {
+        $allocated = TenantDomain::query()
+            ->where('tenant_id', $tenant->id)
+            ->where('status', 'allocated')
+            ->first();
+
+        if ($allocated !== null) {
+            if ($tenant->slug !== $allocated->slug) {
+                $tenant->forceFill(['slug' => $allocated->slug])->save();
+            }
+
+            return $allocated->slug;
+        }
+
+        $candidates = [];
+        if (is_string($tenant->slug) && $tenant->slug !== '') {
+            $candidates[] = strtolower($tenant->slug);
+        }
+        foreach ($this->suggestions((string) ($tenant->legal_name ?: $tenant->name)) as $suggestion) {
+            $candidates[] = $suggestion['slug'];
+        }
+
+        foreach (array_unique($candidates) as $slug) {
+            if (
+                ! preg_match('/^[a-z0-9]{2,63}$/', $slug)
+                || $this->normalizer->isReserved($slug)
+            ) {
+                continue;
+            }
+
+            try {
+                TenantDomain::create([
+                    'tenant_id' => $tenant->id,
+                    'slug' => $slug,
+                    'subdomain' => $slug,
+                    'status' => 'allocated',
+                    'allocated_at' => now(),
+                ]);
+            } catch (UniqueConstraintViolationException) {
+                continue;
+            }
+
+            $isNewTenant = $tenant->wasRecentlyCreated;
+            $tenant->forceFill(['slug' => $slug])->save();
+
+            DomainAllocationLog::create([
+                'tenant_id' => $tenant->id,
+                'slug' => $slug,
+                'action' => 'allocated',
+                'source' => 'tenant_provisioning',
+                'metadata' => ['backfilled' => ! $isNewTenant],
+            ]);
+
+            return $slug;
+        }
+
+        return null;
     }
 
     public function expireReservations(): int

@@ -53,6 +53,7 @@ export function TenantSettingsPage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saved, setSaved] = useState(false);
   const [modeSaved, setModeSaved] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
 
   if (isLoading || tenants.isLoading) return <PageLoader />;
   if (!tenantId) return <Alert kind="error">Select a business before editing settings.</Alert>;
@@ -144,6 +145,50 @@ export function TenantSettingsPage() {
       )}
       {saved && <Alert kind="success">Organisation settings saved.</Alert>}
       {errors.form && <Alert kind="error">{errors.form}</Alert>}
+
+      {tenant.url && (
+        <Card title="Workspace sign-in link">
+          <p className="mb-3 text-sm text-gray-600">
+            Share this link with your team — it opens the {current.name} sign-in page. Anyone who
+            signs in must already be a member of this workspace.
+          </p>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <code className="min-w-0 flex-1 truncate rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-800">
+              {tenant.url}
+            </code>
+            <div className="flex shrink-0 gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  void navigator.clipboard
+                    .writeText(tenant.url as string)
+                    .then(() => {
+                      setLinkCopied(true);
+                      window.setTimeout(() => setLinkCopied(false), 2000);
+                    })
+                    .catch(() => setLinkCopied(false));
+                }}
+              >
+                {linkCopied ? "Copied" : "Copy link"}
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => window.open(tenant.url as string, "_blank", "noopener,noreferrer")}
+              >
+                Open
+              </Button>
+            </div>
+          </div>
+          {tenant.slug && (
+            <p className="mt-2 text-xs text-gray-500">
+              Workspace address: <span className="font-mono">/{tenant.slug}</span> — managed by
+              BrathaMatu and cannot be edited here.
+            </p>
+          )}
+        </Card>
+      )}
 
       <Card title="Operating mode">
         <p className="mb-4 text-sm text-gray-600">
@@ -433,7 +478,7 @@ export function TenantSettingsPage() {
         </div>
       </Card>
 
-      <CollapsibleForm>
+      <CollapsibleForm label="Update business profile">
         <form
           onSubmit={onSubmit}
           className="space-y-5 rounded-xl border border-gray-200 bg-white p-6 shadow-sm"

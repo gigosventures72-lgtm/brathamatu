@@ -80,6 +80,8 @@ export type RegisterInput = z.infer<typeof registerInputSchema>;
 
 export const tenantSchema = z.object({
   id: z.string(),
+  slug: z.string().nullable().optional(),
+  url: z.string().nullable().optional(),
   name: z.string(),
   legal_name: z.string().nullable(),
   business_type: z.string().nullable(),

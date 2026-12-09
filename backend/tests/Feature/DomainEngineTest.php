@@ -324,4 +324,70 @@ class DomainEngineTest extends TestCase
 
         $this->get('https://greenvalley.communitygroup.co.ke/robots.txt')->assertOk();
     }
+
+    public function test_allocate_for_tenant_gives_a_slugless_tenant_a_workspace_url(): void
+    {
+        $tenant = Tenant::create(['name' => 'Green Valley Store', 'status' => 'active']);
+
+        $slug = app(DomainEngine::class)->allocateForTenant($tenant);
+
+        $this->assertNotNull($slug);
+        $this->assertSame($slug, $tenant->fresh()->slug);
+        $this->assertDatabaseHas('tenant_domains', [
+            'tenant_id' => $tenant->id,
+            'slug' => $slug,
+            'status' => 'allocated',
+        ]);
+        $this->assertSame(TenantUrl::for($slug), TenantUrl::forTenant($tenant->fresh()));
+    }
+
+    public function test_allocate_for_tenant_is_idempotent_and_never_duplicates(): void
+    {
+        $tenant = Tenant::create(['name' => 'Green Valley Store', 'status' => 'active']);
+        $engine = app(DomainEngine::class);
+
+        $first = $engine->allocateForTenant($tenant);
+        $second = $engine->allocateForTenant($tenant->fresh());
+
+        $this->assertSame($first, $second);
+        $this->assertSame(1, TenantDomain::where('tenant_id', $tenant->id)->count());
+    }
+
+    public function test_allocate_for_tenant_skips_slugs_taken_by_other_tenants(): void
+    {
+        $taken = Tenant::create(['name' => 'Green Valley', 'slug' => 'greenvalley', 'status' => 'active']);
+        TenantDomain::create([
+            'tenant_id' => $taken->id,
+            'slug' => 'greenvalley',
+            'subdomain' => 'greenvalley',
+            'status' => 'allocated',
+            'allocated_at' => now(),
+        ]);
+        $tenant = Tenant::create(['name' => 'Green Valley Store', 'status' => 'active']);
+
+        $slug = app(DomainEngine::class)->allocateForTenant($tenant);
+
+        $this->assertNotNull($slug);
+        $this->assertNotSame('greenvalley', $slug);
+        $this->assertSame(1, TenantDomain::where('slug', 'greenvalley')->count());
+    }
+
+    public function test_allocate_domains_command_backfills_existing_tenants(): void
+    {
+        $tenant = Tenant::create(['name' => 'Legacy Business', 'status' => 'active']);
+        $already = Tenant::create(['name' => 'Has Domain', 'slug' => 'hasdomain', 'status' => 'active']);
+        TenantDomain::create([
+            'tenant_id' => $already->id,
+            'slug' => 'hasdomain',
+            'subdomain' => 'hasdomain',
+            'status' => 'allocated',
+            'allocated_at' => now(),
+        ]);
+
+        $this->artisan('tenants:allocate-domains')->assertSuccessful();
+
+        $this->assertNotNull($tenant->fresh()->slug);
+        $this->assertDatabaseHas('tenant_domains', ['tenant_id' => $tenant->id, 'status' => 'allocated']);
+        $this->assertSame(1, TenantDomain::where('tenant_id', $already->id)->count());
+    }
 }

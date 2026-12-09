@@ -166,6 +166,111 @@ describe('LoginPage', () => {
     expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/auth/google/exchange')
   })
 
+  it('shows the workspace name and denies sign-in for non-members', async () => {
+    sessionStorage.setItem(
+      'brathamatu.workspace.context',
+      JSON.stringify({
+        slug: 'greenvalley',
+        name: 'Green Valley',
+        tenant_uuid: 'tenant-greenvalley',
+        path: '/app',
+      }),
+    )
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          data: {
+            user: {
+              id: '01J9Z000000000000000000000',
+              name: 'Test User',
+              email: 'test@example.co.ke',
+              email_verified_at: null,
+              created_at: '2026-11-11T00:00:00Z',
+              tenants: [
+                {
+                  id: 'tenant-other',
+                  name: 'Other Shop',
+                  status: 'active',
+                  operating_mode: 'manual',
+                },
+              ],
+            },
+            token: '1|abc',
+          },
+          meta: { request_id: 'req-1', timestamp: '2026-11-11T00:00:00Z' },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    )
+    renderLogin()
+
+    expect(await screen.findByText(/Green Valley workspace link/)).toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('Email'), 'test@example.co.ke')
+    await userEvent.type(screen.getByLabelText('Password'), 'password1')
+    await userEvent.click(screen.getByRole('button', { name: /sign in/i }))
+
+    expect(
+      await screen.findByText(/does not have access to Green Valley/),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /open my workspace instead/i })).toBeInTheDocument()
+    // The stored tenant must never point at a workspace the user cannot enter.
+    expect(localStorage.getItem('brathamatu.active.tenant')).not.toBe('tenant-greenvalley')
+  })
+
+  it('scopes the session to the workspace tenant for members', async () => {
+    sessionStorage.setItem(
+      'brathamatu.workspace.context',
+      JSON.stringify({
+        slug: 'greenvalley',
+        name: 'Green Valley',
+        tenant_uuid: 'tenant-greenvalley',
+        path: '/app',
+      }),
+    )
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          data: {
+            user: {
+              id: '01J9Z000000000000000000000',
+              name: 'Test User',
+              email: 'test@example.co.ke',
+              email_verified_at: null,
+              created_at: '2026-11-11T00:00:00Z',
+              tenants: [
+                {
+                  id: 'tenant-greenvalley',
+                  name: 'Green Valley',
+                  status: 'active',
+                  operating_mode: 'manual',
+                },
+              ],
+              current_tenant: {
+                id: 'tenant-greenvalley',
+                name: 'Green Valley',
+                operating_mode: 'manual',
+                requested_modules: ['stocktaking'],
+              },
+            },
+            token: '1|abc',
+          },
+          meta: { request_id: 'req-1', timestamp: '2026-11-11T00:00:00Z' },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    )
+    renderLogin()
+
+    await userEvent.type(screen.getByLabelText('Email'), 'test@example.co.ke')
+    await userEvent.type(screen.getByLabelText('Password'), 'password1')
+    await userEvent.click(screen.getByRole('button', { name: /sign in/i }))
+
+    await waitFor(() =>
+      expect(localStorage.getItem('brathamatu.active.tenant')).toBe('tenant-greenvalley'),
+    )
+    expect(sessionStorage.getItem('brathamatu.workspace.context')).toBeNull()
+  })
+
   it('surfaces API validation errors', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(

@@ -257,7 +257,7 @@ export function RegisterPage() {
   });
 
   const autoSlug = suggestionQuery.data?.suggestion?.slug ?? "";
-  const baseDomain = suggestionQuery.data?.base_domain ?? "";
+
   const resendSeconds = Math.max(0, Math.ceil((resendAvailableAt - now) / 1000));
   const codeExpired = verificationExpiry !== "" && new Date(verificationExpiry).getTime() <= now;
 
@@ -526,13 +526,12 @@ export function RegisterPage() {
       setVerificationExpiry(result.expires_at ?? "");
       setResendAvailableAt(Date.now() + 60_000);
       setRegisteredAddress(
-        result.url
-          ? result.url
-          : result.subdomain
-            ? `https://${result.subdomain}`
-            : result.slug && baseDomain
-              ? `https://${result.slug}.${baseDomain}`
-              : "",
+        result.url ??
+          (result.slug
+            ? `${window.location.origin}/${result.slug}`
+            : result.subdomain
+              ? `https://${result.subdomain}`
+              : ""),
       );
       setStep(result.completed ? "complete" : "verification");
     } catch (error) {
@@ -567,7 +566,13 @@ export function RegisterPage() {
     setSubmitting(true);
     setErrors({});
     try {
-      await api.post("/public/registration/verify", { attempt_uuid: attemptUuid, code });
+      const verified = await api.post<{ url?: string }>("/public/registration/verify", {
+        attempt_uuid: attemptUuid,
+        code,
+      });
+      if (verified.url) {
+        setRegisteredAddress(verified.url);
+      }
       setStep("complete");
     } catch (error) {
       applyApiError(error);

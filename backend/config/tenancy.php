@@ -1,7 +1,11 @@
 <?php
 
 return [
-    'base_domain' => env('TENANT_BASE_DOMAIN', 'communitygroup.co.ke'),
+    // Canonical platform host. Defaults to the host of APP_URL so tenant URLs,
+    // subdomain labels and path workspaces can never drift onto different
+    // domains; TENANT_BASE_DOMAIN remains available as an explicit override.
+    'base_domain' => env('TENANT_BASE_DOMAIN')
+        ?: (parse_url((string) env('APP_URL', ''), PHP_URL_HOST) ?: 'brathamatu.co.ke'),
     'platform_subdomains' => ['www', 'api', 'app', 'admin', 'mail', 'support', 'status'],
     // First URL path segments that can never be tenant workspace slugs. Tenant
     // workspaces live at /{slug}/... on the application domain, so these

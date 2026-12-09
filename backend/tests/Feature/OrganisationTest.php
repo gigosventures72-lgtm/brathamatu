@@ -8,8 +8,10 @@ use App\Models\Invitation;
 use App\Models\Role;
 use App\Models\StockLocation;
 use App\Models\Tenant;
+use App\Models\TenantDomain;
 use App\Models\User;
 use App\Services\Tenancy\DefaultHeadOfficeProvisioner;
+use App\Support\TenantUrl;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -121,6 +123,51 @@ class OrganisationTest extends TestCase
             ->assertUnprocessable();
         $this->as($owner, $tenant)->deleteJson("/api/v1/tenants/{$tenant->uuid}/branches/{$newBranch['id']}")
             ->assertUnprocessable();
+    }
+
+    public function test_new_tenants_receive_a_workspace_domain_and_canonical_url(): void
+    {
+        $owner = User::factory()->create();
+
+        $created = $this->withToken($owner->createToken('test')->plainTextToken)->postJson('/api/v1/tenants', [
+            'name' => 'Green Valley Store',
+            'timezone' => 'Africa/Nairobi',
+        ])->assertCreated()->json('data');
+
+        $this->assertMatchesRegularExpression('/^[a-z0-9]{2,63}$/', (string) $created['slug']);
+        $this->assertSame('/'.$created['slug'], parse_url((string) $created['url'], PHP_URL_PATH));
+
+        $tenant = Tenant::where('uuid', $created['id'])->firstOrFail();
+        $this->assertSame($created['slug'], $tenant->slug);
+        $this->assertDatabaseHas('tenant_domains', [
+            'tenant_id' => $tenant->id,
+            'slug' => $created['slug'],
+            'status' => 'allocated',
+        ]);
+
+        // The allocated slug immediately resolves as a public workspace URL.
+        $this->getJson('/api/v1/public/workspaces/'.$created['slug'])
+            ->assertOk()
+            ->assertJsonPath('data.tenant_uuid', $tenant->uuid);
+    }
+
+    public function test_tenant_resource_exposes_slug_and_canonical_url(): void
+    {
+        $tenant = Tenant::create(['name' => 'Acme Retail', 'slug' => 'acmeretail', 'status' => 'active']);
+        TenantDomain::create([
+            'tenant_id' => $tenant->id,
+            'slug' => 'acmeretail',
+            'subdomain' => 'acmeretail',
+            'status' => 'allocated',
+            'allocated_at' => now(),
+        ]);
+        $owner = $this->memberOf($tenant);
+
+        $this->as($owner, $tenant)
+            ->getJson('/api/v1/tenants')
+            ->assertOk()
+            ->assertJsonPath('data.0.slug', 'acmeretail')
+            ->assertJsonPath('data.0.url', TenantUrl::for('acmeretail'));
     }
 
     public function test_owner_can_manage_branches_departments_warehouses_locations_zones_and_bins(): void

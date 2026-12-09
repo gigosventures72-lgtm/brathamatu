@@ -3,10 +3,17 @@ import { Eye, EyeOff, ShieldCheck } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import warehouseImage from "../../assets/auth/warehouse-dusk.webp";
 import { Alert, Button, Field } from "../../components/ui";
-import { ApiError } from "../../lib/api/client";
+import { ApiError, setStoredTenantId } from "../../lib/api/client";
 import { loginInputSchema } from "../../lib/api/schemas";
 import { useGoogleExchange, useGoogleSignIn, useLogin } from "../../lib/auth/hooks";
 import { publicSiteUrl } from "../../lib/publicSite";
+import { clearWorkspaceContext, getWorkspaceContext } from "../../lib/tenant-path";
+
+interface SignedInUser {
+  must_change_password?: boolean;
+  current_tenant?: { id: string } | null;
+  tenants?: Array<{ id: string }>;
+}
 
 export function LoginPage() {
   const router = useRouter();
@@ -17,8 +24,40 @@ export function LoginPage() {
   const [values, setValues] = useState({ email: "", password: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [showPassword, setShowPassword] = useState(false);
+  const [workspace] = useState(() => getWorkspaceContext());
+  const [workspaceDenied, setWorkspaceDenied] = useState<string | null>(null);
 
-  function finishSignIn(user: { must_change_password?: boolean }) {
+  function finishSignIn(user: SignedInUser) {
+    // Tenant URL entry (/{slug}): the visitor expects this workspace, so only
+    // members may land inside it. Everyone else gets a clear denial and keeps
+    // their own tenant selection untouched.
+    if (workspace) {
+      const isMember =
+        user.current_tenant?.id === workspace.tenant_uuid ||
+        (user.tenants ?? []).some((tenant) => tenant.id === workspace.tenant_uuid);
+      if (!isMember) {
+        setWorkspaceDenied(workspace.name);
+        return;
+      }
+      setStoredTenantId(workspace.tenant_uuid);
+      const workspacePath = workspace.path;
+      clearWorkspaceContext();
+      if (user.must_change_password) {
+        router.navigate({ to: "/change-initial-password" });
+        return;
+      }
+      const redirect = new URLSearchParams(window.location.search).get("redirect");
+      if (redirect && redirect.startsWith("/")) {
+        window.location.assign(redirect);
+        return;
+      }
+      if (workspacePath && workspacePath.startsWith("/")) {
+        window.location.assign(workspacePath);
+        return;
+      }
+      router.navigate({ to: "/app" });
+      return;
+    }
     if (user.must_change_password) {
       router.navigate({ to: "/change-initial-password" });
       return;
@@ -110,6 +149,33 @@ export function LoginPage() {
 
   return (
     <AuthLayout title="Welcome back" subtitle="Sign in to your BrathaMatu workspace">
+      {workspace && !workspaceDenied && (
+        <div className="mb-5">
+          <Alert kind="info">
+            You opened the {workspace.name} workspace link. Sign in with an account that belongs
+            to {workspace.name} to continue there.
+          </Alert>
+        </div>
+      )}
+      {workspaceDenied && (
+        <div className="mb-5 space-y-3">
+          <Alert kind="error">
+            This account does not have access to {workspaceDenied}. Sign in with an account that
+            belongs to that workspace — or open one of your own businesses instead.
+          </Alert>
+          <Button
+            type="button"
+            variant="secondary"
+            className="h-11 w-full"
+            onClick={() => {
+              clearWorkspaceContext();
+              router.navigate({ to: "/app" });
+            }}
+          >
+            Open my workspace instead
+          </Button>
+        </div>
+      )}
       <form onSubmit={onSubmit} className="space-y-5" noValidate>
         {errors.form && !errors.email && !errors.password && (
           <Alert kind="error">{errors.form}</Alert>

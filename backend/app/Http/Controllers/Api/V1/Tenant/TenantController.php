@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Capabilities\EntitlementService;
 use App\Services\Tenancy\DefaultHeadOfficeProvisioner;
+use App\Services\Tenancy\DomainEngine;
 use App\Services\Tenancy\TenantBusinessProfileService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -42,11 +43,12 @@ final class TenantController extends Controller
         DefaultHeadOfficeProvisioner $headOffice,
         TenantBusinessProfileService $profiles,
         EntitlementService $entitlements,
+        DomainEngine $domains,
     ): JsonResponse {
         /** @var User $user */
         $user = $request->user();
 
-        $tenant = DB::transaction(function () use ($request, $user, $headOffice, $profiles, $entitlements): Tenant {
+        $tenant = DB::transaction(function () use ($request, $user, $headOffice, $profiles, $entitlements, $domains): Tenant {
             $data = $request->validated();
             $moduleSelection = $data['module_selection'] ?? null;
             $activityCategorySlugs = $data['activity_category_slugs'] ?? [];
@@ -78,6 +80,11 @@ final class TenantController extends Controller
             ]);
 
             $user->assignRole('business-owner', $tenant->id);
+
+            // Every tenant gets a canonical workspace URL (/{slug}) regardless
+            // of which flow created it — the public registration path reserves
+            // slugs up-front, this path allocates one directly.
+            $domains->allocateForTenant($tenant);
 
             return $tenant;
         });

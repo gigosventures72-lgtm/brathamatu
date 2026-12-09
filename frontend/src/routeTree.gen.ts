@@ -30,6 +30,7 @@ import { Route as supportRouteImport } from './routes/support'
 import { Route as verifyRouteImport } from './routes/verify'
 import { Route as brathamatuPosStocktakingIntegrationRouteImport } from './routes/brathamatu-pos/stocktaking-integration'
 import { Route as businessCatalogueRouteImport } from './routes/business/catalogue'
+import { Route as businessImportsRouteImport } from './routes/business/imports'
 import { Route as businessIntegrationsRouteImport } from './routes/business/integrations'
 import { Route as businessInventoryRouteImport } from './routes/business/inventory'
 import { Route as businessLocationsRouteImport } from './routes/business/locations'
@@ -211,6 +212,11 @@ const brathamatuPosStocktakingIntegrationRoute =
 const businessCatalogueRoute = businessCatalogueRouteImport.update({
   id: '/business/catalogue',
   path: '/business/catalogue',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const businessImportsRoute = businessImportsRouteImport.update({
+  id: '/business/imports',
+  path: '/business/imports',
   getParentRoute: () => rootRouteImport,
 } as any)
 const businessIntegrationsRoute = businessIntegrationsRouteImport.update({
@@ -641,6 +647,7 @@ export interface FileRoutesByFullPath {
   '/verify': typeof verifyRoute
   '/brathamatu-pos/stocktaking-integration': typeof brathamatuPosStocktakingIntegrationRoute
   '/business/catalogue': typeof businessCatalogueRoute
+  '/business/imports': typeof businessImportsRoute
   '/business/integrations': typeof businessIntegrationsRoute
   '/business/inventory': typeof businessInventoryRoute
   '/business/locations': typeof businessLocationsRoute
@@ -740,6 +747,7 @@ export interface FileRoutesByTo {
   '/verify': typeof verifyRoute
   '/brathamatu-pos/stocktaking-integration': typeof brathamatuPosStocktakingIntegrationRoute
   '/business/catalogue': typeof businessCatalogueRoute
+  '/business/imports': typeof businessImportsRoute
   '/business/integrations': typeof businessIntegrationsRoute
   '/business/inventory': typeof businessInventoryRoute
   '/business/locations': typeof businessLocationsRoute
@@ -840,6 +848,7 @@ export interface FileRoutesById {
   '/verify': typeof verifyRoute
   '/brathamatu-pos/stocktaking-integration': typeof brathamatuPosStocktakingIntegrationRoute
   '/business/catalogue': typeof businessCatalogueRoute
+  '/business/imports': typeof businessImportsRoute
   '/business/integrations': typeof businessIntegrationsRoute
   '/business/inventory': typeof businessInventoryRoute
   '/business/locations': typeof businessLocationsRoute
@@ -941,6 +950,7 @@ export interface FileRouteTypes {
     | '/verify'
     | '/brathamatu-pos/stocktaking-integration'
     | '/business/catalogue'
+    | '/business/imports'
     | '/business/integrations'
     | '/business/inventory'
     | '/business/locations'
@@ -1040,6 +1050,7 @@ export interface FileRouteTypes {
     | '/verify'
     | '/brathamatu-pos/stocktaking-integration'
     | '/business/catalogue'
+    | '/business/imports'
     | '/business/integrations'
     | '/business/inventory'
     | '/business/locations'
@@ -1139,6 +1150,7 @@ export interface FileRouteTypes {
     | '/verify'
     | '/brathamatu-pos/stocktaking-integration'
     | '/business/catalogue'
+    | '/business/imports'
     | '/business/integrations'
     | '/business/inventory'
     | '/business/locations'
@@ -1239,6 +1251,7 @@ export interface RootRouteChildren {
   verifyRoute: typeof verifyRoute
   brathamatuPosStocktakingIntegrationRoute: typeof brathamatuPosStocktakingIntegrationRoute
   businessCatalogueRoute: typeof businessCatalogueRoute
+  businessImportsRoute: typeof businessImportsRoute
   businessIntegrationsRoute: typeof businessIntegrationsRoute
   businessInventoryRoute: typeof businessInventoryRoute
   businessLocationsRoute: typeof businessLocationsRoute
@@ -1464,6 +1477,13 @@ declare module '@tanstack/react-router' {
       path: '/business/catalogue'
       fullPath: '/business/catalogue'
       preLoaderRoute: typeof businessCatalogueRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/business/imports': {
+      id: '/business/imports'
+      path: '/business/imports'
+      fullPath: '/business/imports'
+      preLoaderRoute: typeof businessImportsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/business/integrations': {
@@ -2024,6 +2044,7 @@ const rootRouteChildren: RootRouteChildren = {
   brathamatuPosStocktakingIntegrationRoute:
     brathamatuPosStocktakingIntegrationRoute,
   businessCatalogueRoute: businessCatalogueRoute,
+  businessImportsRoute: businessImportsRoute,
   businessIntegrationsRoute: businessIntegrationsRoute,
   businessInventoryRoute: businessInventoryRoute,
   businessLocationsRoute: businessLocationsRoute,
