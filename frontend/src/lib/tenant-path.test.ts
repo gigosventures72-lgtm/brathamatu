@@ -3,6 +3,7 @@ import {
   clearWorkspaceContext,
   getWorkspaceContext,
   setWorkspaceContext,
+  tenantSlugFromHost,
   tenantSlugFromPath,
   workspaceInnerPath,
 } from "./tenant-path";
@@ -42,6 +43,30 @@ describe("tenantSlugFromPath", () => {
     expect(tenantSlugFromPath("/has-dash")).toBeNull();
     expect(tenantSlugFromPath("/has_underscore")).toBeNull();
     expect(tenantSlugFromPath("/has space")).toBeNull();
+  });
+});
+
+describe("tenantSlugFromHost", () => {
+  it("extracts the slug from a tenant subdomain", () => {
+    expect(tenantSlugFromHost("greenvalley.communitygroup.co.ke")).toBe("greenvalley");
+    expect(tenantSlugFromHost("GREENVALLEY.communitygroup.co.ke:443")).toBe("greenvalley");
+  });
+
+  it("rejects the apex domain and platform subdomains", () => {
+    expect(tenantSlugFromHost("communitygroup.co.ke")).toBeNull();
+    expect(tenantSlugFromHost("www.communitygroup.co.ke")).toBeNull();
+    expect(tenantSlugFromHost("api.communitygroup.co.ke")).toBeNull();
+    expect(tenantSlugFromHost("app.communitygroup.co.ke")).toBeNull();
+  });
+
+  it("rejects unrelated hosts and malformed subdomains", () => {
+    expect(tenantSlugFromHost("localhost")).toBeNull();
+    expect(tenantSlugFromHost("127.0.0.1")).toBeNull();
+    expect(tenantSlugFromHost("example.com")).toBeNull();
+    expect(tenantSlugFromHost("a.communitygroup.co.ke")).toBeNull();
+    expect(tenantSlugFromHost("has-dash.communitygroup.co.ke")).toBeNull();
+    expect(tenantSlugFromHost("deep.nested.communitygroup.co.ke")).toBeNull();
+    expect(tenantSlugFromHost("login.communitygroup.co.ke")).toBeNull();
   });
 });
 

@@ -13,4 +13,5 @@ Schedule::command('marketing:publish-scheduled')->everyMinute()->withoutOverlapp
 Schedule::command('marketing:automation:run')->everyMinute()->withoutOverlapping();
 Schedule::command('retention:purge')->dailyAt('02:30')->withoutOverlapping();
 Schedule::command('tenancy:expire-registrations')->everyMinute()->withoutOverlapping();
+Schedule::command('tenants:provision-subdomains')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('emails:purge-retry-payloads')->everyFifteenMinutes()->withoutOverlapping();

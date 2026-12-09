@@ -42,6 +42,52 @@ const RESERVED_SEGMENTS = new Set([
 
 const SLUG_PATTERN = /^[a-z0-9]{2,63}$/;
 
+// Tenant workspaces are also reachable at https://{slug}.{base_domain}.
+// Mirrors `tenancy.base_domain` / `tenancy.platform_subdomains` in Laravel.
+const TENANT_BASE_DOMAIN = (
+  (import.meta.env.VITE_TENANT_BASE_DOMAIN as string | undefined) ?? "communitygroup.co.ke"
+).toLowerCase();
+
+const PLATFORM_SUBDOMAINS = new Set([
+  "www",
+  "api",
+  "app",
+  "admin",
+  "mail",
+  "support",
+  "status",
+  "communitynet",
+  "ecosystem",
+  "kuku",
+  "onlineconsole",
+]);
+
+/**
+ * Returns the tenant workspace slug when the hostname is a tenant subdomain
+ * ({slug}.{base_domain}), otherwise null. Platform subdomains and the apex
+ * domain itself are never treated as tenants.
+ */
+export function tenantSlugFromHost(hostname: string): string | null {
+  const host = hostname.split(":")[0].toLowerCase();
+  const suffix = `.${TENANT_BASE_DOMAIN}`;
+  if (!host.endsWith(suffix)) {
+    return null;
+  }
+
+  const slug = host.slice(0, -suffix.length);
+  if (
+    slug === "" ||
+    slug.includes(".") ||
+    !SLUG_PATTERN.test(slug) ||
+    RESERVED_SEGMENTS.has(slug) ||
+    PLATFORM_SUBDOMAINS.has(slug)
+  ) {
+    return null;
+  }
+
+  return slug;
+}
+
 /**
  * Returns the tenant workspace slug when the pathname starts with one
  * (/{slug}/...), otherwise null. Platform routes are never treated as tenants.
@@ -131,18 +177,45 @@ export async function resolveWorkspace(slug: string): Promise<WorkspaceResolutio
   }
 }
 
+let hostWorkspaceCache: { slug: string; workspace: WorkspaceResolution | null } | null = null;
+
 /**
- * Handles a path-based workspace entry (/{slug}/...). Resolves the slug,
- * stores the tenant UUID for API scoping and returns the inner app path to
- * redirect to. Returns null when the path is not a workspace URL.
+ * Handles a path-based workspace entry (/{slug}/...) or a tenant subdomain
+ * ({slug}.{base_domain}). Resolves the slug, stores the tenant UUID for API
+ * scoping and returns the inner app path to redirect to. Returns null when
+ * the location is not a workspace URL — or when a subdomain workspace is
+ * already scoped and the current path can render as-is.
  */
 export async function enterWorkspace(pathname: string): Promise<string | null> {
-  const slug = tenantSlugFromPath(pathname);
-  if (!slug) {
+  const pathSlug = tenantSlugFromPath(pathname);
+
+  if (!pathSlug && typeof window !== "undefined") {
+    const hostSlug = tenantSlugFromHost(window.location.hostname);
+    if (hostSlug) {
+      if (hostWorkspaceCache?.slug !== hostSlug) {
+        hostWorkspaceCache = { slug: hostSlug, workspace: await resolveWorkspace(hostSlug) };
+      }
+      const workspace = hostWorkspaceCache.workspace;
+      if (workspace) {
+        setWorkspaceContext({
+          slug: workspace.slug,
+          name: workspace.name,
+          tenant_uuid: workspace.tenant_uuid,
+        });
+        setStoredTenantId(workspace.tenant_uuid);
+      }
+
+      // Subdomain workspaces render app routes directly; only the bare root
+      // needs to land inside the workspace app.
+      return pathname === "/" ? "/app" : null;
+    }
+  }
+
+  if (!pathSlug) {
     return null;
   }
 
-  const workspace = await resolveWorkspace(slug);
+  const workspace = await resolveWorkspace(pathSlug);
   if (!workspace) {
     return null;
   }

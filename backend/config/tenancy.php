@@ -6,7 +6,20 @@ return [
     // domains; TENANT_BASE_DOMAIN remains available as an explicit override.
     'base_domain' => env('TENANT_BASE_DOMAIN')
         ?: (parse_url((string) env('APP_URL', ''), PHP_URL_HOST) ?: 'brathamatu.co.ke'),
-    'platform_subdomains' => ['www', 'api', 'app', 'admin', 'mail', 'support', 'status'],
+    // Platform hosts plus subdomains already used by other applications on the
+    // hosting account — none of these may ever resolve to or be allocated as
+    // a tenant workspace.
+    'platform_subdomains' => [
+        'www', 'api', 'app', 'admin', 'mail', 'support', 'status',
+        'communitynet', 'ecosystem', 'kuku', 'onlineconsole',
+    ],
+    // Tenant workspaces are reachable at https://{slug}.{base_domain} once the
+    // hosting panel has created the matching subdomain. TenantUrl emits the
+    // subdomain form only while this is enabled.
+    'subdomains_enabled' => (bool) env('TENANT_SUBDOMAINS_ENABLED', false),
+    // cPanel UAPI provisioning runs on the hosting account itself; disabled
+    // automatically when the uapi binary is unavailable.
+    'cpanel_provisioning' => (bool) env('CPANEL_SUBDOMAIN_PROVISIONING', true),
     // First URL path segments that can never be tenant workspace slugs. Tenant
     // workspaces live at /{slug}/... on the application domain, so these
     // segments (platform routes, marketing pages and SPA routes) are reserved.

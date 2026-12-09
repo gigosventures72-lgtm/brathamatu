@@ -35,6 +35,12 @@ final class DomainNameNormalizer
             return true;
         }
 
+        // Platform subdomains (and subdomains already used by other apps on the
+        // hosting account) must never be allocated to a tenant.
+        if (in_array($slug, config('tenancy.platform_subdomains', []), true)) {
+            return true;
+        }
+
         return ReservedDomainName::query()
             ->where('slug', $slug)
             ->where('blocked', true)

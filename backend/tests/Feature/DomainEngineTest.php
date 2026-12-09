@@ -79,6 +79,33 @@ class DomainEngineTest extends TestCase
         $this->assertFalse($domains->isAvailable('greenvalley'));
     }
 
+    public function test_platform_and_existing_subdomains_are_unavailable(): void
+    {
+        $domains = app(DomainEngine::class);
+
+        foreach (['www', 'api', 'app', 'admin', 'mail', 'support', 'status', 'communitynet', 'ecosystem', 'kuku', 'onlineconsole'] as $slug) {
+            $this->assertFalse($domains->isAvailable($slug), "{$slug} must be reserved");
+        }
+    }
+
+    public function test_tenant_url_uses_subdomain_when_enabled(): void
+    {
+        config()->set('app.url', 'https://communitygroup.co.ke');
+        config()->set('tenancy.subdomains_enabled', true);
+
+        $this->assertSame(
+            'https://greenvalley.'.config('tenancy.base_domain'),
+            TenantUrl::for('greenvalley'),
+        );
+
+        config()->set('tenancy.subdomains_enabled', false);
+
+        $this->assertSame(
+            rtrim((string) config('app.url'), '/').'/greenvalley',
+            TenantUrl::for('greenvalley'),
+        );
+    }
+
     public function test_reservation_is_atomic_and_second_request_gets_conflict_alternatives(): void
     {
         $domains = app(DomainEngine::class);
