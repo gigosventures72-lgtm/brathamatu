@@ -24,9 +24,9 @@ test.describe('responsive layouts', () => {
 
     test('POS terminal controls stack on a phone', async ({ page }) => {
       await login(page, ACCOUNTS.owner)
-      await page.goto('/pos')
-      await expect(page.getByRole('heading', { level: 1, name: 'POS Terminal' })).toBeVisible()
+      await page.goto('/pos/terminal')
       await expect(page.getByLabel('Catalogue search')).toBeVisible()
+      await page.getByRole('button', { name: 'Open cart' }).click()
       await expect(page.getByRole('button', { name: 'Complete sale' })).toBeVisible()
     })
   })

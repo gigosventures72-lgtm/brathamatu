@@ -519,8 +519,7 @@ export function PosTerminalPage() {
       ? appliedDiscount
       : null;
   const discountStale = appliedDiscount !== null && freshAppliedDiscount === null;
-  const discountBasis =
-    appliedDiscountScope === "line" ? appliedDiscountLineBasis : subtotal;
+  const discountBasis = appliedDiscountScope === "line" ? appliedDiscountLineBasis : subtotal;
   const effectiveAppliedDiscount =
     freshAppliedDiscount === null
       ? null
@@ -529,9 +528,7 @@ export function PosTerminalPage() {
           amount:
             (freshAppliedDiscount.discount_type ?? "fixed") === "percentage"
               ? Math.min(
-                  Math.round(
-                    discountBasis * ((freshAppliedDiscount.value ?? 0) / 100) * 100,
-                  ) / 100,
+                  Math.round(discountBasis * ((freshAppliedDiscount.value ?? 0) / 100) * 100) / 100,
                   discountBasis,
                 )
               : Math.min(freshAppliedDiscount.amount, discountBasis),
@@ -1122,9 +1119,7 @@ export function PosTerminalPage() {
   const cartItemCount = cart.reduce((sum, line) => sum + line.quantity, 0);
   const customers = customersQuery.data ?? [];
   const numPadDoneDisabled =
-    numPad?.mode === "quantity" || numPad?.mode === "price"
-      ? !(Number(numPad.draft) > 0)
-      : false;
+    numPad?.mode === "quantity" || numPad?.mode === "price" ? !(Number(numPad.draft) > 0) : false;
 
   function scrollCategoryRail(direction: -1 | 1) {
     document.getElementById("pos-category-rail")?.scrollBy({
@@ -1439,7 +1434,7 @@ export function PosTerminalPage() {
 
   return (
     <div className="pos-terminal flex h-screen w-full supports-[height:100dvh]:h-dvh flex-col overflow-hidden bg-slate-100 text-slate-900">
-      <header className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-3 py-2 sm:px-4">
+      <header className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-3 py-2 sm:px-4 lg:pr-[408px]">
         <button
           type="button"
           ref={menuButtonRef}
@@ -1571,7 +1566,7 @@ export function PosTerminalPage() {
         </div>
       </header>
 
-      <div className="shrink-0 space-y-2 bg-white px-3 py-2 sm:px-4">
+      <div className="shrink-0 space-y-2 bg-white px-3 py-2 sm:px-4 lg:pr-[408px]">
         {notice && (
           <div
             className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800"
@@ -1633,7 +1628,7 @@ export function PosTerminalPage() {
 
       <nav
         aria-label="Product categories"
-        className="flex shrink-0 items-center gap-1 border-b border-slate-200 bg-white px-2 py-2"
+        className="flex shrink-0 items-center gap-1 border-b border-slate-200 bg-white px-2 py-2 lg:pr-[408px]"
       >
         <button
           type="button"
@@ -2120,7 +2115,7 @@ export function PosTerminalPage() {
 
         <aside
           aria-labelledby="pos-cart-heading"
-          className={`flex min-h-0 flex-col border-t border-slate-200 bg-white transition-[transform,visibility] duration-300 ease-out lg:border-l lg:border-t-0 max-lg:fixed max-lg:inset-0 max-lg:z-40 max-lg:border-0 ${
+          className={`flex min-h-0 w-full flex-col bg-white transition-[transform,visibility] duration-300 ease-out max-lg:fixed max-lg:inset-0 max-lg:z-40 lg:fixed lg:inset-y-0 lg:right-0 lg:left-auto lg:z-30 lg:w-[400px] lg:border-l lg:border-slate-200 ${
             cartOpen
               ? "max-lg:visible max-lg:translate-x-0"
               : "max-lg:invisible max-lg:translate-x-full"
@@ -2144,25 +2139,14 @@ export function PosTerminalPage() {
                 </p>
               </div>
             </div>
-            <div className="flex shrink-0 items-center gap-1">
-              <button
-                type="button"
-                aria-label="Close cart"
-                onClick={() => setCartOpen(false)}
-                className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 lg:hidden"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                aria-label="Clear order"
-                disabled={cart.length === 0}
-                onClick={startNewOrder}
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-400 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-40"
-              >
-                <Trash2 className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
+            <button
+              type="button"
+              aria-label="Close cart"
+              onClick={() => setCartOpen(false)}
+              className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 lg:hidden"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
           </div>
 
           <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
@@ -2487,7 +2471,9 @@ export function PosTerminalPage() {
                   className="flex items-center justify-between gap-2 text-xs text-amber-600"
                   role="alert"
                 >
-                  <span>The discounted product left the cart — remove or re-request the discount.</span>
+                  <span>
+                    The discounted product left the cart — remove or re-request the discount.
+                  </span>
                   <button
                     type="button"
                     className="shrink-0 rounded-full border border-amber-300 px-2 py-0.5"
@@ -2501,14 +2487,6 @@ export function PosTerminalPage() {
                 <span>Total</span>
                 <span>{money(total, currency)}</span>
               </div>
-              <Button
-                variant="secondary"
-                className="w-full"
-                onClick={() => setShowDiscountDialog(true)}
-                disabled={!canOpenDiscountDialog}
-              >
-                {appliedDiscount ? "Discounts & approvals" : "Request discount"}
-              </Button>
               {discountAllowanceBlocked && (
                 <p className="text-xs text-amber-600">{DISCOUNT_LIMIT_MESSAGE}</p>
               )}
@@ -2697,18 +2675,7 @@ export function PosTerminalPage() {
                   />
                   Print receipt automatically after payment
                 </label>
-                <div className="grid grid-cols-4 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => padLineIndex >= 0 && openQuantityPad(padLineIndex)}
-                    disabled={cart.length === 0}
-                    className="flex h-12 flex-col items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600 transition hover:bg-slate-100 disabled:opacity-40"
-                  >
-                    <span className="text-base font-bold leading-4">Qty</span>
-                    <span className="mt-0.5 max-w-full truncate px-1 text-[9px] text-slate-400">
-                      {padLine ? padLine.product_name : "Select item"}
-                    </span>
-                  </button>
+                <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => {
@@ -2733,16 +2700,6 @@ export function PosTerminalPage() {
                   >
                     <Barcode className="h-5 w-5" aria-hidden="true" />
                     <span className="mt-0.5 text-[9px] font-semibold">Barcode</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowCustomerDialog(true)}
-                    className="flex h-12 flex-col items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600 transition hover:bg-slate-100"
-                  >
-                    <User className="h-5 w-5" aria-hidden="true" />
-                    <span className="mt-0.5 max-w-full truncate px-1 text-[9px] font-semibold">
-                      {customer ? customer.name : "Customer"}
-                    </span>
                   </button>
                 </div>
                 <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-2">
