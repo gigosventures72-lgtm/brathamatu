@@ -472,7 +472,18 @@ final class CatalogueImportProcessor
                         $variant->save();
                     } elseif ($strategy === 'update') {
                         $attributes = $variant->attributes ?? [];
+                        // Selling prices are write-once: a re-import may set a
+                        // price only when the variant does not have one yet.
+                        $priceKeys = ['retail_price', 'selling_price', 'unit_price', 'price'];
+                        $hasPrice = collect($priceKeys)->contains(
+                            fn (string $key): bool => isset($attributes[$key])
+                                && is_numeric($attributes[$key])
+                                && (float) $attributes[$key] > 0,
+                        );
                         foreach ($variantAttributes as $key => $value) {
+                            if ($hasPrice && in_array($key, $priceKeys, true)) {
+                                continue;
+                            }
                             $attributes[$key] = $value;
                         }
                         $variant->fill([

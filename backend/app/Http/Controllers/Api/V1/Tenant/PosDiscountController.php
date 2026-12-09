@@ -100,6 +100,7 @@ final class PosDiscountController extends Controller
             'items.*.quantity' => ['required', 'numeric', 'gt:0'],
             'items.*.options' => ['sometimes', 'array', 'max:30'],
             'items.*.options.*' => ['string', 'max:80'],
+            'items.*.unit_price' => ['nullable', 'numeric', 'gt:0', 'max:10000000'],
         ]);
 
         $terminal = PosTerminal::query()

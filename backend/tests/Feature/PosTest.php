@@ -288,7 +288,7 @@ class PosTest extends TestCase
                 'items' => [[
                     'variant_id' => $variantId,
                     'quantity' => 2,
-                    'unit_price' => 1,
+                    'unit_price' => 0,
                 ]],
             ])
             ->assertStatus(422);
@@ -359,6 +359,10 @@ class PosTest extends TestCase
         $this->as($owner, $tenant)
             ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals/{$terminal['id']}/shifts/open", [])
             ->assertCreated();
+
+        // Priced checkout options require more than one active branch.
+        Branch::create(['tenant_id' => $tenant->id, 'name' => 'Main', 'status' => 'active']);
+        Branch::create(['tenant_id' => $tenant->id, 'name' => 'Branch 2', 'status' => 'active']);
 
         $this->as($owner, $tenant)
             ->patchJson("/api/v1/tenants/{$tenant->uuid}/products/{$productId}", [

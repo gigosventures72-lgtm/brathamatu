@@ -58,11 +58,7 @@ import {
 import { PosNumPad } from "./PosNumPad";
 import { PosSearchBox } from "./PosSearchBox";
 import { POS_SHORTCUT_HELP, resolvePosShortcut, type PosShortcutAction } from "./posKeyboard";
-import {
-  discountCartSignature,
-  PosDiscountDialog,
-  type AppliedDiscount,
-} from "./PosDiscountDialog";
+import { PosDiscountDialog, type AppliedDiscount } from "./PosDiscountDialog";
 import type { CreateSaleInput, PosCategory, PosCustomer, PosSale } from "../../lib/api/pos";
 import { getCheckoutOptionGuide } from "../../lib/pos/industryOptions";
 import { getCategoryIcon, getPosOrderTypes } from "../../lib/pos/categoryPresentation";
@@ -81,6 +77,7 @@ interface CartLine {
   quantity: number;
   unit: string;
   unit_price: number;
+  price_overridden?: boolean;
   options: Array<{ id: string; label: string; price: number }>;
   tax_amount: number;
   discount_amount: number;
@@ -222,7 +219,7 @@ export function PosTerminalPage() {
   const [showDiscountDialog, setShowDiscountDialog] = useState(false);
   const [appliedDiscount, setAppliedDiscount] = useState<AppliedDiscount | null>(null);
   const [numPad, setNumPad] = useState<{
-    mode: "quantity" | "cash";
+    mode: "quantity" | "cash" | "price";
     lineIndex: number | null;
     draft: string;
   } | null>(null);
@@ -494,13 +491,51 @@ export function PosTerminalPage() {
   );
   const taxTotal = cart.reduce((sum, line) => sum + line.tax_amount, 0);
   const discountTotal = cart.reduce((sum, line) => sum + line.discount_amount, 0);
-  const cartSignature = discountCartSignature(cart, activeTerminal?.id ?? "", resolvedActivityId);
+  // An approved discount stays with its cart — including held orders that are
+  // resumed and added to — instead of going stale on every cart change.
+  // Percentage discounts are recomputed against the current cart; fixed
+  // amounts stay as approved. Only a line discount whose product left the
+  // cart (or an emptied cart) is no longer applicable.
+  const appliedDiscountScope = appliedDiscount?.scope ?? null;
+  const appliedDiscountLineBasis =
+    appliedDiscountScope === "line" && appliedDiscount?.variant_id
+      ? cart
+          .filter((line) => line.variant_id === appliedDiscount.variant_id)
+          .reduce(
+            (sum, line) =>
+              sum +
+              line.quantity *
+                (line.unit_price +
+                  line.options.reduce((optionSum, option) => optionSum + option.price, 0)),
+            0,
+          )
+      : 0;
   const freshAppliedDiscount =
-    appliedDiscount !== null && appliedDiscount.signature === cartSignature
+    appliedDiscount !== null &&
+    (appliedDiscountScope === "sale"
+      ? cart.length > 0
+      : appliedDiscountScope === "line" && appliedDiscountLineBasis > 0)
       ? appliedDiscount
       : null;
   const discountStale = appliedDiscount !== null && freshAppliedDiscount === null;
-  const approvedDiscountTotal = freshAppliedDiscount?.amount ?? 0;
+  const discountBasis =
+    appliedDiscountScope === "line" ? appliedDiscountLineBasis : subtotal;
+  const effectiveAppliedDiscount =
+    freshAppliedDiscount === null
+      ? null
+      : {
+          ...freshAppliedDiscount,
+          amount:
+            (freshAppliedDiscount.discount_type ?? "fixed") === "percentage"
+              ? Math.min(
+                  Math.round(
+                    discountBasis * ((freshAppliedDiscount.value ?? 0) / 100) * 100,
+                  ) / 100,
+                  discountBasis,
+                )
+              : Math.min(freshAppliedDiscount.amount, discountBasis),
+        };
+  const approvedDiscountTotal = effectiveAppliedDiscount?.amount ?? 0;
   const discountAllowanceQuery = usePosDiscountAllowance(
     tenantId,
     activeTerminal?.id,
@@ -785,7 +820,7 @@ export function PosTerminalPage() {
     }
     if (discountStale) {
       setError(
-        "The cart changed after the discount was approved. Remove the discount or request a new one.",
+        "The discounted product is no longer in the cart. Remove the discount or request a new one.",
       );
       return;
     }
@@ -846,6 +881,7 @@ export function PosTerminalPage() {
         options: line.options.map((option) => option.id),
         tax_amount: line.tax_amount,
         discount_amount: line.discount_amount,
+        unit_price: line.price_overridden ? line.unit_price : undefined,
       })),
     };
 
@@ -1083,7 +1119,10 @@ export function PosTerminalPage() {
   const padLine = padLineIndex >= 0 ? cart[padLineIndex] : null;
   const cartItemCount = cart.reduce((sum, line) => sum + line.quantity, 0);
   const customers = customersQuery.data ?? [];
-  const numPadDoneDisabled = numPad?.mode === "quantity" ? !(Number(numPad.draft) > 0) : false;
+  const numPadDoneDisabled =
+    numPad?.mode === "quantity" || numPad?.mode === "price"
+      ? !(Number(numPad.draft) > 0)
+      : false;
 
   function scrollCategoryRail(direction: -1 | 1) {
     document.getElementById("pos-category-rail")?.scrollBy({
@@ -1095,6 +1134,15 @@ export function PosTerminalPage() {
   function openQuantityPad(index: number) {
     setActiveCartIndex(index);
     setNumPad({ mode: "quantity", lineIndex: index, draft: String(cart[index]?.quantity ?? 1) });
+  }
+
+  function openPricePad(index: number) {
+    setActiveCartIndex(index);
+    setNumPad({
+      mode: "price",
+      lineIndex: index,
+      draft: String(cart[index]?.unit_price ?? 0),
+    });
   }
 
   function openCashPad() {
@@ -1122,6 +1170,19 @@ export function PosTerminalPage() {
         return;
       }
       updateLine(numPad.lineIndex, quantity);
+    } else if (numPad.mode === "price") {
+      const price = Number(numPad.draft);
+      if (numPad.lineIndex === null || !Number.isFinite(price) || price <= 0) {
+        setError("Enter a selling price greater than zero.");
+        return;
+      }
+      setCart((current) =>
+        current.map((line, index) =>
+          index === numPad.lineIndex
+            ? { ...line, unit_price: price, price_overridden: true }
+            : line,
+        ),
+      );
     } else {
       const amount = numPad.draft.trim();
       if (amount !== "" && (!Number.isFinite(Number(amount)) || Number(amount) < 0)) {
@@ -2333,9 +2394,18 @@ export function PosTerminalPage() {
                           </button>
                         </div>
                         <div className="text-right">
-                          <p className="text-[10px] text-slate-400">
+                          <button
+                            type="button"
+                            aria-label={`Edit selling price for ${line.product_name}`}
+                            onClick={() => {
+                              setActiveCartIndex(index);
+                              openPricePad(index);
+                            }}
+                            className="text-[10px] text-slate-400 underline-offset-2 transition hover:text-amber-600 hover:underline"
+                          >
                             {money(unitTotal, currency)} each
-                          </p>
+                            {line.price_overridden ? " · custom" : ""}
+                          </button>
                           <p className="text-xs font-bold text-slate-800">
                             {money(line.quantity * unitTotal, currency)}
                           </p>
@@ -2385,10 +2455,10 @@ export function PosTerminalPage() {
                 <span>Discount</span>
                 <span>-{money(discountTotal + approvedDiscountTotal, currency)}</span>
               </div>
-              {freshAppliedDiscount && (
+              {effectiveAppliedDiscount && (
                 <p className="text-xs text-emerald-600">
-                  Approved discount: {freshAppliedDiscount.label} −
-                  {money(freshAppliedDiscount.amount, currency)}
+                  Approved discount: {effectiveAppliedDiscount.label} −
+                  {money(effectiveAppliedDiscount.amount, currency)}
                 </p>
               )}
               {discountStale && (
@@ -2396,7 +2466,7 @@ export function PosTerminalPage() {
                   className="flex items-center justify-between gap-2 text-xs text-amber-600"
                   role="alert"
                 >
-                  <span>Cart changed after approval — remove or re-request the discount.</span>
+                  <span>The discounted product left the cart — remove or re-request the discount.</span>
                   <button
                     type="button"
                     className="shrink-0 rounded-full border border-amber-300 px-2 py-0.5"
@@ -2585,7 +2655,9 @@ export function PosTerminalPage() {
                 title={
                   numPad.mode === "quantity"
                     ? `Quantity — ${padLine?.product_name ?? "item"}`
-                    : "Cash tendered"
+                    : numPad.mode === "price"
+                      ? `Selling price — ${padLine?.product_name ?? "item"}`
+                      : "Cash tendered"
                 }
                 value={numPad.draft}
                 onKey={handleNumPadKey}

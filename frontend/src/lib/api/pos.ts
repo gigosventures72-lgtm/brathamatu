@@ -284,6 +284,7 @@ export const createSaleItemInputSchema = z.object({
   options: z.array(z.string().max(80)).max(30).optional(),
   tax_amount: z.number().min(0).optional(),
   discount_amount: z.number().min(0).optional(),
+  unit_price: z.number().positive().optional(),
 });
 export type CreateSaleItemInput = z.infer<typeof createSaleItemInputSchema>;
 
@@ -555,6 +556,7 @@ export const createDiscountRequestInputSchema = z.object({
         variant_id: z.string().min(1),
         quantity: z.number().positive(),
         options: z.array(z.string().max(80)).max(30).optional(),
+        unit_price: z.number().positive().optional(),
       }),
     )
     .min(1, "Add at least one item before requesting a discount"),

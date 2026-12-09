@@ -30,29 +30,11 @@ export interface AppliedDiscount {
   id: string
   amount: number
   scope: 'sale' | 'line'
-  signature: string
+  /** Optional for held orders saved before recalculation support. */
+  discount_type?: 'percentage' | 'fixed'
+  value?: number
+  variant_id?: string | null
   label: string
-}
-
-/**
- * Signature of everything the server uses to compute a discount basis, so an
- * approved request can be invalidated locally when the cart changes.
- */
-export function discountCartSignature(
-  cart: DiscountCartLine[],
-  terminalId: string,
-  activityId: string,
-): string {
-  return JSON.stringify({
-    terminalId,
-    activityId,
-    items: cart.map((line) => ({
-      variant_id: line.variant_id,
-      quantity: line.quantity,
-      unit_price: line.unit_price,
-      options: line.options.map((option) => option.id).sort(),
-    })),
-  })
 }
 
 function money(value: number, currency = 'KES'): string {
@@ -125,11 +107,6 @@ export function PosDiscountDialog({
   const rejectRequest = useRejectPosDiscountRequest(tenantId)
   const cancelRequest = useCancelPosDiscountRequest(tenantId)
 
-  const signature = useMemo(
-    () => discountCartSignature(cart, terminalId, activityId ?? ''),
-    [cart, terminalId, activityId],
-  )
-
   const lineOptions = useMemo(() => {
     const seen = new Map<string, string>()
     for (const line of cart) {
@@ -175,6 +152,7 @@ export function PosDiscountDialog({
         items: cart.map((line) => ({
           variant_id: line.variant_id,
           quantity: line.quantity,
+          unit_price: line.unit_price,
           options: line.options.map((option) => option.id),
         })),
       },
@@ -202,7 +180,9 @@ export function PosDiscountDialog({
       id: request.id,
       amount,
       scope: request.scope === 'line' ? 'line' : 'sale',
-      signature,
+      discount_type: request.discount_type === 'percentage' ? 'percentage' : 'fixed',
+      value: request.value,
+      variant_id: request.variant_id,
       label:
         request.scope === 'line'
           ? `Line discount on ${request.variant_name ?? 'item'}`

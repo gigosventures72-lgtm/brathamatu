@@ -274,22 +274,17 @@ final class DiscountService
         }
 
         $approvedAmount = round((float) $request->approved_amount, 2);
+        $policyCap = $request->policy?->max_amount !== null ? (float) $request->policy->max_amount : null;
 
         if ($request->scope === 'sale') {
-            if (abs($subtotal - (float) $request->basis_amount) > 0.01) {
-                throw ValidationException::withMessages([
-                    'discount_request_id' => ['The cart changed after this discount was approved. Request a new discount.'],
-                ]);
-            }
-            if ($approvedAmount > $subtotal + 0.005) {
-                throw ValidationException::withMessages([
-                    'discount_request_id' => ['The approved discount exceeds the current sale total.'],
-                ]);
-            }
+            // The cart may change after approval (items added, held and resumed,
+            // quantities adjusted): percentage discounts are recomputed against
+            // the current subtotal while fixed amounts must still be covered.
+            $effective = $this->effectiveDiscountAmount($request, $approvedAmount, $subtotal, $policyCap);
 
             return [
                 'request' => $request,
-                'sale_discount' => $approvedAmount,
+                'sale_discount' => $effective,
                 'line_discounts' => [],
                 'reason' => $request->reason,
             ];
@@ -306,13 +301,9 @@ final class DiscountService
         }
 
         $matchingTotal = round(array_sum(array_column($matching, 'line_total')), 2);
-        if (abs($matchingTotal - (float) $request->basis_amount) > 0.01) {
-            throw ValidationException::withMessages([
-                'discount_request_id' => ['The discounted line changed after approval. Request a new discount.'],
-            ]);
-        }
+        $effective = $this->effectiveDiscountAmount($request, $approvedAmount, $matchingTotal, $policyCap);
 
-        $remaining = $approvedAmount;
+        $remaining = $effective;
         $lineDiscounts = [];
         foreach ($matching as $index => $line) {
             if ($remaining <= 0.005) {
@@ -335,6 +326,36 @@ final class DiscountService
             'line_discounts' => $lineDiscounts,
             'reason' => $request->reason,
         ];
+    }
+
+    /**
+     * Discount value to apply against the cart's current basis. Percentage
+     * discounts are recomputed so carts that changed after approval (items
+     * added or removed, held and resumed) still honour the approved rate;
+     * fixed amounts stay as approved and must remain covered by the basis.
+     */
+    private function effectiveDiscountAmount(
+        PosDiscountRequest $request,
+        float $approvedAmount,
+        float $basis,
+        ?float $policyCap,
+    ): float {
+        if ($request->discount_type === 'percentage') {
+            $amount = round($basis * ((float) $request->value / 100), 2);
+            if ($policyCap !== null) {
+                $amount = min($amount, $policyCap);
+            }
+
+            return round(min($amount, $basis), 2);
+        }
+
+        if ($approvedAmount > $basis + 0.005) {
+            throw ValidationException::withMessages([
+                'discount_request_id' => ['The approved discount exceeds the current sale total. Remove items or request a new discount.'],
+            ]);
+        }
+
+        return $approvedAmount;
     }
 
     public function consume(Tenant $tenant, PosDiscountRequest $request, PosSale $sale, User $user): void
@@ -526,7 +547,10 @@ final class DiscountService
                 throw ValidationException::withMessages(['items' => ['Item quantities must be greater than zero.']]);
             }
 
-            $unitPrice = $this->sellingPrice($variant, $activity);
+            $override = isset($item['unit_price']) && is_numeric($item['unit_price'])
+                ? round((float) $item['unit_price'], 2)
+                : null;
+            $unitPrice = $override ?? $this->sellingPrice($variant, $activity);
             if ($unitPrice === null) {
                 throw ValidationException::withMessages([
                     'items' => ["No selling price is configured for {$variant->product->name}."],

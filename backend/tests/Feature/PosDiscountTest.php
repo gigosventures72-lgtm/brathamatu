@@ -203,7 +203,7 @@ class PosDiscountTest extends TestCase
             ->assertJsonPath('error.details.discount_request_id.0', 'This discount is not approved, has expired, or was already used.');
     }
 
-    public function test_sale_discount_is_rejected_when_the_cart_changes_after_approval(): void
+    public function test_percentage_discount_is_recalculated_when_the_cart_changes_after_approval(): void
     {
         $context = $this->posTenant();
         ['tenant' => $tenant, 'owner' => $owner, 'cashier' => $cashier] = $context;
@@ -215,7 +215,9 @@ class PosDiscountTest extends TestCase
 
         $this->assertSame('approved', $request['status']);
 
-        $this->as($cashier, $tenant)
+        // Cart grew from 2 to 3 units after approval: the approved 10% rate is
+        // recomputed against the new 450.00 basis instead of rejecting the sale.
+        $sale = $this->as($cashier, $tenant)
             ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", $this->salePayload(
                 $context['terminal'],
                 $context['variant'],
@@ -224,11 +226,147 @@ class PosDiscountTest extends TestCase
                     'items' => [['variant_id' => $context['variant'], 'quantity' => 3]],
                 ],
             ))
-            ->assertUnprocessable()
-            ->assertJsonPath(
-                'error.details.discount_request_id.0',
-                'The cart changed after this discount was approved. Request a new discount.',
-            );
+            ->assertCreated()
+            ->json('data');
+
+        $this->assertEquals(45.0, $sale['discount_amount']);
+        $this->assertEquals(405.0, $sale['total_amount']);
+        $this->assertSame('consumed', PosDiscountRequest::where('uuid', $request['id'])->value('status'));
+    }
+
+    public function test_fixed_discount_stays_fixed_when_items_are_added_but_fails_when_basis_shrinks(): void
+    {
+        $context = $this->posTenant();
+        ['tenant' => $tenant, 'owner' => $owner, 'cashier' => $cashier] = $context;
+
+        $request = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/discount-requests", $this->requestPayload(
+                $context['terminal'],
+                $context['variant'],
+                ['discount_type' => 'fixed', 'value' => 50],
+            ))
+            ->assertCreated()
+            ->json('data');
+
+        $this->assertSame('approved', $request['status']);
+        $this->assertEquals(50.0, $request['approved_amount']);
+
+        // Adding an item keeps the approved fixed amount.
+        $secondProduct = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/products", [
+                'name' => 'Tea 250g',
+                'sku' => 'TEA-250-F',
+                'base_unit' => 'piece',
+                'selling_price' => 100,
+            ])
+            ->assertCreated()
+            ->json('data');
+
+        $sale = $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                'terminal_id' => $context['terminal']->uuid,
+                'payment_method' => 'cash',
+                'cash_tendered' => 1000,
+                'discount_request_id' => $request['id'],
+                'items' => [
+                    ['variant_id' => $context['variant'], 'quantity' => 2],
+                    ['variant_id' => $secondProduct['variants'][0]['id'], 'quantity' => 1],
+                ],
+            ])
+            ->assertCreated()
+            ->json('data');
+
+        $this->assertEquals(50.0, $sale['discount_amount']);
+        $this->assertEquals(350.0, $sale['total_amount']);
+    }
+
+    public function test_line_discount_recalculates_for_quantity_changes_and_fails_when_product_leaves_cart(): void
+    {
+        $context = $this->posTenant();
+        ['tenant' => $tenant, 'owner' => $owner, 'cashier' => $cashier] = $context;
+
+        $request = $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/discount-requests", $this->requestPayload(
+                $context['terminal'],
+                $context['variant'],
+                [
+                    'scope' => 'line',
+                    'discount_type' => 'percentage',
+                    'value' => 10,
+                    'variant_id' => $context['variant'],
+                ],
+            ))
+            ->assertCreated()
+            ->json('data');
+
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/discount-requests/{$request['id']}/approve")
+            ->assertOk();
+
+        // Quantity grew from 2 to 4: 10% of 600.00 = 60.00 on that line only.
+        $sale = $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", $this->salePayload(
+                $context['terminal'],
+                $context['variant'],
+                [
+                    'discount_request_id' => $request['id'],
+                    'items' => [['variant_id' => $context['variant'], 'quantity' => 4]],
+                ],
+            ))
+            ->assertCreated()
+            ->json('data');
+
+        $this->assertEquals(60.0, $sale['discount_amount']);
+        $this->assertEquals(60.0, $sale['items'][0]['discount_amount']);
+    }
+
+    public function test_cashier_price_override_is_applied_and_flagged_on_the_sale_item(): void
+    {
+        $context = $this->posTenant();
+        ['tenant' => $tenant, 'cashier' => $cashier] = $context;
+
+        $sale = $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", $this->salePayload(
+                $context['terminal'],
+                $context['variant'],
+                [
+                    'items' => [[
+                        'variant_id' => $context['variant'],
+                        'quantity' => 2,
+                        'unit_price' => 120,
+                    ]],
+                ],
+            ))
+            ->assertCreated()
+            ->json('data');
+
+        $this->assertEquals(120.0, $sale['items'][0]['unit_price']);
+        $this->assertTrue($sale['items'][0]['price_overridden']);
+        $this->assertEquals(240.0, $sale['items'][0]['line_total']);
+        $this->assertEquals(240.0, $sale['subtotal']);
+    }
+
+    public function test_cashier_price_override_matching_catalogue_price_is_not_flagged(): void
+    {
+        $context = $this->posTenant();
+        ['tenant' => $tenant, 'cashier' => $cashier] = $context;
+
+        $sale = $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", $this->salePayload(
+                $context['terminal'],
+                $context['variant'],
+                [
+                    'items' => [[
+                        'variant_id' => $context['variant'],
+                        'quantity' => 1,
+                        'unit_price' => 150,
+                    ]],
+                ],
+            ))
+            ->assertCreated()
+            ->json('data');
+
+        $this->assertFalse($sale['items'][0]['price_overridden']);
     }
 
     public function test_discount_policy_caps_and_can_auto_approve_within_limits(): void

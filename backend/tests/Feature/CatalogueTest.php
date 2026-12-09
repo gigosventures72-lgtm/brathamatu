@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Jobs\CommitCatalogueImport;
 use App\Jobs\ProcessCatalogueImport;
+use App\Models\Branch;
 use App\Models\Catalogue;
 use App\Models\CatalogueAttributeDefinition;
 use App\Models\CatalogueImport;
@@ -413,6 +414,141 @@ class CatalogueTest extends TestCase
         $variant = ProductVariant::where('tenant_id', $tenant->id)->where('sku', 'W-1')->firstOrFail();
         $this->assertSame(250.0, (float) $variant->attributes['retail_price']);
         $this->assertDatabaseMissing('products', ['name' => 'Gadget']);
+    }
+
+    public function test_priced_pos_options_require_more_than_one_active_branch(): void
+    {
+        $tenant = Tenant::create(['name' => 'Acme Retail', 'status' => 'active']);
+        $owner = $this->memberOf($tenant);
+
+        $payload = [
+            'name' => 'Meal Pack',
+            'sku' => 'MEAL-1',
+            'base_unit' => 'piece',
+            'pos_options' => [
+                ['id' => 'large', 'label' => 'Large (+200)', 'price' => 200],
+            ],
+        ];
+
+        // No branches at all: a single selling price only.
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/products", $payload)
+            ->assertUnprocessable()
+            ->assertJsonPath('error.details.pos_options.0', 'Your business has one active branch, so each product can only have one selling price. Remove the option prices or add another branch.');
+
+        // Exactly one active branch: still one selling price.
+        Branch::create(['tenant_id' => $tenant->id, 'name' => 'Main', 'status' => 'active']);
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/products", $payload)
+            ->assertUnprocessable()
+            ->assertJsonPath('error.details.pos_options.0', 'Your business has one active branch, so each product can only have one selling price. Remove the option prices or add another branch.');
+
+        // A second active branch unlocks priced options.
+        Branch::create(['tenant_id' => $tenant->id, 'name' => 'Branch 2', 'status' => 'active']);
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/products", $payload)
+            ->assertCreated();
+
+        // Unpriced options are always allowed.
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/products", [
+                'name' => 'Free Add-on Product',
+                'sku' => 'FREE-1',
+                'base_unit' => 'piece',
+                'pos_options' => [
+                    ['id' => 'note', 'label' => 'Extra note', 'price' => 0],
+                ],
+            ])
+            ->assertCreated();
+    }
+
+    public function test_selling_price_is_immutable_once_set_but_can_be_set_once(): void
+    {
+        $tenant = Tenant::create(['name' => 'Acme Retail', 'status' => 'active']);
+        $owner = $this->memberOf($tenant);
+
+        $product = $this->as($owner, $tenant)->postJson("/api/v1/tenants/{$tenant->uuid}/products", [
+            'name' => 'Sugar 1kg',
+            'sku' => 'SUG-IMM',
+            'base_unit' => 'piece',
+            'selling_price' => 150,
+        ])->assertCreated()->json('data');
+
+        // Changing the price via attributes is rejected.
+        $this->as($owner, $tenant)
+            ->patchJson("/api/v1/tenants/{$tenant->uuid}/products/{$product['id']}", [
+                'attributes' => ['retail_price' => 999],
+            ])
+            ->assertUnprocessable()
+            ->assertJsonPath('error.details.attributes.0', 'Selling prices cannot be changed after a product is created. Cashiers can enter a different price at checkout.');
+
+        // Resending unrelated attributes keeps the stored price.
+        $this->as($owner, $tenant)
+            ->patchJson("/api/v1/tenants/{$tenant->uuid}/products/{$product['id']}", [
+                'attributes' => ['colour' => 'white'],
+            ])
+            ->assertOk();
+
+        $variant = ProductVariant::where('tenant_id', $tenant->id)->where('sku', 'SUG-IMM')->firstOrFail();
+        $this->assertSame(150.0, (float) $variant->attributes['retail_price']);
+        $this->assertSame('white', $variant->attributes['colour']);
+
+        // A product created without a price can still receive its first one.
+        $unpriced = $this->as($owner, $tenant)->postJson("/api/v1/tenants/{$tenant->uuid}/products", [
+            'name' => 'Unpriced Item',
+            'sku' => 'UNP-1',
+            'base_unit' => 'piece',
+        ])->assertCreated()->json('data');
+
+        $this->as($owner, $tenant)
+            ->patchJson("/api/v1/tenants/{$tenant->uuid}/products/{$unpriced['id']}", [
+                'attributes' => ['retail_price' => 80],
+            ])
+            ->assertOk();
+
+        $this->assertSame(
+            80.0,
+            (float) ProductVariant::where('tenant_id', $tenant->id)->where('sku', 'UNP-1')->firstOrFail()->attributes['retail_price'],
+        );
+    }
+
+    public function test_import_update_strategy_never_changes_an_existing_selling_price(): void
+    {
+        Queue::fake();
+        Storage::fake('local');
+
+        $tenant = Tenant::create(['name' => 'Acme Retail', 'status' => 'active']);
+        $owner = $this->memberOf($tenant);
+
+        $this->as($owner, $tenant)->post(
+            "/api/v1/tenants/{$tenant->uuid}/catalogue/imports",
+            ['file' => UploadedFile::fake()->createWithContent('prices-one.csv', "Product Name,SKU,Selling Price\nWidget,W-PR,100\n")],
+            ['Accept' => 'application/json'],
+        )->assertStatus(202);
+
+        $first = CatalogueImport::latest('id')->firstOrFail();
+        app(CatalogueImportProcessor::class)->process($first);
+        $this->as($owner, $tenant)->postJson("/api/v1/tenants/{$tenant->uuid}/catalogue/imports/{$first->uuid}/commit")
+            ->assertStatus(202);
+        $this->runCommitJob($first, $owner);
+
+        $this->as($owner, $tenant)->post(
+            "/api/v1/tenants/{$tenant->uuid}/catalogue/imports",
+            ['file' => UploadedFile::fake()->createWithContent('prices-two.csv', "Product Name,SKU,Selling Price,Category,Subcategory\nWidget,W-PR,250,Tools,Hardware\n")],
+            ['Accept' => 'application/json'],
+        )->assertStatus(202);
+
+        $second = CatalogueImport::latest('id')->firstOrFail();
+        app(CatalogueImportProcessor::class)->process($second);
+        $this->as($owner, $tenant)->postJson("/api/v1/tenants/{$tenant->uuid}/catalogue/imports/{$second->uuid}/commit", [
+            'duplicate_strategy' => 'update',
+        ])->assertStatus(202);
+        $this->runCommitJob($second, $owner, 'update');
+
+        $variant = ProductVariant::where('tenant_id', $tenant->id)->where('sku', 'W-PR')->firstOrFail();
+        $this->assertSame(100.0, (float) $variant->attributes['retail_price']);
+        // Non-price attributes still update normally.
+        $this->assertSame('Hardware', $variant->attributes['subcategory']);
     }
 
     public function test_chunked_upload_assembles_the_file_and_queues_processing(): void

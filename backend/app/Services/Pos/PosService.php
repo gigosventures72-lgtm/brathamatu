@@ -613,12 +613,21 @@ final class PosService
                 throw ValidationException::withMessages(['items' => ['Item quantities must be greater than zero.']]);
             }
 
-            $unitPrice = $this->configuredSellingPrice($variant, $activity);
+            $configuredPrice = $this->configuredSellingPrice($variant, $activity);
+            $priceOverride = isset($item['unit_price']) && is_numeric($item['unit_price'])
+                ? round((float) $item['unit_price'], 2)
+                : null;
+            $unitPrice = $priceOverride ?? $configuredPrice;
             if ($unitPrice === null) {
                 throw ValidationException::withMessages([
                     'items' => ["No selling price is configured for {$variant->product->name}. Add a retail_price, selling_price, unit_price or price to the catalogue variant before selling."],
                 ]);
             }
+            if ($unitPrice <= 0) {
+                throw ValidationException::withMessages(['items' => ['Item prices must be greater than zero.']]);
+            }
+            $priceOverridden = $priceOverride !== null
+                && ($configuredPrice === null || abs($priceOverride - $configuredPrice) > 0.004);
 
             $options = $this->resolveProductOptions($variant->product, $item['options'] ?? []);
             $optionTotal = array_sum(array_column($options, 'price'));
@@ -642,6 +651,7 @@ final class PosService
                 'quantity' => $quantity,
                 'unit' => $variant->baseUnit?->code ?? 'pcs',
                 'unit_price' => $unitPrice,
+                'price_overridden' => $priceOverridden,
                 'options' => $options,
                 'line_total' => $lineTotal,
                 'tax_amount' => $tax,
@@ -760,6 +770,7 @@ final class PosService
                 'quantity' => $line['quantity'],
                 'unit' => $line['unit'],
                 'unit_price' => $line['unit_price'],
+                'price_overridden' => $line['price_overridden'],
                 'options' => $line['options'],
                 'line_total' => $line['line_total'],
                 'tax_amount' => $line['tax_amount'],
@@ -1821,6 +1832,7 @@ final class PosService
                 'quantity' => (float) $item->quantity,
                 'unit' => $item->unit,
                 'unit_price' => (float) $item->unit_price,
+                'price_overridden' => (bool) ($item->price_overridden ?? false),
                 'line_total' => (float) $item->line_total,
                 'tax_amount' => (float) $item->tax_amount,
                 'discount_amount' => (float) $item->discount_amount,

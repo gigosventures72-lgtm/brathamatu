@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Tenant;
 
 use App\Http\Controllers\Api\V1\Tenant\Concerns\ChecksTenantAccess;
 use App\Http\Controllers\Controller;
+use App\Models\Branch;
 use App\Models\Catalogue;
 use App\Models\Product;
 use App\Models\ProductBarcode;
@@ -27,6 +28,12 @@ use Illuminate\Validation\ValidationException;
 final class ProductController extends Controller
 {
     use ChecksTenantAccess;
+
+    /**
+     * Variant attribute keys that hold the product's selling price. Once set
+     * they cannot be edited — cashiers enter custom prices at checkout instead.
+     */
+    private const PRICE_ATTRIBUTE_KEYS = ['retail_price', 'selling_price', 'unit_price', 'price'];
 
     public function index(Request $request, Tenant $tenant): JsonResponse
     {
@@ -154,6 +161,8 @@ final class ProductController extends Controller
             ]);
         }
 
+        $this->assertPricingRules($tenant, $data);
+
         $product = DB::transaction(function () use ($data, $request, $tenant, $units, $versions): Product {
             $category = $this->resolveCategory($tenant, $data['category_id'] ?? null, $data['category'] ?? null);
 
@@ -279,6 +288,8 @@ final class ProductController extends Controller
             'variant_prices.*.price' => ['required_with:variant_prices', 'numeric', 'gt:0'],
         ]);
 
+        $this->assertPricingRules($tenant, $data, $product);
+
         $variant = $product->variants()->orderBy('id')->first();
 
         $changed = DB::transaction(function () use ($data, $request, $tenant, $product, $variant, $units, $versions, $audit): bool {
@@ -313,7 +324,16 @@ final class ProductController extends Controller
                     $variantChanges['name'] = $data['variant_name'];
                 }
                 if (array_key_exists('attributes', $data)) {
-                    $variantChanges['attributes'] = $data['attributes'];
+                    // Price keys are immutable: preserve the stored values even
+                    // when a client resends the attributes array without them.
+                    $incomingAttributes = $data['attributes'];
+                    $existingAttributes = $variant->attributes ?? [];
+                    foreach (self::PRICE_ATTRIBUTE_KEYS as $priceKey) {
+                        if (array_key_exists($priceKey, $existingAttributes)) {
+                            $incomingAttributes[$priceKey] = $existingAttributes[$priceKey];
+                        }
+                    }
+                    $variantChanges['attributes'] = $incomingAttributes;
                 }
                 if (! empty($data['base_unit'])) {
                     $variantChanges['base_unit_id'] = $units->ensure($tenant->id, $data['base_unit'])->id;
@@ -486,6 +506,107 @@ final class ProductController extends Controller
         $audit->log('product.barcode_removed', $product, null, ['barcode' => $barcode->barcode], null, $tenant->id);
 
         return ApiResponse::success(['status' => 'removed']);
+    }
+
+    /**
+     * Catalogue pricing rules:
+     * - A business with a single active branch sells each product at one price,
+     *   so priced POS checkout options (extra selling prices) are rejected.
+     * - Selling prices are write-once: after creation they cannot be changed
+     *   through product updates. Cashiers enter custom prices at checkout.
+     */
+    private function assertPricingRules(Tenant $tenant, array $data, ?Product $product = null): void
+    {
+        $pricedOptionSignature = function (array $options): array {
+            return collect($options)
+                ->filter(fn ($option): bool => is_array($option) && (float) ($option['price'] ?? 0) > 0)
+                ->map(fn ($option): string => ($option['label'] ?? '').'|'.(float) $option['price'])
+                ->sort()
+                ->values()
+                ->all();
+        };
+
+        $incomingPricedOptions = $pricedOptionSignature($data['pos_options'] ?? []);
+
+        // On update, resubmitting the stored priced options unchanged is fine —
+        // only newly introduced or changed prices are subject to the rule.
+        if ($product !== null && $incomingPricedOptions !== []) {
+            $storedPricedOptions = $pricedOptionSignature($product->pos_options ?? []);
+            if ($incomingPricedOptions === $storedPricedOptions) {
+                $incomingPricedOptions = [];
+            }
+        }
+
+        if ($incomingPricedOptions !== []) {
+            $activeBranches = Branch::query()
+                ->where('tenant_id', $tenant->id)
+                ->where('status', 'active')
+                ->count();
+
+            if ($activeBranches <= 1) {
+                throw ValidationException::withMessages([
+                    'pos_options' => ['Your business has one active branch, so each product can only have one selling price. Remove the option prices or add another branch.'],
+                ]);
+            }
+        }
+
+        if ($product === null) {
+            return;
+        }
+
+        $variant = $product->variants()->orderBy('id')->first();
+
+        if ($variant !== null && isset($data['attributes']) && is_array($data['attributes'])) {
+            $existingAttributes = $variant->attributes ?? [];
+            // A product created without a price may still receive its first one;
+            // once a price exists it is immutable.
+            $existingHasPrice = collect(self::PRICE_ATTRIBUTE_KEYS)->contains(
+                fn (string $key): bool => isset($existingAttributes[$key])
+                    && is_numeric($existingAttributes[$key])
+                    && (float) $existingAttributes[$key] > 0,
+            );
+            if ($existingHasPrice) {
+                foreach (self::PRICE_ATTRIBUTE_KEYS as $priceKey) {
+                    if (
+                        array_key_exists($priceKey, $data['attributes'])
+                        && (float) ($data['attributes'][$priceKey] ?? 0) !== (float) ($existingAttributes[$priceKey] ?? 0)
+                    ) {
+                        throw ValidationException::withMessages([
+                            'attributes' => ['Selling prices cannot be changed after a product is created. Cashiers can enter a different price at checkout.'],
+                        ]);
+                    }
+                }
+            }
+        }
+
+        if (! empty($data['variant_prices'])) {
+            throw ValidationException::withMessages([
+                'variant_prices' => ['Activity selling prices cannot be changed after a product is created.'],
+            ]);
+        }
+
+        foreach (($data['activities'] ?? []) as $setting) {
+            if (! is_array($setting)) {
+                continue;
+            }
+            $activityUuid = $setting['id'] ?? $setting['activity_id'] ?? null;
+            if (! is_string($activityUuid) || $activityUuid === '') {
+                continue;
+            }
+            $intended = isset($setting['price_override']) && $setting['price_override'] !== '' && $setting['price_override'] !== null
+                ? round((float) $setting['price_override'], 2)
+                : null;
+            $current = $product->activities()
+                ->where('tenant_activities.uuid', $activityUuid)
+                ->first()?->pivot->price_override;
+            $current = $current !== null ? round((float) $current, 2) : null;
+
+            if ($intended !== $current) {
+                throw ValidationException::withMessages([
+                    'activities' => ['Activity selling prices cannot be changed after a product is created.'],
+                ]);
+            }
+        }
     }
 
     private function syncActivityAssignments(
