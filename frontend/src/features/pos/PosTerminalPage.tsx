@@ -1512,34 +1512,6 @@ export function PosTerminalPage() {
           </button>
           <button
             type="button"
-            onClick={holdCurrentOrder}
-            disabled={cart.length === 0}
-            className="flex h-9 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 disabled:opacity-40"
-          >
-            <Pause className="h-3.5 w-3.5" aria-hidden="true" />
-            Hold
-          </button>
-          {heldOrders.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setShowHeldDialog(true)}
-              className="flex h-9 items-center gap-1.5 rounded-full bg-amber-100 px-3 text-xs font-bold text-amber-800 transition hover:bg-amber-200"
-            >
-              <Play className="h-3.5 w-3.5" aria-hidden="true" />
-              Held · {heldOrders.length}
-            </button>
-          )}
-          <Link
-            to="/app"
-            aria-label="Exit POS — the current cart is kept on this device"
-            title="Exit POS (cart is kept on this device)"
-            className="flex h-9 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 transition hover:bg-slate-100"
-          >
-            <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-            Exit
-          </Link>
-          <button
-            type="button"
             onClick={() => setShowNotificationsDialog(true)}
             aria-label={`Notifications${(notificationsQuery.data?.unread_count ?? 0) > 0 ? `, ${notificationsQuery.data?.unread_count} unread` : ""}`}
             aria-haspopup="dialog"
@@ -2127,6 +2099,43 @@ export function PosTerminalPage() {
                   {cartItemCount === 1 ? "" : "s"}
                 </p>
               </div>
+            </div>
+            <div
+              className={`${cartOpen ? "flex" : "hidden"} items-center gap-1 lg:flex`}
+              onClick={(event) => event.stopPropagation()}
+            >
+              <button
+                type="button"
+                onClick={holdCurrentOrder}
+                disabled={cart.length === 0}
+                aria-label="Hold order"
+                title="Hold this order"
+                className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 disabled:opacity-40"
+              >
+                <Pause className="h-4 w-4" aria-hidden="true" />
+              </button>
+              {heldOrders.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowHeldDialog(true)}
+                  aria-label={`Held orders (${heldOrders.length})`}
+                  title="Resume a held order"
+                  className="relative flex h-8 w-8 items-center justify-center rounded-full bg-amber-100 text-amber-800 transition hover:bg-amber-200"
+                >
+                  <Play className="h-4 w-4" aria-hidden="true" />
+                  <span className="absolute -right-0.5 -top-0.5 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-bold text-slate-900">
+                    {heldOrders.length}
+                  </span>
+                </button>
+              )}
+              <Link
+                to="/app"
+                aria-label="Exit POS — the current cart is kept on this device"
+                title="Exit POS (cart is kept on this device)"
+                className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
+              >
+                <LogOut className="h-4 w-4" aria-hidden="true" />
+              </Link>
             </div>
             {cartOpen && (
               <button
