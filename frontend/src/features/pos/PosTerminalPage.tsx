@@ -1,7 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import {
   BadgeCheck,
-  Barcode,
   Bell,
   ChevronDown,
   ChevronLeft,
@@ -12,6 +11,7 @@ import {
   Menu,
   Minus,
   Pause,
+  Play,
   Plus,
   Printer,
   ScanLine,
@@ -57,6 +57,7 @@ import {
 } from "../../lib/pos/hooks";
 import { PosNumPad } from "./PosNumPad";
 import { PosSearchBox } from "./PosSearchBox";
+import { BarcodeScanDialog } from "./BarcodeScanDialog";
 import { POS_SHORTCUT_HELP, resolvePosShortcut, type PosShortcutAction } from "./posKeyboard";
 import { PosDiscountDialog, type AppliedDiscount } from "./PosDiscountDialog";
 import type { CreateSaleInput, PosCategory, PosCustomer, PosSale } from "../../lib/api/pos";
@@ -185,7 +186,6 @@ export function PosTerminalPage() {
   const [letter, setLetter] = useState("");
   const [letterTerm, setLetterTerm] = useState("");
   const [searchPage, setSearchPage] = useState(1);
-  const [barcode, setBarcode] = useState("");
   const [lookupBusy, setLookupBusy] = useState(false);
   const [cart, setCart] = useState<CartLine[]>([]);
   const [paymentMethod, setPaymentMethod] = useState<"cash" | "mpesa" | "card" | "mixed">("cash");
@@ -723,8 +723,8 @@ export function PosTerminalPage() {
     setSelectedOptionIds([]);
   }
 
-  async function handleBarcodeLookup() {
-    const code = barcode.trim();
+  async function lookupBarcode(scannedCode: string) {
+    const code = scannedCode.trim();
     if (!tenantId || !activeTerminal || code === "") return;
     setLookupBusy(true);
     setError(null);
@@ -745,7 +745,6 @@ export function PosTerminalPage() {
         return;
       }
       addToCart(match, code);
-      setBarcode("");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Barcode lookup failed.");
     } finally {
@@ -1136,8 +1135,7 @@ export function PosTerminalPage() {
   const padLine = padLineIndex >= 0 ? cart[padLineIndex] : null;
   const cartItemCount = cart.reduce((sum, line) => sum + line.quantity, 0);
   const customers = customersQuery.data ?? [];
-  const numPadDoneDisabled =
-    numPad?.mode === "quantity" ? !(Number(numPad.draft) > 0) : false;
+  const numPadDoneDisabled = numPad?.mode === "quantity" ? !(Number(numPad.draft) > 0) : false;
 
   function scrollCategoryRail(direction: -1 | 1) {
     document.getElementById("pos-category-rail")?.scrollBy({
@@ -1502,6 +1500,44 @@ export function PosTerminalPage() {
               {online ? "Online" : "Offline"}
             </span>
           </div>
+          <button
+            type="button"
+            onClick={() => setShowBarcodeDialog(true)}
+            aria-label="Scan barcode"
+            title="Scan barcode — camera, scanner or manual entry"
+            className="flex h-9 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 transition hover:bg-slate-100"
+          >
+            <ScanLine className="h-3.5 w-3.5" aria-hidden="true" />
+            Barcode
+          </button>
+          <button
+            type="button"
+            onClick={holdCurrentOrder}
+            disabled={cart.length === 0}
+            className="flex h-9 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 disabled:opacity-40"
+          >
+            <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+            Hold
+          </button>
+          {heldOrders.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowHeldDialog(true)}
+              className="flex h-9 items-center gap-1.5 rounded-full bg-amber-100 px-3 text-xs font-bold text-amber-800 transition hover:bg-amber-200"
+            >
+              <Play className="h-3.5 w-3.5" aria-hidden="true" />
+              Held · {heldOrders.length}
+            </button>
+          )}
+          <Link
+            to="/app"
+            aria-label="Exit POS — the current cart is kept on this device"
+            title="Exit POS (cart is kept on this device)"
+            className="flex h-9 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 transition hover:bg-slate-100"
+          >
+            <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+            Exit
+          </Link>
           <button
             type="button"
             onClick={() => setShowNotificationsDialog(true)}
@@ -2622,7 +2658,7 @@ export function PosTerminalPage() {
                   />
                   Print receipt automatically after payment
                 </label>
-                <div className="grid grid-cols-2 gap-2">
+                <div>
                   <button
                     type="button"
                     onClick={() => {
@@ -2633,60 +2669,13 @@ export function PosTerminalPage() {
                       }
                     }}
                     disabled={!canOpenDiscountDialog}
-                    className="flex h-12 flex-col items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600 transition hover:bg-slate-100 disabled:opacity-40"
+                    className="flex h-12 w-full flex-col items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600 transition hover:bg-slate-100 disabled:opacity-40"
                   >
                     <span className="text-base font-bold leading-4">Discount</span>
                     <span className="mt-0.5 text-[9px] text-slate-400">
                       {freshAppliedDiscount ? "Approved" : "Request"}
                     </span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowBarcodeDialog(true)}
-                    className="flex h-12 flex-col items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600 transition hover:bg-slate-100"
-                  >
-                    <Barcode className="h-5 w-5" aria-hidden="true" />
-                    <span className="mt-0.5 text-[9px] font-semibold">Barcode</span>
-                  </button>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (cart.length > 0) {
-                        holdCurrentOrder();
-                      } else {
-                        setShowHeldDialog(true);
-                      }
-                    }}
-                    disabled={cart.length === 0 && heldOrders.length === 0}
-                    className="flex h-12 flex-col items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600 transition hover:bg-slate-100 disabled:opacity-40"
-                  >
-                    <span className="flex items-center gap-1.5 text-base font-bold leading-4">
-                      <Pause className="h-4 w-4" aria-hidden="true" />
-                      Hold
-                      {heldOrders.length > 0 && (
-                        <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold text-amber-800">
-                          {heldOrders.length}
-                        </span>
-                      )}
-                    </span>
-                    <span className="mt-0.5 text-[9px] text-slate-400">
-                      {cart.length > 0 ? "Park this order" : "Resume held orders"}
-                    </span>
-                  </button>
-                  <Link
-                    to="/app"
-                    aria-label="Exit POS — the current cart is kept on this device"
-                    title="Exit POS (cart is kept on this device)"
-                    className="flex h-12 flex-col items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600 transition hover:bg-slate-100"
-                  >
-                    <span className="flex items-center gap-1.5 text-base font-bold leading-4">
-                      <LogOut className="h-4 w-4" aria-hidden="true" />
-                      Exit
-                    </span>
-                    <span className="mt-0.5 text-[9px] text-slate-400">Back to dashboard</span>
-                  </Link>
                 </div>
                 <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-2">
                   <button
@@ -2919,43 +2908,15 @@ export function PosTerminalPage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={showBarcodeDialog} onOpenChange={setShowBarcodeDialog}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Scan or enter barcode</DialogTitle>
-            <DialogDescription>
-              Scan a product barcode, or type it and press Enter / Scan.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex items-end gap-2">
-            <div className="flex-1">
-              <Field
-                label="Barcode"
-                name="barcode"
-                value={barcode}
-                onChange={(event) => setBarcode(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.preventDefault();
-                    void handleBarcodeLookup();
-                  }
-                }}
-                placeholder="Scan barcode and press Enter"
-              />
-            </div>
-            <Button
-              onClick={() => void handleBarcodeLookup()}
-              loading={lookupBusy}
-              disabled={barcode.trim() === ""}
-            >
-              <span className="inline-flex items-center gap-2">
-                <ScanLine className="h-4 w-4" aria-hidden="true" />
-                Scan
-              </span>
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <BarcodeScanDialog
+        open={showBarcodeDialog}
+        onOpenChange={setShowBarcodeDialog}
+        busy={lookupBusy}
+        onCode={(code) => {
+          setShowBarcodeDialog(false);
+          void lookupBarcode(code);
+        }}
+      />
 
       <Dialog open={showOrderTypeDialog} onOpenChange={setShowOrderTypeDialog}>
         <DialogContent className="border-ws-line bg-ws-surface text-ws-text">
