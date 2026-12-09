@@ -95,6 +95,12 @@ final class InventoryService
             ]);
         }
 
+        if ($variant->product?->tracking_mode === 'service') {
+            throw ValidationException::withMessages([
+                'lines' => ["{$variant->product->name} is a service and is not stock tracked."],
+            ]);
+        }
+
         return $variant;
     }
 
@@ -483,11 +489,13 @@ final class InventoryService
 
             if (! $tracked) {
                 $items[] = $build(null, (float) ($rows[''] ?? 0));
+
                 continue;
             }
 
             if ($rows === []) {
                 $items[] = $build(null, 0.0);
+
                 continue;
             }
 

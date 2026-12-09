@@ -349,6 +349,52 @@ class PosTest extends TestCase
             );
     }
 
+    public function test_service_products_are_searchable_and_sell_without_inventory_movements(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner] = $this->tenantWithProduct();
+        $service = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/products", [
+                'name' => 'Consultation',
+                'sku' => 'SVC-CONSULT',
+                'base_unit' => 'piece',
+                'tracking_mode' => 'service',
+                'selling_price' => 500,
+            ])
+            ->assertCreated()
+            ->json('data');
+        $variantId = $service['variants'][0]['id'];
+
+        $terminal = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals", ['name' => 'Till 1'])
+            ->assertCreated()
+            ->json('data');
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals/{$terminal['id']}/shifts/open", [])
+            ->assertCreated();
+
+        $search = $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/products?terminal_id={$terminal['id']}&search=Consultation")
+            ->assertOk()
+            ->json('data.products');
+        $this->assertSame('service', $search[0]['tracking_mode'] ?? null);
+
+        $sale = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                'terminal_id' => $terminal['id'],
+                'items' => [['variant_id' => $variantId, 'quantity' => 2]],
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.total_amount', 1000)
+            ->json('data');
+
+        $this->assertDatabaseHas('pos_sale_items', [
+            'sale_id' => PosSale::where('uuid', $sale['id'])->value('id'),
+            'quantity' => 2,
+        ]);
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->assertDatabaseCount('inventory_movement_lines', 0);
+    }
+
     public function test_product_checkout_options_are_tenant_configured_priced_and_persisted(): void
     {
         ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variantId, 'product' => $productId] = $this->tenantWithProduct();

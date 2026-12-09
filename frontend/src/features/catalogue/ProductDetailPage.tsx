@@ -274,6 +274,7 @@ function EditProductForm({ tenantId, product }: { tenantId: string; product: Pro
               <option value="serial">Serial</option>
               <option value="expiry">Expiry</option>
               <option value="combination">Combination</option>
+              <option value="service">Service (no stock)</option>
             </Select>
             <Select
               label="Status"
@@ -607,7 +608,10 @@ export function ProductDetailPage() {
           >
             {item.status}
           </Badge>
-          <p className="mt-2 text-xs text-gray-500">Tracking: {item.tracking_mode}</p>
+          <p className="mt-2 text-xs text-gray-500">
+            Tracking:{" "}
+            {item.tracking_mode === "service" ? "Service (not stock counted)" : item.tracking_mode}
+          </p>
         </Card>
         <Card title="Packaging">
           <p className="text-sm text-gray-700">

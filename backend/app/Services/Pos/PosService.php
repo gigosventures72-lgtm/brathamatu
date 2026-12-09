@@ -257,6 +257,7 @@ final class PosService
                     'name' => $product->category->name,
                 ] : null,
                 'description' => $product->description,
+                'tracking_mode' => $product->tracking_mode,
                 'pos_options' => $product->pos_options ?? [],
                 'status' => $product->status,
                 'sku' => $primary['sku'] ?? null,
@@ -1543,6 +1544,10 @@ final class PosService
         array $metadata = [],
         ?int $activityId = null,
     ): void {
+        if ($variant->product?->tracking_mode === 'service') {
+            return;
+        }
+
         $location = StockLocation::query()
             ->where('tenant_id', $tenant->id)
             ->when($branchId, fn ($query, $id) => $query->where(fn ($inner) => $inner

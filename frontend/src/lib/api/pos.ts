@@ -171,6 +171,7 @@ export const posProductSchema = z.object({
   brand: nullableString,
   category: z.object({ id: z.string(), name: z.string() }).nullable(),
   description: nullableString,
+  tracking_mode: z.string().nullable().optional(),
   pos_options: z.array(posProductOptionSchema).default([]),
   status: z.string(),
   sku: nullableString,

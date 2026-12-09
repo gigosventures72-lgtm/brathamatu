@@ -3,7 +3,6 @@
 namespace App\Services\Integrations;
 
 use App\Models\Catalogue;
-use App\Models\CatalogueVersion;
 use App\Models\IntegrationConflict;
 use App\Models\IntegrationConnection;
 use App\Models\IntegrationMapping;
@@ -239,6 +238,7 @@ final class IntegrationService
             foreach ($rows as $row) {
                 if (! is_array($row)) {
                     $skipped++;
+
                     continue;
                 }
 
@@ -444,6 +444,7 @@ final class IntegrationService
 
         if ($name === '' || $sku === '') {
             $this->recordConflict($connection, $run, 'products', $sku ?: null, 'missing_required_fields', $record);
+
             return 'conflict';
         }
 
@@ -458,6 +459,7 @@ final class IntegrationService
 
             if (! $accepted && $product !== null && $product->name !== $name) {
                 $this->recordConflict($connection, $run, 'products', $sku, 'name_mismatch', $record);
+
                 return 'conflict';
             }
 
@@ -483,6 +485,7 @@ final class IntegrationService
                 ->exists();
             if ($taken) {
                 $this->recordConflict($connection, $run, 'products', $sku, 'barcode_conflict', $record);
+
                 return 'conflict';
             }
         }
@@ -497,7 +500,7 @@ final class IntegrationService
                 'category_id' => $category?->id,
                 'description' => $record['description'] ?? null,
                 'status' => $this->normaliseProductStatus($record['status'] ?? 'active'),
-                'tracking_mode' => in_array($record['tracking_mode'] ?? 'quantity', ['quantity', 'batch', 'serial', 'expiry', 'combination'], true)
+                'tracking_mode' => in_array($record['tracking_mode'] ?? 'quantity', ['quantity', 'batch', 'serial', 'expiry', 'combination', 'service'], true)
                     ? ($record['tracking_mode'] ?? 'quantity')
                     : 'quantity',
                 'supplier_ref' => $record['supplier_ref'] ?? null,
@@ -559,6 +562,7 @@ final class IntegrationService
 
         if ($sku === '' || ! is_numeric($quantity) || (float) $quantity === 0.0) {
             $this->recordConflict($connection, $run, 'movements', $sku ?: null, 'invalid_movement_row', $record);
+
             return 'conflict';
         }
 
@@ -569,6 +573,7 @@ final class IntegrationService
 
         if ($variant === null) {
             $this->recordConflict($connection, $run, 'movements', $sku, 'unknown_sku', $record);
+
             return 'conflict';
         }
 

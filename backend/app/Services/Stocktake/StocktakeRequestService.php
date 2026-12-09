@@ -46,6 +46,7 @@ final class StocktakeRequestService
         if ($productCount === 0) {
             $reasons[] = 'Your catalogue has no active products.';
         }
+
         return [
             'id' => $catalogue?->uuid,
             'catalogue_id' => $catalogue?->id,
@@ -391,6 +392,8 @@ final class StocktakeRequestService
             return ProductVariant::query()
                 ->where('tenant_id', $tenant->id)
                 ->where('status', 'active')
+                ->whereHas('product', fn ($product) => $product
+                    ->where(fn ($mode) => $mode->where('tracking_mode', '!=', 'service')->orWhereNull('tracking_mode')))
                 ->whereHas('product.category', fn ($query) => $query->whereIn('uuid', $payload))
                 ->count();
         }
@@ -399,6 +402,8 @@ final class StocktakeRequestService
             return ProductVariant::query()
                 ->where('tenant_id', $tenant->id)
                 ->where('status', 'active')
+                ->whereHas('product', fn ($product) => $product
+                    ->where(fn ($mode) => $mode->where('tracking_mode', '!=', 'service')->orWhereNull('tracking_mode')))
                 ->where(function ($query) use ($payload): void {
                     $query->whereIn('uuid', $payload)->orWhereIn('sku', $payload);
                 })

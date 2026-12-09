@@ -88,6 +88,7 @@ const initialProductValues = {
   reorder_level: "",
   cost_price: "",
   selling_price: "",
+  tracking_mode: "quantity",
 };
 
 const defaultDeclaration =
@@ -147,6 +148,7 @@ function ProductsPanel({
         reorder_level: values.reorder_level ? Number(values.reorder_level) : null,
         cost_price: values.cost_price ? Number(values.cost_price) : null,
         selling_price: values.selling_price ? Number(values.selling_price) : null,
+        tracking_mode: values.tracking_mode,
         status: "active",
       },
       {
@@ -412,6 +414,20 @@ function ProductsPanel({
                   error={fieldErrors.variant_name}
                   onChange={(e) => set("variant_name", e.target.value)}
                 />
+                <Select
+                  label="What are you selling?"
+                  name="product_tracking_mode"
+                  value={values.tracking_mode}
+                  onChange={(e) => set("tracking_mode", e.target.value)}
+                  hint="Services sell in POS without stock counting or inventory movements"
+                >
+                  <option value="quantity">Stocked product</option>
+                  <option value="batch">Batch-tracked product</option>
+                  <option value="serial">Serial-tracked product</option>
+                  <option value="expiry">Expiry-tracked product</option>
+                  <option value="combination">Batch + serial product</option>
+                  <option value="service">Service (no stock)</option>
+                </Select>
                 <Field
                   label="Brand"
                   name="product_brand"

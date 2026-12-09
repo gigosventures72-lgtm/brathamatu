@@ -1967,6 +1967,11 @@ export function PosTerminalPage() {
                         <span className="absolute bottom-2 left-2 max-w-[75%] truncate rounded-full bg-slate-900/80 px-2 py-1 text-[10px] font-medium text-white">
                           {product.category?.name ?? product.brand ?? "Catalogue item"}
                         </span>
+                        {product.tracking_mode === "service" && (
+                          <span className="absolute left-2 top-2 rounded-full bg-sky-600/90 px-2 py-1 text-[10px] font-semibold text-white">
+                            Service
+                          </span>
+                        )}
                         <button
                           type="button"
                           aria-label={`Details and options for ${product.name}`}

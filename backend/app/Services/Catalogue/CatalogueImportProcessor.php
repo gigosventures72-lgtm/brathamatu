@@ -721,7 +721,10 @@ final class CatalogueImportProcessor
         }
 
         $tracking = strtolower(trim($this->value($data, $mapping, 'tracking_mode')));
-        if ($tracking !== '' && ! in_array($tracking, ['quantity', 'batch', 'serial', 'expiry', 'combination'], true)) {
+        if (in_array($tracking, ['non-stock', 'non stock', 'nonstock', 'intangible', 'service'], true)) {
+            $tracking = 'service';
+        }
+        if ($tracking !== '' && ! in_array($tracking, ['quantity', 'batch', 'serial', 'expiry', 'combination', 'service'], true)) {
             $errors[] = 'Tracking mode is not recognised.';
         }
 

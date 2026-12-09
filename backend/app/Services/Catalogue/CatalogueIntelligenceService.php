@@ -179,12 +179,12 @@ final class CatalogueIntelligenceService
             ]);
         }
 
-        return DB::transaction(function () use ($tenant, $recommendation, $reviewerId, $reason): CatalogueRecommendation {
+        return DB::transaction(function () use ($recommendation, $reviewerId, $reason): CatalogueRecommendation {
             $product = $recommendation->product()->lockForUpdate()->firstOrFail();
 
             if ($recommendation->type === 'tracking_mode') {
                 $trackingMode = $recommendation->proposed_changes['tracking_mode'] ?? null;
-                if (in_array($trackingMode, ['quantity', 'batch', 'serial', 'expiry', 'combination'], true)) {
+                if (in_array($trackingMode, ['quantity', 'batch', 'serial', 'expiry', 'combination', 'service'], true)) {
                     $product->update(['tracking_mode' => $trackingMode]);
                 }
             }

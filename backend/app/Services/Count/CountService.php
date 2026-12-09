@@ -10,8 +10,8 @@ use App\Models\CountSubmissionLock;
 use App\Models\JobAssignment;
 use App\Models\ProductVariant;
 use App\Models\StocktakeJob;
-use App\Models\UnknownProductReport;
 use App\Models\UnitOfMeasure;
+use App\Models\UnknownProductReport;
 use App\Models\User;
 use App\Services\Operations\JobOperationsService;
 use App\Services\Stocktake\StocktakeWorkflow;
@@ -489,6 +489,8 @@ final class CountService
         $query = ProductVariant::withoutGlobalScope('tenant')
             ->where('tenant_id', $job->tenant_id)
             ->where('status', 'active')
+            ->whereHas('product', fn ($product) => $product
+                ->where(fn ($mode) => $mode->where('tracking_mode', '!=', 'service')->orWhereNull('tracking_mode')))
             ->with(['product:id,uuid,name,brand,status', 'baseUnit:id,uuid,code,name,dimension,factor_to_base', 'packagingUnit:id,uuid,code,name,factor_to_base', 'barcodes:id,variant_id,barcode,type,is_primary']);
 
         $scope = $job->product_scope ?? 'all';
