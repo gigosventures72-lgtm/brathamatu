@@ -239,6 +239,7 @@ export function PosTerminalPage() {
     typeof navigator === "undefined" ? true : navigator.onLine,
   );
   const [cartNavActive, setCartNavActive] = useState(false);
+  const [cartOpen, setCartOpen] = useState(false);
   const [showShortcutHelp, setShowShortcutHelp] = useState(false);
   const [pendingRemoveIndex, setPendingRemoveIndex] = useState<number | null>(null);
   const [customerHighlight, setCustomerHighlight] = useState(-1);
@@ -903,6 +904,7 @@ export function PosTerminalPage() {
         setOrderNote("");
         setShowOrderNote(false);
         setCartNavActive(false);
+        setCartOpen(false);
         if (autoPrintReceipt) {
           printReceipt(sale);
         }
@@ -1507,10 +1509,15 @@ export function PosTerminalPage() {
               {online ? "Online" : "Offline"}
             </span>
           </div>
-          <div className="flex h-9 items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-600">
+          <button
+            type="button"
+            onClick={() => setCartOpen(true)}
+            aria-label="Open cart"
+            className="flex h-9 items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-600 transition hover:bg-slate-100"
+          >
             <ShoppingCart className="h-3.5 w-3.5" aria-hidden="true" />
             Cart · {cartItemCount}
-          </div>
+          </button>
           <button
             type="button"
             onClick={holdCurrentOrder}
@@ -2113,7 +2120,11 @@ export function PosTerminalPage() {
 
         <aside
           aria-labelledby="pos-cart-heading"
-          className="flex min-h-0 flex-col border-t border-slate-200 bg-white lg:border-l lg:border-t-0"
+          className={`flex min-h-0 flex-col border-t border-slate-200 bg-white transition-[transform,visibility] duration-300 ease-out lg:border-l lg:border-t-0 max-lg:fixed max-lg:inset-0 max-lg:z-40 max-lg:border-0 ${
+            cartOpen
+              ? "max-lg:visible max-lg:translate-x-0"
+              : "max-lg:invisible max-lg:translate-x-full"
+          }`}
         >
           <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
             <div className="flex min-w-0 items-center gap-2.5">
@@ -2133,15 +2144,25 @@ export function PosTerminalPage() {
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              aria-label="Clear order"
-              disabled={cart.length === 0}
-              onClick={startNewOrder}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-400 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-40"
-            >
-              <Trash2 className="h-4 w-4" aria-hidden="true" />
-            </button>
+            <div className="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                aria-label="Close cart"
+                onClick={() => setCartOpen(false)}
+                className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 lg:hidden"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                aria-label="Clear order"
+                disabled={cart.length === 0}
+                onClick={startNewOrder}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-400 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-40"
+              >
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
           </div>
 
           <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
