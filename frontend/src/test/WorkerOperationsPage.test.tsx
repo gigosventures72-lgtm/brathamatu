@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { WorkerAssignmentOperationsPage } from '../features/operations/WorkerAssignmentOperationsPage'
@@ -165,24 +165,39 @@ describe('WorkerAssignmentOperationsPage', () => {
     expect(screen.getAllByText('SOP acknowledgement pending').length).toBeGreaterThan(0)
     expect(screen.getByText('Acknowledge the job SOP.')).toBeInTheDocument()
 
-    const checkInButton = screen.getByRole('button', { name: 'Check in on site' })
-    expect(checkInButton).toBeDisabled()
+    const openCheckInDialog = async () => {
+      await userEvent.click(screen.getByRole('button', { name: 'Check in on site' }))
+      return screen.findByRole('dialog')
+    }
+    const closeCheckInDialog = async () => {
+      await userEvent.keyboard('{Escape}')
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    }
+    const expectCheckInDisabled = async () => {
+      const dialog = await openCheckInDialog()
+      expect(within(dialog).getByRole('button', { name: 'Check in on site' })).toBeDisabled()
+      await closeCheckInDialog()
+    }
+
+    await expectCheckInDisabled()
 
     await userEvent.click(screen.getByRole('button', { name: 'Acknowledge SOP' }))
 
     await waitFor(() => expect(screen.getAllByText('Checklist pending').length).toBeGreaterThan(0))
-    expect(screen.getByRole('button', { name: 'Check in on site' })).toBeDisabled()
+    await expectCheckInDisabled()
 
     const yesButtons = screen.getAllByRole('button', { name: 'Yes' })
     await userEvent.click(yesButtons[0])
     await waitFor(() => expect(screen.getAllByText('Required checklist (1/2)').length).toBeGreaterThan(0))
-    expect(screen.getByRole('button', { name: 'Check in on site' })).toBeDisabled()
+    await expectCheckInDisabled()
 
     await userEvent.click(screen.getAllByRole('button', { name: 'Yes' })[1])
     await waitFor(() => expect(screen.getAllByText('Awaiting site check-in').length).toBeGreaterThan(0))
-    expect(screen.getByRole('button', { name: 'Check in on site' })).toBeEnabled()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Check in on site' }))
+    const checkInDialog = await openCheckInDialog()
+    const checkInSubmit = within(checkInDialog).getByRole('button', { name: 'Check in on site' })
+    expect(checkInSubmit).toBeEnabled()
+    await userEvent.click(checkInSubmit)
 
     await waitFor(() => expect(screen.getAllByText('Counting in progress').length).toBeGreaterThan(0))
     expect(screen.getByText(/Count started after check-in/)).toBeInTheDocument()
@@ -191,5 +206,5 @@ describe('WorkerAssignmentOperationsPage', () => {
     expect(calledUrls.some((entry) => entry.includes('/procedure/acknowledge'))).toBe(true)
     expect(calledUrls.filter((entry) => entry.includes('/checklists/')).length).toBe(2)
     expect(calledUrls.some((entry) => entry.endsWith('/check-in'))).toBe(true)
-  })
+  }, 20_000)
 })
