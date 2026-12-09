@@ -1077,6 +1077,13 @@ export interface ProductInput {
   cost_price?: number | null;
   selling_price?: number | null;
   attributes?: Record<string, unknown> | null;
+  activities?: Array<{
+    id: string;
+    is_available?: boolean;
+    price_override?: number | null;
+    pos_settings?: unknown;
+    sort_order?: number;
+  }>;
 }
 
 export interface ProductFilters {

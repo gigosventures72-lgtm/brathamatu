@@ -20,6 +20,7 @@ import {
   useDiscontinueProduct,
   useProduct,
   useRemoveProductBarcode,
+  useTenantActivities,
   useUploadProductImage,
   useUpdateProduct,
 } from "../../lib/auth/hooks";
@@ -117,6 +118,15 @@ function ProductImageCard({
 
 function EditProductForm({ tenantId, product }: { tenantId: string; product: Product }) {
   const update = useUpdateProduct(tenantId);
+  const tenantActivities = useTenantActivities(tenantId);
+  const sellableActivities = (tenantActivities.data ?? []).filter(
+    (activity) => activity.status === "active",
+  );
+  const initialActivityIds = product.activities
+    .filter((activity) => activity.is_available)
+    .map((activity) => activity.id);
+  const [activitySelection, setActivitySelection] = useState<string[] | null>(null);
+  const selectedActivityIds = activitySelection ?? initialActivityIds;
   const [posOptions, setPosOptions] = useState(
     product.pos_options.map((option) => ({ ...option, price: String(option.price) })),
   );
@@ -154,10 +164,26 @@ function EditProductForm({ tenantId, product }: { tenantId: string; product: Pro
     event.preventDefault();
     setError(null);
     setNotice(null);
+    const selectionChanged =
+      [...selectedActivityIds].sort().join(",") !== [...initialActivityIds].sort().join(",");
     update.mutate(
       {
         productId: product.id,
         input: {
+          ...(sellableActivities.length > 1 && selectionChanged
+            ? {
+                activities: sellableActivities.map((activity) => {
+                  const existing = product.activities.find((item) => item.id === activity.id);
+                  return {
+                    id: activity.id,
+                    is_available: selectedActivityIds.includes(activity.id),
+                    price_override: existing?.price_override ?? null,
+                    pos_settings: existing?.pos_settings ?? null,
+                    sort_order: existing?.sort_order ?? 0,
+                  };
+                }),
+              }
+            : {}),
           name: values.name,
           sku: values.sku,
           variant_name: values.variant_name || null,
@@ -408,6 +434,43 @@ function EditProductForm({ tenantId, product }: { tenantId: string; product: Pro
               Add checkout option
             </Button>
           </section>
+          {sellableActivities.length > 1 && (
+            <fieldset className="space-y-2 rounded-xl border border-gray-200 p-4">
+              <legend className="px-1 text-sm font-semibold text-gray-900">
+                Sell in activities
+              </legend>
+              <p className="text-xs text-gray-500">
+                The item only appears in the POS for the activities you select. Activity price
+                overrides are set at creation and cannot be changed here.
+              </p>
+              <div className="flex flex-wrap gap-3">
+                {sellableActivities.map((activity) => {
+                  const existing = product.activities.find((item) => item.id === activity.id);
+                  return (
+                    <label
+                      key={activity.id}
+                      className="flex items-center gap-2 text-sm text-gray-700"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selectedActivityIds.includes(activity.id)}
+                        onChange={(event) => {
+                          const next = event.target.checked
+                            ? [...selectedActivityIds, activity.id]
+                            : selectedActivityIds.filter((id) => id !== activity.id);
+                          setActivitySelection(next);
+                        }}
+                      />
+                      {activity.name}
+                      {existing?.price_override != null
+                        ? ` · custom price ${formatKes(existing.price_override)}`
+                        : ""}
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+          )}
           <Button type="submit" loading={update.isPending}>
             Save changes
           </Button>

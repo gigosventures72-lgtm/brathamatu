@@ -442,4 +442,98 @@ class ActivityCataloguePosTest extends TestCase
             ->assertJsonPath('data.products.0.name', 'Salt')
             ->assertJsonPath('data.activity', null);
     }
+
+    public function test_adding_an_activity_keeps_the_previous_one_active_and_new_items_sell_under_it(): void
+    {
+        $tenant = Tenant::create(['name' => 'Growing Business', 'status' => 'active']);
+        $owner = $this->memberOf($tenant);
+
+        $capability = BusinessCapability::query()->where('slug', 'pos.sales')->first();
+        if ($capability) {
+            TenantEntitlement::query()->create([
+                'tenant_id' => $tenant->id,
+                'capability_entitlement_id' => $capability->entitlement->id,
+                'status' => 'active',
+                'value' => true,
+            ]);
+        }
+
+        $first = TenantActivity::create([
+            'tenant_id' => $tenant->id,
+            'name' => 'Retail',
+            'status' => 'active',
+            'is_primary' => true,
+            'source' => 'tenant',
+        ]);
+
+        $product = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/products", [
+                'name' => 'Sugar 1kg',
+                'sku' => 'SUGAR-1KG',
+                'base_unit' => 'piece',
+                'selling_price' => 120,
+            ])
+            ->assertCreated()
+            ->json('data');
+        $this->assertSame($first->uuid, $product['activities'][0]['id']);
+
+        $second = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/activities", ['name' => 'Butchery'])
+            ->assertCreated()
+            ->json('data');
+
+        $this->assertDatabaseHas('tenant_activities', [
+            'tenant_id' => $tenant->id,
+            'name' => 'Retail',
+            'status' => 'active',
+            'is_primary' => true,
+        ]);
+        $this->assertDatabaseHas('tenant_activities', [
+            'tenant_id' => $tenant->id,
+            'name' => 'Butchery',
+            'status' => 'active',
+        ]);
+
+        $terminal = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals", ['name' => 'Till 1'])
+            ->assertCreated()
+            ->json('data');
+        $terminalModel = PosTerminal::where('uuid', $terminal['id'])->firstOrFail();
+        $this->openShift($owner, $tenant, $terminalModel);
+        TenantActivityTerminalAssignment::create([
+            'tenant_id' => $tenant->id,
+            'tenant_activity_id' => TenantActivity::where('uuid', $second['id'])->value('id'),
+            'pos_terminal_id' => $terminalModel->id,
+            'status' => 'active',
+            'assigned_by' => $owner->id,
+        ]);
+
+        $newItem = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/products", [
+                'name' => 'Beef 1kg',
+                'sku' => 'BEEF-1KG',
+                'base_unit' => 'piece',
+                'selling_price' => 450,
+                'activities' => [['id' => $second['id'], 'is_available' => true]],
+            ])
+            ->assertCreated()
+            ->json('data');
+
+        $search = $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/products?terminal_id={$terminal['id']}&activity_id={$second['id']}")
+            ->assertOk()
+            ->json('data');
+        $this->assertSame(['Beef 1kg'], array_column($search['products'], 'name'));
+
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                'terminal_id' => $terminal['id'],
+                'activity_id' => $second['id'],
+                'payment_method' => 'cash',
+                'cash_tendered' => 500,
+                'items' => [['variant_id' => $newItem['variants'][0]['id'], 'quantity' => 1]],
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.total_amount', 450);
+    }
 }

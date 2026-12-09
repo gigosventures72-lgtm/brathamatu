@@ -27,6 +27,7 @@ vi.mock("../lib/auth/hooks", () => ({
     isLoading: false,
   }),
   useProductCategories: () => ({ data: [] }),
+  useTenantActivities: () => ({ data: [] }),
   useUnitDirectory: () => ({
     data: {
       units: [

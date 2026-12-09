@@ -38,6 +38,7 @@ import {
   useUpdateProduct,
   useProductCategories,
   useProducts,
+  useTenantActivities,
   useUnitDirectory,
   useUpdateImportMapping,
   useUploadCatalogueImport,
@@ -113,6 +114,15 @@ function ProductsPanel({
   });
   const categories = useProductCategories(tenantId);
   const units = useUnitDirectory(tenantId);
+  const tenantActivities = useTenantActivities(tenantId);
+  const sellableActivities = (tenantActivities.data ?? []).filter(
+    (activity) => activity.status === "active",
+  );
+  const [activitySelection, setActivitySelection] = useState<string[] | null>(null);
+  const selectedActivityIds =
+    activitySelection ?? sellableActivities.map((activity) => activity.id);
+  const setupActivityId = new URLSearchParams(window.location.search).get("activity");
+  const setupActivity = sellableActivities.find((activity) => activity.id === setupActivityId);
   const createProduct = useCreateProduct(tenantId);
   const uploadProductImage = useUploadProductImage(tenantId);
   const createCategory = useCreateProductCategory(tenantId);
@@ -149,6 +159,11 @@ function ProductsPanel({
         cost_price: values.cost_price ? Number(values.cost_price) : null,
         selling_price: values.selling_price ? Number(values.selling_price) : null,
         tracking_mode: values.tracking_mode,
+        ...(sellableActivities.length > 1
+          ? {
+              activities: selectedActivityIds.map((id) => ({ id, is_available: true })),
+            }
+          : {}),
         status: "active",
       },
       {
@@ -156,6 +171,7 @@ function ProductsPanel({
           const imageToUpload = imageFile;
           setValues(initialProductValues);
           setImageFile(null);
+          setActivitySelection(null);
           if (imageToUpload) {
             setNotice(`${product.name} added. Uploading its image…`);
             uploadProductImage.mutate(
@@ -200,6 +216,13 @@ function ProductsPanel({
         <div className="space-y-4">
           {error && <Alert kind="error">{error}</Alert>}
           {notice && <Alert kind="success">{notice}</Alert>}
+          {setupActivity && (
+            <Alert kind="info">
+              Setting up items for <strong>{setupActivity.name}</strong>. Products you add here
+              appear in the POS under the activities selected below — check{" "}
+              {setupActivity.name} (and any others) so they can be sold.
+            </Alert>
+          )}
 
           <div className="grid gap-3 sm:grid-cols-[1fr_160px_auto]">
             <Field
@@ -550,6 +573,37 @@ function ProductsPanel({
                   onChange={(e) => set("selling_price", e.target.value)}
                   hint="Used as the authoritative POS unit price"
                 />
+                {sellableActivities.length > 1 && (
+                  <fieldset className="sm:col-span-2 lg:col-span-3">
+                    <legend className="text-sm font-medium text-gray-700">
+                      Sell in activities
+                    </legend>
+                    <p className="mb-2 text-xs text-gray-500">
+                      The item only appears in the POS for the activities you select.
+                    </p>
+                    <div className="flex flex-wrap gap-3">
+                      {sellableActivities.map((activity) => (
+                        <label
+                          key={activity.id}
+                          className="flex items-center gap-2 text-sm text-gray-700"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={selectedActivityIds.includes(activity.id)}
+                            onChange={(event) => {
+                              const next = event.target.checked
+                                ? [...selectedActivityIds, activity.id]
+                                : selectedActivityIds.filter((id) => id !== activity.id);
+                              setActivitySelection(next);
+                            }}
+                          />
+                          {activity.name}
+                          {activity.is_primary ? " (primary)" : ""}
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                )}
                 <div className="space-y-1">
                   <label
                     htmlFor="product_image"

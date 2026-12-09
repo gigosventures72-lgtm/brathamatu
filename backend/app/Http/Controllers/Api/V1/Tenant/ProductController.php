@@ -695,6 +695,9 @@ final class ProductController extends Controller
                 'price_override' => $activity->pivot->price_override !== null
                     ? (float) $activity->pivot->price_override
                     : null,
+                'pos_settings' => $activity->pivot->pos_settings !== null
+                    ? json_decode((string) $activity->pivot->pos_settings, true)
+                    : null,
                 'sort_order' => (int) $activity->pivot->sort_order,
             ])->values()->all(),
             'variants_count' => $variants->count(),

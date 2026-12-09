@@ -507,6 +507,18 @@ export const productSchema = z.object({
   packaging_factor: z.number().nullable().optional(),
   reorder_level: z.number().nullable().optional(),
   selling_price: z.number().nullable().optional(),
+  activities: z
+    .array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        is_available: z.boolean(),
+        price_override: z.number().nullable(),
+        pos_settings: z.unknown().nullable().optional(),
+        sort_order: z.number(),
+      }),
+    )
+    .default([]),
   variants_count: z.number().default(1),
   cost_price: z.number().nullable().optional(),
   stock_on_hand: z.number().nullable().optional(),

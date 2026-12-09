@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Alert, Button, Card, Field, PageHeader, PageLoader, Select } from "../../components/ui";
@@ -48,6 +49,7 @@ export function TenantSettingsPage() {
   const [newActivityCategory, setNewActivityCategory] = useState("");
   const [activityError, setActivityError] = useState<string | null>(null);
   const [activityNotice, setActivityNotice] = useState<string | null>(null);
+  const [setupActivity, setSetupActivity] = useState<{ id: string; name: string } | null>(null);
   const [moduleSaved, setModuleSaved] = useState(false);
   const [selectedMode, setSelectedMode] = useState<"external" | "brathamatu_pos">("external");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -308,6 +310,27 @@ export function TenantSettingsPage() {
           </p>
           {activityError && <Alert kind="error">{activityError}</Alert>}
           {activityNotice && <Alert kind="success">{activityNotice}</Alert>}
+          {setupActivity && (
+            <Alert kind="info">
+              <span className="flex flex-wrap items-center gap-2">
+                Set up what {setupActivity.name} sells:
+                <Link
+                  to="/business/catalogue"
+                  search={{ activity: setupActivity.id }}
+                  className="font-medium text-brand-700 underline underline-offset-2"
+                >
+                  Add POS items for {setupActivity.name}
+                </Link>
+                <button
+                  type="button"
+                  className="text-xs text-gray-500 underline"
+                  onClick={() => setSetupActivity(null)}
+                >
+                  Dismiss
+                </button>
+              </span>
+            </Alert>
+          )}
           {activities.isError && (
             <Alert kind="error">Business activities could not be loaded.</Alert>
           )}
@@ -435,8 +458,9 @@ export function TenantSettingsPage() {
                       setNewActivityName("");
                       setNewActivityCategory("");
                       setActivityNotice(
-                        `${activity.name} added. Assign it to branches and departments in Branches & locations.`,
+                        `${activity.name} added. Your previous activity stays active. Assign branches and departments in Branches & locations.`,
                       );
+                      setSetupActivity({ id: activity.id, name: activity.name });
                     },
                     onError: (error) =>
                       setActivityError(
