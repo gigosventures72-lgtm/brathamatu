@@ -66,6 +66,9 @@ export function PosConfigurationPage() {
   const visible = CONFIG_LINKS.filter((link) =>
     link.permissions.some((permission) => permissions.includes(permission)),
   );
+  const hasPosModule =
+    tenant?.operating_mode === "brathamatu_pos" ||
+    (tenant?.requested_modules.includes("pos") ?? false);
 
   return (
     <div className="space-y-6">
@@ -75,7 +78,7 @@ export function PosConfigurationPage() {
         description="Control how the POS workspace behaves: devices, business settings, discounts and integrations."
       />
 
-      {tenant?.operating_mode !== "brathamatu_pos" && (
+      {!hasPosModule && (
         <Card title="Operating mode" icon={<Store />}>
           <p className="text-sm text-ws-muted">
             This business is set to{" "}

@@ -88,12 +88,13 @@ function BannersSection({ report, notify }: SectionProps) {
   const createBanner = useCreateBanner()
   const updateBanner = useUpdateBanner()
   const deleteBanner = useDeleteBanner()
-  const [form, setForm] = useState({ title: '', body: '', link_url: '', media_asset_id: '', starts_at: '', ends_at: '', is_active: true })
+  const [form, setForm] = useState({ key: 'site', title: '', body: '', link_url: '', media_asset_id: '', starts_at: '', ends_at: '', is_active: true })
 
   function submit(event: FormEvent) {
     event.preventDefault()
     createBanner.mutate(
       {
+        key: form.key,
         title: form.title,
         body: form.body || null,
         link_url: form.link_url || null,
@@ -104,8 +105,8 @@ function BannersSection({ report, notify }: SectionProps) {
       },
       {
         onSuccess: () => {
-          notify('Banner saved. Activating it deactivates other banners with the same key.')
-          setForm({ title: '', body: '', link_url: '', media_asset_id: '', starts_at: '', ends_at: '', is_active: true })
+          notify('Banner saved. Activating it deactivates other banners in the same placement.')
+          setForm({ key: 'site', title: '', body: '', link_url: '', media_asset_id: '', starts_at: '', ends_at: '', is_active: true })
         },
         onError: (err) => report(err, 'Could not save the banner.'),
       },
@@ -125,7 +126,12 @@ function BannersSection({ report, notify }: SectionProps) {
               {banners.data?.banners.map((banner) => (
                 <li key={banner.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
                   <div>
-                    <p className="text-sm font-medium text-gray-900">{banner.title}</p>
+                    <p className="text-sm font-medium text-gray-900">
+                      {banner.title}{' '}
+                      <Badge tone={banner.key === 'pos_receipt' ? 'blue' : 'gray'}>
+                        {banner.key === 'pos_receipt' ? 'POS receipt' : 'Public site'}
+                      </Badge>
+                    </p>
                     <p className="text-xs text-gray-500">{banner.body ?? 'No supporting text'}</p>
                     <p className="mt-1 text-xs text-gray-500">
                       {banner.starts_at ? `From ${banner.starts_at}` : 'No start'} ·{' '}
@@ -172,6 +178,10 @@ function BannersSection({ report, notify }: SectionProps) {
         <Card title="New banner">
           <CollapsibleForm>
           <form onSubmit={submit} className="space-y-3">
+            <Select label="Placement" name="banner-placement" value={form.key} onChange={(event) => setForm({ ...form, key: event.target.value })}>
+              <option value="site">Public site</option>
+              <option value="pos_receipt">POS receipt popup</option>
+            </Select>
             <Field label="Title" name="banner-title" value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} />
             <Field label="Body" name="banner-body" value={form.body} onChange={(event) => setForm({ ...form, body: event.target.value })} />
             <Field label="Link URL" name="banner-link" value={form.link_url} onChange={(event) => setForm({ ...form, link_url: event.target.value })} />

@@ -10,12 +10,20 @@ export const tenantBrandingSchema = z.object({
   business_phone: z.string(),
   business_email: z.string(),
   business_address: z.string(),
+  advertisement: z
+    .object({
+      title: z.string(),
+      body: z.string().nullable(),
+      image_url: z.string().nullable(),
+      link_url: z.string().nullable(),
+    })
+    .nullable(),
 })
 
 export type TenantBranding = z.infer<typeof tenantBrandingSchema>
 export type TenantBrandingInput = Omit<
   TenantBranding,
-  'logo_url' | 'business_phone' | 'business_email' | 'business_address'
+  'logo_url' | 'business_phone' | 'business_email' | 'business_address' | 'advertisement'
 >
 
 export const tenantMpesaSettingsSchema = z.object({

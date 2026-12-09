@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Marketing\CmsBanner;
 use App\Models\Tenant;
 use App\Models\TenantPaymentSetting;
 use App\Models\TenantSetting;
@@ -85,6 +86,48 @@ class TenantSettingsTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.logo_url', null);
         Storage::disk('public')->assertMissing($path);
+    }
+
+    public function test_branding_payload_includes_the_active_pos_receipt_advertisement(): void
+    {
+        $tenant = Tenant::create(['name' => 'Ad Shop', 'status' => 'active']);
+        $owner = $this->addOwner($tenant);
+        $this->asTenant($owner, $tenant);
+
+        $this->getJson("/api/v1/tenants/{$tenant->uuid}/settings/branding")
+            ->assertOk()
+            ->assertJsonPath('data.advertisement', null);
+
+        CmsBanner::query()->create([
+            'key' => 'pos_receipt',
+            'title' => 'Weekend promo — 20% off airtime',
+            'body' => 'This weekend only at Ad Shop.',
+            'link_url' => 'https://example.com/promo',
+            'is_active' => true,
+        ]);
+        CmsBanner::query()->create([
+            'key' => 'pos_receipt',
+            'title' => 'Expired promo',
+            'is_active' => true,
+            'ends_at' => now()->subDay(),
+        ]);
+        CmsBanner::query()->create([
+            'key' => 'site',
+            'title' => 'Public site banner',
+            'is_active' => true,
+        ]);
+
+        $this->getJson("/api/v1/tenants/{$tenant->uuid}/settings/branding")
+            ->assertOk()
+            ->assertJsonPath('data.advertisement.title', 'Weekend promo — 20% off airtime')
+            ->assertJsonPath('data.advertisement.body', 'This weekend only at Ad Shop.')
+            ->assertJsonPath('data.advertisement.link_url', 'https://example.com/promo');
+
+        CmsBanner::query()->where('key', 'pos_receipt')->update(['is_active' => false]);
+
+        $this->getJson("/api/v1/tenants/{$tenant->uuid}/settings/branding")
+            ->assertOk()
+            ->assertJsonPath('data.advertisement', null);
     }
 
     public function test_stk_credentials_are_encrypted_and_never_returned_to_the_tenant(): void

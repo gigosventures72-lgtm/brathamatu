@@ -138,10 +138,10 @@ export function PosTerminalPage() {
   const canApproveDiscount =
     canManagePos || (user?.permissions.includes("pos.discount.approve") ?? false);
   const canSell = user?.permissions.includes("pos.sales.create") ?? false;
-  const posConfigured = tenantRegistration?.operating_mode === "brathamatu_pos";
   const hasPosModule =
-    posConfigured || (tenantRegistration?.requested_modules.includes("pos") ?? false);
-  const posEnabled = Boolean(hasPosModule && posConfigured && canSell);
+    tenantRegistration?.operating_mode === "brathamatu_pos" ||
+    (tenantRegistration?.requested_modules.includes("pos") ?? false);
+  const posEnabled = Boolean(hasPosModule && canSell);
   const hasStocktakingModule =
     user?.current_tenant?.requested_modules.includes("stocktaking") ?? false;
   const activitiesQuery = useTenantActivities(tenantId, posEnabled && canManagePos);
@@ -1060,7 +1060,7 @@ export function PosTerminalPage() {
       </div>
     );
   }
-  if (!posConfigured) {
+  if (!hasPosModule) {
     return (
       <div className="mx-auto max-w-2xl space-y-4 p-6">
         <Alert kind="info">
@@ -1324,6 +1324,8 @@ export function PosTerminalPage() {
   }
 
   const brandName = brandingQuery.data?.receipt_title || user?.current_tenant?.name || "BrathaMatu";
+  const posAd = brandingQuery.data?.advertisement ?? null;
+  const posAdHref = posAd?.link_url || null;
 
   function activeCartLineIndex(): number {
     return activeCartIndex >= 0 && activeCartIndex < cart.length ? activeCartIndex : -1;
@@ -3333,14 +3335,28 @@ export function PosTerminalPage() {
         >
           <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl ring-1 ring-slate-900/5">
             <div
-              className="flex items-center gap-3 px-4 py-2.5"
+              className={`flex items-center gap-3 px-4 py-2.5 ${posAdHref ? "cursor-pointer transition hover:brightness-110" : ""}`}
               style={{
                 backgroundColor: brandingQuery.data?.primary_color || "#0f1f1a",
               }}
+              {...(posAdHref
+                ? {
+                    role: "link",
+                    tabIndex: 0,
+                    title: posAd?.title ?? "Advertisement",
+                    onClick: () => window.open(posAdHref, "_blank", "noopener,noreferrer"),
+                    onKeyDown: (event: React.KeyboardEvent) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        window.open(posAdHref, "_blank", "noopener,noreferrer");
+                      }
+                    },
+                  }
+                : {})}
             >
-              {brandingQuery.data?.logo_url ? (
+              {posAd?.image_url || brandingQuery.data?.logo_url ? (
                 <img
-                  src={brandingQuery.data.logo_url}
+                  src={posAd?.image_url || brandingQuery.data?.logo_url || ""}
                   alt=""
                   className="h-8 w-8 shrink-0 rounded-lg bg-white/90 object-contain p-0.5"
                 />
@@ -3349,13 +3365,14 @@ export function PosTerminalPage() {
               )}
               <div className="min-w-0 flex-1">
                 <p className="truncate text-xs font-bold text-white">
-                  {brandingQuery.data?.receipt_title ||
+                  {posAd?.title ||
+                    brandingQuery.data?.receipt_title ||
                     user?.current_tenant?.name ||
                     "BrathaMatu POS"}
                 </p>
                 <p className="truncate text-[10px] text-white/75">
-                  POS powered by BrathaMatu
-                  {brandingQuery.data?.footer_text ? ` · ${brandingQuery.data.footer_text}` : ""}
+                  {posAd?.body ||
+                    `POS powered by BrathaMatu${brandingQuery.data?.footer_text ? ` · ${brandingQuery.data.footer_text}` : ""}`}
                 </p>
               </div>
               <span className="shrink-0 rounded-full bg-white/15 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white">

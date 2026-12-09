@@ -91,7 +91,7 @@ export function DashboardPage() {
   const posModuleFirst = requestedModules[0] === "pos";
   const canViewStocktake =
     workspace === "tenant" && hasStocktakingModule && TENANT_STOCKTAKE_VIEW_PERMISSIONS.some(can);
-  const canViewPos = isPosTenant && canAny("pos.sales.create", "pos.manage");
+  const canViewPos = hasPosModule && canAny("pos.sales.create", "pos.manage");
   const canViewBranches = can("branch.view");
   const canViewCatalogue = can("catalogue.view");
   const canManageTeam = can("tenant.users.manage");

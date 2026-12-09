@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Tenant;
 
 use App\Http\Controllers\Controller;
+use App\Models\Marketing\CmsBanner;
 use App\Models\Tenant;
 use App\Models\TenantPaymentSetting;
 use App\Models\TenantSetting;
@@ -242,6 +243,31 @@ final class TenantSettingsController extends Controller
             'business_phone' => $tenant->phone ?? '',
             'business_email' => $tenant->email ?? '',
             'business_address' => $tenant->address ?? '',
+            'advertisement' => $this->posAdvertisementPayload(),
+        ];
+    }
+
+    /**
+     * @return array{title: string, body: ?string, image_url: ?string, link_url: ?string}|null
+     */
+    private function posAdvertisementPayload(): ?array
+    {
+        $banner = CmsBanner::query()
+            ->with('asset')
+            ->active()
+            ->where('key', 'pos_receipt')
+            ->orderByDesc('starts_at')
+            ->first();
+
+        if ($banner === null) {
+            return null;
+        }
+
+        return [
+            'title' => $banner->title,
+            'body' => $banner->body,
+            'image_url' => $banner->asset?->publicUrl(),
+            'link_url' => $banner->link_url,
         ];
     }
 

@@ -98,6 +98,9 @@ function useNavigation() {
     const canAny = (...required: string[]) => required.some(can);
     const currentTenant = user?.current_tenant ?? null;
     const hasStocktakingModule = currentTenant?.requested_modules.includes("stocktaking") ?? false;
+    const hasPosModule =
+      currentTenant?.operating_mode === "brathamatu_pos" ||
+      (currentTenant?.requested_modules.includes("pos") ?? false);
     const sections: NavSection[] = [];
     const add = (items: Array<NavLink | false>) =>
       items.filter((item): item is NavLink => Boolean(item));
@@ -362,13 +365,9 @@ function useNavigation() {
       }
     }
 
-    // The unified grouped workspace is only for tenants that registered POS
-    // first. Stocktake-first tenants keep their original flat sidebar forever;
-    // when they upgrade to BrathaMatu POS it is appended as its own section.
-    const isPosOriginTenant =
-      currentTenant?.operating_mode === "brathamatu_pos" &&
-      (currentTenant.requested_modules ?? [])[0] === "pos";
-    if (isPosOriginTenant) {
+    // Every workspace with the POS module shares the unified grouped sidebar,
+    // regardless of whether POS or stocktaking was selected at registration.
+    if (hasPosModule) {
       // Unified Business Operations workspace: POS + stocktaking tenants get a
       // single sidebar covering selling, stock and business administration.
       sections.push(
@@ -460,9 +459,8 @@ function useNavigation() {
         },
       );
 
-      // POS-first workspaces keep Point of sale on top; Stocktaking is added
-      // below it as its own clearly labelled module — the mirror image of a
-      // stocktake-first tenant upgrading to POS.
+      // POS workspaces keep Point of sale on top; Stocktaking sits below it as
+      // its own clearly labelled module.
     } else if (currentTenant) {
       sections.push({
         id: "business",
@@ -514,15 +512,6 @@ function useNavigation() {
           can("tenant.update") && { to: "/settings", label: "Settings", icon: Settings },
         ]),
       });
-      // Stocktake-first tenants keep their original flat sidebar; BrathaMatu
-      // POS is appended as an independent module below it after upgrading.
-      if (currentTenant.operating_mode === "brathamatu_pos") {
-        sections.push({
-          id: "point-of-sale",
-          label: "Point of sale",
-          items: posNavItems(),
-        });
-      }
     }
 
     if (isWorker) {
@@ -565,6 +554,7 @@ function useNavigation() {
       isWorker,
       currentTenant,
       hasStocktakingModule,
+      hasPosModule,
     };
   }, [user]);
 }
@@ -1236,7 +1226,7 @@ export function AppShell({
     isError: sessionError,
     error: sessionErrorValue,
   } = useCurrentUser();
-  const { user, sections, isPlatform, isWorker, currentTenant, hasStocktakingModule } =
+  const { user, sections, isPlatform, isWorker, currentTenant, hasStocktakingModule, hasPosModule } =
     useNavigation();
   const logout = useLogout();
   const switchTenant = useSwitchTenant();
@@ -1305,7 +1295,7 @@ export function AppShell({
   if (
     (pathname === "/pos" || pathname.startsWith("/pos/")) &&
     currentTenant &&
-    currentTenant.operating_mode !== "brathamatu_pos"
+    !hasPosModule
   ) {
     return <PosWorkspaceLocked tenantName={currentTenant.name} />;
   }
@@ -1470,7 +1460,8 @@ export function AppShell({
                 </kbd>
               </button>
 
-              {(user?.tenants.length ?? 0) > 1 && (
+              {((user?.tenants.length ?? 0) > 1 ||
+                ((user?.tenants.length ?? 0) > 0 && !currentTenant)) && (
                 <label className="hidden items-center xl:flex">
                   <span className="sr-only">Active business</span>
                   <select
@@ -1556,11 +1547,9 @@ export function AppShell({
             />
           )}
 
-          {canManageSettings &&
-            currentTenant &&
-            currentTenant.operating_mode !== "brathamatu_pos" && (
-              <PosUpgradeBanner key={currentTenant.id} tenantId={currentTenant.id} />
-            )}
+          {canManageSettings && currentTenant && !hasPosModule && (
+            <PosUpgradeBanner key={currentTenant.id} tenantId={currentTenant.id} />
+          )}
 
           <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
             <div className="mx-auto w-full max-w-[1440px]">{children}</div>

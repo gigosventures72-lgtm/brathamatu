@@ -205,4 +205,36 @@ class TenantModuleAccessTest extends TestCase
         $this->assertContains('sales', $seriesKeys);
         $this->assertNotContains('jobs', $seriesKeys);
     }
+
+    public function test_reconciliation_migration_repairs_pos_module_operating_mode_drift(): void
+    {
+        $posDrift = Tenant::create([
+            'name' => 'POS Module Drift',
+            'status' => 'active',
+            'operating_mode' => 'manual',
+            'requested_modules' => ['stocktaking', 'pos'],
+        ]);
+        $modeDrift = Tenant::create([
+            'name' => 'Mode Drift',
+            'status' => 'active',
+            'operating_mode' => 'brathamatu_pos',
+            'requested_modules' => ['stocktaking'],
+        ]);
+        $stockOnly = Tenant::create([
+            'name' => 'Stocktaking Only',
+            'status' => 'active',
+            'operating_mode' => 'manual',
+            'requested_modules' => ['stocktaking'],
+        ]);
+
+        $migration = include database_path('migrations/2026_12_11_000000_sync_pos_module_and_operating_mode.php');
+        $migration->up();
+
+        $this->assertSame('brathamatu_pos', $posDrift->fresh()->operating_mode);
+        $this->assertSame(['stocktaking', 'pos'], $posDrift->fresh()->requested_modules);
+        $this->assertSame(['stocktaking', 'pos'], $modeDrift->fresh()->requested_modules);
+        $this->assertSame('brathamatu_pos', $modeDrift->fresh()->operating_mode);
+        $this->assertSame('manual', $stockOnly->fresh()->operating_mode);
+        $this->assertSame(['stocktaking'], $stockOnly->fresh()->requested_modules);
+    }
 }
