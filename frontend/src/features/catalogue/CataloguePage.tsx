@@ -1050,7 +1050,7 @@ function UnitsPanel({ tenantId, canUpdate }: { tenantId: string; canUpdate: bool
       {canUpdate && (
         <div className="grid gap-4 lg:grid-cols-2">
           <Card title="Add a unit">
-            <CollapsibleForm>
+            <CollapsibleForm label="Add unit">
               <form
                 className="grid gap-3 sm:grid-cols-2"
                 onSubmit={(event) => {
@@ -1142,7 +1142,7 @@ function UnitsPanel({ tenantId, canUpdate }: { tenantId: string; canUpdate: bool
           </Card>
 
           <Card title="Add a conversion">
-            <CollapsibleForm>
+            <CollapsibleForm label="Add conversion">
               <form
                 className="grid gap-3 sm:grid-cols-2"
                 onSubmit={(event) => {
@@ -1323,7 +1323,7 @@ export function DeclarationPanel({
               Only owners or managers with catalogue confirmation access can sign the declaration.
             </Alert>
           ) : (
-            <CollapsibleForm>
+            <CollapsibleForm label="Sign declaration">
               <form
                 className="space-y-3"
                 onSubmit={(event) => {

@@ -89,7 +89,7 @@ export function ScheduleForm({ tenantId, onSuccess, onCancel }: ScheduleFormProp
           Cancel
         </Button>
       </header>
-      <CollapsibleForm>
+      <CollapsibleForm label="New recurring stock-take" defaultOpen>
         <form onSubmit={handleSubmit} className="px-5 py-4 space-y-4">
           <Field label="Title" id="title" required>
             <input

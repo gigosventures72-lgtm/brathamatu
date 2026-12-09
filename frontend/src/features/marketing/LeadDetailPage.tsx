@@ -193,7 +193,7 @@ export function LeadDetailPage() {
           <Card title="Work the lead">
             {canManage ? (
               <div className="space-y-5">
-                <CollapsibleForm>
+                <CollapsibleForm label="Update lead status">
                 <form className="flex flex-wrap items-end gap-3" onSubmit={submitStatus}>
                   <div className="w-52">
                     <Select label="Pipeline status" name="lead-status" value={currentStatus} onChange={(event) => setStatus(event.target.value as LeadStatus)}>
@@ -210,7 +210,7 @@ export function LeadDetailPage() {
                 </form>
                 </CollapsibleForm>
 
-                <CollapsibleForm>
+                <CollapsibleForm label="Assign lead">
                 <form className="grid grid-cols-1 items-end gap-3 border-t border-gray-100 pt-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]" onSubmit={submitAssignment}>
                   <Select label="Assign to" name="lead-assignee" value={assignee} onChange={(event) => setAssignee(event.target.value)}>
                     <option value="">Select a team member</option>
@@ -227,7 +227,7 @@ export function LeadDetailPage() {
                 </form>
                 </CollapsibleForm>
 
-                <CollapsibleForm>
+                <CollapsibleForm label="Add activity">
                 <form className="space-y-3 border-t border-gray-100 pt-5" onSubmit={submitActivity}>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-[160px_minmax(0,1fr)]">
                     <Select label="Activity type" name="activity-type" value={activityType} onChange={(event) => setActivityType(event.target.value)}>
@@ -325,7 +325,7 @@ export function LeadDetailPage() {
             )}
 
             {canManage && (
-              <CollapsibleForm>
+              <CollapsibleForm label="Record consent">
               <form className="mt-4 space-y-3 border-t border-gray-100 pt-4" onSubmit={submitConsent}>
                 <Select label="Channel" name="consent-channel" value={consentChannel} onChange={(event) => setConsentChannel(event.target.value)}>
                   {['marketing', 'email', 'sms', 'whatsapp', 'analytics'].map((channel) => (

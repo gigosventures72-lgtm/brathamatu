@@ -176,7 +176,7 @@ function BannersSection({ report, notify }: SectionProps) {
 
       {canEdit && (
         <Card title="New banner">
-          <CollapsibleForm>
+          <CollapsibleForm label="New banner">
           <form onSubmit={submit} className="space-y-3">
             <Select label="Placement" name="banner-placement" value={form.key} onChange={(event) => setForm({ ...form, key: event.target.value })}>
               <option value="site">Public site</option>
@@ -291,7 +291,7 @@ function CtasSection({ report, notify }: SectionProps) {
 
       {canEdit && (
         <Card title="New call to action">
-          <CollapsibleForm>
+          <CollapsibleForm label="New call to action">
           <form onSubmit={submit} className="space-y-3">
             <Field label="Key" name="cta-key" value={form.key} onChange={(event) => setForm({ ...form, key: event.target.value })} placeholder="request-quote" />
             <Field label="Label" name="cta-label" value={form.label} onChange={(event) => setForm({ ...form, label: event.target.value })} />
@@ -395,7 +395,7 @@ function FaqsSection({ report, notify }: SectionProps) {
 
       {canEdit && (
         <Card title="New FAQ">
-          <CollapsibleForm>
+          <CollapsibleForm label="New FAQ">
           <form onSubmit={submit} className="space-y-3">
             <Field label="Question" name="faq-question" value={form.question} onChange={(event) => setForm({ ...form, question: event.target.value })} />
             <label className="space-y-1 text-sm text-gray-700">
@@ -517,7 +517,7 @@ function TestimonialsSection({ report, notify }: SectionProps) {
 
       {canEdit && (
         <Card title="New testimonial">
-          <CollapsibleForm>
+          <CollapsibleForm label="New testimonial">
           <form onSubmit={submit} className="space-y-3">
             <label className="space-y-1 text-sm text-gray-700">
               <span className="font-medium">Quote</span>

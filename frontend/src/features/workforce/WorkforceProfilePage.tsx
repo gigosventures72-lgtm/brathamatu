@@ -107,7 +107,7 @@ function OnboardingForm() {
 
   return (
     <Card title="Join the BrathaMatu workforce">
-      <CollapsibleForm>
+      <CollapsibleForm label="Register as stock taker">
       <form className="space-y-4" onSubmit={submit}>
         <p className="text-sm text-gray-600">
           Register as a stock taker. BrathaMatu verifies your identity, phone and training before
@@ -260,7 +260,7 @@ function PersonalDetails({ profile }: { profile: WorkforceProfile }) {
 
   return (
     <Card title="Personal details">
-      <CollapsibleForm>
+      <CollapsibleForm label="Save personal details">
       <form className="space-y-4" onSubmit={submit}>
         {save.isError && <Alert kind="error">{errorMessage(save.error)}</Alert>}
         {saved && <Alert kind="success">Profile details saved.</Alert>}
@@ -431,7 +431,7 @@ function SkillsEditor({ profile }: { profile: WorkforceProfile }) {
 
   return (
     <Card title="Skills">
-      <CollapsibleForm>
+      <CollapsibleForm label="Save skills">
       <form className="space-y-3" onSubmit={submit}>
         {save.isError && <Alert kind="error">{errorMessage(save.error)}</Alert>}
         {saved && <Alert kind="success">Skills saved.</Alert>}
@@ -521,7 +521,7 @@ function ServiceAreasEditor({ profile }: { profile: WorkforceProfile }) {
 
   return (
     <Card title="Service areas">
-      <CollapsibleForm>
+      <CollapsibleForm label="Save service areas">
       <form className="space-y-3" onSubmit={submit}>
         {save.isError && <Alert kind="error">{errorMessage(save.error)}</Alert>}
         {saved && <Alert kind="success">Service areas saved.</Alert>}
@@ -603,7 +603,7 @@ function AvailabilityEditor({ profile }: { profile: WorkforceProfile }) {
 
   return (
     <Card title="Weekly availability">
-      <CollapsibleForm>
+      <CollapsibleForm label="Save availability">
       <form className="space-y-3" onSubmit={submit}>
         {save.isError && <Alert kind="error">{errorMessage(save.error)}</Alert>}
         {saved && <Alert kind="success">Availability saved.</Alert>}

@@ -699,7 +699,7 @@ function ReconciliationsTab({ canRecord }: { canRecord: boolean }) {
 
       {canRecord && (
         <Card title="Reconcile a provider statement">
-          <CollapsibleForm>
+          <CollapsibleForm label="Run reconciliation">
           <form className="space-y-3" onSubmit={submit}>
             <div className="grid gap-3 sm:grid-cols-3">
               <Select
@@ -957,7 +957,7 @@ function RefundsTab({
 
       {canRecord && (
         <Card title="Request a refund">
-          <CollapsibleForm>
+          <CollapsibleForm label="Request refund">
           <form className="space-y-3" onSubmit={submit}>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field

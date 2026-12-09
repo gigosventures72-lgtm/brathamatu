@@ -163,7 +163,7 @@ function PublishVersionForm({
         </div>
       }
     >
-      <CollapsibleForm>
+      <CollapsibleForm label="Publish new version" defaultOpen>
       <form className="space-y-4" onSubmit={submit}>
         {notice && <Alert kind="success">{notice}</Alert>}
         {publish.isError && <Alert kind="error">{describeError(publish.error)}</Alert>}
@@ -243,7 +243,7 @@ function CreateTemplateForm({ onClose }: { onClose: () => void }) {
         </Button>
       }
     >
-      <CollapsibleForm>
+      <CollapsibleForm label="Create template" defaultOpen>
       <form className="space-y-4" onSubmit={submit}>
         {notice && <Alert kind="success">{notice}</Alert>}
         {create.isError && <Alert kind="error">{describeError(create.error)}</Alert>}

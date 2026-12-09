@@ -52,7 +52,7 @@ function FindingForm({
   };
 
   return (
-    <CollapsibleForm>
+    <CollapsibleForm label="Record finding" defaultOpen>
       <form onSubmit={submit} className="space-y-3">
         <h4 className="font-semibold text-gray-900">Record finding</h4>
         {error && <Alert kind="error">{error}</Alert>}
@@ -163,7 +163,7 @@ function CompleteReviewForm({ jobId, onClose }: { jobId: string; onClose: () => 
   };
 
   return (
-    <CollapsibleForm>
+    <CollapsibleForm label="Complete QA review" defaultOpen>
       <form onSubmit={submit} className="space-y-3">
         <h4 className="font-semibold text-gray-900">Complete QA review</h4>
         {error && <Alert kind="error">{error}</Alert>}

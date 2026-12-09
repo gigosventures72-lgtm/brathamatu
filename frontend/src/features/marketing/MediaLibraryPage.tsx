@@ -167,7 +167,7 @@ export function MediaLibraryPage() {
               )}
             </div>
 
-            <CollapsibleForm>
+            <CollapsibleForm label="Create folder">
             <form onSubmit={submitFolder} className="mt-4 space-y-2 border-t border-gray-100 pt-4">
               <Field label="New folder" name="folder-name" value={folderName} onChange={(event) => setFolderName(event.target.value)} />
               <Select label="Parent folder" name="folder-parent" value={folderParent} onChange={(event) => setFolderParent(event.target.value)}>
@@ -186,7 +186,7 @@ export function MediaLibraryPage() {
           </Card>
 
           <Card title="Upload">
-            <CollapsibleForm>
+            <CollapsibleForm label="Upload media">
             <form onSubmit={submitUpload} className="space-y-3">
               <label className="space-y-1 text-sm text-gray-700">
                 <span className="font-medium">File</span>

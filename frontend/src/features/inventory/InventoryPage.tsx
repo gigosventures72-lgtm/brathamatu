@@ -686,7 +686,7 @@ function MovementsPanel({
       {canCreate && (
         <div className="grid gap-4 xl:grid-cols-[1.6fr_1fr]">
           <Card title="Post a movement">
-            <CollapsibleForm>
+            <CollapsibleForm label="Post a movement">
             <form onSubmit={submitMovement} className="space-y-4">
               <div className="grid gap-3 sm:grid-cols-2">
                 <Select
@@ -771,7 +771,7 @@ function MovementsPanel({
           </Card>
 
           <Card title="Import external movements">
-            <CollapsibleForm>
+            <CollapsibleForm label="Import movements">
             <form onSubmit={submitImport} className="space-y-4">
               <Field
                 key={file?.name ?? 'empty-movement-file'}
@@ -1026,7 +1026,7 @@ function CutoffsPanel({ tenantId, canSnapshot }: { tenantId: string; canSnapshot
       <div className="grid gap-4 lg:grid-cols-[1fr_1.5fr]">
         {canSnapshot && (
           <Card title="Open a cut-off">
-            <CollapsibleForm>
+            <CollapsibleForm label="Open cut-off">
             <form onSubmit={submit} className="space-y-3">
               <LocationSelect
                 label="Stock location"
@@ -1185,7 +1185,7 @@ function SnapshotsPanel({
 
       {canSnapshot && (
         <Card title="Freeze a stock snapshot">
-          <CollapsibleForm>
+          <CollapsibleForm label="Freeze snapshot">
           <form onSubmit={submit} className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <Select

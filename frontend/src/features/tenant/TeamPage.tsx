@@ -512,7 +512,7 @@ function InvitationsSection({
           <Alert kind="error">Could not load invitations. Refresh the page to try again.</Alert>
         )}
         {notice && <Alert kind="success">{notice}</Alert>}
-        <CollapsibleForm>
+        <CollapsibleForm label="Send invitation">
           <form className="grid gap-4 sm:grid-cols-2" onSubmit={submit}>
             <Field
               label="Email address"

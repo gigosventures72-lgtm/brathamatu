@@ -184,7 +184,7 @@ function EditProductForm({ tenantId, product }: { tenantId: string; product: Pro
 
   return (
     <Card title="Edit product">
-      <CollapsibleForm>
+      <CollapsibleForm label="Edit product">
         <form onSubmit={submit} className="space-y-4">
           {error && <Alert kind="error">{error}</Alert>}
           {notice && <Alert kind="success">{notice}</Alert>}
@@ -459,7 +459,7 @@ function BarcodesCard({
         )}
 
         {canUpdate && (
-          <CollapsibleForm>
+          <CollapsibleForm label="Add barcode">
             <form
               className="flex flex-wrap items-end gap-3"
               onSubmit={(event) => {

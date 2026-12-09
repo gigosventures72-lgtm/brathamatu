@@ -125,7 +125,7 @@ function BranchForm({
   }
 
   return (
-    <CollapsibleForm>
+    <CollapsibleForm label={initial ? 'Save branch' : 'Add branch'} defaultOpen={initial !== undefined}>
     <form onSubmit={submit} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Field label="Branch name" name="name" required value={values.name} onChange={(e) => set('name', e.target.value)} />
@@ -355,7 +355,7 @@ function DepartmentEditor({
   })
 
   return (
-    <CollapsibleForm>
+    <CollapsibleForm label="Edit department" defaultOpen>
     <form
       className="grid gap-3 rounded-lg border border-gray-200 bg-gray-50 p-4 sm:grid-cols-2 lg:grid-cols-5 lg:items-end"
       onSubmit={(event) => {
@@ -500,7 +500,7 @@ function DepartmentsSection({
         )}
 
         {canCreate && (
-          <CollapsibleForm>
+          <CollapsibleForm label="Add department">
           <form
             className="grid gap-3 rounded-lg border border-dashed border-gray-300 p-4 sm:grid-cols-[1fr_160px_200px_auto] sm:items-end"
             onSubmit={(event) => {
@@ -578,7 +578,7 @@ function WarehouseEditor({
   })
 
   return (
-    <CollapsibleForm>
+    <CollapsibleForm label="Edit warehouse" defaultOpen>
     <form
       className="grid gap-3 rounded-lg border border-gray-200 bg-gray-50 p-4 sm:grid-cols-2 lg:grid-cols-6 lg:items-end"
       onSubmit={(event) => {
@@ -712,7 +712,7 @@ function WarehousesSection({
         )}
 
         {canCreate && (
-          <CollapsibleForm>
+          <CollapsibleForm label="Add warehouse">
           <form
             className="grid gap-3 rounded-lg border border-dashed border-gray-300 p-4 sm:grid-cols-[1fr_140px_200px_auto] sm:items-end"
             onSubmit={(event) => {
@@ -800,7 +800,7 @@ function ZonesAndBins({
         )}
 
         {canUpdate && (
-          <CollapsibleForm>
+          <CollapsibleForm label="Add zone">
           <form
             className="flex flex-wrap items-end gap-3"
             onSubmit={(event) => {
@@ -839,7 +839,7 @@ function ZonesAndBins({
               </ul>
             )}
             {canUpdate && (
-              <CollapsibleForm>
+              <CollapsibleForm label="Add bin">
               <form
                 className="flex flex-wrap items-end gap-3"
                 onSubmit={(event) => {
@@ -973,7 +973,7 @@ function LocationsSection({
           )}
 
           {canCreate && (
-            <CollapsibleForm>
+            <CollapsibleForm label="Add location">
             <form
               className="grid gap-3 rounded-lg border border-dashed border-gray-300 p-4 sm:grid-cols-2 lg:grid-cols-[1fr_130px_140px_200px_auto] lg:items-end"
               onSubmit={(event) => {

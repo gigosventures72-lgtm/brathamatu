@@ -323,7 +323,7 @@ function PostEditor({
         </div>
       }
     >
-      <CollapsibleForm>
+      <CollapsibleForm label={post ? 'Save article' : 'New article'}>
       <form className="space-y-4" onSubmit={save}>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <Field
@@ -553,7 +553,7 @@ function TaxonomySection({ report, notify }: SectionProps) {
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <Card title="Categories">
-        <CollapsibleForm>
+        <CollapsibleForm label="Create category">
         <form
           className="mb-4 grid grid-cols-1 gap-3"
           onSubmit={(event) => {
@@ -617,7 +617,7 @@ function TaxonomySection({ report, notify }: SectionProps) {
       </Card>
 
       <Card title="Tags">
-        <CollapsibleForm>
+        <CollapsibleForm label="Create tag">
         <form
           className="mb-4 grid grid-cols-1 gap-3"
           onSubmit={(event) => {
@@ -693,7 +693,7 @@ function DownloadsSection({ report, notify }: SectionProps) {
   return (
     <div className="space-y-4">
       <Card title="New download">
-        <CollapsibleForm>
+        <CollapsibleForm label="New download">
         <form
           className="grid grid-cols-1 gap-3 md:grid-cols-2"
           onSubmit={(event) => {
@@ -854,7 +854,7 @@ function EditorialSection({ report, notify }: SectionProps) {
   return (
     <div className="space-y-4">
       <Card title="New editorial item">
-        <CollapsibleForm>
+        <CollapsibleForm label="New editorial item">
         <form
           className="grid grid-cols-1 gap-3 md:grid-cols-2"
           onSubmit={(event) => {

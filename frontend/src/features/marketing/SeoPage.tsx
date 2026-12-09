@@ -212,7 +212,7 @@ export function SeoPage() {
             )}
 
             {canManage ? (
-              <CollapsibleForm>
+              <CollapsibleForm label="Add redirect">
               <form onSubmit={submitRedirect} className="space-y-3 border-t border-gray-100 pt-4" data-testid="redirect-form">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <Field

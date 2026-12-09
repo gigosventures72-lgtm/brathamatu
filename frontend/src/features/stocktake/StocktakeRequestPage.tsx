@@ -342,7 +342,7 @@ export function StocktakeRequestPage({ mode }: { mode: 'create' | 'edit' }) {
       {error && <Alert kind="error">{error}</Alert>}
 
       <div className="grid gap-6 lg:grid-cols-[1.7fr_1fr]">
-        <CollapsibleForm>
+        <CollapsibleForm label={mode === 'edit' ? 'Update stock-taking request' : 'New stock-taking request'}>
         <form onSubmit={nextStep} className="space-y-4">
           {step === 0 && (
             <>

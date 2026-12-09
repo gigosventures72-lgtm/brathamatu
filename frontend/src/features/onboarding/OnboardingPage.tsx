@@ -153,7 +153,7 @@ export function OnboardingPage() {
         </Alert>
       ) : null}
 
-      <CollapsibleForm>
+      <CollapsibleForm label="Create organisation">
       <form onSubmit={onSubmit} className="space-y-5 rounded-xl border border-gray-200 bg-white p-6 shadow-sm" noValidate>
         {errors.form && <Alert kind="error">{errors.form}</Alert>}
         {taxonomyQuery.isError && <Alert kind="error">Could not load the industry list. Please try again.</Alert>}

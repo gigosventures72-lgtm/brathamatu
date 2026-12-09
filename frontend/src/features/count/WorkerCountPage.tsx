@@ -234,7 +234,7 @@ function EntryForm({
         </div>
       )}
 
-      <CollapsibleForm>
+      <CollapsibleForm label="Record count entry" defaultOpen>
         <form onSubmit={handleSubmit} className="space-y-3">
           <div className="flex gap-3">
             <div className="flex-1">
@@ -397,7 +397,7 @@ function ExceptionForm({
   };
 
   return (
-    <CollapsibleForm>
+    <CollapsibleForm label="Report catalogue exception" defaultOpen>
       <form onSubmit={handleSubmit} className="space-y-3">
         <h3 className="font-semibold text-gray-900">Report catalogue exception</h3>
         {error && <Alert kind="error">{error}</Alert>}
@@ -517,7 +517,7 @@ function UnknownProductForm({
   };
 
   return (
-    <CollapsibleForm>
+    <CollapsibleForm label="Report unknown product" defaultOpen>
       <form onSubmit={handleSubmit} className="space-y-3">
         <h3 className="font-semibold text-gray-900">Report unknown product</h3>
         {error && <Alert kind="error">{error}</Alert>}

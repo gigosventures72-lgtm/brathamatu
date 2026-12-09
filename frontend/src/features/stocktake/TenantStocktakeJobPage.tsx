@@ -57,7 +57,7 @@ function PaymentForm({
   const [attemptKey, setAttemptKey] = useState(() => crypto.randomUUID())
 
   return (
-    <CollapsibleForm>
+    <CollapsibleForm label="Record payment">
     <form
       className="space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-4"
       onSubmit={(event) => {
@@ -367,7 +367,7 @@ export function TenantStocktakeJobPage() {
                       </Button>
                     </div>
                     {showDecline && (
-                      <CollapsibleForm>
+                      <CollapsibleForm label="Decline quote" defaultOpen>
                       <form
                         className="space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-3"
                         onSubmit={(event) => {
@@ -562,7 +562,7 @@ export function TenantStocktakeJobPage() {
           >
             <div className="space-y-4">
               {showAmend && permissions.can_amend && (
-                <CollapsibleForm>
+                <CollapsibleForm label="Request amendment" defaultOpen>
                 <form onSubmit={submitAmendment} className="space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-4">
                   <label className="block text-sm font-medium text-gray-700">Reason for the change</label>
                   <textarea
@@ -742,7 +742,7 @@ export function TenantStocktakeJobPage() {
           {permissions.can_cancel && (
             <Card title="Cancel request">
               {showCancel ? (
-                <CollapsibleForm>
+                <CollapsibleForm label="Cancel stocktake request" defaultOpen>
                 <form
                   className="space-y-3"
                   onSubmit={(event) => {

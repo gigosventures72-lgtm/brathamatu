@@ -71,7 +71,7 @@ function PolicyForm({ policy }: { policy: PricingPolicy }) {
 
   return (
     <Card title="Catalogue pricing policy">
-      <CollapsibleForm>
+      <CollapsibleForm label="Save pricing policy">
       <form onSubmit={submit} className="space-y-4">
         {error && <Alert kind="error">{error}</Alert>}
         {notice && <Alert kind="success">{notice}</Alert>}

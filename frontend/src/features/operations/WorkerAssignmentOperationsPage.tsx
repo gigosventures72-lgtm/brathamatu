@@ -286,7 +286,7 @@ function CheckInCard({ assignmentId, data }: { assignmentId: string; data: Worke
       title="Site check-in"
       actions={<Badge tone={canCheckIn ? 'green' : 'amber'}>{canCheckIn ? 'Ready to check in' : prerequisitesComplete ? 'Awaiting job schedule' : 'Prerequisites pending'}</Badge>}
     >
-      <CollapsibleForm>
+      <CollapsibleForm label="Check in on site">
       <form className="space-y-3" onSubmit={submitCheckIn}>
         {!canCheckIn && (
           <Alert kind="info">

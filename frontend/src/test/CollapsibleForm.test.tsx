@@ -5,10 +5,10 @@ import { CollapsibleForm } from '../components/ui'
 import { FORM_SUBMISSION_SUCCESS_EVENT } from '../lib/form-events'
 
 describe('CollapsibleForm', () => {
-  it('starts closed and collapses with a success notice after a successful submission', () => {
+  it('opens a dialog and closes with a success notice after a successful submission', () => {
     const handleSubmit = vi.fn((event: FormEvent<HTMLFormElement>) => event.preventDefault())
     render(
-      <CollapsibleForm>
+      <CollapsibleForm label="Add product">
         <form onSubmit={handleSubmit}>
           <label>
             Product name
@@ -19,11 +19,10 @@ describe('CollapsibleForm', () => {
       </CollapsibleForm>,
     )
 
-    const disclosure = screen.getByText('Show form').closest('details')
-    expect(disclosure).not.toHaveAttribute('open')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
-    fireEvent.click(screen.getByText('Show form'))
-    expect(disclosure).toHaveAttribute('open')
+    fireEvent.click(screen.getByRole('button', { name: 'Add product' }))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'Product name' })).toBeInTheDocument()
 
     fireEvent.submit(screen.getByRole('button', { name: 'Save' }).closest('form')!)
@@ -33,7 +32,7 @@ describe('CollapsibleForm', () => {
       window.dispatchEvent(new Event(FORM_SUBMISSION_SUCCESS_EVENT))
     })
 
-    expect(screen.getByText('Submitted successfully · Show form')).toBeInTheDocument()
-    expect(disclosure).not.toHaveAttribute('open')
+    expect(screen.getByRole('button', { name: /Submitted successfully · Add product/ })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })

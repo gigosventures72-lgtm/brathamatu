@@ -53,7 +53,7 @@ function DisputeForm({
   };
 
   return (
-    <CollapsibleForm>
+    <CollapsibleForm label="Raise dispute" defaultOpen>
       <form onSubmit={submit} className="space-y-3">
         <h4 className="font-semibold text-gray-900">Raise dispute</h4>
         {error && <Alert kind="error">{error}</Alert>}
@@ -141,7 +141,7 @@ function CorrectionForm({
   };
 
   return (
-    <CollapsibleForm>
+    <CollapsibleForm label="Request correction" defaultOpen>
       <form onSubmit={submit} className="space-y-3">
         <h4 className="font-semibold">Request correction</h4>
         {error && <Alert kind="error">{error}</Alert>}
@@ -193,7 +193,7 @@ function RecountForm({
   };
 
   return (
-    <CollapsibleForm>
+    <CollapsibleForm label="Request recount" defaultOpen>
       <form onSubmit={submit} className="space-y-3">
         <h4 className="font-semibold">Request recount</h4>
         {error && <Alert kind="error">{error}</Alert>}

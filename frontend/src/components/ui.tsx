@@ -1,4 +1,4 @@
-import { Children, isValidElement, useEffect, useRef, useState } from "react";
+import { Children, isValidElement, useEffect, useId, useRef, useState } from "react";
 import type {
   ButtonHTMLAttributes,
   InputHTMLAttributes,
@@ -6,6 +6,7 @@ import type {
   SelectHTMLAttributes,
 } from "react";
 import { FORM_SUBMISSION_SUCCESS_EVENT } from "../lib/form-events";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "./ui/dialog";
 
 export function Button({
   variant = "primary",
@@ -52,21 +53,21 @@ export function CollapsibleForm({
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const [submittedSuccessfully, setSubmittedSuccessfully] = useState(false);
-  const detailsRef = useRef<HTMLDetailsElement>(null);
+  const formId = useId();
   const submitted = useRef(false);
 
   useEffect(() => {
     function onSubmit(event: Event) {
-      submitted.current = detailsRef.current?.contains(event.target as Node) ?? false;
+      const target = event.target as HTMLElement | null;
+      submitted.current = target?.closest(`[data-collapsible-form="${formId}"]`) != null;
       if (submitted.current) setSubmittedSuccessfully(false);
     }
 
     function onSubmissionSuccess() {
       if (!submitted.current) return;
       submitted.current = false;
-      if (detailsRef.current) detailsRef.current.open = false;
-      setSubmittedSuccessfully(true);
       setOpen(false);
+      setSubmittedSuccessfully(true);
     }
 
     document.addEventListener("submit", onSubmit, true);
@@ -76,29 +77,26 @@ export function CollapsibleForm({
       document.removeEventListener("submit", onSubmit, true);
       window.removeEventListener(FORM_SUBMISSION_SUCCESS_EVENT, onSubmissionSuccess);
     };
-  }, []);
+  }, [formId]);
 
   return (
-    <details
-      ref={detailsRef}
-      open={open}
-      onToggle={(event) => setOpen(event.currentTarget.open)}
-      className="rounded-2xl border border-ws-line bg-ws-surface p-3 shadow-ws-card open:p-5"
-    >
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-1 text-sm font-medium text-ws-gold">
-        <span>
-          {submittedSuccessfully ? "Submitted successfully · " : ""}
-          {open ? "Hide form" : label}
-        </span>
-        <span
-          aria-hidden
-          className="flex h-6 w-6 items-center justify-center rounded-full bg-ws-gold-soft text-ws-gold"
+    <>
+      <Button type="button" variant="secondary" onClick={() => setOpen(true)}>
+        {submittedSuccessfully ? "Submitted successfully · " : ""}
+        {label}
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent
+          data-collapsible-form={formId}
+          className="max-h-[85vh] overflow-y-auto sm:max-w-2xl"
         >
-          {open ? "−" : "+"}
-        </span>
-      </summary>
-      <div className="mt-4">{children}</div>
-    </details>
+          <DialogHeader>
+            <DialogTitle>{label}</DialogTitle>
+          </DialogHeader>
+          {children}
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 

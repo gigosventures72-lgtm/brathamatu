@@ -217,7 +217,7 @@ function ManageProfileCard({ profileId, profile }: { profileId: string; profile:
 
   return (
     <Card title="Progression and access">
-      <CollapsibleForm>
+      <CollapsibleForm label="Update progression">
       <form className="space-y-3" onSubmit={submit}>
         {update.isError && <Alert kind="error">{errorMessage(update.error)}</Alert>}
         {notice && <Alert kind="success">{notice}</Alert>}
@@ -290,7 +290,7 @@ function VerificationCard({ profileId, profile }: { profileId: string; profile: 
         </Badge>
       }
     >
-      <CollapsibleForm>
+      <CollapsibleForm label="Record verification">
       <form className="space-y-3" onSubmit={submit}>
         {verify.isError && <Alert kind="error">{errorMessage(verify.error)}</Alert>}
         {notice && <Alert kind="success">{notice}</Alert>}
@@ -358,7 +358,7 @@ function TrainingCard({ profileId }: { profileId: string }) {
 
   return (
     <Card title="Training completion">
-      <CollapsibleForm>
+      <CollapsibleForm label="Record training">
       <form className="space-y-3" onSubmit={submit}>
         {record.isError && <Alert kind="error">{errorMessage(record.error)}</Alert>}
         {notice && <Alert kind="success">{notice}</Alert>}
@@ -412,7 +412,7 @@ function SkillsCard({ profileId, profile }: { profileId: string; profile: Profil
 
   return (
     <Card title="Skills">
-      <CollapsibleForm>
+      <CollapsibleForm label="Save skills">
       <form className="space-y-3" onSubmit={submit}>
         {replace.isError && <Alert kind="error">{errorMessage(replace.error)}</Alert>}
         {notice && <Alert kind="success">{notice}</Alert>}

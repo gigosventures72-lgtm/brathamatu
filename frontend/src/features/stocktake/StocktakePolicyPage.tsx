@@ -126,7 +126,7 @@ export function StocktakePolicyPage() {
       {error && <Alert kind="error">{error}</Alert>}
       {notice && <Alert kind="success">{notice}</Alert>}
 
-      <CollapsibleForm>
+      <CollapsibleForm label="Update pricing policy">
       <form onSubmit={submit} className="space-y-4">
         <Card title="Estimate charges">
           <div className="grid gap-4 sm:grid-cols-3">

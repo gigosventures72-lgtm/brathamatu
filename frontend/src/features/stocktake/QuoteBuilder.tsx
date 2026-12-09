@@ -80,7 +80,7 @@ export function QuoteBuilder({
       title={existing ? 'Revise quote' : 'Build quote'}
       actions={<span className="text-xs text-gray-500">Tenant charge and worker compensation stay separate.</span>}
     >
-      <CollapsibleForm>
+      <CollapsibleForm label={existing ? 'Revise quote' : 'Build quote'}>
       <form onSubmit={submit} className="space-y-5">
         {error && <Alert kind="error">{error}</Alert>}
 

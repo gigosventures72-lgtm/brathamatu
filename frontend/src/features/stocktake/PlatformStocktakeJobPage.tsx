@@ -136,7 +136,7 @@ export function PlatformStocktakeJobPage() {
               {permissions.can_send_information_request && (
                 <div>
                   {showInfoForm ? (
-                    <CollapsibleForm>
+                    <CollapsibleForm label="Request more information" defaultOpen>
                     <form onSubmit={submitInformationRequest} className="space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-4">
                       <label className="block text-sm font-medium text-gray-700">What do you need from the tenant?</label>
                       <textarea

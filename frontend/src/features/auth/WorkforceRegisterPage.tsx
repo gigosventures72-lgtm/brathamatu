@@ -92,7 +92,7 @@ export function WorkforceRegisterPage() {
       title="Apply as a stock taker"
       subtitle="Create a workforce account, verify your email, and complete your applicant profile."
     >
-      <CollapsibleForm>
+      <CollapsibleForm label="Create stock taker account">
         <form onSubmit={onSubmit} className="space-y-4" noValidate>
           {errors.form && <Alert kind="error">{errors.form}</Alert>}
           <Field

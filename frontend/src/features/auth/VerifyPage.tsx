@@ -102,7 +102,7 @@ export function VerifyPage() {
       {error && <Alert kind="error">{error}</Alert>}
 
       <Card title="Verification code">
-        <CollapsibleForm>
+        <CollapsibleForm label="Verify email">
         <form onSubmit={onConfirm} className="space-y-4">
           <Field
             label="Six-digit code"
