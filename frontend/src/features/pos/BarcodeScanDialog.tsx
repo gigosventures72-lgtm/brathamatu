@@ -12,6 +12,15 @@ import {
 
 type ScanPhase = "idle" | "starting" | "scanning" | "denied" | "error";
 
+// ZXing defaults to 500ms between decode attempts — too sluggish for a till.
+// ~120ms keeps scans feeling instant while leaving headroom for decode time
+// on low-end phones.
+const SCAN_OPTIONS = {
+  delayBetweenScanAttempts: 120,
+  delayBetweenScanSuccess: 250,
+  tryPlayVideoTimeout: 8000,
+} as const;
+
 function deviceLabel(device: MediaDeviceInfo, index: number): string {
   const label = device.label.trim();
   if (label === "") return `Camera ${index + 1}`;
@@ -94,7 +103,12 @@ export function BarcodeScanDialog({
     }
     setPhase("starting");
     try {
-      const reader = new BrowserMultiFormatReader();
+      // Let React commit the preview element first — the <video> is mounted
+      // while the dialog is open but only becomes visible in the scanning
+      // phases. Passing null here would make ZXing create a detached video
+      // element, so the camera would run with no on-screen preview.
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      const reader = new BrowserMultiFormatReader(undefined, SCAN_OPTIONS);
       const controls = await reader.decodeFromVideoDevice(
         deviceId,
         videoRef.current ?? undefined,
@@ -185,49 +199,60 @@ export function BarcodeScanDialog({
                 </span>
               </Button>
             )}
-            {(phase === "scanning" || phase === "starting") && (
-              <div className="relative overflow-hidden rounded-xl bg-black">
-                <video
-                  ref={videoRef}
-                  className="aspect-[4/3] w-full object-cover"
-                  playsInline
-                  muted
-                  autoPlay
-                />
-                <div className="pointer-events-none absolute inset-x-8 top-1/2 h-0.5 -translate-y-1/2 bg-red-500/80" />
-                <p className="absolute inset-x-0 bottom-2 text-center text-[11px] font-medium text-white/90">
-                  {cameras.length > 1 && cameras[cameraIndex]
-                    ? `${deviceLabel(cameras[cameraIndex], cameraIndex)} · `
-                    : ""}
-                  Align the barcode inside the line — scanning…
-                </p>
-                <div className="absolute left-2 top-2 flex gap-2">
-                  {cameras.length > 1 && (
+            {/* The video element stays mounted while the dialog is open so the
+                scanner always has a real preview element to attach the camera
+                stream to — it is only visually hidden between scans. */}
+            <div
+              className={
+                phase === "scanning" || phase === "starting"
+                  ? "relative overflow-hidden rounded-xl bg-black"
+                  : "hidden"
+              }
+            >
+              <video
+                ref={videoRef}
+                className="aspect-[4/3] w-full object-cover"
+                playsInline
+                muted
+                autoPlay
+              />
+              {(phase === "scanning" || phase === "starting") && (
+                <>
+                  <div className="pointer-events-none absolute inset-x-8 top-1/2 h-0.5 -translate-y-1/2 bg-red-500/80" />
+                  <p className="absolute inset-x-0 bottom-2 text-center text-[11px] font-medium text-white/90">
+                    {cameras.length > 1 && cameras[cameraIndex]
+                      ? `${deviceLabel(cameras[cameraIndex], cameraIndex)} · `
+                      : ""}
+                    Align the barcode inside the line — scanning…
+                  </p>
+                  <div className="absolute left-2 top-2 flex gap-2">
+                    {cameras.length > 1 && (
+                      <Button
+                        variant="secondary"
+                        className="!h-8 !px-3 !text-xs"
+                        onClick={() => void switchCamera()}
+                        disabled={phase === "starting"}
+                      >
+                        <span className="inline-flex items-center gap-1.5">
+                          <RefreshCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                          Switch camera
+                        </span>
+                      </Button>
+                    )}
                     <Button
                       variant="secondary"
                       className="!h-8 !px-3 !text-xs"
-                      onClick={() => void switchCamera()}
-                      disabled={phase === "starting"}
+                      onClick={() => {
+                        stopCamera();
+                        setPhase("idle");
+                      }}
                     >
-                      <span className="inline-flex items-center gap-1.5">
-                        <RefreshCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                        Switch camera
-                      </span>
+                      Stop
                     </Button>
-                  )}
-                  <Button
-                    variant="secondary"
-                    className="!h-8 !px-3 !text-xs"
-                    onClick={() => {
-                      stopCamera();
-                      setPhase("idle");
-                    }}
-                  >
-                    Stop
-                  </Button>
-                </div>
-              </div>
-            )}
+                  </div>
+                </>
+              )}
+            </div>
             {cameraError && <Alert kind="error">{cameraError}</Alert>}
             {lastScanned && (
               <p className="text-xs text-emerald-700">
