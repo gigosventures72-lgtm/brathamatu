@@ -56,6 +56,17 @@ import {
   usePosTerminals,
 } from "../../lib/pos/hooks";
 import { PosNumPad } from "./PosNumPad";
+import {
+  cartItemInsights,
+  classifyPosItem,
+  formatQuantityPick,
+  kindAllowsDecimal,
+  orderTypeSuggestion,
+  quantityQuickPicks,
+  quantityStep,
+  resolveLineKind,
+  type PosItemKind,
+} from "../../lib/pos/itemIntelligence";
 import { PosSearchBox } from "./PosSearchBox";
 import { BarcodeScanDialog } from "./BarcodeScanDialog";
 import { POS_SHORTCUT_HELP, resolvePosShortcut, type PosShortcutAction } from "./posKeyboard";
@@ -77,6 +88,7 @@ interface CartLine {
   image_url?: string | null;
   quantity: number;
   unit: string;
+  item_kind?: PosItemKind;
   unit_price: number;
   options: Array<{ id: string; label: string; price: number }>;
   tax_amount: number;
@@ -224,6 +236,7 @@ export function PosTerminalPage() {
     mode: "quantity" | "cash";
     lineIndex: number | null;
     draft: string;
+    itemKind?: PosItemKind;
   } | null>(null);
   const [activeCartIndex, setActiveCartIndex] = useState(-1);
   const [heldOrders, setHeldOrders] = useState<HeldOrder[]>([]);
@@ -277,7 +290,13 @@ export function PosTerminalPage() {
               | "discount_amount"
             >
         >;
-        setCart(savedCart.map((line) => ({ ...line, options: line.options ?? [] })));
+        setCart(
+          savedCart.map((line) => ({
+            ...line,
+            options: line.options ?? [],
+            item_kind: line.item_kind ?? classifyPosItem(null, line.unit),
+          })),
+        );
       }
     } catch {
       setCart([]);
@@ -599,6 +618,13 @@ export function PosTerminalPage() {
   );
   const detailsOptions = detailsProduct?.pos_options ?? [];
   const checkoutGuide = getCheckoutOptionGuide(activeCategory);
+  const cartInsights = cartItemInsights(cart);
+  const deliverySuggestion = orderTypeSuggestion({
+    categorySlug: activeCategory?.slug ?? null,
+    categoryParentSlug: activeCategory?.parent_slug ?? null,
+    currentOrderType: selectedOrderType,
+    options: orderTypeOptions,
+  });
 
   function runSearch() {
     setSelectedProductCategoryId("");
@@ -691,6 +717,7 @@ export function PosTerminalPage() {
         };
         return next;
       }
+      const unit = variant.base_unit ?? product.base_unit ?? "pcs";
       return [
         ...current,
         {
@@ -703,7 +730,8 @@ export function PosTerminalPage() {
           barcode: barcodeValue,
           image_url: product.image_url ?? null,
           quantity: 1,
-          unit: variant.base_unit ?? product.base_unit ?? "pcs",
+          unit,
+          item_kind: classifyPosItem(product.tracking_mode, unit),
           unit_price: unitPrice,
           options,
           tax_amount: 0,
@@ -1147,8 +1175,14 @@ export function PosTerminalPage() {
   }
 
   function openQuantityPad(index: number) {
+    const line = cart[index];
     setActiveCartIndex(index);
-    setNumPad({ mode: "quantity", lineIndex: index, draft: String(cart[index]?.quantity ?? 1) });
+    setNumPad({
+      mode: "quantity",
+      lineIndex: index,
+      draft: line ? formatQuantityPick(line.quantity) : "1",
+      itemKind: line ? resolveLineKind(line) : undefined,
+    });
   }
 
   function openCashPad() {
@@ -1160,6 +1194,7 @@ export function PosTerminalPage() {
       if (!current) return current;
       if (key === "back") return { ...current, draft: current.draft.slice(0, -1) };
       if (!/^[0-9.]$/.test(key)) return current;
+      if (key === "." && current.itemKind && !kindAllowsDecimal(current.itemKind)) return current;
       const next = current.draft === "" && key === "." ? "0." : current.draft + key;
       if ((next.match(/\./g) ?? []).length > 1 || next.length > 10) return current;
       if ((next.split(".")[1]?.length ?? 0) > 2) return current;
@@ -1170,7 +1205,10 @@ export function PosTerminalPage() {
   function handleNumPadDone() {
     if (!numPad) return;
     if (numPad.mode === "quantity") {
-      const quantity = Number(numPad.draft);
+      let quantity = Number(numPad.draft);
+      if (numPad.itemKind && numPad.itemKind !== "measured") {
+        quantity = Math.round(quantity);
+      }
       if (numPad.lineIndex === null || !Number.isFinite(quantity) || quantity <= 0) {
         setError("Enter a quantity greater than zero.");
         return;
@@ -1321,7 +1359,8 @@ export function PosTerminalPage() {
       setPendingRemoveIndex(index);
       return;
     }
-    updateLine(index, line.quantity + delta);
+    const step = quantityStep(resolveLineKind(line), line.unit);
+    updateLine(index, Math.round((line.quantity + delta * step) * 1000) / 1000);
   }
 
   posKeyHandler.current = (event: KeyboardEvent) => {
@@ -2359,6 +2398,11 @@ export function PosTerminalPage() {
                           <div className="min-w-0">
                             <p className="truncate text-xs font-semibold text-slate-800">
                               {line.product_name}
+                              {resolveLineKind(line) === "service" && (
+                                <span className="ml-1.5 rounded-full bg-violet-100 px-1.5 py-0.5 align-middle text-[9px] font-bold uppercase tracking-wide text-violet-700">
+                                  Service
+                                </span>
+                              )}
                             </p>
                             <p className="mt-0.5 truncate text-[10px] text-slate-400">
                               {[line.sku, line.unit].filter(Boolean).join(" · ")}
@@ -2384,8 +2428,13 @@ export function PosTerminalPage() {
                             aria-label={`Decrease quantity of ${line.product_name}`}
                             onClick={() => {
                               setActiveCartIndex(index);
-                              if (line.quantity <= 1) removeLine(index);
-                              else updateLine(index, line.quantity - 1);
+                              const step = quantityStep(resolveLineKind(line), line.unit);
+                              if (line.quantity - step <= 0) removeLine(index);
+                              else
+                                updateLine(
+                                  index,
+                                  Math.round((line.quantity - step) * 1000) / 1000,
+                                );
                             }}
                             className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-slate-600 transition hover:bg-slate-100"
                           >
@@ -2397,14 +2446,18 @@ export function PosTerminalPage() {
                             onClick={() => openQuantityPad(index)}
                             className="h-8 min-w-12 rounded-lg border border-slate-200 bg-white px-2 text-center text-xs font-bold text-slate-800 transition hover:border-amber-400 focus-visible:outline-2 focus-visible:outline-amber-500"
                           >
-                            {line.quantity}
+                            {formatQuantityPick(line.quantity)}
                           </button>
                           <button
                             type="button"
                             aria-label={`Increase quantity of ${line.product_name}`}
                             onClick={() => {
                               setActiveCartIndex(index);
-                              updateLine(index, line.quantity + 1);
+                              const step = quantityStep(resolveLineKind(line), line.unit);
+                              updateLine(
+                                index,
+                                Math.round((line.quantity + step) * 1000) / 1000,
+                              );
                             }}
                             className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-slate-600 transition hover:bg-slate-100"
                           >
@@ -2449,6 +2502,25 @@ export function PosTerminalPage() {
                   className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 focus:outline-2 focus:outline-amber-400"
                 />
               </label>
+            )}
+
+            {(cartInsights.length > 0 || deliverySuggestion) && (
+              <div className="space-y-1.5 rounded-xl border border-sky-200 bg-sky-50 p-3">
+                {cartInsights.map((insight) => (
+                  <p key={insight} className="text-xs font-medium text-sky-900">
+                    {insight}
+                  </p>
+                ))}
+                {deliverySuggestion && (
+                  <button
+                    type="button"
+                    onClick={() => setShowOrderTypeDialog(true)}
+                    className="text-xs font-semibold text-sky-800 underline underline-offset-2 hover:text-sky-950"
+                  >
+                    Heavy order? Switch order type to {deliverySuggestion} →
+                  </button>
+                )}
+              </div>
             )}
 
             <div className="space-y-1.5 rounded-xl bg-slate-50 p-3">
@@ -2705,6 +2777,17 @@ export function PosTerminalPage() {
                 onCancel={() => setNumPad(null)}
                 onDone={handleNumPadDone}
                 doneDisabled={numPadDoneDisabled}
+                decimalAllowed={
+                  numPad.mode !== "quantity" ||
+                  !numPad.itemKind ||
+                  kindAllowsDecimal(numPad.itemKind)
+                }
+                quickPicks={
+                  numPad.mode === "quantity" && numPad.itemKind && padLine
+                    ? quantityQuickPicks(numPad.itemKind, padLine.unit)
+                    : undefined
+                }
+                onPick={(picked) => setNumPad((current) => (current ? { ...current, draft: picked } : current))}
               />
             ) : (
               <div className="space-y-2">
@@ -3231,6 +3314,25 @@ export function PosTerminalPage() {
               {detailsProduct.description}
             </p>
           )}
+          {detailsProduct &&
+            (() => {
+              const kind = classifyPosItem(
+                detailsProduct.tracking_mode,
+                detailsVariant?.base_unit ?? detailsProduct.base_unit,
+              );
+              const unit = detailsVariant?.base_unit ?? detailsProduct.base_unit ?? "unit";
+              const hint =
+                kind === "service"
+                  ? "Service — sells without touching stock. Quantity is a count of services."
+                  : kind === "measured"
+                    ? `Sold by ${unit} — fractional quantities allowed (e.g. 0.5 ${unit}).`
+                    : `Sold by ${unit} — whole quantities only.`;
+              return (
+                <p className="rounded-lg border border-ws-line bg-ws-sunken/60 px-3 py-2 text-xs text-ws-muted">
+                  {hint}
+                </p>
+              );
+            })()}
           {detailsProduct &&
             detailsProduct.variants.filter((variant) => variant.status === "active").length > 1 && (
               <Select
