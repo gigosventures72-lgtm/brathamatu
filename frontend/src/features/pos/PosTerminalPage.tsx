@@ -261,11 +261,16 @@ export function PosTerminalPage() {
   );
   const [cartNavActive, setCartNavActive] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
+  const [checkoutStep, setCheckoutStep] = useState<1 | 2>(1);
   const [showShortcutHelp, setShowShortcutHelp] = useState(false);
   const [pendingRemoveIndex, setPendingRemoveIndex] = useState<number | null>(null);
   const [customerHighlight, setCustomerHighlight] = useState(-1);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const cartListRef = useRef<HTMLUListElement>(null);
+
+  useEffect(() => {
+    if (cart.length === 0) setCheckoutStep(1);
+  }, [cart.length]);
 
   useEffect(() => {
     if (wasNavigationMenuOpen.current && !navigationMenu.isOpen) {
@@ -1992,7 +1997,7 @@ export function PosTerminalPage() {
             {searchResults.length > 0 && (
               <ul
                 id="pos-product-results"
-                className="grid grid-cols-[repeat(auto-fill,minmax(136px,1fr))] gap-2.5 sm:gap-3"
+                className="hidden grid-cols-[repeat(auto-fill,minmax(136px,1fr))] gap-2.5 sm:gap-3 lg:grid"
               >
                 {searchResults.map((product, index) => {
                   const variant = product.variants.find(
@@ -2130,6 +2135,122 @@ export function PosTerminalPage() {
               </ul>
             )}
 
+            {searchResults.length > 0 && (
+              <ul className="grid gap-2 lg:hidden" aria-label="Products">
+                {searchResults.map((product) => {
+                  const variant = product.variants.find(
+                    (item) => item.status === "active" && item.selling_price !== null,
+                  );
+                  const price = variant?.selling_price;
+                  const canAdd = typeof price === "number" && price > 0;
+                  const cartQuantity = product.variants.reduce(
+                    (quantity, item) =>
+                      quantity + (cartQuantityByVariant.quantities.get(item.id) ?? 0),
+                    0,
+                  );
+                  const variantLineIndices = product.variants
+                    .map((item) => cartQuantityByVariant.firstIndex.get(item.id))
+                    .filter((index): index is number => index !== undefined);
+                  const firstLineIndex =
+                    variantLineIndices.length > 0 ? Math.min(...variantLineIndices) : -1;
+                  return (
+                    <li
+                      key={product.id}
+                      className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => openProductDetails(product)}
+                        aria-label={`Options for ${product.name}`}
+                        className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-slate-100"
+                      >
+                        <ProductImage
+                          imageUrl={product.image_url}
+                          name={product.name}
+                          className="h-full w-full object-cover"
+                        />
+                        {product.tracking_mode === "service" && (
+                          <span className="absolute -right-0.5 -top-0.5 rounded-full bg-sky-600 px-1.5 py-0.5 text-[8px] font-semibold text-white">
+                            Svc
+                          </span>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openProductDetails(product)}
+                        className="min-w-0 flex-1 text-left"
+                      >
+                        <p className="truncate text-sm font-semibold text-slate-800">
+                          {product.name}
+                        </p>
+                        <p className="truncate text-[11px] text-slate-400">
+                          {product.variants.length > 1
+                            ? `${product.variants.length} variants`
+                            : (variant?.name ??
+                              product.sku ??
+                              product.base_unit ??
+                              "")}
+                          {product.sku ? ` · ${product.sku}` : ""}
+                        </p>
+                        <p className="text-sm font-bold text-amber-600">
+                          {canAdd ? money(price) : "No price"}
+                        </p>
+                      </button>
+                      {cartQuantity > 0 ? (
+                        <div
+                          className="flex shrink-0 items-center gap-1"
+                          aria-label={`${cartQuantity} in current order`}
+                        >
+                          <button
+                            type="button"
+                            aria-label={`Remove one ${product.name}`}
+                            onClick={() => {
+                              if (firstLineIndex < 0) return;
+                              setActiveCartIndex(firstLineIndex);
+                              const line = cart[firstLineIndex];
+                              const step = quantityStep(resolveLineKind(line), line.unit);
+                              if (line.quantity - step <= 0) removeLine(firstLineIndex);
+                              else
+                                updateLine(
+                                  firstLineIndex,
+                                  Math.round((line.quantity - step) * 1000) / 1000,
+                                );
+                            }}
+                            className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-100"
+                          >
+                            <Minus className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                          <span className="min-w-6 text-center text-sm font-bold text-slate-800">
+                            {cartQuantity}
+                          </span>
+                          <button
+                            type="button"
+                            aria-label={`Add one ${product.name}`}
+                            onClick={() => variant && addToCart(product, undefined, variant.id)}
+                            disabled={lookupBusy || !canAdd}
+                            className="flex h-9 w-9 items-center justify-center rounded-full bg-amber-500 text-slate-900 transition hover:bg-amber-400 disabled:opacity-50"
+                          >
+                            <Plus className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          aria-label={`Add ${product.name}`}
+                          onClick={() => variant && addToCart(product, undefined, variant.id)}
+                          disabled={lookupBusy || !canAdd}
+                          className="flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-amber-500 px-4 text-sm font-bold text-slate-900 shadow-sm transition hover:bg-amber-400 disabled:opacity-50"
+                        >
+                          <Plus className="h-4 w-4" aria-hidden="true" />
+                          Add
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+
             {productsQuery.data && productsQuery.data.pagination.total > 0 && (
               <div className="mt-4 flex flex-col gap-3 border-t border-slate-200 pt-4 text-sm text-slate-500 sm:flex-row sm:items-center sm:justify-between">
                 <span>
@@ -2251,7 +2372,11 @@ export function PosTerminalPage() {
             )}
           </div>
 
-          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
+          <div
+            id="pos-checkout-scroll"
+            className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3"
+          >
+            <div className={checkoutStep === 2 ? "max-lg:hidden space-y-3" : "space-y-3"}>
             {customer && (
               <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2">
                 <div className="flex min-w-0 items-center gap-2">
@@ -2545,6 +2670,8 @@ export function PosTerminalPage() {
               </label>
             )}
 
+            </div>
+            <div className={checkoutStep === 1 ? "max-lg:hidden space-y-3" : "space-y-3"}>
             {(cartInsights.length > 0 || deliverySuggestion) && (
               <div className="space-y-1.5 rounded-xl border border-sky-200 bg-sky-50 p-3">
                 {cartInsights.map((insight) => (
@@ -2803,6 +2930,7 @@ export function PosTerminalPage() {
                 )}
               </div>
             </div>
+            </div>
           </div>
 
           <div className="sticky bottom-0 z-10 shrink-0 border-t border-slate-200 bg-white px-4 py-3 shadow-[0_-4px_12px_-6px_rgb(0_0_0/0.15)] lg:static lg:shadow-none">
@@ -2832,6 +2960,34 @@ export function PosTerminalPage() {
               />
             ) : (
               <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2 px-1 lg:hidden">
+                  <span className="text-[11px] font-bold uppercase tracking-wide text-slate-400">
+                    {checkoutStep === 1
+                      ? "Step 1 of 2 · Review order"
+                      : "Step 2 of 2 · Payment"}
+                  </span>
+                  {checkoutStep === 2 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCheckoutStep(1);
+                        document
+                          .getElementById("pos-checkout-scroll")
+                          ?.scrollTo({ top: 0 });
+                      }}
+                      className="text-xs font-semibold text-sky-700"
+                    >
+                      ← Review items
+                    </button>
+                  )}
+                </div>
+                {!paymentValid && checkoutStep === 2 && (
+                  <p className="px-1 text-[11px] font-medium text-amber-600 lg:hidden">
+                    {paymentMethod === "cash"
+                      ? "Cash tendered is below the sale total."
+                      : "Split payments must add up to the total with different methods."}
+                  </p>
+                )}
                 <label className="flex items-center gap-2 px-1 text-xs font-medium text-slate-600">
                   <input
                     type="checkbox"
@@ -2859,23 +3015,55 @@ export function PosTerminalPage() {
                     <Trash2 className="h-4 w-4" aria-hidden="true" />
                     Clear
                   </button>
-                  <Button
-                    className="h-12 !bg-amber-500 !text-slate-900 hover:!bg-amber-400"
-                    onClick={handleCheckout}
-                    loading={createSale.isPending}
-                    disabled={
-                      cart.length === 0 ||
-                      !openShift ||
-                      !activeTerminal ||
-                      !paymentValid ||
-                      requiresActivitySelection ||
-                      discountStale ||
-                      !online
-                    }
-                    aria-label="Complete sale"
-                  >
-                    Pay {money(total, currency)}
-                  </Button>
+                  <div className="min-w-0">
+                    <Button
+                      className="hidden h-12 w-full !bg-amber-500 !text-slate-900 hover:!bg-amber-400 lg:flex"
+                      onClick={handleCheckout}
+                      loading={createSale.isPending}
+                      disabled={
+                        cart.length === 0 ||
+                        !openShift ||
+                        !activeTerminal ||
+                        !paymentValid ||
+                        requiresActivitySelection ||
+                        discountStale ||
+                        !online
+                      }
+                      aria-label="Complete sale"
+                    >
+                      Pay {money(total, currency)}
+                    </Button>
+                    <Button
+                      className="h-12 w-full !bg-amber-500 !text-slate-900 hover:!bg-amber-400 lg:hidden"
+                      onClick={() => {
+                        if (checkoutStep === 1) {
+                          setCheckoutStep(2);
+                          document
+                            .getElementById("pos-checkout-scroll")
+                            ?.scrollTo({ top: 0 });
+                        } else {
+                          handleCheckout();
+                        }
+                      }}
+                      loading={createSale.isPending}
+                      disabled={
+                        cart.length === 0 ||
+                        !openShift ||
+                        !activeTerminal ||
+                        requiresActivitySelection ||
+                        discountStale ||
+                        !online ||
+                        (checkoutStep === 2 && !paymentValid)
+                      }
+                      aria-label={
+                        checkoutStep === 1 ? "Continue to payment" : "Complete sale"
+                      }
+                    >
+                      {checkoutStep === 1
+                        ? "Continue to payment"
+                        : `Pay ${money(total, currency)}`}
+                    </Button>
+                  </div>
                 </div>
               </div>
             )}
