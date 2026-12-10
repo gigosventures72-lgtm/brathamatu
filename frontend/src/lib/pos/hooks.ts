@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import {
   approvePosDiscountRequest,
   cancelPosDiscountRequest,
@@ -195,6 +200,8 @@ export function usePosProducts(tenantId: string | null | undefined, filters: {
     queryKey: ['tenants', tenantId, 'pos', 'products', filters],
     queryFn: (): Promise<PosProductSearch> => fetchPosProducts(tenantId as string, filters),
     enabled: Boolean(tenantId && filters.terminalId && enabled),
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
     retry: false,
   })
 }

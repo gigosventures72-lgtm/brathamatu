@@ -25,7 +25,13 @@ import {
   WifiOff,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from "react";
 import { Alert, Badge, Button, Field, Select } from "../../components/ui";
 import { useAppShellNavigationMenu } from "../../components/AppShellNavigationMenu";
 import {
@@ -605,6 +611,15 @@ export function PosTerminalPage() {
   const currency = lastSale?.currency ?? "KES";
 
   const searchResults = productsQuery.data?.products ?? [];
+  const cartQuantityByVariant = useMemo(() => {
+    const quantities = new Map<string, number>();
+    const firstIndex = new Map<string, number>();
+    cart.forEach((line, index) => {
+      quantities.set(line.variant_id, (quantities.get(line.variant_id) ?? 0) + line.quantity);
+      if (!firstIndex.has(line.variant_id)) firstIndex.set(line.variant_id, index);
+    });
+    return { quantities, firstIndex };
+  }, [cart]);
   useEffect(() => {
     const selectedProduct = searchResults[selectedProductIndex];
     if (selectedProduct) {
@@ -1537,7 +1552,7 @@ export function PosTerminalPage() {
             ) : (
               <WifiOff className="h-3.5 w-3.5 text-red-500" aria-hidden="true" />
             )}
-            <span className={online ? "text-emerald-700" : "text-red-600"}>
+            <span className={online ? "hidden text-emerald-700 sm:inline" : "hidden text-red-600 sm:inline"}>
               {online ? "Online" : "Offline"}
             </span>
           </div>
@@ -1549,7 +1564,7 @@ export function PosTerminalPage() {
             className="flex h-9 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 transition hover:bg-slate-100"
           >
             <ScanLine className="h-3.5 w-3.5" aria-hidden="true" />
-            Barcode
+            <span className="hidden sm:inline">Barcode</span>
           </button>
           <button
             type="button"
@@ -1576,7 +1591,13 @@ export function PosTerminalPage() {
         </div>
       </header>
 
-      <div className="shrink-0 space-y-2 bg-white px-3 py-2 sm:px-4 lg:pr-[408px]">
+      {(notice ||
+        error ||
+        unknownBarcode ||
+        brandingQuery.isError ||
+        taxonomyQuery.isError ||
+        productCategoriesQuery.isError) && (
+        <div className="shrink-0 space-y-2 bg-white px-3 py-2 sm:px-4 lg:pr-[408px]">
         {notice && (
           <div
             className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800"
@@ -1631,7 +1652,8 @@ export function PosTerminalPage() {
             Catalogue categories could not be loaded. Product search is still available.
           </Alert>
         )}
-      </div>
+        </div>
+      )}
 
       <nav
         aria-label="Product categories"
@@ -1653,7 +1675,7 @@ export function PosTerminalPage() {
             type="button"
             aria-pressed={!selectedProductCategoryId && !categoryTerm}
             onClick={() => chooseProductCategory(null)}
-            className={`flex h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-amber-500 ${
+            className={`flex h-9 shrink-0 items-center gap-2 rounded-full border px-3 text-sm font-semibold sm:h-10 sm:px-4 transition focus-visible:outline-2 focus-visible:outline-amber-500 ${
               !selectedProductCategoryId && !categoryTerm
                 ? "border-amber-500 bg-amber-500 text-slate-900"
                 : "border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300 hover:bg-slate-100"
@@ -1671,7 +1693,7 @@ export function PosTerminalPage() {
                 type="button"
                 aria-pressed={selected}
                 onClick={() => chooseProductCategory(productCategory)}
-                className={`flex h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-amber-500 ${
+                className={`flex h-9 shrink-0 items-center gap-2 rounded-full border px-3 text-sm font-semibold sm:h-10 sm:px-4 transition focus-visible:outline-2 focus-visible:outline-amber-500 ${
                   selected
                     ? "border-amber-500 bg-amber-500 text-slate-900"
                     : "border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300 hover:bg-slate-100"
@@ -1708,9 +1730,9 @@ export function PosTerminalPage() {
 
       <main className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-[minmax(0,1fr)_400px] lg:overflow-hidden">
         <section className="flex min-w-0 flex-col lg:min-h-0 lg:overflow-hidden">
-          <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-3 py-2 sm:px-4">
+          <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200 bg-white px-3 py-1.5 sm:gap-2 sm:px-4 sm:py-2">
             {terminals.length > 0 ? (
-              <div className="w-40">
+              <div className="w-36 sm:w-40">
                 <Select
                   label="Terminal"
                   name="terminal"
@@ -1781,7 +1803,7 @@ export function PosTerminalPage() {
             )}
 
             {activeTerminal && activityOptions.length > 0 && (
-              <div className="w-44">
+              <div className="w-36 sm:w-44">
                 <Select
                   label="Activity"
                   name="activity"
@@ -1872,7 +1894,7 @@ export function PosTerminalPage() {
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-3 px-3 pt-3 sm:px-4">
+          <div className="flex items-center justify-between gap-3 px-3 pb-1 pt-2 sm:px-4 sm:pt-3">
             <div>
               <h2 className="text-base font-bold text-slate-900">
                 {activeTerminal?.profile_key === "restaurant" ? "Menu" : "Products"}
@@ -1932,7 +1954,7 @@ export function PosTerminalPage() {
             </details>
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3 pt-3 sm:px-4">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-24 pt-2 sm:px-4 lg:pb-3">
             {productsQuery.isFetching && (
               <p role="status" className="mb-2 text-sm text-slate-400">
                 Searching…
@@ -1970,7 +1992,7 @@ export function PosTerminalPage() {
             {searchResults.length > 0 && (
               <ul
                 id="pos-product-results"
-                className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3"
+                className="grid grid-cols-[repeat(auto-fill,minmax(136px,1fr))] gap-2.5 sm:gap-3"
               >
                 {searchResults.map((product, index) => {
                   const variant = product.variants.find(
@@ -1978,13 +2000,16 @@ export function PosTerminalPage() {
                   );
                   const price = variant?.selling_price;
                   const canAdd = typeof price === "number" && price > 0;
-                  const variantIds = new Set(product.variants.map((item) => item.id));
-                  const cartQuantity = cart.reduce(
-                    (quantity, line) =>
-                      quantity + (variantIds.has(line.variant_id) ? line.quantity : 0),
+                  const cartQuantity = product.variants.reduce(
+                    (quantity, item) =>
+                      quantity + (cartQuantityByVariant.quantities.get(item.id) ?? 0),
                     0,
                   );
-                  const firstLineIndex = cart.findIndex((line) => variantIds.has(line.variant_id));
+                  const variantLineIndices = product.variants
+                    .map((item) => cartQuantityByVariant.firstIndex.get(item.id))
+                    .filter((index): index is number => index !== undefined);
+                  const firstLineIndex =
+                    variantLineIndices.length > 0 ? Math.min(...variantLineIndices) : -1;
                   return (
                     <li
                       key={product.id}
@@ -1995,7 +2020,13 @@ export function PosTerminalPage() {
                           : "border-slate-200"
                       }`}
                     >
-                      <div className="relative aspect-[4/3] overflow-hidden bg-slate-100">
+                      <div
+                        className="relative aspect-[4/3] cursor-pointer overflow-hidden bg-slate-100"
+                        onClick={() => openProductDetails(product)}
+                        role="button"
+                        tabIndex={-1}
+                        aria-label={`View options for ${product.name}`}
+                      >
                         <ProductImage
                           imageUrl={product.image_url}
                           name={product.name}
@@ -2051,8 +2082,13 @@ export function PosTerminalPage() {
                                 if (firstLineIndex < 0) return;
                                 setActiveCartIndex(firstLineIndex);
                                 const line = cart[firstLineIndex];
-                                if (line.quantity <= 1) removeLine(firstLineIndex);
-                                else updateLine(firstLineIndex, line.quantity - 1);
+                                const step = quantityStep(resolveLineKind(line), line.unit);
+                                if (line.quantity - step <= 0) removeLine(firstLineIndex);
+                                else
+                                  updateLine(
+                                    firstLineIndex,
+                                    Math.round((line.quantity - step) * 1000) / 1000,
+                                  );
                               }}
                               className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-amber-500"
                             >
@@ -2158,6 +2194,11 @@ export function PosTerminalPage() {
                 </p>
               </div>
             </div>
+            {!cartOpen && (
+              <span className="shrink-0 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-800 lg:hidden">
+                {money(total, currency)}
+              </span>
+            )}
             <div
               className={`${cartOpen ? "flex" : "hidden"} items-center gap-1 lg:flex`}
               onClick={(event) => event.stopPropagation()}
