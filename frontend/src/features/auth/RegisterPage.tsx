@@ -5,6 +5,7 @@ import { z } from "zod";
 import { Alert, Button, Field, Select } from "../../components/ui";
 import { IndustryActivitySelector } from "../../components/IndustryActivitySelector";
 import { ApiError, api, getStoredToken, setStoredTenantId } from "../../lib/api/client";
+import { lookupPublicReferral } from "../../lib/api/referrals";
 import { industryTaxonomySchema, userSchema } from "../../lib/api/schemas";
 import { useGoogleSignIn } from "../../lib/auth/hooks";
 import { publicSiteUrl } from "../../lib/publicSite";
@@ -203,6 +204,10 @@ export function RegisterPage() {
   const [resendAvailableAt, setResendAvailableAt] = useState(0);
   const [now, setNow] = useState(Date.now());
   const [submitting, setSubmitting] = useState(false);
+  const [referralCode] = useState(() => {
+    if (typeof window === "undefined") return "";
+    return new URLSearchParams(window.location.search).get("ref")?.trim() ?? "";
+  });
 
   useEffect(() => {
     if (googleHandoffChecked.current) return;
@@ -226,6 +231,15 @@ export function RegisterPage() {
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const referralQuery = useQuery({
+    queryKey: ["public-referral", referralCode],
+    queryFn: () => lookupPublicReferral(referralCode),
+    enabled: referralCode.length > 0,
+    retry: false,
+    staleTime: 300_000,
+  });
+  const referredBy = referralQuery.data?.business_name ?? null;
 
   const taxonomyQuery = useQuery({
     queryKey: ["industry-taxonomy"],
@@ -495,6 +509,7 @@ export function RegisterPage() {
           url: string;
         }>("/workspace-registrations", {
           ...googlePayload,
+          ...(referralCode ? { referral_code: referralCode } : {}),
           industry: primaryActivity?.name,
           activity_category_slugs: [primary_activity_slug, ...additional_activity_slugs],
         });
@@ -517,6 +532,7 @@ export function RegisterPage() {
         "/public/registration",
         {
           ...registration,
+          ...(referralCode ? { referral_code: referralCode } : {}),
           industry: primaryActivity?.name,
           activity_category_slugs: [primary_activity_slug, ...additional_activity_slugs],
         },
@@ -848,6 +864,12 @@ export function RegisterPage() {
       <StepIndicator current={1} google={googleMode} />
       <form onSubmit={continueToDomains} className="mt-6 space-y-4" noValidate>
         {errors.form && <Alert kind="error">{errors.form}</Alert>}
+        {referredBy && (
+          <Alert kind="info">
+            You&apos;ve been referred by <span className="font-medium">{referredBy}</span> — welcome
+            aboard!
+          </Alert>
+        )}
         {taxonomyQuery.isError && (
           <Alert kind="error">
             {taxonomyQuery.error instanceof ApiError

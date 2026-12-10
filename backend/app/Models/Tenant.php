@@ -208,6 +208,22 @@ class Tenant extends Model
         return $this->hasMany(PosFraudIncident::class);
     }
 
+    /**
+     * Referrals this tenant created for other businesses.
+     */
+    public function referralsMade(): HasMany
+    {
+        return $this->hasMany(TenantReferral::class, 'referrer_tenant_id');
+    }
+
+    /**
+     * The referral that attributed this tenant to another business.
+     */
+    public function referralReceived(): HasOne
+    {
+        return $this->hasOne(TenantReferral::class, 'referred_tenant_id');
+    }
+
     public function schedules(): HasMany
     {
         return $this->hasMany(StocktakeSchedule::class, 'tenant_id');

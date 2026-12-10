@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   allocateDomain,
   blockDomain,
@@ -18,6 +18,8 @@ import {
   updateTaxonomyCategory,
   fetchPlatformUsers,
   fetchPlatformRoles,
+  fetchPlatformReferrals,
+  updatePlatformReferral,
   invitePlatformUser,
   assignPlatformRole,
   revokePlatformRole,
@@ -187,5 +189,23 @@ export function useRevokePlatformRole() {
     mutationFn: ({ userId, roleSlug }: { userId: string; roleSlug: string }) =>
       revokePlatformRole(userId, roleSlug),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: key("platform-users") }),
+  });
+}
+
+export function usePlatformReferrals(params: { search?: string; status?: string; page?: number }) {
+  return useQuery({
+    queryKey: key("referrals", params),
+    queryFn: () => fetchPlatformReferrals(params),
+    retry: false,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useUpdatePlatformReferral() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ uuid, status }: { uuid: string; status: "signed_up" | "rewarded" | "voided" }) =>
+      updatePlatformReferral(uuid, status),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: key("referrals") }),
   });
 }

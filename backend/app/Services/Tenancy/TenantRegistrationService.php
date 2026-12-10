@@ -12,6 +12,7 @@ use App\Models\TenantDomain;
 use App\Models\User;
 use App\Services\Capabilities\EntitlementService;
 use App\Services\Email\TransactionalEmailService;
+use App\Services\Referrals\ReferralService;
 use App\Support\TenantUrl;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -109,6 +110,7 @@ final class TenantRegistrationService
                 'owner_phone' => $data['owner_phone'] ?? null,
                 'password_hash' => Hash::make($data['password']),
                 'requested_slug' => $reservation['slug'],
+                'referral_code' => isset($data['referral_code']) ? strtoupper(trim((string) $data['referral_code'])) : null,
                 'domain_accepted_at' => now(),
                 'status' => 'verification_pending',
                 'expires_at' => now()->addMinutes($this->domains->reservationMinutes()),
@@ -321,6 +323,9 @@ final class TenantRegistrationService
             ], $reservation);
 
             $pendingCode->update(['status' => 'used', 'used_at' => now()]);
+
+            app(ReferralService::class)->attribute($tenant, $attempt->referral_code);
+
             $attempt->forceFill([
                 'status' => 'completed',
                 'tenant_id' => $tenant->id,
@@ -408,6 +413,11 @@ final class TenantRegistrationService
                 'activity_category_slugs' => $data['activity_category_slugs'] ?? [],
             ], $row);
 
+            app(ReferralService::class)->attribute(
+                $tenant,
+                isset($data['referral_code']) ? (string) $data['referral_code'] : null,
+            );
+
             return [
                 'completed' => true,
                 'tenant_uuid' => $tenant->uuid,
@@ -440,6 +450,8 @@ final class TenantRegistrationService
             'status' => 'active',
             'created_by' => $user->id,
         ]);
+
+        app(ReferralService::class)->ensureCode($tenant);
 
         $profiles = app(TenantBusinessProfileService::class);
         $activities = $profiles->createInitialActivities(

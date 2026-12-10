@@ -32,6 +32,7 @@ final class RegistrationController extends Controller
             'owner_email' => ['required', 'email', 'max:255'],
             'owner_phone' => ['nullable', 'string', 'max:30'],
             'slug' => ['required', 'string', 'min:2', 'max:63'],
+            'referral_code' => ['nullable', 'string', 'max:32'],
             'domain_accepted' => ['required', 'accepted'],
             'password' => ['required', 'string', 'confirmed', Password::min(8)->letters()->numbers()->mixedCase()->symbols()],
         ]);

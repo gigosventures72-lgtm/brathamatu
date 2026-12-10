@@ -288,3 +288,64 @@ export function revokePlatformRole(userId: string, roleSlug: string): Promise<Pl
     .delete(`/platform/users/${userId}/roles/${roleSlug}`)
     .then((data) => platformUserSchema.parse(data));
 }
+
+export const platformReferralTenantSchema = z.object({
+  id: z.string(),
+  name: z.string().nullable(),
+  slug: z.string().nullable(),
+});
+
+export const platformReferralSchema = z.object({
+  uuid: z.string(),
+  referral_code: z.string(),
+  status: z.string(),
+  created_at: z.string().nullable(),
+  referrer: platformReferralTenantSchema.nullable(),
+  referred: platformReferralTenantSchema.nullable(),
+});
+export type PlatformReferral = z.infer<typeof platformReferralSchema>;
+
+export const platformReferralStatsSchema = z.object({
+  total: z.number(),
+  signed_up: z.number(),
+  rewarded: z.number(),
+  voided: z.number(),
+  this_month: z.number(),
+});
+export type PlatformReferralStats = z.infer<typeof platformReferralStatsSchema>;
+
+export interface PlatformReferralPage {
+  referrals: PlatformReferral[];
+  stats: PlatformReferralStats;
+  pagination: { current_page: number; per_page: number; total: number; last_page: number };
+}
+
+export async function fetchPlatformReferrals(params: {
+  search?: string;
+  status?: string;
+  page?: number;
+}): Promise<PlatformReferralPage> {
+  const { data, meta } = await api.getWithMeta<unknown>(
+    `/platform/referrals${qs({ search: params.search, status: params.status, page: params.page })}`,
+  );
+  const extra = meta as Record<string, unknown> | undefined;
+  return {
+    referrals: z.array(platformReferralSchema).parse(data),
+    stats: platformReferralStatsSchema.parse(extra?.stats ?? {}),
+    pagination: {
+      current_page: (extra?.current_page as number) ?? 1,
+      per_page: (extra?.per_page as number) ?? 20,
+      total: (extra?.total as number) ?? 0,
+      last_page: (extra?.last_page as number) ?? 1,
+    },
+  };
+}
+
+export function updatePlatformReferral(
+  uuid: string,
+  status: "signed_up" | "rewarded" | "voided",
+): Promise<{ uuid: string; status: string }> {
+  return api
+    .patch<{ uuid: string; status: string }>(`/platform/referrals/${uuid}`, { status })
+    .then((data) => z.object({ uuid: z.string(), status: z.string() }).parse(data));
+}

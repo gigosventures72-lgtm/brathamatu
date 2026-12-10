@@ -53,6 +53,7 @@ use App\Http\Controllers\Api\V1\Platform\PlatformConfigurationController;
 use App\Http\Controllers\Api\V1\Platform\PlatformCountController;
 use App\Http\Controllers\Api\V1\Platform\PlatformEntitlementController;
 use App\Http\Controllers\Api\V1\Platform\PlatformFeatureFlagController;
+use App\Http\Controllers\Api\V1\Platform\PlatformReferralController;
 use App\Http\Controllers\Api\V1\Platform\PlatformReportController;
 use App\Http\Controllers\Api\V1\Platform\PlatformTenantController;
 use App\Http\Controllers\Api\V1\Platform\PlatformUserController;
@@ -96,6 +97,7 @@ use App\Http\Controllers\Api\V1\Tenant\PosFraudController;
 use App\Http\Controllers\Api\V1\Tenant\PosStocktakeController;
 use App\Http\Controllers\Api\V1\Tenant\ProductCategoryController;
 use App\Http\Controllers\Api\V1\Tenant\ProductController;
+use App\Http\Controllers\Api\V1\Tenant\ReferralController;
 use App\Http\Controllers\Api\V1\Tenant\ReportController;
 use App\Http\Controllers\Api\V1\Tenant\ScheduleController;
 use App\Http\Controllers\Api\V1\Tenant\StockBinController;
@@ -150,6 +152,8 @@ Route::prefix('v1')->group(function (): void {
 
     Route::get('/public/invitations/{token}', [InvitationController::class, 'preview'])
         ->middleware('throttle:30,1');
+    Route::get('/public/referrals/{code}', [ReferralController::class, 'lookup'])
+        ->middleware('throttle:60,1');
     Route::post('/public/invitations/{token}/activate', [InvitationController::class, 'activate'])
         ->middleware('throttle:10,1');
 
@@ -256,6 +260,8 @@ Route::prefix('v1')->group(function (): void {
         Route::delete('/tenants/{tenant:uuid}/settings/mpesa', [TenantSettingsController::class, 'deleteMpesa']);
         Route::get('/tenants/{tenant:uuid}/settings/operating-hours', [TenantSettingsController::class, 'showOperatingHours']);
         Route::put('/tenants/{tenant:uuid}/settings/operating-hours', [TenantSettingsController::class, 'updateOperatingHours']);
+        Route::get('/tenants/{tenant:uuid}/referrals', [ReferralController::class, 'index']);
+        Route::post('/tenants/{tenant:uuid}/referrals/regenerate', [ReferralController::class, 'regenerate']);
         Route::get('/tenants/{tenant:uuid}/domains', [TenantDomainController::class, 'index']);
         Route::put('/tenants/{tenant:uuid}/domains/custom', [TenantDomainController::class, 'claim']);
         Route::post('/tenants/{tenant:uuid}/domains/custom/verify', [TenantDomainController::class, 'verify']);
@@ -671,6 +677,10 @@ Route::prefix('v1')->group(function (): void {
                 ->middleware('permission:tenant.view');
             Route::get('/tenants', [PlatformTenantController::class, 'index'])
                 ->middleware('permission:tenant.view');
+            Route::get('/referrals', [PlatformReferralController::class, 'index'])
+                ->middleware('permission:tenant.view');
+            Route::patch('/referrals/{referral:uuid}', [PlatformReferralController::class, 'update'])
+                ->middleware('permission:tenant.update');
             Route::get('/users', [PlatformUserController::class, 'index'])
                 ->middleware('permission:platform.users.manage');
             Route::get('/roles', [PlatformUserController::class, 'roles'])

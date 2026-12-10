@@ -34,6 +34,7 @@ final class WorkspaceRegistrationController extends Controller
             'county' => ['nullable', 'string', 'max:100'],
             'owner_phone' => ['nullable', 'string', 'max:30'],
             'slug' => ['required', 'string', 'min:2', 'max:63'],
+            'referral_code' => ['nullable', 'string', 'max:32'],
             'domain_accepted' => ['required', 'accepted'],
         ]);
         $data['operating_mode'] ??= 'manual';

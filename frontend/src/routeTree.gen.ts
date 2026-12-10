@@ -35,6 +35,7 @@ import { Route as businessIntegrationsRouteImport } from './routes/business/inte
 import { Route as businessInventoryRouteImport } from './routes/business/inventory'
 import { Route as businessLocationsRouteImport } from './routes/business/locations'
 import { Route as businessOnboardingRouteImport } from './routes/business/onboarding'
+import { Route as businessReferralsRouteImport } from './routes/business/referrals'
 import { Route as businessReportsRouteImport } from './routes/business/reports'
 import { Route as businessSchedulesRouteImport } from './routes/business/schedules'
 import { Route as businessStocktakingRouteImport } from './routes/business/stocktaking'
@@ -49,6 +50,7 @@ import { Route as platformEmailRouteImport } from './routes/platform/email'
 import { Route as platformFinanceRouteImport } from './routes/platform/finance'
 import { Route as platformMarketingRouteImport } from './routes/platform/marketing'
 import { Route as platformOperationsRouteImport } from './routes/platform/operations'
+import { Route as platformReferralsRouteImport } from './routes/platform/referrals'
 import { Route as platformReleasesRouteImport } from './routes/platform/releases'
 import { Route as platformReportsRouteImport } from './routes/platform/reports'
 import { Route as platformSopsRouteImport } from './routes/platform/sops'
@@ -240,6 +242,11 @@ const businessOnboardingRoute = businessOnboardingRouteImport.update({
   path: '/business/onboarding',
   getParentRoute: () => rootRouteImport,
 } as any)
+const businessReferralsRoute = businessReferralsRouteImport.update({
+  id: '/business/referrals',
+  path: '/business/referrals',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const businessReportsRoute = businessReportsRouteImport.update({
   id: '/business/reports',
   path: '/business/reports',
@@ -309,6 +316,11 @@ const platformMarketingRoute = platformMarketingRouteImport.update({
 const platformOperationsRoute = platformOperationsRouteImport.update({
   id: '/platform/operations',
   path: '/platform/operations',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const platformReferralsRoute = platformReferralsRouteImport.update({
+  id: '/platform/referrals',
+  path: '/platform/referrals',
   getParentRoute: () => rootRouteImport,
 } as any)
 const platformReleasesRoute = platformReleasesRouteImport.update({
@@ -658,6 +670,7 @@ export interface FileRoutesByFullPath {
   '/business/inventory': typeof businessInventoryRoute
   '/business/locations': typeof businessLocationsRoute
   '/business/onboarding': typeof businessOnboardingRoute
+  '/business/referrals': typeof businessReferralsRoute
   '/business/reports': typeof businessReportsRoute
   '/business/schedules': typeof businessSchedulesRoute
   '/business/stocktaking': typeof businessStocktakingRoute
@@ -672,6 +685,7 @@ export interface FileRoutesByFullPath {
   '/platform/finance': typeof platformFinanceRoute
   '/platform/marketing': typeof platformMarketingRoute
   '/platform/operations': typeof platformOperationsRoute
+  '/platform/referrals': typeof platformReferralsRoute
   '/platform/releases': typeof platformReleasesRoute
   '/platform/reports': typeof platformReportsRoute
   '/platform/sops': typeof platformSopsRoute
@@ -759,6 +773,7 @@ export interface FileRoutesByTo {
   '/business/inventory': typeof businessInventoryRoute
   '/business/locations': typeof businessLocationsRoute
   '/business/onboarding': typeof businessOnboardingRoute
+  '/business/referrals': typeof businessReferralsRoute
   '/business/reports': typeof businessReportsRoute
   '/business/schedules': typeof businessSchedulesRoute
   '/business/stocktaking': typeof businessStocktakingRoute
@@ -773,6 +788,7 @@ export interface FileRoutesByTo {
   '/platform/finance': typeof platformFinanceRoute
   '/platform/marketing': typeof platformMarketingRoute
   '/platform/operations': typeof platformOperationsRoute
+  '/platform/referrals': typeof platformReferralsRoute
   '/platform/releases': typeof platformReleasesRoute
   '/platform/reports': typeof platformReportsRoute
   '/platform/sops': typeof platformSopsRoute
@@ -861,6 +877,7 @@ export interface FileRoutesById {
   '/business/inventory': typeof businessInventoryRoute
   '/business/locations': typeof businessLocationsRoute
   '/business/onboarding': typeof businessOnboardingRoute
+  '/business/referrals': typeof businessReferralsRoute
   '/business/reports': typeof businessReportsRoute
   '/business/schedules': typeof businessSchedulesRoute
   '/business/stocktaking': typeof businessStocktakingRoute
@@ -875,6 +892,7 @@ export interface FileRoutesById {
   '/platform/finance': typeof platformFinanceRoute
   '/platform/marketing': typeof platformMarketingRoute
   '/platform/operations': typeof platformOperationsRoute
+  '/platform/referrals': typeof platformReferralsRoute
   '/platform/releases': typeof platformReleasesRoute
   '/platform/reports': typeof platformReportsRoute
   '/platform/sops': typeof platformSopsRoute
@@ -964,6 +982,7 @@ export interface FileRouteTypes {
     | '/business/inventory'
     | '/business/locations'
     | '/business/onboarding'
+    | '/business/referrals'
     | '/business/reports'
     | '/business/schedules'
     | '/business/stocktaking'
@@ -978,6 +997,7 @@ export interface FileRouteTypes {
     | '/platform/finance'
     | '/platform/marketing'
     | '/platform/operations'
+    | '/platform/referrals'
     | '/platform/releases'
     | '/platform/reports'
     | '/platform/sops'
@@ -1065,6 +1085,7 @@ export interface FileRouteTypes {
     | '/business/inventory'
     | '/business/locations'
     | '/business/onboarding'
+    | '/business/referrals'
     | '/business/reports'
     | '/business/schedules'
     | '/business/stocktaking'
@@ -1079,6 +1100,7 @@ export interface FileRouteTypes {
     | '/platform/finance'
     | '/platform/marketing'
     | '/platform/operations'
+    | '/platform/referrals'
     | '/platform/releases'
     | '/platform/reports'
     | '/platform/sops'
@@ -1166,6 +1188,7 @@ export interface FileRouteTypes {
     | '/business/inventory'
     | '/business/locations'
     | '/business/onboarding'
+    | '/business/referrals'
     | '/business/reports'
     | '/business/schedules'
     | '/business/stocktaking'
@@ -1180,6 +1203,7 @@ export interface FileRouteTypes {
     | '/platform/finance'
     | '/platform/marketing'
     | '/platform/operations'
+    | '/platform/referrals'
     | '/platform/releases'
     | '/platform/reports'
     | '/platform/sops'
@@ -1268,6 +1292,7 @@ export interface RootRouteChildren {
   businessInventoryRoute: typeof businessInventoryRoute
   businessLocationsRoute: typeof businessLocationsRoute
   businessOnboardingRoute: typeof businessOnboardingRoute
+  businessReferralsRoute: typeof businessReferralsRoute
   businessReportsRoute: typeof businessReportsRoute
   businessSchedulesRoute: typeof businessSchedulesRoute
   businessStocktakingRoute: typeof businessStocktakingRoute
@@ -1282,6 +1307,7 @@ export interface RootRouteChildren {
   platformFinanceRoute: typeof platformFinanceRoute
   platformMarketingRoute: typeof platformMarketingRoute
   platformOperationsRoute: typeof platformOperationsRoute
+  platformReferralsRoute: typeof platformReferralsRoute
   platformReleasesRoute: typeof platformReleasesRoute
   platformReportsRoute: typeof platformReportsRoute
   platformSopsRoute: typeof platformSopsRoute
@@ -1527,6 +1553,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof businessOnboardingRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/business/referrals': {
+      id: '/business/referrals'
+      path: '/business/referrals'
+      fullPath: '/business/referrals'
+      preLoaderRoute: typeof businessReferralsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/business/reports': {
       id: '/business/reports'
       path: '/business/reports'
@@ -1623,6 +1656,13 @@ declare module '@tanstack/react-router' {
       path: '/platform/operations'
       fullPath: '/platform/operations'
       preLoaderRoute: typeof platformOperationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/platform/referrals': {
+      id: '/platform/referrals'
+      path: '/platform/referrals'
+      fullPath: '/platform/referrals'
+      preLoaderRoute: typeof platformReferralsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/platform/releases': {
@@ -2069,6 +2109,7 @@ const rootRouteChildren: RootRouteChildren = {
   businessInventoryRoute: businessInventoryRoute,
   businessLocationsRoute: businessLocationsRoute,
   businessOnboardingRoute: businessOnboardingRoute,
+  businessReferralsRoute: businessReferralsRoute,
   businessReportsRoute: businessReportsRoute,
   businessSchedulesRoute: businessSchedulesRoute,
   businessStocktakingRoute: businessStocktakingRoute,
@@ -2083,6 +2124,7 @@ const rootRouteChildren: RootRouteChildren = {
   platformFinanceRoute: platformFinanceRoute,
   platformMarketingRoute: platformMarketingRoute,
   platformOperationsRoute: platformOperationsRoute,
+  platformReferralsRoute: platformReferralsRoute,
   platformReleasesRoute: platformReleasesRoute,
   platformReportsRoute: platformReportsRoute,
   platformSopsRoute: platformSopsRoute,

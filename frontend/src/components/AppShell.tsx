@@ -23,6 +23,7 @@ import {
   FileUp,
   FolderTree,
   Gauge,
+  Gift,
   Globe,
   Image,
   LayoutDashboard,
@@ -240,6 +241,7 @@ function useNavigation() {
         items: add([
           { to: "/platform", label: "Operations overview", icon: Gauge },
           can("tenant.view") && { to: "/platform/tenants", label: "Tenants", icon: Building2 },
+          can("tenant.view") && { to: "/platform/referrals", label: "Referrals", icon: Gift },
           (can("stocktake.job.review") ||
             can("finance.payment.record") ||
             can("stocktake.quote.view")) && {
@@ -422,6 +424,11 @@ function useNavigation() {
               label: "Team members",
               icon: Users,
             },
+            can("tenant.view") && {
+              to: "/business/referrals",
+              label: "Referrals",
+              icon: Gift,
+            },
             canAny("pos.manage", "pos.sales.create", "tenant.users.manage", "branch.create") && {
               to: "/business/imports",
               label: "Import data",
@@ -503,6 +510,11 @@ function useNavigation() {
             to: "/business/team",
             label: "Team members",
             icon: Users,
+          },
+          can("tenant.view") && {
+            to: "/business/referrals",
+            label: "Referrals",
+            icon: Gift,
           },
           canAny("pos.manage", "pos.sales.create", "tenant.users.manage", "branch.create") && {
             to: "/business/imports",
