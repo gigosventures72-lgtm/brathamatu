@@ -16,11 +16,13 @@ import { ApiError } from "../../lib/api/client";
 import type { Product } from "../../lib/api/schemas";
 import {
   useAddProductBarcode,
+  useCreateProductVariant,
   useCurrentUser,
   useDiscontinueProduct,
   useProduct,
   useRemoveProductBarcode,
   useTenantActivities,
+  useUnitDirectory,
   useUploadProductImage,
   useUpdateProduct,
 } from "../../lib/auth/hooks";
@@ -480,6 +482,130 @@ function EditProductForm({ tenantId, product }: { tenantId: string; product: Pro
   );
 }
 
+function AddVariantForm({ tenantId, product }: { tenantId: string; product: Product }) {
+  const createVariant = useCreateProductVariant(tenantId);
+  const units = useUnitDirectory(tenantId);
+  const [values, setValues] = useState({
+    variant_name: "",
+    sku: "",
+    base_unit: product.base_unit ?? "piece",
+    selling_price: "",
+    cost_price: "",
+    barcode: "",
+  });
+  const [error, setError] = useState<string | null>(null);
+
+  const set = (key: keyof typeof values) => (event: { target: { value: string } }) =>
+    setValues((current) => ({ ...current, [key]: event.target.value }));
+
+  return (
+    <CollapsibleForm label="Add variant">
+      <form
+        className="space-y-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setError(null);
+          createVariant.mutate(
+            {
+              productId: product.id,
+              input: {
+                variant_name: values.variant_name.trim(),
+                sku: values.sku.trim(),
+                base_unit: values.base_unit || "piece",
+                selling_price: Number(values.selling_price),
+                cost_price: values.cost_price.trim() === "" ? null : Number(values.cost_price),
+                barcode: values.barcode.trim() || null,
+              },
+            },
+            {
+              onSuccess: () =>
+                setValues({
+                  variant_name: "",
+                  sku: "",
+                  base_unit: product.base_unit ?? "piece",
+                  selling_price: "",
+                  cost_price: "",
+                  barcode: "",
+                }),
+              onError: (err) => setError(describeError(err)),
+            },
+          );
+        }}
+      >
+        {error && <Alert kind="error">{error}</Alert>}
+        <p className="text-xs text-gray-500">
+          Sell the same item in another form — e.g. &quot;per kg&quot; and &quot;500g pack&quot; —
+          each with its own unit and price. Each variant appears as a separate sellable item at POS.
+        </p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field
+            label="Variant name"
+            name="new_variant_name"
+            required
+            value={values.variant_name}
+            onChange={set("variant_name")}
+            hint='e.g. "500g pack", "per piece", "family size"'
+          />
+          <Field
+            label="SKU"
+            name="new_variant_sku"
+            required
+            value={values.sku}
+            onChange={set("sku")}
+            hint="Must be unique across the catalogue"
+          />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Select
+            label="Sold by"
+            name="new_variant_unit"
+            value={values.base_unit}
+            onChange={set("base_unit")}
+            hint="The unit this variant is counted and sold in — kg for weighed meat, pack or piece for fixed amounts"
+          >
+            {(units.data?.units ?? []).map((unit) => (
+              <option key={unit.code} value={unit.code}>
+                {unit.name} ({unit.code}){unit.is_base ? " — base" : ""}
+              </option>
+            ))}
+          </Select>
+          <Field
+            label="Selling price (KSh)"
+            name="new_variant_price"
+            type="number"
+            min="0"
+            step="0.01"
+            required
+            value={values.selling_price}
+            onChange={set("selling_price")}
+            hint="Per unit of the selected form — used as the POS price"
+          />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field
+            label="Cost price (KSh)"
+            name="new_variant_cost"
+            type="number"
+            min="0"
+            step="0.01"
+            value={values.cost_price}
+            onChange={set("cost_price")}
+          />
+          <Field
+            label="Barcode (optional)"
+            name="new_variant_barcode"
+            value={values.barcode}
+            onChange={set("barcode")}
+          />
+        </div>
+        <Button type="submit" variant="secondary" loading={createVariant.isPending}>
+          Add variant
+        </Button>
+      </form>
+    </CollapsibleForm>
+  );
+}
+
 function BarcodesCard({
   tenantId,
   product,
@@ -740,6 +866,7 @@ export function ProductDetailPage() {
               </p>
             </div>
           ))}
+          {canUpdate && <AddVariantForm tenantId={tenantId} product={item} />}
         </div>
       </Card>
 

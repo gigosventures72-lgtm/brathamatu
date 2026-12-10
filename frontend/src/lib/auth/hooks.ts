@@ -1204,6 +1204,32 @@ export function useDiscontinueProduct(tenantId: string | undefined) {
   });
 }
 
+export function useCreateProductVariant(tenantId: string | undefined) {
+  const invalidate = useCatalogueInvalidator(tenantId);
+  return useMutation({
+    meta: { successMessage: "Variant added" },
+    mutationFn: async ({
+      productId,
+      input,
+    }: {
+      productId: string;
+      input: {
+        variant_name: string;
+        sku: string;
+        base_unit?: string | null;
+        packaging_unit?: string | null;
+        packaging_factor?: number | null;
+        reorder_level?: number | null;
+        cost_price?: number | null;
+        selling_price: number;
+        barcode?: string | null;
+        barcode_type?: string | null;
+      };
+    }) => productSchema.parse(await api.post(`/tenants/${tenantId}/products/${productId}/variants`, input)),
+    onSuccess: invalidate,
+  });
+}
+
 export function useAddProductBarcode(tenantId: string | undefined) {
   const invalidate = useCatalogueInvalidator(tenantId);
   return useMutation({

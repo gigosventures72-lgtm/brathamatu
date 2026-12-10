@@ -353,6 +353,7 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/tenants/{tenant:uuid}/products/{product:uuid}/image', [ProductController::class, 'uploadImage'])->middleware('throttle:20,1');
         Route::patch('/tenants/{tenant:uuid}/products/{product:uuid}', [ProductController::class, 'update']);
         Route::delete('/tenants/{tenant:uuid}/products/{product:uuid}', [ProductController::class, 'destroy']);
+        Route::post('/tenants/{tenant:uuid}/products/{product:uuid}/variants', [ProductController::class, 'storeVariant']);
         Route::post('/tenants/{tenant:uuid}/products/{product:uuid}/barcodes', [ProductController::class, 'addBarcode']);
         Route::delete('/tenants/{tenant:uuid}/products/{product:uuid}/barcodes/{barcode:uuid}', [ProductController::class, 'removeBarcode']);
 

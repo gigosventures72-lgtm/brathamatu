@@ -534,6 +534,101 @@ final class ProductController extends Controller
         return ApiResponse::success(['status' => 'removed']);
     }
 
+    public function storeVariant(
+        Request $request,
+        Tenant $tenant,
+        Product $product,
+        UnitService $units,
+        CatalogueVersionService $versions,
+        AuditLogger $audit,
+    ): JsonResponse {
+        $this->assertCan($request, $tenant, 'catalogue.create');
+        $this->assertBelongsToTenant($tenant, $product);
+
+        $data = $request->validate([
+            'variant_name' => ['required', 'string', 'max:120'],
+            'sku' => ['required', 'string', 'max:80', Rule::unique('product_variants', 'sku')->where('tenant_id', $tenant->id)],
+            'base_unit' => ['nullable', 'string', 'max:20'],
+            'packaging_unit' => ['nullable', 'string', 'max:20'],
+            'packaging_factor' => ['nullable', 'numeric', 'gt:0'],
+            'reorder_level' => ['nullable', 'numeric', 'min:0'],
+            'cost_price' => ['nullable', 'numeric', 'min:0'],
+            'selling_price' => ['required', 'numeric', 'gt:0'],
+            'barcode' => ['nullable', 'string', 'max:80', Rule::unique('product_barcodes', 'barcode')->where('tenant_id', $tenant->id)],
+            'barcode_type' => ['nullable', Rule::in(['ean13', 'upc', 'code128', 'internal'])],
+        ]);
+
+        if (! empty($data['packaging_unit']) && empty($data['packaging_factor'])) {
+            throw ValidationException::withMessages([
+                'packaging_factor' => ['Provide the number of base units in one packaging unit.'],
+            ]);
+        }
+
+        $variant = DB::transaction(function () use ($data, $request, $tenant, $product, $units, $versions): ProductVariant {
+            $baseUnit = $units->ensure($tenant->id, $data['base_unit'] ?? 'piece');
+            $packagingUnit = ! empty($data['packaging_unit'])
+                ? $units->ensure($tenant->id, $data['packaging_unit'])
+                : null;
+            $factor = $packagingUnit !== null ? (float) $data['packaging_factor'] : null;
+
+            if ($packagingUnit !== null && $factor !== null) {
+                UnitConversion::firstOrCreate(
+                    [
+                        'tenant_id' => $tenant->id,
+                        'from_unit_id' => $packagingUnit->id,
+                        'to_unit_id' => $baseUnit->id,
+                    ],
+                    ['factor' => $factor],
+                );
+            }
+
+            $attributes = ['retail_price' => (float) $data['selling_price']];
+            if (isset($data['cost_price'])) {
+                $attributes['cost_price'] = (float) $data['cost_price'];
+            }
+
+            $variant = ProductVariant::create([
+                'tenant_id' => $tenant->id,
+                'product_id' => $product->id,
+                'name' => $data['variant_name'],
+                'sku' => $data['sku'],
+                'base_unit_id' => $baseUnit->id,
+                'packaging_unit_id' => $packagingUnit?->id,
+                'packaging_factor' => $factor,
+                'reorder_level' => isset($data['reorder_level']) ? (float) $data['reorder_level'] : null,
+                'attributes' => $attributes,
+                'status' => $product->status === 'active' ? 'active' : 'inactive',
+            ]);
+
+            if (! empty($data['barcode'])) {
+                ProductBarcode::create([
+                    'tenant_id' => $tenant->id,
+                    'variant_id' => $variant->id,
+                    'barcode' => $data['barcode'],
+                    'type' => $data['barcode_type'] ?? 'internal',
+                    'is_primary' => $product->variants()->count() === 1,
+                ]);
+            }
+
+            $catalogue = $this->catalogueFor($tenant, $request->user()->id);
+            $versions->publish($catalogue, $request->user(), 'manual', 'Variant added to '.$product->name.': '.$variant->name);
+
+            return $variant;
+        });
+
+        $audit->log('product.variant_created', $variant, null, null, [
+            'product' => $product->name,
+            'variant' => $variant->name,
+            'sku' => $variant->sku,
+        ], $tenant->id);
+
+        return ApiResponse::success($this->payload(
+            $product->fresh(['category', 'activities', 'variants.baseUnit', 'variants.packagingUnit', 'variants.barcodes']),
+            $this->canViewCost($request, $tenant),
+            true,
+        ), 201);
+    }
+
     /**
      * Catalogue pricing rules:
      * - A business with a single active branch sells each product at one price,

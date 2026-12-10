@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Jobs\CommitCatalogueImport;
 use App\Jobs\ProcessCatalogueImport;
 use App\Models\Branch;
+use App\Models\BusinessCapability;
 use App\Models\Catalogue;
 use App\Models\CatalogueAttributeDefinition;
 use App\Models\CatalogueImport;
@@ -15,6 +16,7 @@ use App\Models\ProductCategory;
 use App\Models\ProductVariant;
 use App\Models\StockLocation;
 use App\Models\Tenant;
+use App\Models\TenantEntitlement;
 use App\Models\User;
 use App\Services\Catalogue\CatalogueImportProcessor;
 use App\Services\Catalogue\TabularFileReader;
@@ -930,5 +932,77 @@ XML;
         $piece = collect($directory)->firstWhere('code', 'piece');
         $this->assertNotEmpty($piece['description']);
         $this->assertNotEmpty($piece['example']);
+    }
+
+    public function test_product_can_grow_additional_sellable_variants_with_own_unit_and_price(): void
+    {
+        $tenant = Tenant::create(['name' => 'Kibera Butchery', 'status' => 'active']);
+        $owner = $this->memberOf($tenant);
+
+        $product = $this->as($owner, $tenant)->postJson("/api/v1/tenants/{$tenant->uuid}/products", [
+            'name' => 'Beef',
+            'sku' => 'BEEF-KG',
+            'variant_name' => 'per kg',
+            'base_unit' => 'kg',
+            'selling_price' => 600,
+        ])->assertCreated()->json('data');
+
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/products/{$product['id']}/variants", [
+                'variant_name' => '500g pack',
+                'sku' => 'BEEF-500G',
+                'base_unit' => 'pack',
+                'selling_price' => 300,
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.variants_count', 2);
+
+        $variants = ProductVariant::where('tenant_id', $tenant->id)
+            ->whereHas('product', fn ($query) => $query->where('uuid', $product['id']))
+            ->with('baseUnit')
+            ->get();
+
+        $this->assertCount(2, $variants);
+        $pack = $variants->firstWhere('sku', 'BEEF-500G');
+        $this->assertSame('500g pack', $pack->name);
+        $this->assertSame('pack', $pack->baseUnit->code);
+        $this->assertSame(300.0, (float) $pack->attributes['retail_price']);
+
+        // Duplicate SKUs are still rejected across the whole catalogue.
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/products/{$product['id']}/variants", [
+                'variant_name' => '1kg pack',
+                'sku' => 'BEEF-KG',
+                'selling_price' => 600,
+            ])
+            ->assertUnprocessable();
+
+        // Both variants are searchable and sellable through POS.
+        $capability = BusinessCapability::query()->where('slug', 'pos.sales')->first();
+        if ($capability) {
+            TenantEntitlement::query()->create([
+                'tenant_id' => $tenant->id,
+                'capability_entitlement_id' => $capability->entitlement->id,
+                'status' => 'active',
+                'value' => true,
+            ]);
+        }
+
+        $terminal = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals", ['name' => 'Till 1'])
+            ->assertCreated()
+            ->json('data');
+
+        $search = $this->as($owner, $tenant)->getJson(
+            "/api/v1/tenants/{$tenant->uuid}/pos/products?terminal_id={$terminal['id']}&search=Beef",
+        )->assertOk()->json('data');
+
+        $beef = collect($search['products'] ?? [])->firstWhere('name', 'Beef');
+        $this->assertNotNull($beef);
+        $this->assertSame(2, $beef['variants_count']);
+        $this->assertEqualsCanonicalizing(
+            ['BEEF-KG', 'BEEF-500G'],
+            collect($beef['variants'])->pluck('sku')->all(),
+        );
     }
 }
