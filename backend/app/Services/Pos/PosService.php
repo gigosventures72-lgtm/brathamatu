@@ -265,6 +265,7 @@ final class PosService
                 'barcode' => $primary['barcode'] ?? null,
                 'base_unit' => $primary['base_unit'] ?? null,
                 'variants_count' => $variants->count(),
+                'cost_price' => $product->cost_price !== null ? (float) $product->cost_price : null,
                 'variants' => $variants,
             ];
         })->values()->all();

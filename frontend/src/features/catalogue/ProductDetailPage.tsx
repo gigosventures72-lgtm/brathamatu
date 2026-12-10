@@ -28,6 +28,7 @@ import {
   useUpdateProduct,
 } from "../../lib/auth/hooks";
 import { formatDateTime, formatKes } from "../../lib/formatting";
+import { atOrBelowCostPrice } from "../../lib/pricing";
 import { CollapsibleForm } from "../../components/ui";
 
 function describeError(error: unknown): string {
@@ -334,9 +335,20 @@ function EditProductForm({ tenantId, product }: { tenantId: string; product: Pro
               value={values.selling_price}
               onChange={(e) => set("selling_price", e.target.value)}
               hint={
-                product.selling_price != null
-                  ? "Locked after first set — POS always uses this price"
-                  : "Required before the product can be sold at POS"
+                values.selling_price !== "" &&
+                values.cost_price !== "" &&
+                atOrBelowCostPrice(Number(values.selling_price), Number(values.cost_price))
+                  ? "At or below cost price — zero or negative margin."
+                  : product.selling_price != null
+                    ? "Locked after first set — POS always uses this price"
+                    : "Required before the product can be sold at POS"
+              }
+              hintTone={
+                values.selling_price !== "" &&
+                values.cost_price !== "" &&
+                atOrBelowCostPrice(Number(values.selling_price), Number(values.cost_price))
+                  ? "danger"
+                  : "default"
               }
             />
           </div>
@@ -579,7 +591,20 @@ function AddVariantForm({ tenantId, product }: { tenantId: string; product: Prod
             required
             value={values.selling_price}
             onChange={set("selling_price")}
-            hint="Per unit of the selected form — used as the POS price"
+            hint={
+              values.selling_price !== "" &&
+              values.cost_price !== "" &&
+              atOrBelowCostPrice(Number(values.selling_price), Number(values.cost_price))
+                ? "At or below cost price — zero or negative margin."
+                : "Per unit of the selected form — used as the POS price"
+            }
+            hintTone={
+              values.selling_price !== "" &&
+              values.cost_price !== "" &&
+              atOrBelowCostPrice(Number(values.selling_price), Number(values.cost_price))
+                ? "danger"
+                : "default"
+            }
           />
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -901,7 +926,13 @@ export function ProductDetailPage() {
           )}
         </Card>
         <Card title="Selling price">
-          <p className="text-sm text-gray-700">
+          <p
+            className={`text-sm ${
+              atOrBelowCostPrice(item.selling_price, item.cost_price)
+                ? "font-semibold text-red-600"
+                : "text-gray-700"
+            }`}
+          >
             {item.selling_price != null ? formatKes(item.selling_price) : "Not set"}
           </p>
           <p className="mt-1 text-xs text-gray-500">
@@ -909,6 +940,11 @@ export function ProductDetailPage() {
               ? "Used as the POS unit price"
               : "Set a selling price before this product can be sold at POS"}
           </p>
+          {atOrBelowCostPrice(item.selling_price, item.cost_price) && (
+            <p className="mt-1 text-xs font-medium text-red-600">
+              At or below cost price — sales will run at zero or negative margin.
+            </p>
+          )}
         </Card>
       </div>
 

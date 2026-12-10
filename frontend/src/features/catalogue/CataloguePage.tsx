@@ -45,6 +45,7 @@ import {
   useUploadProductImage,
 } from "../../lib/auth/hooks";
 import { formatDateTime, formatKes } from "../../lib/formatting";
+import { atOrBelowCostPrice } from "../../lib/pricing";
 import { CollapsibleForm } from "../../components/ui";
 
 function describeError(error: unknown): string {
@@ -311,7 +312,18 @@ function ProductsPanel({
                         ? `1 ${product.packaging_unit} = ${product.packaging_factor ?? "?"} ${product.base_unit ?? ""}`
                         : (product.base_unit ?? "—")}
                     </td>
-                    <td className="px-4 py-3 text-gray-600">
+                    <td
+                      className={`px-4 py-3 ${
+                        atOrBelowCostPrice(product.selling_price, product.cost_price)
+                          ? "font-semibold text-red-600"
+                          : "text-gray-600"
+                      }`}
+                      title={
+                        atOrBelowCostPrice(product.selling_price, product.cost_price)
+                          ? "Selling price is at or below cost"
+                          : undefined
+                      }
+                    >
                       {product.selling_price != null ? formatKes(product.selling_price) : "—"}
                     </td>
                     <td className="px-4 py-3 text-gray-600">
@@ -575,7 +587,20 @@ function ProductsPanel({
                   value={values.selling_price}
                   error={fieldErrors.selling_price}
                   onChange={(e) => set("selling_price", e.target.value)}
-                  hint="Used as the authoritative POS unit price"
+                  hint={
+                    values.selling_price !== "" &&
+                    values.cost_price !== "" &&
+                    atOrBelowCostPrice(Number(values.selling_price), Number(values.cost_price))
+                      ? "At or below cost price — zero or negative margin."
+                      : "Used as the authoritative POS unit price"
+                  }
+                  hintTone={
+                    values.selling_price !== "" &&
+                    values.cost_price !== "" &&
+                    atOrBelowCostPrice(Number(values.selling_price), Number(values.cost_price))
+                      ? "danger"
+                      : "default"
+                  }
                 />
                 {sellableActivities.length > 1 && (
                   <fieldset className="sm:col-span-2 lg:col-span-3">

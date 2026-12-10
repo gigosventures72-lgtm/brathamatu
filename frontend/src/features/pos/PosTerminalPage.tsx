@@ -80,6 +80,7 @@ import { PosDiscountDialog, type AppliedDiscount } from "./PosDiscountDialog";
 import type { CreateSaleInput, PosCategory, PosCustomer, PosSale } from "../../lib/api/pos";
 import { getCheckoutOptionGuide } from "../../lib/pos/industryOptions";
 import { getCategoryIcon, getPosOrderTypes } from "../../lib/pos/categoryPresentation";
+import { atOrBelowCostPrice, variantCostPrice } from "../../lib/pricing";
 import {
   useMarkAllNotificationsRead,
   useMarkNotificationRead,
@@ -637,6 +638,10 @@ export function PosTerminalPage() {
   }, [searchResults, selectedProductIndex]);
   const detailsVariant = detailsProduct?.variants.find(
     (variant) => variant.id === detailsVariantId,
+  );
+  const detailsBelowCost = atOrBelowCostPrice(
+    detailsVariant?.selling_price ?? null,
+    variantCostPrice(detailsVariant?.attributes, detailsProduct?.cost_price),
   );
   const detailsOptions = detailsProduct?.pos_options ?? [];
   const checkoutGuide = getCheckoutOptionGuide(activeCategory);
@@ -2019,6 +2024,10 @@ export function PosTerminalPage() {
                     (item) => item.status === "active" && item.selling_price !== null,
                   );
                   const price = variant?.selling_price;
+                  const belowCost = atOrBelowCostPrice(
+                    price,
+                    variantCostPrice(variant?.attributes, product.cost_price),
+                  );
                   const canAdd = typeof price === "number" && price > 0;
                   const cartQuantity = product.variants.reduce(
                     (quantity, item) =>
@@ -2079,7 +2088,10 @@ export function PosTerminalPage() {
                             : (variant?.name ?? product.sku ?? product.base_unit ?? "")}
                         </p>
                         <div className="mt-auto flex items-center justify-between gap-1 pt-1.5">
-                          <span className="text-sm font-bold text-amber-600">
+                          <span
+                            className={`text-sm font-bold ${belowCost ? "text-red-600" : "text-amber-600"}`}
+                            title={belowCost ? "Selling price is at or below cost" : undefined}
+                          >
                             {canAdd ? money(price) : "No price"}
                           </span>
                           {product.sku && (
@@ -2157,6 +2169,10 @@ export function PosTerminalPage() {
                     (item) => item.status === "active" && item.selling_price !== null,
                   );
                   const price = variant?.selling_price;
+                  const belowCost = atOrBelowCostPrice(
+                    price,
+                    variantCostPrice(variant?.attributes, product.cost_price),
+                  );
                   const canAdd = typeof price === "number" && price > 0;
                   const cartQuantity = product.variants.reduce(
                     (quantity, item) =>
@@ -2207,7 +2223,10 @@ export function PosTerminalPage() {
                               "")}
                           {product.sku ? ` · ${product.sku}` : ""}
                         </p>
-                        <p className="text-sm font-bold text-amber-600">
+                        <p
+                          className={`text-sm font-bold ${belowCost ? "text-red-600" : "text-amber-600"}`}
+                          title={belowCost ? "Selling price is at or below cost" : undefined}
+                        >
                           {canAdd ? money(price) : "No price"}
                         </p>
                       </button>
@@ -3605,6 +3624,12 @@ export function PosTerminalPage() {
                   ))}
               </Select>
             )}
+          {detailsProduct && detailsBelowCost && (
+            <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+              This selling price is at or below the cost price — the sale will run at zero or
+              negative margin.
+            </p>
+          )}
           {detailsOptions.length > 0 ? (
             <fieldset className="space-y-2">
               <legend className="text-sm font-semibold text-ws-text">Available options</legend>

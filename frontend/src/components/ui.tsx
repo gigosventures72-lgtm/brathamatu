@@ -121,13 +121,15 @@ export function Field({
   label,
   error,
   hint,
+  hintTone = "default",
   id,
   children,
   ...props
 }: InputHTMLAttributes<HTMLInputElement> & {
   label: string;
   error?: string;
-  hint?: string;
+  hint?: ReactNode;
+  hintTone?: "default" | "danger";
   children?: ReactNode;
   "data-testid"?: string;
 }) {
@@ -152,7 +154,10 @@ export function Field({
         />
       )}
       {hint && !error && (
-        <p id={`${inputId}-hint`} className="text-xs text-ws-faint">
+        <p
+          id={`${inputId}-hint`}
+          className={hintTone === "danger" ? "text-xs font-medium text-ws-danger" : "text-xs text-ws-faint"}
+        >
           {hint}
         </p>
       )}
@@ -169,13 +174,15 @@ export function Select({
   label,
   error,
   hint,
+  hintTone = "default",
   id,
   children,
   ...props
 }: SelectHTMLAttributes<HTMLSelectElement> & {
   label: string;
   error?: string;
-  hint?: string;
+  hint?: ReactNode;
+  hintTone?: "default" | "danger";
   "data-testid"?: string;
 }) {
   const selectId = id ?? props.name;
@@ -200,7 +207,11 @@ export function Select({
       >
         {children}
       </select>
-      {hint && !error && <p className="text-xs text-ws-faint">{hint}</p>}
+      {hint && !error && (
+        <p className={hintTone === "danger" ? "text-xs font-medium text-ws-danger" : "text-xs text-ws-faint"}>
+          {hint}
+        </p>
+      )}
       {error && (
         <p id={`${selectId}-error`} role="alert" className="text-xs text-ws-danger">
           {error}

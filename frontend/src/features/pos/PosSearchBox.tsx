@@ -2,13 +2,16 @@ import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 
 import { Search, X } from "lucide-react";
 import { ProductImage } from "../../components/ProductImage";
 import type { PosProduct } from "../../lib/api/pos";
+import { atOrBelowCostPrice, variantCostPrice } from "../../lib/pricing";
 import { findExactCodeMatch, jumpHighlight, stepHighlight } from "./posKeyboard";
 
-function suggestionPrice(product: PosProduct): number | null {
+function suggestionPrice(product: PosProduct): { price: number | null; belowCost: boolean } {
   const variant = product.variants.find(
     (item) => item.status === "active" && item.selling_price !== null,
   );
-  return variant?.selling_price ?? null;
+  const price = variant?.selling_price ?? null;
+  const cost = variantCostPrice(variant?.attributes, product.cost_price);
+  return { price, belowCost: atOrBelowCostPrice(price, cost) };
 }
 
 function suggestionMeta(product: PosProduct): string {
@@ -221,7 +224,7 @@ export function PosSearchBox({
             className="max-h-80 overflow-y-auto py-1"
           >
             {results.map((product, index) => {
-              const price = suggestionPrice(product);
+              const { price, belowCost } = suggestionPrice(product);
               const meta = suggestionMeta(product);
               const highlighted = index === activeIndex;
               return (
@@ -250,7 +253,10 @@ export function PosSearchBox({
                       <span className="block truncate text-[11px] text-slate-400">{meta}</span>
                     )}
                   </span>
-                  <span className="shrink-0 text-sm font-bold text-amber-600">
+                  <span
+                    className={`shrink-0 text-sm font-bold ${belowCost ? "text-red-600" : "text-amber-600"}`}
+                    title={belowCost ? "Selling price is at or below cost" : undefined}
+                  >
                     {price === null ? "No price" : `KES ${price.toLocaleString("en-KE")}`}
                   </span>
                 </li>

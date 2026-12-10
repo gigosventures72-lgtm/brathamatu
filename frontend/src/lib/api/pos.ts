@@ -189,6 +189,7 @@ export const posProductSchema = z.object({
   barcode: nullableString,
   base_unit: nullableString,
   variants_count: z.number(),
+  cost_price: z.number().nullable().optional(),
   variants: z.array(posProductVariantSchema),
 });
 export type PosProduct = z.infer<typeof posProductSchema>;
