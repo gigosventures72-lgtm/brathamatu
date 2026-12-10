@@ -200,6 +200,14 @@ class Tenant extends Model
         return $this->hasMany(DiscountPolicy::class);
     }
 
+    /**
+     * Named for nested route model binding (/tenants/{tenant}/pos/fraud-incidents/{fraudIncident}).
+     */
+    public function fraudIncidents(): HasMany
+    {
+        return $this->hasMany(PosFraudIncident::class);
+    }
+
     public function schedules(): HasMany
     {
         return $this->hasMany(StocktakeSchedule::class, 'tenant_id');

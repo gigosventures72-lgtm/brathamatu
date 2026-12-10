@@ -23,6 +23,7 @@ final class PosOperatingHours
 
     public function __construct(
         private readonly NotificationService $notifications,
+        private readonly PosFraudDetectionService $fraud,
     ) {}
 
     /**
@@ -141,6 +142,18 @@ final class PosOperatingHours
      */
     private function notifyBlocked(Tenant $tenant, string $action, ?User $actor, ?PosTerminal $terminal, array $status): void
     {
+        try {
+            $this->fraud->afterOperatingHoursBlock(
+                $tenant,
+                $action,
+                $actor,
+                $terminal,
+                (string) ($status['message'] ?? 'POS is closed'),
+            );
+        } catch (\Throwable $exception) {
+            report($exception);
+        }
+
         $claimed = Cache::add(
             'pos-hours-notice:'.$tenant->id,
             now()->toIso8601String(),

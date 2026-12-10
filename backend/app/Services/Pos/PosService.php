@@ -45,6 +45,7 @@ final class PosService
         private readonly DiscountService $discounts,
         private readonly PosMpesaService $mpesa,
         private readonly PosOperatingHours $operatingHours,
+        private readonly PosFraudDetectionService $fraud,
     ) {}
 
     public function listTerminals(Tenant $tenant): array
@@ -475,6 +476,12 @@ final class PosService
             'notes' => $data['notes'] ?? $shift->notes,
         ]);
 
+        try {
+            $this->fraud->afterShiftClose($shift);
+        } catch (\Throwable $exception) {
+            report($exception);
+        }
+
         return $this->shiftPayload($shift->fresh('sales'));
     }
 
@@ -849,6 +856,12 @@ final class PosService
         ]);
 
         $sale->update(['receipt_number' => $receiptNumber]);
+
+        try {
+            $this->fraud->afterSale($sale);
+        } catch (\Throwable $exception) {
+            report($exception);
+        }
 
         return $this->salePayload($sale->fresh(['items.variant.product', 'payments', 'receipt', 'terminal', 'activity', 'shift', 'user', 'customer', 'discountRequest']));
     }
@@ -1412,6 +1425,12 @@ final class PosService
                 'printed' => true,
                 'printed_at' => now(),
             ]);
+
+            try {
+                $this->fraud->afterReturn($return);
+            } catch (\Throwable $exception) {
+                report($exception);
+            }
 
             return $this->returnPayload($return->fresh(['sale', 'user', 'items']));
         });

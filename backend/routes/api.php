@@ -92,6 +92,7 @@ use App\Http\Controllers\Api\V1\Tenant\JobOperationsController as TenantJobOpera
 use App\Http\Controllers\Api\V1\Tenant\MixedActivityController;
 use App\Http\Controllers\Api\V1\Tenant\PosController;
 use App\Http\Controllers\Api\V1\Tenant\PosDiscountController;
+use App\Http\Controllers\Api\V1\Tenant\PosFraudController;
 use App\Http\Controllers\Api\V1\Tenant\PosStocktakeController;
 use App\Http\Controllers\Api\V1\Tenant\ProductCategoryController;
 use App\Http\Controllers\Api\V1\Tenant\ProductController;
@@ -453,6 +454,11 @@ Route::prefix('v1')->group(function (): void {
             Route::post('/tenants/{tenant:uuid}/pos/discount-requests/{discountRequest:uuid}/approve', [PosDiscountController::class, 'approve']);
             Route::post('/tenants/{tenant:uuid}/pos/discount-requests/{discountRequest:uuid}/reject', [PosDiscountController::class, 'reject']);
             Route::post('/tenants/{tenant:uuid}/pos/discount-requests/{discountRequest:uuid}/cancel', [PosDiscountController::class, 'cancel']);
+            Route::get('/tenants/{tenant:uuid}/pos/fraud-incidents', [PosFraudController::class, 'index']);
+            Route::get('/tenants/{tenant:uuid}/pos/fraud-incidents/{fraudIncident:uuid}', [PosFraudController::class, 'show']);
+            Route::post('/tenants/{tenant:uuid}/pos/fraud-incidents/{fraudIncident:uuid}/acknowledge', [PosFraudController::class, 'acknowledge']);
+            Route::post('/tenants/{tenant:uuid}/pos/fraud-incidents/{fraudIncident:uuid}/resolve', [PosFraudController::class, 'resolve']);
+            Route::post('/tenants/{tenant:uuid}/pos/fraud-incidents/{fraudIncident:uuid}/dismiss', [PosFraudController::class, 'dismiss']);
         });
 
         // Phase 18 — external POS/ERP integrations

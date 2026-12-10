@@ -30,6 +30,7 @@ final class DiscountService
         private readonly ActivityContextResolver $activityContext,
         private readonly ActivityCatalogueService $activityCatalogue,
         private readonly AuditLogger $audit,
+        private readonly PosFraudDetectionService $fraud,
     ) {}
 
     /**
@@ -145,6 +146,14 @@ final class DiscountService
                 $tenant->id,
             );
 
+            if ($request->status === 'approved') {
+                try {
+                    $this->fraud->afterDiscountRequest($request->fresh(['requester', 'approver', 'terminal']));
+                } catch (\Throwable $exception) {
+                    report($exception);
+                }
+            }
+
             return $request->fresh(['policy', 'variant']);
         });
     }
@@ -186,6 +195,12 @@ final class DiscountService
                 'status' => 'approved',
                 'approved_amount' => round($amount, 2),
             ], $tenant->id);
+
+            try {
+                $this->fraud->afterDiscountRequest($locked->fresh(['requester', 'approver', 'terminal']));
+            } catch (\Throwable $exception) {
+                report($exception);
+            }
 
             return $locked->fresh(['policy', 'variant']);
         });

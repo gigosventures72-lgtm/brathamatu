@@ -5,6 +5,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import {
+  acknowledgePosFraudIncident,
   approvePosDiscountRequest,
   cancelPosDiscountRequest,
   closePosShift,
@@ -17,12 +18,14 @@ import {
   createPosSupplier,
   createPosTerminal,
   createPosTransfer,
+  dismissPosFraudIncident,
   fetchPosCustomers,
   fetchPosCategories,
   fetchPosActivities,
   fetchPosDiscountAllowance,
   fetchPosDiscountPolicies,
   fetchPosDiscountRequests,
+  fetchPosFraudIncidents,
   fetchPosPurchases,
   fetchPosReturns,
   fetchPosSale,
@@ -38,6 +41,7 @@ import {
   receivePosTransfer,
   rejectPosDiscountRequest,
   reconcilePosShift,
+  resolvePosFraudIncident,
   updatePosDiscountPolicy,
   updatePosTerminal,
   type CloseShiftInput,
@@ -51,6 +55,7 @@ import {
   type CreateTransferInput,
   type OpenShiftInput,
   type PosActivityList,
+  type PosFraudFilters,
   type PosProductSearch,
   type SaveDiscountPolicyInput,
 } from '../api/pos'
@@ -489,4 +494,57 @@ export function useUpdatePosDiscountPolicy(tenantId: string | undefined) {
     }) => updatePosDiscountPolicy(tenantId as string, policyId, input),
     onSuccess: () => invalidateDiscountQueries(queryClient, tenantId),
   })
+}
+
+const FRAUD_QUERY_KEY = (tenantId: string | null | undefined) =>
+  ['tenants', tenantId, 'pos', 'fraud-incidents'] as const
+
+export function usePosFraudIncidents(
+  tenantId: string | null | undefined,
+  filters: PosFraudFilters = {},
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: [...FRAUD_QUERY_KEY(tenantId), filters],
+    queryFn: () => fetchPosFraudIncidents(tenantId as string, filters),
+    enabled: Boolean(tenantId && enabled),
+    retry: false,
+    placeholderData: keepPreviousData,
+    refetchInterval: 60_000,
+  })
+}
+
+function useFraudIncidentMutation<TVariables>(
+  tenantId: string | undefined,
+  mutationFn: (variables: TVariables) => Promise<unknown>,
+) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: FRAUD_QUERY_KEY(tenantId) })
+    },
+  })
+}
+
+export function useAcknowledgePosFraudIncident(tenantId: string | undefined) {
+  return useFraudIncidentMutation(tenantId, (incidentId: string) =>
+    acknowledgePosFraudIncident(tenantId as string, incidentId),
+  )
+}
+
+export function useResolvePosFraudIncident(tenantId: string | undefined) {
+  return useFraudIncidentMutation(
+    tenantId,
+    ({ incidentId, note }: { incidentId: string; note?: string }) =>
+      resolvePosFraudIncident(tenantId as string, incidentId, note),
+  )
+}
+
+export function useDismissPosFraudIncident(tenantId: string | undefined) {
+  return useFraudIncidentMutation(
+    tenantId,
+    ({ incidentId, note }: { incidentId: string; note?: string }) =>
+      dismissPosFraudIncident(tenantId as string, incidentId, note),
+  )
 }

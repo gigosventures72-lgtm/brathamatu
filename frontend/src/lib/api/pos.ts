@@ -973,3 +973,148 @@ export async function cancelPosDiscountRequest(
     await api.post<unknown>(`/tenants/${tenantId}/pos/discount-requests/${requestId}/cancel`),
   );
 }
+
+// ---- Fraud detection ----
+
+export const posFraudSeveritySchema = z.enum(["low", "medium", "high", "critical"]);
+export type PosFraudSeverity = z.infer<typeof posFraudSeveritySchema>;
+
+export const posFraudStatusSchema = z.enum(["open", "acknowledged", "resolved", "dismissed"]);
+export type PosFraudStatus = z.infer<typeof posFraudStatusSchema>;
+
+export const posFraudIncidentSchema = z.object({
+  id: z.string(),
+  rule_key: z.string(),
+  rule_label: z.string(),
+  severity: posFraudSeveritySchema,
+  status: posFraudStatusSchema,
+  title: z.string(),
+  summary: nullableString,
+  details: z.record(z.string(), z.unknown()).nullable().optional(),
+  references: z.record(z.string(), z.unknown()).nullable().optional(),
+  occurrence_count: z.number().int().min(1),
+  actor: z
+    .object({
+      id: z.union([z.string(), z.number()]).optional(),
+      name: z.string(),
+      email: nullableString,
+    })
+    .nullable()
+    .optional(),
+  terminal: z
+    .object({
+      id: z.string(),
+      name: z.string(),
+    })
+    .nullable()
+    .optional(),
+  acknowledged_by: nullableString,
+  acknowledged_at: nullableString,
+  resolved_by: nullableString,
+  resolved_at: nullableString,
+  resolution_note: nullableString,
+  first_seen_at: nullableString,
+  last_seen_at: nullableString,
+  created_at: nullableString,
+});
+export type PosFraudIncident = z.infer<typeof posFraudIncidentSchema>;
+
+export const posFraudSummarySchema = z.object({
+  open: z.number().int(),
+  acknowledged: z.number().int(),
+  resolved: z.number().int(),
+  dismissed: z.number().int(),
+  high_or_critical_open: z.number().int(),
+  critical_open: z.number().int(),
+  today: z.number().int(),
+});
+export type PosFraudSummary = z.infer<typeof posFraudSummarySchema>;
+
+export interface PosFraudFilters {
+  status?: PosFraudStatus;
+  severity?: PosFraudSeverity;
+  rule_key?: string;
+  q?: string;
+  page?: number;
+  per_page?: number;
+}
+
+export interface PosFraudIncidentList {
+  incidents: PosFraudIncident[];
+  pagination: { current_page: number; per_page: number; total: number; last_page: number };
+  rules: Record<string, string>;
+  summary: PosFraudSummary;
+}
+
+export async function fetchPosFraudIncidents(
+  tenantId: string,
+  filters: PosFraudFilters = {},
+): Promise<PosFraudIncidentList> {
+  const params = new URLSearchParams();
+  if (filters.status) params.set("status", filters.status);
+  if (filters.severity) params.set("severity", filters.severity);
+  if (filters.rule_key) params.set("rule_key", filters.rule_key);
+  if (filters.q) params.set("q", filters.q);
+  if (filters.page) params.set("page", String(filters.page));
+  if (filters.per_page) params.set("per_page", String(filters.per_page));
+  const query = params.toString() ? `?${params.toString()}` : "";
+
+  const { data, meta } = await api.getWithMeta<unknown[]>(
+    `/tenants/${tenantId}/pos/fraud-incidents${query}`,
+  );
+  const metaRecord = (meta ?? {}) as Record<string, unknown>;
+
+  return {
+    incidents: z.array(posFraudIncidentSchema).parse(data),
+    pagination: {
+      current_page: Number(metaRecord.current_page ?? 1),
+      per_page: Number(metaRecord.per_page ?? 20),
+      total: Number(metaRecord.total ?? 0),
+      last_page: Number(metaRecord.last_page ?? 1),
+    },
+    rules: (metaRecord.rules ?? {}) as Record<string, string>,
+    summary: posFraudSummarySchema.parse(metaRecord.summary ?? {}),
+  };
+}
+
+export async function fetchPosFraudIncident(
+  tenantId: string,
+  incidentId: string,
+): Promise<PosFraudIncident> {
+  return posFraudIncidentSchema.parse(
+    await api.get<unknown>(`/tenants/${tenantId}/pos/fraud-incidents/${incidentId}`),
+  );
+}
+
+export async function acknowledgePosFraudIncident(
+  tenantId: string,
+  incidentId: string,
+): Promise<PosFraudIncident> {
+  return posFraudIncidentSchema.parse(
+    await api.post<unknown>(`/tenants/${tenantId}/pos/fraud-incidents/${incidentId}/acknowledge`),
+  );
+}
+
+export async function resolvePosFraudIncident(
+  tenantId: string,
+  incidentId: string,
+  note?: string,
+): Promise<PosFraudIncident> {
+  return posFraudIncidentSchema.parse(
+    await api.post<unknown>(`/tenants/${tenantId}/pos/fraud-incidents/${incidentId}/resolve`, {
+      note: note || undefined,
+    }),
+  );
+}
+
+export async function dismissPosFraudIncident(
+  tenantId: string,
+  incidentId: string,
+  note?: string,
+): Promise<PosFraudIncident> {
+  return posFraudIncidentSchema.parse(
+    await api.post<unknown>(`/tenants/${tenantId}/pos/fraud-incidents/${incidentId}/dismiss`, {
+      note: note || undefined,
+    }),
+  );
+}

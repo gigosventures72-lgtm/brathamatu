@@ -40,6 +40,7 @@ import {
   Search,
   Settings,
   Share2,
+  ShieldAlert,
   ShieldCheck,
   ShoppingBag,
   ShoppingCart,
@@ -185,6 +186,11 @@ function useNavigation() {
           to: "/pos/back-office",
           label: "Back office",
           icon: CreditCard,
+        },
+        can("pos.manage") && {
+          to: "/pos/fraud",
+          label: "Fraud alerts",
+          icon: ShieldAlert,
         },
         canAny("pos.shift.open", "pos.shift.close") && {
           to: "/pos/shifts",
