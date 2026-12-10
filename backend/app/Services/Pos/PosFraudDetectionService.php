@@ -53,6 +53,26 @@ final class PosFraudDetectionService
         'after_hours_attempt' => 'POS use outside operating hours',
     ];
 
+    /** Human-facing alert names shown in admin notifications, per rule. */
+    private const ALERT_LABELS = [
+        'manual_price_override' => 'POS Price Override Alert',
+        'discount_anomaly' => 'POS Discount Alert',
+        'high_value_cash_sale' => 'POS High-Value Sale Alert',
+        'unidentified_large_sale' => 'POS Unidentified Sale Alert',
+        'bulk_quantity_sale' => 'POS Bulk Sale Alert',
+        'refund_method_mismatch' => 'POS Refund Method Alert',
+        'large_refund' => 'POS Large Refund Alert',
+        'excessive_returns' => 'POS Excessive Returns Alert',
+        'same_day_full_return' => 'POS Same-Day Return Alert',
+        'self_approved_discount' => 'POS Discount Approval Alert',
+        'large_discount' => 'POS Large Discount Alert',
+        'repeated_discounting' => 'POS Discount Pattern Alert',
+        'cash_shortage' => 'POS Shortage Alert',
+        'cash_overage' => 'POS Overage Alert',
+        'repeated_cash_shortages' => 'POS Repeated Shortage Alert',
+        'after_hours_attempt' => 'POS Hours Violation Alert',
+    ];
+
     // Thresholds (KES unless noted). Chosen conservatively so routine trade
     // does not page admins; tune here as tenants grow.
     private const HIGH_VALUE_CASH_MEDIUM = 50_000.0;
@@ -643,11 +663,12 @@ final class PosFraudDetectionService
         $severityLabel = strtoupper($incident->severity);
         $actorName = $incident->actor?->name ?? 'Unknown staff member';
         $prefix = $escalation ? '[Escalated] ' : '';
+        $alertLabel = self::ALERT_LABELS[$incident->rule_key] ?? 'POS Fraud Alert';
 
         $this->notifications->notify(
             $admins,
             'pos_fraud',
-            $prefix.'POS fraud alert — '.$severityLabel.': '.$incident->title,
+            $prefix.$alertLabel.' — '.$severityLabel.': '.$incident->title,
             $incident->summary,
             [
                 'event' => 'pos_fraud_incident',
