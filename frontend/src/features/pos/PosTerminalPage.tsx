@@ -49,6 +49,7 @@ import { fetchTenantBranding } from "../../lib/api/tenant-settings";
 import { industryTaxonomySchema } from "../../lib/api/schemas";
 import { fetchPosProducts, type PosProduct } from "../../lib/api/pos";
 import {
+  useClosePosShift,
   useCreatePosCustomer,
   useCreatePosSale,
   useCreatePosTerminal,
@@ -152,6 +153,7 @@ export function PosTerminalPage() {
   const tenantsQuery = useTenants();
   const tenantRegistration = tenantsQuery.data?.find((tenant) => tenant.id === tenantId);
   const canOpenShift = user?.permissions.includes("pos.shift.open") ?? false;
+  const canCloseShift = user?.permissions.includes("pos.shift.close") ?? false;
   const canManagePos = user?.permissions.includes("pos.manage") ?? false;
   const canApproveDiscount =
     canManagePos || (user?.permissions.includes("pos.discount.approve") ?? false);
@@ -194,6 +196,9 @@ export function PosTerminalPage() {
   const [newTerminalName, setNewTerminalName] = useState("");
   const [newTerminalCategory, setNewTerminalCategory] = useState("");
   const [openingFloat, setOpeningFloat] = useState("0");
+  const [showCloseShiftDialog, setShowCloseShiftDialog] = useState(false);
+  const [closingCash, setClosingCash] = useState("");
+  const [closingNotes, setClosingNotes] = useState("");
   const [search, setSearch] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedProductIndex, setSelectedProductIndex] = useState(-1);
@@ -519,6 +524,7 @@ export function PosTerminalPage() {
     (shift) => shift.status === "open" && shift.terminal_id === activeTerminal?.id,
   );
   const openShiftMutation = useOpenPosShift(tenantId, activeTerminal?.id);
+  const closeShiftMutation = useClosePosShift(tenantId);
 
   useEffect(() => {
     if (!terminalId && terminals.length > 0) {
@@ -856,6 +862,35 @@ export function PosTerminalPage() {
         onSuccess: () => setShowShiftDialog(false),
         onError: (err) =>
           setError(err instanceof ApiError ? err.message : "Could not open the shift."),
+      },
+    );
+  }
+
+  function handleCloseShift() {
+    if (!openShift) return;
+    setError(null);
+    closeShiftMutation.mutate(
+      {
+        shiftId: openShift.id,
+        input: {
+          actual_cash: Number(closingCash || 0),
+          ...(closingNotes.trim() !== "" ? { notes: closingNotes.trim() } : {}),
+        },
+      },
+      {
+        onSuccess: (shift) => {
+          setShowCloseShiftDialog(false);
+          setClosingCash("");
+          setClosingNotes("");
+          setNotice(
+            `Shift closed — counted ${money(shift.actual_cash ?? 0, currency)}, expected ${money(
+              shift.expected_cash,
+              currency,
+            )}, variance ${money(shift.cash_variance ?? 0, currency)}. Reconcile it from POS back office when ready.`,
+          );
+        },
+        onError: (err) =>
+          setError(err instanceof ApiError ? err.message : "Could not close the shift."),
       },
     );
   }
@@ -1914,6 +1949,19 @@ export function PosTerminalPage() {
                   </span>
                 )}
               </div>
+              {openShift && canCloseShift && (
+                <Button
+                  variant="secondary"
+                  className="h-9 px-3 text-xs text-red-600 hover:bg-red-50"
+                  onClick={() => {
+                    setClosingCash("");
+                    setClosingNotes("");
+                    setShowCloseShiftDialog(true);
+                  }}
+                >
+                  End shift
+                </Button>
+              )}
               {activeTerminal && !openShift && canOpenShift && (
                 <Button
                   className="h-9 px-3 text-xs"
@@ -3484,6 +3532,84 @@ export function PosTerminalPage() {
               disabled={!activeTerminal || Number(openingFloat || 0) < 0}
             >
               Start shift
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showCloseShiftDialog} onOpenChange={setShowCloseShiftDialog}>
+        <DialogContent className="border-ws-line bg-ws-surface text-ws-text">
+          <DialogHeader>
+            <DialogTitle>End shift</DialogTitle>
+            <DialogDescription>
+              Count the cash in the drawer, then close the shift on{" "}
+              {activeTerminal?.name ?? "this terminal"}. No more sales can be completed until a
+              new shift is opened.
+            </DialogDescription>
+          </DialogHeader>
+          {openShift && (
+            <div className="space-y-1.5 rounded-xl bg-slate-50 px-3 py-2.5 text-xs text-slate-600">
+              <div className="flex justify-between">
+                <span>Opening float</span>
+                <span className="font-medium">{money(openShift.opening_float, currency)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Cash sales this shift</span>
+                <span className="font-medium">{money(openShift.total_cash_sales, currency)}</span>
+              </div>
+              <div className="flex justify-between border-t border-slate-200 pt-1.5 font-semibold text-slate-800">
+                <span>Expected in drawer</span>
+                <span>
+                  {money(openShift.opening_float + openShift.total_cash_sales, currency)}
+                </span>
+              </div>
+              <p className="pt-1 text-[10px] text-slate-400">
+                Estimated — any refunds are deducted when the shift closes.
+              </p>
+            </div>
+          )}
+          <Field
+            label="Counted cash in drawer"
+            name="closing_cash"
+            type="number"
+            min={0}
+            step="0.01"
+            value={closingCash}
+            onChange={(event) => setClosingCash(event.target.value)}
+            hint="Enter the physical cash counted at end of shift."
+          />
+          {closingCash.trim() !== "" && openShift && (
+            <p
+              className={`text-xs font-medium ${
+                Number(closingCash) - (openShift.opening_float + openShift.total_cash_sales) === 0
+                  ? "text-emerald-600"
+                  : "text-amber-600"
+              }`}
+            >
+              Variance vs expected:{" "}
+              {money(
+                Number(closingCash) - (openShift.opening_float + openShift.total_cash_sales),
+                currency,
+              )}
+            </p>
+          )}
+          <Field
+            label="Notes (optional)"
+            name="closing_notes"
+            value={closingNotes}
+            onChange={(event) => setClosingNotes(event.target.value)}
+            placeholder="e.g. End of day count"
+          />
+          <DialogFooter>
+            <Button variant="secondary" onClick={() => setShowCloseShiftDialog(false)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={handleCloseShift}
+              loading={closeShiftMutation.isPending}
+              disabled={!openShift || closingCash.trim() === ""}
+            >
+              End shift
             </Button>
           </DialogFooter>
         </DialogContent>
