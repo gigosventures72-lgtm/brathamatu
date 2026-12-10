@@ -1232,8 +1232,15 @@ export function AppShell({
     isError: sessionError,
     error: sessionErrorValue,
   } = useCurrentUser();
-  const { user, sections, isPlatform, isWorker, currentTenant, hasStocktakingModule, hasPosModule } =
-    useNavigation();
+  const {
+    user,
+    sections,
+    isPlatform,
+    isWorker,
+    currentTenant,
+    hasStocktakingModule,
+    hasPosModule,
+  } = useNavigation();
   const logout = useLogout();
   const switchTenant = useSwitchTenant();
   const router = useRouter();
@@ -1298,11 +1305,7 @@ export function AppShell({
     );
   }
 
-  if (
-    (pathname === "/pos" || pathname.startsWith("/pos/")) &&
-    currentTenant &&
-    !hasPosModule
-  ) {
+  if ((pathname === "/pos" || pathname.startsWith("/pos/")) && currentTenant && !hasPosModule) {
     return <PosWorkspaceLocked tenantName={currentTenant.name} />;
   }
 

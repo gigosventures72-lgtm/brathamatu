@@ -28,11 +28,7 @@ import {
   usePosFraudIncidents,
   useResolvePosFraudIncident,
 } from "../../lib/pos/hooks";
-import type {
-  PosFraudIncident,
-  PosFraudSeverity,
-  PosFraudStatus,
-} from "../../lib/api/pos";
+import type { PosFraudIncident, PosFraudSeverity, PosFraudStatus } from "../../lib/api/pos";
 
 const SEVERITY_TONES: Record<PosFraudSeverity, "gray" | "amber" | "red"> = {
   low: "gray",
@@ -93,10 +89,12 @@ export function PosFraudPage() {
   const rules = incidents.data?.rules ?? {};
   const pagination = incidents.data?.pagination;
 
-  const setFilter = <T,>(setter: (value: T) => void) => (value: T) => {
-    setter(value);
-    setPage(1);
-  };
+  const setFilter =
+    <T,>(setter: (value: T) => void) =>
+    (value: T) => {
+      setter(value);
+      setPage(1);
+    };
 
   if (!canManage) {
     return (
@@ -158,7 +156,9 @@ export function PosFraudPage() {
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
             <select
               value={statusFilter}
-              onChange={(event) => setFilter(setStatusFilter)(event.target.value as PosFraudStatus | "")}
+              onChange={(event) =>
+                setFilter(setStatusFilter)(event.target.value as PosFraudStatus | "")
+              }
               aria-label="Filter by status"
               className="rounded-xl border border-ws-line bg-ws-sunken px-3 py-2 text-sm text-ws-text focus:border-ws-gold/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25"
             >
@@ -226,15 +226,7 @@ export function PosFraudPage() {
           />
         ) : (
           <>
-            <Table
-              headers={[
-                "Severity",
-                "Incident",
-                "Staff / terminal",
-                "Seen",
-                "Status",
-              ]}
-            >
+            <Table headers={["Severity", "Incident", "Staff / terminal", "Seen", "Status"]}>
               {(incidents.data?.incidents ?? []).map((incident) => (
                 <tr
                   key={incident.id}
@@ -245,9 +237,7 @@ export function PosFraudPage() {
                   }}
                 >
                   <td className="px-4 py-3">
-                    <Badge tone={SEVERITY_TONES[incident.severity]}>
-                      {incident.severity}
-                    </Badge>
+                    <Badge tone={SEVERITY_TONES[incident.severity]}>{incident.severity}</Badge>
                   </td>
                   <td className="px-4 py-3">
                     <p className="font-medium text-ws-text">{incident.title}</p>
@@ -272,8 +262,8 @@ export function PosFraudPage() {
             {pagination && pagination.last_page > 1 && (
               <div className="mt-4 flex items-center justify-between text-sm text-ws-muted">
                 <span>
-                  Page {pagination.current_page} of {pagination.last_page} ·{" "}
-                  {pagination.total} incident{pagination.total === 1 ? "" : "s"}
+                  Page {pagination.current_page} of {pagination.last_page} · {pagination.total}{" "}
+                  incident{pagination.total === 1 ? "" : "s"}
                 </span>
                 <div className="flex gap-2">
                   <Button
@@ -356,8 +346,14 @@ function IncidentDialog({
             <Meta label="Email" value={incident.actor?.email ?? "—"} />
             <Meta label="Terminal" value={incident.terminal?.name ?? "—"} />
             <Meta label="Occurrences" value={String(incident.occurrence_count)} />
-            <Meta label="First seen" value={incident.first_seen_at ? formatDateTime(incident.first_seen_at) : "—"} />
-            <Meta label="Last seen" value={incident.last_seen_at ? formatDateTime(incident.last_seen_at) : "—"} />
+            <Meta
+              label="First seen"
+              value={incident.first_seen_at ? formatDateTime(incident.first_seen_at) : "—"}
+            />
+            <Meta
+              label="Last seen"
+              value={incident.last_seen_at ? formatDateTime(incident.last_seen_at) : "—"}
+            />
             {incident.acknowledged_by && (
               <Meta
                 label="Acknowledged"
@@ -385,9 +381,7 @@ function IncidentDialog({
                 {references.map(([key, value]) => {
                   const record = value as Record<string, unknown>;
                   const label = key.replace(/_/g, " ");
-                  const parts = [record.reference, record.uuid]
-                    .filter(Boolean)
-                    .map(String);
+                  const parts = [record.reference, record.uuid].filter(Boolean).map(String);
                   return (
                     <p key={key} className="text-sm text-ws-muted">
                       <span className="font-medium capitalize text-ws-text">{label}:</span>{" "}

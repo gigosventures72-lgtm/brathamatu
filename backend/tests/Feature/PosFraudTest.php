@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\BusinessCapability;
 use App\Models\Notification;
 use App\Models\PosFraudIncident;
+use App\Models\PosTerminal;
 use App\Models\ProductVariant;
 use App\Models\StockLocation;
 use App\Models\Tenant;
@@ -276,7 +277,7 @@ class PosFraudTest extends TestCase
     public function test_repeat_occurrences_dedupe_into_one_incident(): void
     {
         ['tenant' => $tenant, 'owner' => $owner] = $this->posReadyTenant();
-        $terminal = \App\Models\PosTerminal::where('tenant_id', $tenant->id)->firstOrFail();
+        $terminal = PosTerminal::where('tenant_id', $tenant->id)->firstOrFail();
 
         $fraud = app(PosFraudDetectionService::class);
         for ($i = 0; $i < 3; $i++) {
