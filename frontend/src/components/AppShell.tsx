@@ -1495,6 +1495,17 @@ export function AppShell({
               <HeaderConnectionStatus />
 
               <div className="flex items-center gap-1.5 rounded-full border border-ws-line-strong bg-ws-surface p-1">
+                {hasPosModule && !isPlatform && (
+                  <Link
+                    to="/pos/terminal"
+                    aria-label="Point of sale"
+                    title="Point of sale"
+                    className="flex h-8 items-center gap-1.5 rounded-full px-2.5 text-ws-muted transition hover:bg-ws-raised hover:text-ws-text"
+                  >
+                    <Store className="h-4 w-4" aria-hidden="true" />
+                    <span className="hidden text-xs font-semibold xl:inline">POS</span>
+                  </Link>
+                )}
                 <button
                   type="button"
                   onClick={() => setSearchOpen(true)}
