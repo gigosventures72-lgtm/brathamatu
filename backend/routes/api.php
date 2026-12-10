@@ -350,6 +350,7 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/tenants/{tenant:uuid}/products', [ProductController::class, 'index']);
         Route::post('/tenants/{tenant:uuid}/products', [ProductController::class, 'store']);
         Route::get('/tenants/{tenant:uuid}/products/{product:uuid}', [ProductController::class, 'show']);
+        Route::get('/tenants/{tenant:uuid}/products/{product:uuid}/purchase-history', [ProductController::class, 'purchaseHistory']);
         Route::post('/tenants/{tenant:uuid}/products/{product:uuid}/image', [ProductController::class, 'uploadImage'])->middleware('throttle:20,1');
         Route::patch('/tenants/{tenant:uuid}/products/{product:uuid}', [ProductController::class, 'update']);
         Route::delete('/tenants/{tenant:uuid}/products/{product:uuid}', [ProductController::class, 'destroy']);

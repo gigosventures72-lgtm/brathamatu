@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\Tenant\Concerns\ChecksTenantAccess;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\Catalogue;
+use App\Models\PosPurchaseItem;
 use App\Models\Product;
 use App\Models\ProductBarcode;
 use App\Models\ProductCategory;
@@ -108,6 +109,65 @@ final class ProductController extends Controller
             : null;
 
         return ApiResponse::success($this->payload($product, $this->canViewCost($request, $tenant), true, $stock));
+    }
+
+    public function purchaseHistory(Request $request, Tenant $tenant, Product $product): JsonResponse
+    {
+        $this->assertCan($request, $tenant, 'catalogue.view');
+        $this->assertBelongsToTenant($tenant, $product);
+
+        $variantIds = $product->variants()->pluck('id');
+
+        $lines = PosPurchaseItem::query()
+            ->join('pos_purchases', 'pos_purchases.id', '=', 'pos_purchase_items.purchase_id')
+            ->leftJoin('pos_suppliers', 'pos_suppliers.id', '=', 'pos_purchases.supplier_id')
+            ->leftJoin('branches', 'branches.id', '=', 'pos_purchases.branch_id')
+            ->leftJoin('tenant_activities', 'tenant_activities.id', '=', 'pos_purchases.activity_id')
+            ->leftJoin('users', 'users.id', '=', 'pos_purchases.user_id')
+            ->where('pos_purchases.tenant_id', $tenant->id)
+            ->whereIn('pos_purchase_items.variant_id', $variantIds)
+            ->orderByDesc('pos_purchases.created_at')
+            ->orderByDesc('pos_purchases.id')
+            ->limit(200)
+            ->get([
+                'pos_purchases.uuid as purchase_id',
+                'pos_purchases.reference',
+                'pos_purchases.status',
+                'pos_purchases.source',
+                'pos_purchases.notes',
+                'pos_purchases.created_at',
+                'pos_suppliers.name as supplier_name',
+                'branches.name as branch_name',
+                'tenant_activities.name as activity_name',
+                'users.name as recorded_by',
+                'pos_purchase_items.product_name',
+                'pos_purchase_items.sku',
+                'pos_purchase_items.quantity',
+                'pos_purchase_items.unit',
+                'pos_purchase_items.unit_cost',
+                'pos_purchase_items.line_total',
+            ])
+            ->map(fn ($line) => [
+                'purchase_id' => $line->purchase_id,
+                'reference' => $line->reference,
+                'status' => $line->status,
+                'source' => $line->source ?? 'pos',
+                'supplier' => $line->supplier_name,
+                'branch' => $line->branch_name,
+                'activity' => $line->activity_name,
+                'recorded_by' => $line->recorded_by,
+                'notes' => $line->notes,
+                'product_name' => $line->product_name,
+                'sku' => $line->sku,
+                'quantity' => (float) $line->quantity,
+                'unit' => $line->unit,
+                'unit_cost' => (float) $line->unit_cost,
+                'line_total' => (float) $line->line_total,
+                'purchased_at' => $line->created_at,
+            ])
+            ->all();
+
+        return ApiResponse::success($lines);
     }
 
     public function store(

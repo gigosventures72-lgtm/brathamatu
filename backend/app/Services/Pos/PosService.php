@@ -1040,9 +1040,12 @@ final class PosService
 
     public function createPurchase(Tenant $tenant, array $data, User $user): array
     {
-        $supplier = PosSupplier::where('uuid', $data['supplier_id'])->first();
-        if (! $supplier || $supplier->tenant_id !== $tenant->id) {
-            throw ValidationException::withMessages(['supplier_id' => ['Supplier not found.']]);
+        $supplier = null;
+        if (! empty($data['supplier_id'] ?? null)) {
+            $supplier = PosSupplier::where('uuid', $data['supplier_id'])->first();
+            if (! $supplier || $supplier->tenant_id !== $tenant->id) {
+                throw ValidationException::withMessages(['supplier_id' => ['Supplier not found.']]);
+            }
         }
 
         $items = $data['items'] ?? [];
@@ -1088,7 +1091,7 @@ final class PosService
             'reference' => 'PUR-'.Str::upper(Str::random(8)),
             'branch_id' => $this->resolveBranchId($data['branch_id'] ?? null, $tenant->id),
             'activity_id' => $activity?->id,
-            'supplier_id' => $supplier->id,
+            'supplier_id' => $supplier?->id,
             'user_id' => $user->id,
             'status' => $data['status'] ?? 'received',
             'subtotal' => $subtotal,
@@ -1131,7 +1134,7 @@ final class PosService
             }
         }
 
-        return $this->purchasePayload($purchase->fresh(['supplier', 'user', 'items']));
+        return $this->purchasePayload($purchase->fresh(['supplier', 'user', 'branch', 'activity', 'items.variant']));
     }
 
     public function receivePurchase(Tenant $tenant, PosPurchase $purchase, User $user): array
@@ -1169,14 +1172,14 @@ final class PosService
 
             $purchase->update(['status' => 'received']);
 
-            return $this->purchasePayload($purchase->fresh(['supplier', 'user', 'items']));
+            return $this->purchasePayload($purchase->fresh(['supplier', 'user', 'branch', 'activity', 'items.variant']));
         });
     }
 
     public function listPurchases(Tenant $tenant): array
     {
         return PosPurchase::where('tenant_id', $tenant->id)
-            ->with(['supplier', 'user', 'items'])
+            ->with(['supplier', 'user', 'branch', 'activity', 'items.variant'])
             ->orderByDesc('created_at')
             ->limit(100)
             ->get()
@@ -1930,17 +1933,24 @@ final class PosService
             'id' => $purchase->uuid,
             'reference' => $purchase->reference,
             'supplier' => $purchase->supplier?->name,
+            'supplier_phone' => $purchase->supplier?->phone,
             'user' => $purchase->user?->name,
+            'branch' => $purchase->branch?->name,
+            'activity' => $purchase->activity?->name,
             'status' => $purchase->status,
+            'source' => $purchase->source ?? 'pos',
             'subtotal' => (float) $purchase->subtotal,
             'tax_amount' => (float) $purchase->tax_amount,
             'total_amount' => (float) $purchase->total_amount,
             'currency' => $purchase->currency,
+            'notes' => $purchase->notes,
             'created_at' => $purchase->created_at?->toIso8601String(),
             'items' => $purchase->items->map(fn (PosPurchaseItem $item) => [
+                'variant_id' => $item->variant?->uuid,
                 'product_name' => $item->product_name,
                 'sku' => $item->sku,
                 'quantity' => (float) $item->quantity,
+                'unit' => $item->unit,
                 'unit_cost' => (float) $item->unit_cost,
                 'line_total' => (float) $item->line_total,
             ])->all(),

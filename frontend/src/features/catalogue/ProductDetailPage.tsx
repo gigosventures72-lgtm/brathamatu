@@ -20,6 +20,7 @@ import {
   useCurrentUser,
   useDiscontinueProduct,
   useProduct,
+  useProductPurchaseHistory,
   useRemoveProductBarcode,
   useTenantActivities,
   useUnitDirectory,
@@ -712,6 +713,72 @@ function BarcodesCard({
   );
 }
 
+function PurchaseHistoryCard({ tenantId, productId }: { tenantId: string; productId: string }) {
+  const history = useProductPurchaseHistory(tenantId, productId);
+  const rows = history.data ?? [];
+
+  return (
+    <Card title="Purchase history" description="Stock purchases recorded for this product.">
+      {history.isLoading ? (
+        <PageLoader label="Loading purchase history…" />
+      ) : history.isError ? (
+        <Alert kind="error">Purchase history could not be loaded.</Alert>
+      ) : rows.length === 0 ? (
+        <p className="text-sm text-gray-500">
+          No purchases recorded yet. Record one from POS → Purchases to build this product’s
+          restock history.
+        </p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="text-xs uppercase tracking-wide text-gray-400">
+              <tr>
+                <th className="py-2 pr-3 font-semibold">Reference</th>
+                <th className="py-2 pr-3 font-semibold">Date</th>
+                <th className="py-2 pr-3 font-semibold">Supplier</th>
+                <th className="py-2 pr-3 text-right font-semibold">Qty</th>
+                <th className="py-2 pr-3 text-right font-semibold">Unit cost</th>
+                <th className="py-2 pr-3 text-right font-semibold">Total</th>
+                <th className="py-2 font-semibold">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {rows.map((entry, index) => (
+                <tr key={`${entry.purchase_id}-${index}`}>
+                  <td className="py-2 pr-3 font-medium text-gray-900">{entry.reference}</td>
+                  <td className="py-2 pr-3 text-gray-600">
+                    {entry.purchased_at ? formatDateTime(entry.purchased_at) : "—"}
+                  </td>
+                  <td className="py-2 pr-3 text-gray-600">{entry.supplier ?? "No supplier"}</td>
+                  <td className="py-2 pr-3 text-right text-gray-700">
+                    {entry.quantity.toLocaleString()} {entry.unit}
+                  </td>
+                  <td className="py-2 pr-3 text-right text-gray-700">
+                    {formatKes(entry.unit_cost)}
+                  </td>
+                  <td className="py-2 pr-3 text-right font-semibold text-gray-900">
+                    {formatKes(entry.line_total)}
+                  </td>
+                  <td className="py-2">
+                    <Badge tone={entry.status === "received" ? "green" : entry.status === "ordered" ? "amber" : "gray"}>
+                      {entry.status}
+                    </Badge>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {rows.some((entry) => entry.notes || entry.branch || entry.recorded_by) && (
+            <p className="mt-2 text-xs text-gray-400">
+              Expand a purchase in POS → Purchases for branch, activity and notes detail.
+            </p>
+          )}
+        </div>
+      )}
+    </Card>
+  );
+}
+
 export function ProductDetailPage() {
   const { productId } = useParams({ from: "/business/catalogue/products/$productId" });
   const { data: user, isLoading } = useCurrentUser();
@@ -871,6 +938,7 @@ export function ProductDetailPage() {
       </Card>
 
       <BarcodesCard tenantId={tenantId} product={item} canUpdate={canUpdate} />
+      <PurchaseHistoryCard tenantId={tenantId} productId={item.id} />
       {canUpdate && <EditProductForm key={item.id} tenantId={tenantId} product={item} />}
     </div>
   );

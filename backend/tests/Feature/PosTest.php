@@ -863,6 +863,50 @@ class PosTest extends TestCase
             ->assertStatus(422);
     }
 
+    public function test_purchase_without_supplier_and_product_purchase_history(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variant, 'product' => $productId] = $this->tenantWithProduct();
+
+        $purchase = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/purchases", [
+                'status' => 'received',
+                'notes' => 'Cash purchase from open market',
+                'items' => [[
+                    'variant_id' => $variant,
+                    'product_name' => 'Sugar 1kg',
+                    'quantity' => 5,
+                    'unit' => 'piece',
+                    'unit_cost' => 95,
+                ]],
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.supplier', null)
+            ->assertJsonPath('data.total_amount', 475)
+            ->json('data');
+
+        $this->assertDatabaseHas('pos_purchases', [
+            'tenant_id' => $tenant->id,
+            'reference' => $purchase['reference'],
+            'supplier_id' => null,
+        ]);
+
+        $history = $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/products/{$productId}/purchase-history")
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->json('data.0');
+
+        $this->assertSame($purchase['reference'], $history['reference']);
+        $this->assertSame('received', $history['status']);
+        $this->assertNull($history['supplier']);
+        $this->assertEquals(5.0, $history['quantity']);
+        $this->assertEquals(95.0, $history['unit_cost']);
+        $this->assertEquals(475.0, $history['line_total']);
+        $this->assertSame('piece', $history['unit']);
+        $this->assertSame($owner->name, $history['recorded_by']);
+        $this->assertSame('Cash purchase from open market', $history['notes']);
+    }
+
     public function test_customers_can_be_created_and_listed(): void
     {
         ['tenant' => $tenant, 'owner' => $owner] = $this->tenantWithProduct();

@@ -235,7 +235,7 @@ final class PosController extends Controller
     {
         $this->assertAnyCan($request, $tenant, ['pos.manage']);
         $data = $request->validate([
-            'supplier_id' => ['required', 'string', 'max:64'],
+            'supplier_id' => ['nullable', 'string', 'max:64'],
             'branch_id' => ['nullable', 'string', 'max:64'],
             'activity_id' => ['nullable', 'string', 'max:64'],
             'status' => ['sometimes', 'string', 'in:ordered,received,cancelled'],

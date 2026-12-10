@@ -337,7 +337,7 @@ export const createPurchaseItemInputSchema = z.object({
 export type CreatePurchaseItemInput = z.infer<typeof createPurchaseItemInputSchema>;
 
 export const createPurchaseInputSchema = z.object({
-  supplier_id: z.string().min(1),
+  supplier_id: z.string().min(1).optional(),
   branch_id: z.string().min(1).optional(),
   status: z.enum(["ordered", "received", "cancelled"]).optional(),
   subtotal: z.number().min(0).optional(),
@@ -350,9 +350,11 @@ export const createPurchaseInputSchema = z.object({
 export type CreatePurchaseInput = z.infer<typeof createPurchaseInputSchema>;
 
 export const posPurchaseItemSchema = z.object({
+  variant_id: nullableString,
   product_name: z.string(),
   sku: nullableString,
   quantity: z.number(),
+  unit: z.string().default("pcs"),
   unit_cost: z.number(),
   line_total: z.number(),
 });
@@ -362,16 +364,41 @@ export const posPurchaseSchema = z.object({
   id: z.string(),
   reference: z.string(),
   supplier: nullableString,
+  supplier_phone: nullableString.optional(),
   user: nullableString,
+  branch: nullableString.optional(),
+  activity: nullableString.optional(),
   status: z.string(),
+  source: z.string().optional(),
   subtotal: z.number(),
   tax_amount: z.number(),
   total_amount: z.number(),
   currency: z.string(),
+  notes: nullableString.optional(),
   created_at: nullableString,
   items: z.array(posPurchaseItemSchema).default([]),
 });
 export type PosPurchase = z.infer<typeof posPurchaseSchema>;
+
+export const productPurchaseHistorySchema = z.object({
+  purchase_id: z.string(),
+  reference: z.string(),
+  status: z.string(),
+  source: z.string().optional(),
+  supplier: nullableString,
+  branch: nullableString,
+  activity: nullableString,
+  recorded_by: nullableString,
+  notes: nullableString,
+  product_name: z.string(),
+  sku: nullableString,
+  quantity: z.number(),
+  unit: z.string(),
+  unit_cost: z.number(),
+  line_total: z.number(),
+  purchased_at: nullableString,
+});
+export type ProductPurchaseHistoryEntry = z.infer<typeof productPurchaseHistorySchema>;
 
 export const posCustomerSchema = z.object({
   id: z.string(),
@@ -768,6 +795,17 @@ export async function createPosPurchase(
   return posPurchaseSchema.parse(
     await api.post<unknown>(`/tenants/${tenantId}/pos/purchases`, input),
   );
+}
+
+export async function fetchProductPurchaseHistory(
+  tenantId: string,
+  productId: string,
+): Promise<ProductPurchaseHistoryEntry[]> {
+  return z
+    .array(productPurchaseHistorySchema)
+    .parse(
+      await api.get<unknown>(`/tenants/${tenantId}/products/${productId}/purchase-history`),
+    );
 }
 
 export async function fetchPosCustomers(tenantId: string, search?: string): Promise<PosCustomer[]> {

@@ -361,7 +361,7 @@ export function RecordPurchaseForm({ tenantId, onSuccess, onCancel }: QuickActio
     setError(null);
     purchases.mutate(
       {
-        supplier_id: supplierId,
+        supplier_id: supplierId || undefined,
         branch_id: branchId || undefined,
         status,
         tax_amount: Number(taxAmount) || 0,
@@ -393,11 +393,11 @@ export function RecordPurchaseForm({ tenantId, onSuccess, onCancel }: QuickActio
         <Select
           label="Supplier"
           name="purchase_supplier"
-          required
           value={supplierId}
           onChange={(event) => setSupplierId(event.target.value)}
+          hint="Optional — leave empty for cash/open-market purchases."
         >
-          <option value="">Select a supplier…</option>
+          <option value="">No supplier (optional)</option>
           {(suppliers.data ?? []).map((supplier) => (
             <option key={supplier.id} value={supplier.id}>
               {supplier.name}
@@ -532,7 +532,7 @@ export function RecordPurchaseForm({ tenantId, onSuccess, onCancel }: QuickActio
         <Button
           onClick={submit}
           loading={purchases.isPending}
-          disabled={supplierId === "" || lines.every((line) => line.option === null)}
+          disabled={lines.every((line) => line.option === null)}
         >
           {status === "received" ? "Receive purchase" : "Save purchase order"}
         </Button>

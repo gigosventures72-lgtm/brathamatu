@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, PackageCheck, Search, ShoppingBag, Wallet } from "lucide-react";
 import {
@@ -16,6 +16,7 @@ import { ApiError } from "../../lib/api/client";
 import { useCurrentUser } from "../../lib/auth/hooks";
 import { formatDateTime, formatMoney } from "../../lib/formatting";
 import { usePosPurchases, useReceivePosPurchase } from "../../lib/pos/hooks";
+import type { PosPurchase } from "../../lib/api/pos";
 import { RecordPurchaseForm } from "./posQuickActions";
 
 const STATUS_TONES: Record<string, "green" | "amber" | "gray" | "red"> = {
@@ -32,6 +33,7 @@ export function PosPurchasesPage() {
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -64,7 +66,14 @@ export function PosPurchasesPage() {
       .filter((purchase) => {
         if (statusFilter && purchase.status !== statusFilter) return false;
         if (!query) return true;
-        return [purchase.reference, purchase.supplier, purchase.user]
+        return [
+          purchase.reference,
+          purchase.supplier,
+          purchase.user,
+          purchase.branch,
+          purchase.activity,
+          ...(purchase.items ?? []).map((item) => item.product_name),
+        ]
           .filter(Boolean)
           .some((field) => field!.toLowerCase().includes(query));
       });
@@ -189,48 +198,74 @@ export function PosPurchasesPage() {
                   "",
                 ]}
               >
-                {filtered.map((purchase) => (
-                  <tr key={purchase.id} className="hover:bg-ws-raised/50">
-                    <td className="px-4 py-3 font-medium text-ws-text">{purchase.reference}</td>
-                    <td className="px-4 py-3 text-ws-muted">{purchase.supplier ?? "—"}</td>
-                    <td className="px-4 py-3">
-                      <Badge tone={STATUS_TONES[purchase.status] ?? "gray"}>
-                        {purchase.status}
-                      </Badge>
-                    </td>
-                    <td className="px-4 py-3 text-ws-text">
-                      {formatMoney(purchase.total_amount, purchase.currency)}
-                    </td>
-                    <td className="px-4 py-3 text-ws-muted">{purchase.user ?? "—"}</td>
-                    <td className="px-4 py-3 text-ws-muted">
-                      {purchase.created_at ? formatDateTime(purchase.created_at) : "—"}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      {purchase.status === "ordered" && (
-                        <Button
-                          variant="secondary"
-                          loading={
-                            receivePurchase.isPending &&
-                            receivePurchase.variables === purchase.id
-                          }
-                          onClick={() => {
-                            setActionError(null);
-                            receivePurchase.mutate(purchase.id, {
-                              onError: (err) =>
-                                setActionError(
-                                  err instanceof ApiError
-                                    ? err.message
-                                    : "Could not receive this purchase.",
-                                ),
-                            });
-                          }}
+                {filtered.map((purchase) => {
+                  const expanded = expandedId === purchase.id;
+                  return (
+                    <Fragment key={purchase.id}>
+                      <tr
+                        className="cursor-pointer hover:bg-ws-raised/50"
+                        onClick={() => setExpandedId(expanded ? null : purchase.id)}
+                        aria-expanded={expanded}
+                      >
+                        <td className="px-4 py-3 font-medium text-ws-text">
+                          {purchase.reference}
+                          <span className="ml-2 text-[10px] font-normal uppercase tracking-wide text-ws-faint">
+                            {purchase.items.length} item{purchase.items.length === 1 ? "" : "s"}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-ws-muted">
+                          {purchase.supplier ?? "No supplier"}
+                        </td>
+                        <td className="px-4 py-3">
+                          <Badge tone={STATUS_TONES[purchase.status] ?? "gray"}>
+                            {purchase.status}
+                          </Badge>
+                        </td>
+                        <td className="px-4 py-3 text-ws-text">
+                          {formatMoney(purchase.total_amount, purchase.currency)}
+                        </td>
+                        <td className="px-4 py-3 text-ws-muted">{purchase.user ?? "—"}</td>
+                        <td className="px-4 py-3 text-ws-muted">
+                          {purchase.created_at ? formatDateTime(purchase.created_at) : "—"}
+                        </td>
+                        <td
+                          className="px-4 py-3 text-right"
+                          onClick={(event) => event.stopPropagation()}
                         >
-                          Receive
-                        </Button>
+                          {purchase.status === "ordered" && (
+                            <Button
+                              variant="secondary"
+                              loading={
+                                receivePurchase.isPending &&
+                                receivePurchase.variables === purchase.id
+                              }
+                              onClick={() => {
+                                setActionError(null);
+                                receivePurchase.mutate(purchase.id, {
+                                  onError: (err) =>
+                                    setActionError(
+                                      err instanceof ApiError
+                                        ? err.message
+                                        : "Could not receive this purchase.",
+                                    ),
+                                });
+                              }}
+                            >
+                              Receive
+                            </Button>
+                          )}
+                        </td>
+                      </tr>
+                      {expanded && (
+                        <tr className="bg-ws-sunken/40">
+                          <td colSpan={7} className="px-4 py-3">
+                            <PurchaseDetail purchase={purchase} />
+                          </td>
+                        </tr>
                       )}
-                    </td>
-                  </tr>
-                ))}
+                    </Fragment>
+                  );
+                })}
               </Table>
             )}
           </Card>
@@ -250,6 +285,90 @@ export function PosPurchasesPage() {
             <RecordPurchaseForm tenantId={tenantId} onSuccess={setNotice} />
           </Card>
         </div>
+      </div>
+    </div>
+  );
+}
+
+function PurchaseDetail({ purchase }: { purchase: PosPurchase }) {
+  const meta = [
+    purchase.supplier ? `Supplier: ${purchase.supplier}` : "No supplier",
+    purchase.supplier_phone ? purchase.supplier_phone : null,
+    purchase.branch ? `Branch: ${purchase.branch}` : null,
+    purchase.activity ? `Activity: ${purchase.activity}` : null,
+    purchase.user ? `Recorded by: ${purchase.user}` : null,
+    purchase.source && purchase.source !== "pos" ? `Source: ${purchase.source}` : null,
+  ].filter(Boolean);
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ws-muted">
+        {meta.map((part) => (
+          <span key={part}>{part}</span>
+        ))}
+      </div>
+      {purchase.notes && (
+        <p className="text-xs italic text-ws-muted">“{purchase.notes}”</p>
+      )}
+      <div className="overflow-x-auto rounded-lg border border-ws-line">
+        <table className="w-full text-left text-xs">
+          <thead className="bg-ws-surface text-ws-faint">
+            <tr>
+              <th className="px-3 py-2 font-semibold">Product</th>
+              <th className="px-3 py-2 font-semibold">SKU</th>
+              <th className="px-3 py-2 text-right font-semibold">Qty</th>
+              <th className="px-3 py-2 font-semibold">Unit</th>
+              <th className="px-3 py-2 text-right font-semibold">Unit cost</th>
+              <th className="px-3 py-2 text-right font-semibold">Line total</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-ws-line/60">
+            {purchase.items.map((item, index) => (
+              <tr key={`${item.variant_id ?? "imported"}-${index}`}>
+                <td className="px-3 py-2 text-ws-text">{item.product_name}</td>
+                <td className="px-3 py-2 text-ws-muted">{item.sku ?? "—"}</td>
+                <td className="px-3 py-2 text-right text-ws-text">
+                  {item.quantity.toLocaleString("en-KE")}
+                </td>
+                <td className="px-3 py-2 text-ws-muted">{item.unit}</td>
+                <td className="px-3 py-2 text-right text-ws-text">
+                  {formatMoney(item.unit_cost, purchase.currency)}
+                </td>
+                <td className="px-3 py-2 text-right font-semibold text-ws-text">
+                  {formatMoney(item.line_total, purchase.currency)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr className="border-t border-ws-line text-ws-text">
+              <td className="px-3 py-2" colSpan={5}>
+                Subtotal
+              </td>
+              <td className="px-3 py-2 text-right font-semibold">
+                {formatMoney(purchase.subtotal, purchase.currency)}
+              </td>
+            </tr>
+            {purchase.tax_amount > 0 && (
+              <tr className="text-ws-muted">
+                <td className="px-3 py-2" colSpan={5}>
+                  Tax / charges
+                </td>
+                <td className="px-3 py-2 text-right">
+                  {formatMoney(purchase.tax_amount, purchase.currency)}
+                </td>
+              </tr>
+            )}
+            <tr className="font-bold text-ws-text">
+              <td className="px-3 py-2" colSpan={5}>
+                Total
+              </td>
+              <td className="px-3 py-2 text-right">
+                {formatMoney(purchase.total_amount, purchase.currency)}
+              </td>
+            </tr>
+          </tfoot>
+        </table>
       </div>
     </div>
   );

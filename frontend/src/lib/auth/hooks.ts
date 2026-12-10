@@ -65,6 +65,7 @@ import {
   type User,
   type Warehouse,
 } from "../api/schemas";
+import { fetchProductPurchaseHistory } from "../api/pos";
 
 export function useCurrentUser() {
   return useQuery({
@@ -1155,6 +1156,18 @@ export function useProduct(
     queryKey: ["tenants", tenantId, "products", productId],
     queryFn: async () =>
       productSchema.parse(await api.get<Product>(`/tenants/${tenantId}/products/${productId}`)),
+    enabled: Boolean(tenantId && productId),
+    retry: false,
+  });
+}
+
+export function useProductPurchaseHistory(
+  tenantId: string | null | undefined,
+  productId: string | null | undefined,
+) {
+  return useQuery({
+    queryKey: ["tenants", tenantId, "products", productId, "purchase-history"],
+    queryFn: () => fetchProductPurchaseHistory(tenantId as string, productId as string),
     enabled: Boolean(tenantId && productId),
     retry: false,
   });
