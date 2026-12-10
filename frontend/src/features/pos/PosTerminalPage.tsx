@@ -205,6 +205,7 @@ export function PosTerminalPage() {
     }
   });
   const [error, setError] = useState<string | null>(null);
+  const [unknownBarcode, setUnknownBarcode] = useState<string | null>(null);
   const [lastSale, setLastSale] = useState<PosSale | null>(null);
   const [receiptPopupDismissed, setReceiptPopupDismissed] = useState(false);
   const [receiptPrintedAt, setReceiptPrintedAt] = useState<number | null>(null);
@@ -728,6 +729,7 @@ export function PosTerminalPage() {
     if (!tenantId || !activeTerminal || code === "") return;
     setLookupBusy(true);
     setError(null);
+    setUnknownBarcode(null);
     try {
       const result = await fetchPosProducts(tenantId, {
         terminalId: activeTerminal.id,
@@ -741,7 +743,7 @@ export function PosTerminalPage() {
         ),
       );
       if (!match) {
-        setError(`No active product matches “${code}”.`);
+        setUnknownBarcode(code);
         return;
       }
       addToCart(match, code);
@@ -1556,6 +1558,23 @@ export function PosTerminalPage() {
           </div>
         )}
         {error && <Alert kind="error">{error}</Alert>}
+        {unknownBarcode && (
+          <Alert kind="warning">
+            <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span>
+                Barcode <strong>{unknownBarcode}</strong> is not in your catalogue. Set it up so it
+                can be sold.
+              </span>
+              <Link
+                to="/business/catalogue"
+                search={{ search: unknownBarcode }}
+                className="font-semibold underline underline-offset-2"
+              >
+                Open catalogue
+              </Link>
+            </span>
+          </Alert>
+        )}
         {brandingQuery.isError && (
           <Alert kind="error">
             Receipt branding could not be loaded. Printed receipts may not include your saved

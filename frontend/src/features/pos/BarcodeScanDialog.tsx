@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BrowserMultiFormatReader, type IScannerControls } from "@zxing/browser";
-import { Camera, Keyboard, ScanLine, Usb } from "lucide-react";
+import { Camera, Keyboard, RefreshCcw, ScanLine, Usb } from "lucide-react";
 import { Alert, Button, Field } from "../../components/ui";
 import {
   Dialog,
@@ -11,6 +11,28 @@ import {
 } from "../../components/ui/dialog";
 
 type ScanPhase = "idle" | "starting" | "scanning" | "denied" | "error";
+
+function deviceLabel(device: MediaDeviceInfo, index: number): string {
+  const label = device.label.trim();
+  if (label === "") return `Camera ${index + 1}`;
+  const lower = label.toLowerCase();
+  if (lower.includes("back") || lower.includes("rear") || lower.includes("environment")) {
+    return "Back camera";
+  }
+  if (lower.includes("front") || lower.includes("user") || lower.includes("facetime")) {
+    return "Front camera";
+  }
+  return label;
+}
+
+async function listCameras(): Promise<MediaDeviceInfo[]> {
+  try {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    return devices.filter((device) => device.kind === "videoinput");
+  } catch {
+    return [];
+  }
+}
 
 /**
  * Barcode entry for the POS terminal: live camera scanning (any phone or
@@ -33,6 +55,8 @@ export function BarcodeScanDialog({
   const [phase, setPhase] = useState<ScanPhase>("idle");
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [lastScanned, setLastScanned] = useState<string | null>(null);
+  const [cameras, setCameras] = useState<MediaDeviceInfo[]>([]);
+  const [cameraIndex, setCameraIndex] = useState(0);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const controlsRef = useRef<IScannerControls | null>(null);
   const detectedRef = useRef(false);
@@ -60,10 +84,7 @@ export function BarcodeScanDialog({
     return () => stopCamera();
   }, [open, stopCamera]);
 
-  async function startCamera() {
-    setCameraError(null);
-    setLastScanned(null);
-    detectedRef.current = false;
+  async function launchCamera(deviceId?: string) {
     if (!navigator.mediaDevices?.getUserMedia) {
       setPhase("error");
       setCameraError(
@@ -75,7 +96,7 @@ export function BarcodeScanDialog({
     try {
       const reader = new BrowserMultiFormatReader();
       const controls = await reader.decodeFromVideoDevice(
-        undefined,
+        deviceId,
         videoRef.current ?? undefined,
         (result) => {
           if (!result || detectedRef.current) return;
@@ -89,6 +110,7 @@ export function BarcodeScanDialog({
       );
       controlsRef.current = controls;
       setPhase("scanning");
+      void listCameras().then(setCameras);
     } catch (err) {
       stopCamera();
       const name = err instanceof DOMException ? err.name : "";
@@ -101,6 +123,25 @@ export function BarcodeScanDialog({
             : "The camera could not be started. Check that no other app is using it, then try again — or use a scanner below.",
       );
     }
+  }
+
+  async function startCamera() {
+    setCameraError(null);
+    setLastScanned(null);
+    detectedRef.current = false;
+    setCameras([]);
+    setCameraIndex(0);
+    await launchCamera();
+  }
+
+  async function switchCamera() {
+    if (cameras.length < 2 || phase === "starting") return;
+    stopCamera();
+    detectedRef.current = false;
+    setLastScanned(null);
+    const next = (cameraIndex + 1) % cameras.length;
+    setCameraIndex(next);
+    await launchCamera(cameras[next]?.deviceId);
   }
 
   function submitManual() {
@@ -126,8 +167,9 @@ export function BarcodeScanDialog({
               Scan with camera
             </div>
             <p className="text-xs text-slate-500">
-              Works on any phone or tablet with a rear camera — iPhone, Android, iPad. Point the
-              back camera at the barcode; it is added to the order automatically.
+              Works on any phone, tablet or laptop with a camera — front or back. Point the camera
+              at the barcode; it is added to the order automatically. Use the switch button if the
+              wrong camera opened.
             </p>
             {phase !== "scanning" && (
               <Button
@@ -154,18 +196,36 @@ export function BarcodeScanDialog({
                 />
                 <div className="pointer-events-none absolute inset-x-8 top-1/2 h-0.5 -translate-y-1/2 bg-red-500/80" />
                 <p className="absolute inset-x-0 bottom-2 text-center text-[11px] font-medium text-white/90">
+                  {cameras.length > 1 && cameras[cameraIndex]
+                    ? `${deviceLabel(cameras[cameraIndex], cameraIndex)} · `
+                    : ""}
                   Align the barcode inside the line — scanning…
                 </p>
-                <Button
-                  variant="secondary"
-                  className="absolute right-2 top-2 !h-8 !px-3 !text-xs"
-                  onClick={() => {
-                    stopCamera();
-                    setPhase("idle");
-                  }}
-                >
-                  Stop
-                </Button>
+                <div className="absolute left-2 top-2 flex gap-2">
+                  {cameras.length > 1 && (
+                    <Button
+                      variant="secondary"
+                      className="!h-8 !px-3 !text-xs"
+                      onClick={() => void switchCamera()}
+                      disabled={phase === "starting"}
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        <RefreshCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                        Switch camera
+                      </span>
+                    </Button>
+                  )}
+                  <Button
+                    variant="secondary"
+                    className="!h-8 !px-3 !text-xs"
+                    onClick={() => {
+                      stopCamera();
+                      setPhase("idle");
+                    }}
+                  >
+                    Stop
+                  </Button>
+                </div>
               </div>
             )}
             {cameraError && <Alert kind="error">{cameraError}</Alert>}

@@ -106,7 +106,11 @@ function ProductsPanel({
   canUpdate: boolean;
   formSignal?: number;
 }) {
-  const [filters, setFilters] = useState({ search: "", status: "", page: 1 });
+  const [filters, setFilters] = useState(() => ({
+    search: new URLSearchParams(window.location.search).get("search") ?? "",
+    status: "",
+    page: 1,
+  }));
   const products = useProducts(tenantId, {
     search: filters.search || undefined,
     status: filters.status || undefined,
