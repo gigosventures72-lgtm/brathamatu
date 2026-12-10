@@ -98,3 +98,52 @@ export async function removeTenantMpesaSettings(tenantId: string): Promise<Tenan
     await api.delete(`/tenants/${tenantId}/settings/mpesa`),
   )
 }
+
+export const operatingHoursDaySchema = z.object({
+  open: z.string(),
+  close: z.string(),
+  closed: z.boolean(),
+})
+export type OperatingHoursDay = z.infer<typeof operatingHoursDaySchema>
+
+export const tenantOperatingHoursSchema = z.object({
+  enabled: z.boolean(),
+  timezone: z.string(),
+  days: z.object({
+    mon: operatingHoursDaySchema,
+    tue: operatingHoursDaySchema,
+    wed: operatingHoursDaySchema,
+    thu: operatingHoursDaySchema,
+    fri: operatingHoursDaySchema,
+    sat: operatingHoursDaySchema,
+    sun: operatingHoursDaySchema,
+  }),
+  status: z.object({
+    enabled: z.boolean(),
+    open: z.boolean(),
+    timezone: z.string(),
+    now: z.string(),
+    opens_at: z.string().nullable(),
+    closes_at: z.string().nullable(),
+    message: z.string(),
+  }),
+})
+export type TenantOperatingHours = z.infer<typeof tenantOperatingHoursSchema>
+export type TenantOperatingHoursInput = Pick<TenantOperatingHours, 'enabled' | 'days'>
+
+export async function fetchTenantOperatingHours(
+  tenantId: string,
+): Promise<TenantOperatingHours> {
+  return tenantOperatingHoursSchema.parse(
+    await api.get(`/tenants/${tenantId}/settings/operating-hours`),
+  )
+}
+
+export async function updateTenantOperatingHours(
+  tenantId: string,
+  input: TenantOperatingHoursInput,
+): Promise<TenantOperatingHours> {
+  return tenantOperatingHoursSchema.parse(
+    await api.put(`/tenants/${tenantId}/settings/operating-hours`, input),
+  )
+}

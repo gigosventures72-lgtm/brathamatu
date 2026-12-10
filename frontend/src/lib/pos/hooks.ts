@@ -61,6 +61,7 @@ export function usePosTerminals(tenantId: string | null | undefined, enabled = t
     queryFn: () => fetchPosTerminals(tenantId as string),
     enabled: Boolean(tenantId && enabled),
     retry: false,
+    refetchInterval: 60_000,
   })
 }
 

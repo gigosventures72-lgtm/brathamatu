@@ -44,6 +44,7 @@ final class PosService
         private readonly ActivityCatalogueService $activityCatalogue,
         private readonly DiscountService $discounts,
         private readonly PosMpesaService $mpesa,
+        private readonly PosOperatingHours $operatingHours,
     ) {}
 
     public function listTerminals(Tenant $tenant): array
@@ -402,6 +403,8 @@ final class PosService
 
     public function openShift(PosTerminal $terminal, array $data, User $user, ?string $idempotencyKey = null): array
     {
+        $this->operatingHours->assertOpen($terminal->tenant, 'open a shift', $user, $terminal);
+
         $hash = $idempotencyKey === null ? null : hash('sha256', json_encode([
             'terminal_id' => $terminal->uuid,
             'opening_float' => (float) ($data['opening_float'] ?? 0),
@@ -476,6 +479,12 @@ final class PosService
 
     public function createSale(Tenant $tenant, array $data, User $user, ?string $idempotencyKey = null): array
     {
+        $terminal = PosTerminal::query()
+            ->where('uuid', $data['terminal_id'] ?? '')
+            ->where('tenant_id', $tenant->id)
+            ->first();
+        $this->operatingHours->assertOpen($tenant, 'complete a sale', $user, $terminal);
+
         $hash = $idempotencyKey === null ? null : hash('sha256', json_encode([
             'tenant_id' => $tenant->uuid,
             'sale' => $data,
@@ -1280,6 +1289,8 @@ final class PosService
             throw ValidationException::withMessages(['sale_id' => ['Only completed sales can be returned.']]);
         }
 
+        $this->operatingHours->assertOpen($tenant, 'process a return', $user, $sale->terminal);
+
         $sale->load('items');
         $alreadyReturned = PosReturnItem::query()
             ->whereHas('return', fn ($query) => $query->where('sale_id', $sale->id)->where('status', 'completed'))
@@ -1835,6 +1846,7 @@ final class PosService
             'profile_settings' => $terminal->profile_settings ?? null,
             'cart_mode' => $terminal->cart_mode ?? 'retail',
             'status' => $terminal->status,
+            'operating_hours' => $this->operatingHours->status($terminal->tenant),
             'current_shift' => $activeShift ? [
                 'id' => $activeShift->uuid,
                 'status' => $activeShift->status,

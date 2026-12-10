@@ -33,6 +33,17 @@ export const posTerminalSchema = z.object({
       }),
     )
     .default([]),
+  operating_hours: z
+    .object({
+      enabled: z.boolean(),
+      open: z.boolean(),
+      timezone: z.string(),
+      now: z.string(),
+      opens_at: nullableString,
+      closes_at: nullableString,
+      message: z.string(),
+    })
+    .optional(),
   current_shift: z
     .object({
       id: z.string(),

@@ -253,6 +253,8 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/tenants/{tenant:uuid}/settings/mpesa', [TenantSettingsController::class, 'showMpesa']);
         Route::put('/tenants/{tenant:uuid}/settings/mpesa', [TenantSettingsController::class, 'updateMpesa']);
         Route::delete('/tenants/{tenant:uuid}/settings/mpesa', [TenantSettingsController::class, 'deleteMpesa']);
+        Route::get('/tenants/{tenant:uuid}/settings/operating-hours', [TenantSettingsController::class, 'showOperatingHours']);
+        Route::put('/tenants/{tenant:uuid}/settings/operating-hours', [TenantSettingsController::class, 'updateOperatingHours']);
         Route::get('/tenants/{tenant:uuid}/domains', [TenantDomainController::class, 'index']);
         Route::put('/tenants/{tenant:uuid}/domains/custom', [TenantDomainController::class, 'claim']);
         Route::post('/tenants/{tenant:uuid}/domains/custom/verify', [TenantDomainController::class, 'verify']);

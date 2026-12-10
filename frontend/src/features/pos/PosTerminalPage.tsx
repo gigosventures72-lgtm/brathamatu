@@ -339,6 +339,8 @@ export function PosTerminalPage() {
   }, [receiptPrintedAt]);
 
   const activeTerminal = terminals.find((terminal) => terminal.id === terminalId) ?? terminals[0];
+  const posHours = activeTerminal?.operating_hours;
+  const posClosed = Boolean(posHours?.enabled && !posHours.open);
   const activeSettings =
     activeTerminal?.profile_settings && !Array.isArray(activeTerminal.profile_settings)
       ? activeTerminal.profile_settings
@@ -1599,6 +1601,7 @@ export function PosTerminalPage() {
       {(notice ||
         error ||
         unknownBarcode ||
+        posClosed ||
         brandingQuery.isError ||
         taxonomyQuery.isError ||
         productCategoriesQuery.isError) && (
@@ -1623,6 +1626,13 @@ export function PosTerminalPage() {
           </div>
         )}
         {error && <Alert kind="error">{error}</Alert>}
+        {posClosed && posHours && (
+          <Alert kind="warning">
+            POS is closed — {posHours.message}. You can browse products, but sales, shifts and
+            returns are disabled until opening time. An administrator has been notified if this
+            keeps happening.
+          </Alert>
+        )}
         {unknownBarcode && (
           <Alert kind="warning">
             <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -1889,7 +1899,12 @@ export function PosTerminalPage() {
                 )}
               </div>
               {activeTerminal && !openShift && canOpenShift && (
-                <Button className="h-9 px-3 text-xs" onClick={() => setShowShiftDialog(true)}>
+                <Button
+                  className="h-9 px-3 text-xs"
+                  onClick={() => setShowShiftDialog(true)}
+                  disabled={posClosed}
+                  title={posClosed ? posHours?.message : undefined}
+                >
                   Open shift
                 </Button>
               )}
@@ -3027,6 +3042,7 @@ export function PosTerminalPage() {
                         !paymentValid ||
                         requiresActivitySelection ||
                         discountStale ||
+                        posClosed ||
                         !online
                       }
                       aria-label="Complete sale"
@@ -3052,6 +3068,7 @@ export function PosTerminalPage() {
                         !activeTerminal ||
                         requiresActivitySelection ||
                         discountStale ||
+                        posClosed ||
                         !online ||
                         (checkoutStep === 2 && !paymentValid)
                       }

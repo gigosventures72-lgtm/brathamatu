@@ -8,6 +8,7 @@ use App\Models\Tenant;
 use App\Models\TenantPaymentSetting;
 use App\Models\TenantSetting;
 use App\Services\Audit\AuditLogger;
+use App\Services\Pos\PosOperatingHours;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -218,6 +219,87 @@ final class TenantSettingsController extends Controller
         }
 
         return ApiResponse::success($this->mpesaPayload(null));
+    }
+
+    public function showOperatingHours(Tenant $tenant, PosOperatingHours $hours): JsonResponse
+    {
+        $this->authorize('view', $tenant);
+
+        return ApiResponse::success($this->operatingHoursPayload($tenant, $hours));
+    }
+
+    public function updateOperatingHours(
+        Request $request,
+        Tenant $tenant,
+        PosOperatingHours $hours,
+        AuditLogger $audit,
+    ): JsonResponse {
+        $this->authorize('update', $tenant);
+
+        $data = $request->validate([
+            'enabled' => ['required', 'boolean'],
+            'days' => ['required', 'array'],
+            'days.*.open' => ['required', 'date_format:H:i'],
+            'days.*.close' => ['required', 'date_format:H:i'],
+            'days.*.closed' => ['required', 'boolean'],
+        ]);
+
+        $days = [];
+        foreach (['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as $key) {
+            $day = $data['days'][$key] ?? null;
+            if (! is_array($day)) {
+                throw ValidationException::withMessages([
+                    'days' => ['Every weekday needs an opening and closing time.'],
+                ]);
+            }
+            $days[$key] = [
+                'open' => $day['open'],
+                'close' => $day['close'],
+                'closed' => (bool) $day['closed'],
+            ];
+        }
+
+        if ($data['enabled'] && ! collect($days)->contains(fn ($day) => ! $day['closed'])) {
+            throw ValidationException::withMessages([
+                'days' => ['Enable at least one trading day, or turn operating hours off.'],
+            ]);
+        }
+
+        $value = ['enabled' => (bool) $data['enabled'], 'days' => $days];
+        $setting = TenantSetting::query()->firstOrNew([
+            'tenant_id' => $tenant->id,
+            'key' => PosOperatingHours::SETTING_KEY,
+        ]);
+        $before = $setting->value ?? [];
+        $setting->value = $value;
+        $setting->save();
+
+        $audit->log(
+            'tenant.pos.operating_hours.updated',
+            $setting,
+            null,
+            $before ?: null,
+            $value,
+            $tenant->id,
+            $request->user()->id,
+        );
+
+        return ApiResponse::success($this->operatingHoursPayload($tenant, $hours));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function operatingHoursPayload(Tenant $tenant, PosOperatingHours $hours): array
+    {
+        $config = $hours->config($tenant);
+
+        return [
+            'enabled' => $config['enabled'],
+            'timezone' => $hours->status($tenant)['timezone'],
+            'days' => $config['days'],
+            'status' => $hours->status($tenant),
+        ];
     }
 
     private function brandingSetting(Tenant $tenant): TenantSetting

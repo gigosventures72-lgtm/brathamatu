@@ -16,6 +16,7 @@ import type { Tenant } from "../../lib/api/schemas";
 import { CollapsibleForm } from "../../components/ui";
 import { TenantBrandingSettingsPanel } from "./TenantBrandingSettingsPanel";
 import { TenantMpesaSettingsPanel } from "./TenantMpesaSettingsPanel";
+import { TenantOperatingHoursPanel } from "./TenantOperatingHoursPanel";
 
 export function TenantSettingsPage() {
   const { data: user, isLoading } = useCurrentUser();
@@ -617,6 +618,9 @@ export function TenantSettingsPage() {
 
       <TenantBrandingSettingsPanel tenantId={tenantId} canUpdate={canUpdate} />
       <TenantMpesaSettingsPanel tenantId={tenantId} canUpdate={canUpdate} />
+      {tenant.requested_modules.includes("pos") && (
+        <TenantOperatingHoursPanel tenantId={tenantId} canUpdate={canUpdate} />
+      )}
 
       <Card title="Approval status">
         <p className="text-sm text-gray-600">
