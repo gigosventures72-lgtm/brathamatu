@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BrowserMultiFormatReader, type IScannerControls } from "@zxing/browser";
-import { Camera, Keyboard, RefreshCcw, ScanLine, Usb } from "lucide-react";
+import { Camera, Flashlight, FlashlightOff, Keyboard, RefreshCcw, ScanLine, Usb } from "lucide-react";
 import { Alert, Button, Field } from "../../components/ui";
 import {
   Dialog,
@@ -15,6 +15,8 @@ type ScanPhase = "idle" | "starting" | "scanning" | "denied" | "error";
 // ZXing defaults to 500ms between decode attempts — too sluggish for a till.
 // ~120ms keeps scans feeling instant while leaving headroom for decode time
 // on low-end phones.
+const SCAN_VIDEO_ID = "pos-barcode-view";
+
 const SCAN_OPTIONS = {
   delayBetweenScanAttempts: 120,
   delayBetweenScanSuccess: 250,
@@ -66,6 +68,8 @@ export function BarcodeScanDialog({
   const [lastScanned, setLastScanned] = useState<string | null>(null);
   const [cameras, setCameras] = useState<MediaDeviceInfo[]>([]);
   const [cameraIndex, setCameraIndex] = useState(0);
+  const [torchAvailable, setTorchAvailable] = useState(false);
+  const [torchOn, setTorchOn] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const controlsRef = useRef<IScannerControls | null>(null);
   const detectedRef = useRef(false);
@@ -80,6 +84,8 @@ export function BarcodeScanDialog({
     if (videoRef.current) {
       videoRef.current.srcObject = null;
     }
+    setTorchAvailable(false);
+    setTorchOn(false);
   }, []);
 
   useEffect(() => {
@@ -103,26 +109,13 @@ export function BarcodeScanDialog({
     }
     setPhase("starting");
     try {
-      // Let React commit the preview element first — the <video> is mounted
-      // while the dialog is open but only becomes visible in the scanning
-      // phases. Passing null here would make ZXing create a detached video
-      // element, so the camera would run with no on-screen preview.
-      await new Promise((resolve) => setTimeout(resolve, 40));
-      const reader = new BrowserMultiFormatReader(undefined, SCAN_OPTIONS);
-      const controls = await reader.decodeFromVideoDevice(
-        deviceId,
-        videoRef.current ?? undefined,
-        (result) => {
-          if (!result || detectedRef.current) return;
-          detectedRef.current = true;
-          const code = result.getText().trim();
-          setLastScanned(code);
-          stopCamera();
-          setPhase("idle");
-          onCode(code);
-        },
-      );
+      // Pass the element ID, not the ref: ZXing resolves it lazily after
+      // getUserMedia resolves, so the preview is guaranteed mounted and
+      // visible by then on every browser. Passing a stale/null element would
+      // make ZXing create a detached <video> — camera running, no preview.
+      const controls = await startScanner(deviceId);
       controlsRef.current = controls;
+      setTorchAvailable(typeof controls.switchTorch === "function");
       setPhase("scanning");
       void listCameras().then(setCameras);
     } catch (err) {
@@ -137,6 +130,40 @@ export function BarcodeScanDialog({
             : "The camera could not be started. Check that no other app is using it, then try again — or use a scanner below.",
       );
     }
+  }
+
+  async function startScanner(deviceId?: string) {
+    const reader = new BrowserMultiFormatReader(undefined, SCAN_OPTIONS);
+    const onResult = (result: { getText: () => string } | null | undefined) => {
+      if (!result || detectedRef.current) return;
+      detectedRef.current = true;
+      const code = result.getText().trim();
+      setLastScanned(code);
+      stopCamera();
+      setPhase("idle");
+      onCode(code);
+    };
+    try {
+      return await reader.decodeFromVideoDevice(deviceId, SCAN_VIDEO_ID, onResult);
+    } catch (err) {
+      // A remembered deviceId can go stale (camera unplugged, OS reassigned
+      // ids) — fall back to the browser's preferred rear camera once.
+      const name = err instanceof DOMException ? err.name : "";
+      if (deviceId && (name === "OverconstrainedError" || name === "NotFoundError")) {
+        return await reader.decodeFromVideoDevice(undefined, SCAN_VIDEO_ID, onResult);
+      }
+      throw err;
+    }
+  }
+
+  function toggleTorch() {
+    const controls = controlsRef.current;
+    if (!controls?.switchTorch) return;
+    const next = !torchOn;
+    void controls
+      .switchTorch(next)
+      .then(() => setTorchOn(next))
+      .catch(() => setTorchOn(false));
   }
 
   async function startCamera() {
@@ -210,6 +237,7 @@ export function BarcodeScanDialog({
               }
             >
               <video
+                id={SCAN_VIDEO_ID}
                 ref={videoRef}
                 className="aspect-[4/3] w-full object-cover"
                 playsInline
@@ -226,6 +254,23 @@ export function BarcodeScanDialog({
                     Align the barcode inside the line — scanning…
                   </p>
                   <div className="absolute left-2 top-2 flex gap-2">
+                    {torchAvailable && (
+                      <Button
+                        variant="secondary"
+                        className="!h-8 !px-3 !text-xs"
+                        onClick={toggleTorch}
+                        aria-pressed={torchOn}
+                      >
+                        <span className="inline-flex items-center gap-1.5">
+                          {torchOn ? (
+                            <FlashlightOff className="h-3.5 w-3.5" aria-hidden="true" />
+                          ) : (
+                            <Flashlight className="h-3.5 w-3.5" aria-hidden="true" />
+                          )}
+                          {torchOn ? "Torch off" : "Torch"}
+                        </span>
+                      </Button>
+                    )}
                     {cameras.length > 1 && (
                       <Button
                         variant="secondary"

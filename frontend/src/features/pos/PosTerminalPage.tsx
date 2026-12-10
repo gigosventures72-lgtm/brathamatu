@@ -1546,6 +1546,17 @@ export function PosTerminalPage() {
           activeIndex={selectedProductIndex}
           onActiveIndexChange={setSelectedProductIndex}
           onSelect={handleSearchSelect}
+          onCodeMiss={(code) => {
+            // Keyboard-wedge scanners (USB/Bluetooth guns) type the code then
+            // press Enter. Only treat barcode-shaped input as a missed scan —
+            // ordinary product-name searches stay silent.
+            if (/^(?=.*\d)[A-Za-z0-9\-_.]{4,29}$/.test(code)) {
+              setSearch("");
+              setSearchTerm("");
+              setSelectedProductIndex(-1);
+              setUnknownBarcode(code);
+            }
+          }}
           inputRef={searchInputRef}
         />
         <p className="sr-only" aria-live="polite">

@@ -39,6 +39,11 @@ interface PosSearchBoxProps {
    * an exact barcode/SKU match. Highlighting never calls this.
    */
   onSelect: (product: PosProduct, scannedBarcode?: string) => void;
+  /**
+   * Enter pressed with a query that matched nothing — used to flag scanned
+   * barcodes that are not in the catalogue (keyboard-wedge scanners).
+   */
+  onCodeMiss?: (code: string) => void;
   inputRef?: RefObject<HTMLInputElement | null>;
   listboxId?: string;
 }
@@ -58,6 +63,7 @@ export function PosSearchBox({
   activeIndex,
   onActiveIndexChange,
   onSelect,
+  onCodeMiss,
   inputRef,
   listboxId = "pos-search-listbox",
 }: PosSearchBoxProps) {
@@ -142,6 +148,10 @@ export function PosSearchBox({
           // Unambiguous default is intentionally conservative: highlight the
           // first row instead of adding a product the cashier did not pick.
           onActiveIndexChange(0);
+        } else {
+          // Nothing matched at all — a scanner gun sends the code then Enter,
+          // so surface it as an unknown barcode instead of silence.
+          onCodeMiss?.(value.trim());
         }
         return;
       }
