@@ -3064,29 +3064,37 @@ export function PosTerminalPage() {
           </div>
         </aside>
 
-        {cartItemCount > 0 && !cartOpen && (
+        {!cartOpen && (
           <button
             type="button"
             onClick={() => setCartOpen(true)}
-            aria-label={`Open cart — ${cartItemCount} item${cartItemCount === 1 ? "" : "s"}, total ${money(total, currency)}`}
-            className="fixed inset-x-0 bottom-0 z-40 flex items-center gap-3 border-t border-slate-200 bg-white/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 text-left shadow-[0_-10px_30px_rgba(15,23,42,0.10)] backdrop-blur transition-transform active:scale-[0.99] lg:hidden"
+            aria-label={
+              cartItemCount > 0
+                ? `Open cart — ${cartItemCount} item${cartItemCount === 1 ? "" : "s"}, total ${money(total, currency)}`
+                : "Open cart — cart is empty"
+            }
+            className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-slate-200 bg-white/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 text-left shadow-[0_-10px_30px_rgba(15,23,42,0.10)] backdrop-blur transition-transform active:scale-[0.99] lg:hidden"
           >
             <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-amber-700">
               <ShoppingCart className="h-5 w-5" aria-hidden="true" />
-              <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-bold text-slate-900">
-                {cartItemCount}
-              </span>
+              {cartItemCount > 0 && (
+                <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-bold text-slate-900">
+                  {cartItemCount}
+                </span>
+              )}
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
                 Cart · {activeTerminal?.name ?? "No terminal"}
               </span>
               <span className="block truncate text-sm font-bold text-slate-900">
-                {cartItemCount} item{cartItemCount === 1 ? "" : "s"} · {money(total, currency)}
+                {cartItemCount > 0
+                  ? `${cartItemCount} item${cartItemCount === 1 ? "" : "s"} · ${money(total, currency)}`
+                  : "Cart is empty"}
               </span>
             </span>
             <span className="flex h-11 shrink-0 items-center gap-1.5 rounded-2xl bg-amber-500 px-4 text-sm font-bold text-slate-900">
-              Checkout
+              {cartItemCount > 0 ? "Checkout" : "View cart"}
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </span>
           </button>
