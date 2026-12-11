@@ -1680,9 +1680,9 @@ export function PosTerminalPage() {
 
       <main className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-[minmax(0,1fr)_400px] lg:overflow-hidden">
         <section className="flex min-w-0 flex-col lg:min-h-0 lg:overflow-hidden">
-          <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200 bg-white px-3 py-1.5 sm:gap-2 sm:px-4 sm:py-2 lg:border-b-2 lg:border-slate-300">
+          <div className="flex flex-wrap items-end gap-x-3 gap-y-2 border-b border-slate-200 bg-white px-3 py-2 sm:px-4 lg:border-b-2 lg:border-slate-300">
             {terminals.length > 0 ? (
-              <div className="w-36 sm:w-40">
+              <div className="w-36 sm:w-44">
                 <Select
                   label="Terminal"
                   name="terminal"
@@ -1697,38 +1697,42 @@ export function PosTerminalPage() {
                 </Select>
               </div>
             ) : canManagePos ? (
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-                <Field
-                  label="New terminal"
-                  name="terminal_name"
-                  value={newTerminalName}
-                  onChange={(event) => setNewTerminalName(event.target.value)}
-                  placeholder="Till 1"
-                />
-                <Select
-                  label="Business category"
-                  name="new_terminal_category"
-                  value={newTerminalCategory}
-                  disabled={
-                    activitiesQuery.isLoading ||
-                    activitiesQuery.isError ||
-                    taxonomyQuery.isLoading ||
-                    taxonomyQuery.isError
-                  }
-                  onChange={(event) => setNewTerminalCategory(event.target.value)}
-                >
-                  <option value="">General POS</option>
-                  {registeredIndustryCategories.map((category) => {
-                    const parent = industryCategories.find(
-                      (candidate) => candidate.slug === category.parent_slug,
-                    );
-                    return (
-                      <option key={category.slug} value={category.slug}>
-                        {parent ? `${parent.name} / ${category.name}` : category.name}
-                      </option>
-                    );
-                  })}
-                </Select>
+              <div className="flex flex-wrap items-end gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2">
+                <div className="w-36 sm:w-44">
+                  <Field
+                    label="New terminal"
+                    name="terminal_name"
+                    value={newTerminalName}
+                    onChange={(event) => setNewTerminalName(event.target.value)}
+                    placeholder="Till 1"
+                  />
+                </div>
+                <div className="w-44 sm:w-52">
+                  <Select
+                    label="Business category"
+                    name="new_terminal_category"
+                    value={newTerminalCategory}
+                    disabled={
+                      activitiesQuery.isLoading ||
+                      activitiesQuery.isError ||
+                      taxonomyQuery.isLoading ||
+                      taxonomyQuery.isError
+                    }
+                    onChange={(event) => setNewTerminalCategory(event.target.value)}
+                  >
+                    <option value="">General POS</option>
+                    {registeredIndustryCategories.map((category) => {
+                      const parent = industryCategories.find(
+                        (candidate) => candidate.slug === category.parent_slug,
+                      );
+                      return (
+                        <option key={category.slug} value={category.slug}>
+                          {parent ? `${parent.name} / ${category.name}` : category.name}
+                        </option>
+                      );
+                    })}
+                  </Select>
+                </div>
                 <Button
                   onClick={handleCreateTerminal}
                   loading={createTerminal.isPending}
@@ -1738,11 +1742,11 @@ export function PosTerminalPage() {
                     activitiesQuery.isError
                   }
                 >
-                  Create
+                  Create till
                 </Button>
               </div>
             ) : (
-              <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500">
+              <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-500">
                 No terminal is set up yet. Ask a POS manager to create one.
               </p>
             )}
@@ -1773,53 +1777,59 @@ export function PosTerminalPage() {
             )}
 
             <div className="ml-auto flex flex-wrap items-center gap-1.5">
-              <Button
-                variant="secondary"
-                className="h-9 px-3 text-xs"
-                aria-haspopup="dialog"
-                aria-expanded={showOrderTypeDialog}
-                onClick={() => setShowOrderTypeDialog(true)}
-                disabled={!activeTerminal}
-              >
-                {selectedOrderType}
-                <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-              </Button>
-              <Button
-                variant="secondary"
-                className="h-9 px-3 text-xs"
-                onClick={startNewOrder}
-                disabled={cart.length === 0}
-              >
-                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                New order
-              </Button>
-              {canManagePos && (
-                <Link
-                  to="/pos/back-office"
-                  className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
-                  aria-label="POS back office"
-                >
-                  <ClipboardList className="h-4 w-4" aria-hidden="true" />
-                </Link>
+              {activeTerminal && (
+                <>
+                  <Button
+                    variant="secondary"
+                    className="h-9 px-3 text-xs font-semibold"
+                    aria-haspopup="dialog"
+                    aria-expanded={showOrderTypeDialog}
+                    onClick={() => setShowOrderTypeDialog(true)}
+                  >
+                    {selectedOrderType}
+                    <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    className="h-9 px-3 text-xs font-semibold"
+                    onClick={startNewOrder}
+                    disabled={cart.length === 0}
+                  >
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    New order
+                  </Button>
+                  <span className="mx-1 hidden h-6 w-px bg-slate-200 lg:block" aria-hidden="true" />
+                </>
               )}
-              {(canOpenShift || canManagePos) && (
-                <Link
-                  to="/pos/shifts"
-                  className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
-                  aria-label="POS shifts"
-                >
-                  <Store className="h-4 w-4" aria-hidden="true" />
-                </Link>
-              )}
-              {canManagePos && hasStocktakingModule && (
-                <Link
-                  to="/pos/stocktake"
-                  className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
-                  aria-label="POS stock-taking"
-                >
-                  <Tags className="h-4 w-4" aria-hidden="true" />
-                </Link>
-              )}
+              <div className="flex items-center gap-0.5 rounded-full border border-slate-200 bg-slate-50 p-0.5">
+                {canManagePos && (
+                  <Link
+                    to="/pos/back-office"
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 transition hover:bg-white hover:text-slate-700"
+                    aria-label="POS back office"
+                  >
+                    <ClipboardList className="h-4 w-4" aria-hidden="true" />
+                  </Link>
+                )}
+                {(canOpenShift || canManagePos) && (
+                  <Link
+                    to="/pos/shifts"
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 transition hover:bg-white hover:text-slate-700"
+                    aria-label="POS shifts"
+                  >
+                    <Store className="h-4 w-4" aria-hidden="true" />
+                  </Link>
+                )}
+                {canManagePos && hasStocktakingModule && (
+                  <Link
+                    to="/pos/stocktake"
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 transition hover:bg-white hover:text-slate-700"
+                    aria-label="POS stock-taking"
+                  >
+                    <Tags className="h-4 w-4" aria-hidden="true" />
+                  </Link>
+                )}
+              </div>
               <div className="flex h-9 items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 text-[11px]">
                 <span
                   className={`h-2 w-2 rounded-full ${openShift ? "bg-emerald-500" : "bg-amber-500"}`}
