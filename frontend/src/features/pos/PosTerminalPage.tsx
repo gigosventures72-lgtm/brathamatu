@@ -1055,6 +1055,7 @@ export function PosTerminalPage() {
         th,td{text-align:left;padding:7px 3px;border-bottom:1px solid #ddd;font-size:12px}
         td small{display:block;color:#555} .totals p,.payments p{display:flex;justify-content:space-between;text-align:left;margin:6px 0}
         .grand{font-size:17px;border-top:1px solid #111;padding-top:8px}
+        .powered{margin-top:16px;font-size:11px;letter-spacing:.05em;color:${brandColor}}
         button{display:block;margin:20px auto;padding:10px 18px}
         @media print{body{margin:0 auto}button{display:none}}
       </style></head><body>
@@ -1081,6 +1082,7 @@ export function PosTerminalPage() {
       <div class="payments"><h2>Payment</h2>${payments}</div>
       ${sale.cash_change && sale.cash_change > 0 ? `<p><span>Change</span> <strong>${money(sale.cash_change, sale.currency)}</strong></p>` : ""}
       <p class="muted">${escapeHtml(branding?.footer_text || "Thank you for shopping with us.")}</p>
+      <p class="powered">Powered by BrathaMatu</p>
       <button onclick="window.print()">Print receipt</button>
       </body></html>`);
     receiptWindow.document.close();
