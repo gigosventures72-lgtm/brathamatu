@@ -201,6 +201,16 @@ final class PosController extends Controller
         return ApiResponse::success($pos->getSale($tenant, $sale));
     }
 
+    public function voidSale(Request $request, Tenant $tenant, PosSale $sale, PosService $pos): JsonResponse
+    {
+        $this->assertAnyCan($request, $tenant, ['pos.manage']);
+        $data = $request->validate([
+            'reason' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        return ApiResponse::success($pos->voidSale($tenant, $sale, $request->user(), $data['reason'] ?? null));
+    }
+
     public function suppliers(Request $request, Tenant $tenant, PosService $pos): JsonResponse
     {
         $this->assertAnyCan($request, $tenant, ['pos.manage']);

@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Ban } from "lucide-react";
 import {
   Alert,
   Badge,
@@ -18,11 +19,28 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../../components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "../../components/ui/alert-dialog";
+import { ApiError } from "../../lib/api/client";
 import { useCurrentUser } from "../../lib/auth/hooks";
 import { ProductImage } from "../../components/ProductImage";
 import { formatDateTime, formatMoney } from "../../lib/formatting";
 import type { PosSale } from "../../lib/api/pos";
-import { usePosReturns, usePosSale, usePosSales, usePosTerminals } from "../../lib/pos/hooks";
+import {
+  usePosReturns,
+  usePosSale,
+  usePosSales,
+  usePosTerminals,
+  useVoidPosSale,
+} from "../../lib/pos/hooks";
 
 const PAGE_SIZE = 15;
 
@@ -31,6 +49,7 @@ const STATUS_OPTIONS = [
   { value: "completed", label: "Completed" },
   { value: "partially_returned", label: "Partially returned" },
   { value: "returned", label: "Returned" },
+  { value: "voided", label: "Voided" },
 ];
 
 const PAYMENT_OPTIONS = [
@@ -45,6 +64,7 @@ function statusTone(status: string): "gray" | "green" | "red" | "amber" {
   if (status === "completed") return "green";
   if (status === "partially_returned") return "amber";
   if (status === "returned") return "red";
+  if (status === "voided") return "gray";
   return "gray";
 }
 
@@ -66,6 +86,12 @@ export function PosSalesHistoryPage() {
   const [to, setTo] = useState("");
   const [page, setPage] = useState(1);
   const [selectedSaleId, setSelectedSaleId] = useState<string | null>(null);
+  const [confirmingVoid, setConfirmingVoid] = useState(false);
+  const [voidReason, setVoidReason] = useState("");
+  const [voidError, setVoidError] = useState<string | null>(null);
+
+  const canVoid = user?.permissions.includes("pos.manage") ?? false;
+  const voidSale = useVoidPosSale(canVoid ? tenantId : undefined);
 
   const salesQuery = usePosSales(tenantId, {
     status: status || undefined,
@@ -470,10 +496,82 @@ export function PosSalesHistoryPage() {
                   </ul>
                 </div>
               )}
+
+              {canVoid && detail.status === "completed" && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-ws-line bg-ws-sunken/50 px-4 py-3">
+                  <div>
+                    <p className="text-sm font-medium text-ws-text">Void this sale</p>
+                    <p className="text-xs text-ws-muted">
+                      Removes the sale from totals and restores stock to the shelf. This cannot be
+                      undone — use a return instead if the customer kept the goods.
+                    </p>
+                  </div>
+                  <Button variant="secondary" onClick={() => setConfirmingVoid(true)}>
+                    <Ban className="h-4 w-4" /> Void sale
+                  </Button>
+                </div>
+              )}
             </div>
           )}
         </DialogContent>
       </Dialog>
+
+      <AlertDialog
+        open={confirmingVoid}
+        onOpenChange={(open) => {
+          if (!open) {
+            setConfirmingVoid(false);
+            setVoidError(null);
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Void sale {detail?.reference}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              The sale will be marked voided, removed from sales totals and shift reconciliation,
+              and every item's stock will be restored. A void receipt is kept for audit. This
+              cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {voidError && (
+            <Alert kind="error">{voidError}</Alert>
+          )}
+          <Field
+            label="Reason (optional)"
+            name="void_reason"
+            value={voidReason}
+            onChange={(event) => setVoidReason(event.target.value)}
+            placeholder="e.g. Entered twice, wrong items, customer left"
+          />
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={voidSale.isPending || !selectedSaleId}
+              onClick={(event) => {
+                event.preventDefault();
+                if (!selectedSaleId) return;
+                setVoidError(null);
+                voidSale.mutate(
+                  { saleId: selectedSaleId, reason: voidReason || undefined },
+                  {
+                    onSuccess: () => {
+                      setConfirmingVoid(false);
+                      setVoidReason("");
+                    },
+                    onError: (err) =>
+                      setVoidError(
+                        err instanceof ApiError ? err.message : "Could not void this sale.",
+                      ),
+                  },
+                );
+              }}
+            >
+              {voidSale.isPending ? "Voiding…" : "Void sale"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

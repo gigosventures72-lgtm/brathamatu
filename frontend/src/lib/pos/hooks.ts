@@ -46,6 +46,7 @@ import {
   updatePosDiscountPolicy,
   updatePosPurchase,
   updatePosTerminal,
+  voidPosSale,
   type CloseShiftInput,
   type CreateCustomerInput,
   type CreateDiscountRequestInput,
@@ -263,6 +264,19 @@ export function usePosSale(tenantId: string | null | undefined, saleId: string |
     queryFn: () => fetchPosSale(tenantId as string, saleId as string),
     enabled: Boolean(tenantId && saleId),
     retry: false,
+  })
+}
+
+export function useVoidPosSale(tenantId: string | undefined) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    meta: { successMessage: 'Sale voided — stock restored' },
+    mutationFn: (vars: { saleId: string; reason?: string }) =>
+      voidPosSale(tenantId as string, vars.saleId, vars.reason),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'pos', 'sales'] })
+      void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'inventory'] })
+    },
   })
 }
 

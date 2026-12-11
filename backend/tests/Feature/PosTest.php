@@ -654,6 +654,104 @@ class PosTest extends TestCase
             ->assertJsonPath('data.status', 'reconciled');
     }
 
+    public function test_completed_sale_can_be_voided_and_restores_stock(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variant] = $this->tenantWithProduct();
+
+        $terminal = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals", ['name' => 'Till 1'])
+            ->assertCreated()
+            ->json('data');
+
+        StockLocation::create(['tenant_id' => $tenant->id, 'name' => 'Shop floor']);
+
+        $shift = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals/{$terminal['id']}/shifts/open", [
+                'opening_float' => 500,
+            ])
+            ->assertCreated()
+            ->json('data');
+
+        $sale = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                'terminal_id' => $terminal['id'],
+                'payment_method' => 'cash',
+                'cash_tendered' => 300,
+                'items' => [[
+                    'variant_id' => $variant,
+                    'quantity' => 2,
+                ]],
+            ])
+            ->assertCreated()
+            ->json('data');
+
+        $this->assertSame(-2.0, (float) InventoryBalance::where('tenant_id', $tenant->id)->first()->quantity);
+
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales/{$sale['id']}/void", [
+                'reason' => 'Entered twice by mistake',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'voided');
+
+        $this->assertSame(0.0, (float) InventoryBalance::where('tenant_id', $tenant->id)->first()->quantity);
+        $this->assertDatabaseHas('inventory_movements', [
+            'tenant_id' => $tenant->id,
+            'type' => 'sale_void',
+            'source' => 'brathamatu_pos',
+        ]);
+        $this->assertDatabaseHas('pos_receipts', [
+            'tenant_id' => $tenant->id,
+            'sale_id' => PosSale::where('uuid', $sale['id'])->value('id'),
+            'type' => 'void',
+        ]);
+
+        $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/shifts/{$shift['id']}/reconciliation")
+            ->assertOk()
+            ->assertJsonPath('data.cash_sales', 0)
+            ->assertJsonPath('data.transaction_count', 0);
+
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales/{$sale['id']}/void")
+            ->assertStatus(422);
+    }
+
+    public function test_cashier_cannot_void_a_sale(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variant] = $this->tenantWithProduct();
+
+        $terminal = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals", ['name' => 'Till 1'])
+            ->assertCreated()
+            ->json('data');
+
+        StockLocation::create(['tenant_id' => $tenant->id, 'name' => 'Shop floor']);
+
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals/{$terminal['id']}/shifts/open", [
+                'opening_float' => 500,
+            ])
+            ->assertCreated();
+
+        $sale = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                'terminal_id' => $terminal['id'],
+                'payment_method' => 'cash',
+                'items' => [['variant_id' => $variant, 'quantity' => 1]],
+            ])
+            ->assertCreated()
+            ->json('data');
+
+        $cashier = $this->memberOf($tenant, 'pos-cashier');
+
+        $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales/{$sale['id']}/void")
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('pos_sales', ['uuid' => $sale['id'], 'status' => 'completed']);
+    }
+
     public function test_checkout_rejects_underpayment_and_records_split_tenders_and_receipt_atomically(): void
     {
         ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variant] = $this->tenantWithProduct();

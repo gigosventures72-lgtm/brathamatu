@@ -869,6 +869,18 @@ export async function createPosTransfer(
   );
 }
 
+export async function voidPosSale(
+  tenantId: string,
+  saleId: string,
+  reason?: string,
+): Promise<PosSale> {
+  return posSaleSchema.parse(
+    await api.post<unknown>(`/tenants/${tenantId}/pos/sales/${saleId}/void`, {
+      reason: reason?.trim() || undefined,
+    }),
+  );
+}
+
 export async function updatePosPurchase(
   tenantId: string,
   purchaseId: string,

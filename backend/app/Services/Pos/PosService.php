@@ -1364,6 +1364,82 @@ final class PosService
         return $this->customerPayload($customer->fresh());
     }
 
+    public function voidSale(Tenant $tenant, PosSale $sale, User $user, ?string $reason = null): array
+    {
+        abort_unless($sale->tenant_id === $tenant->id, 404);
+
+        if ($sale->status !== 'completed') {
+            throw ValidationException::withMessages(['sale' => ['Only completed sales can be voided.']]);
+        }
+
+        $hasReturns = PosReturnItem::query()
+            ->whereHas('return', fn ($query) => $query->where('sale_id', $sale->id)->where('status', 'completed'))
+            ->exists();
+        if ($hasReturns) {
+            throw ValidationException::withMessages(['sale' => ['This sale has returns against it — process a full return instead of voiding.']]);
+        }
+
+        return DB::transaction(function () use ($tenant, $sale, $user, $reason): array {
+            $sale->loadMissing(['items.variant', 'payments', 'terminal', 'shift']);
+
+            foreach ($sale->items as $item) {
+                if ($item->variant === null) {
+                    continue;
+                }
+                $this->recordMovement(
+                    $tenant,
+                    $sale->branch_id,
+                    $item->variant,
+                    (float) $item->quantity,
+                    $sale->reference,
+                    'sale_void',
+                    'brathamatu_pos',
+                    $sale->uuid,
+                    $user,
+                    0,
+                    $item->batch_id !== null ? (int) $item->batch_id : null,
+                    ['sale_id' => $sale->id, 'voided_by' => $user->id],
+                    $sale->activity_id,
+                );
+            }
+
+            $sale->update(['status' => 'voided']);
+
+            PosReceipt::create([
+                'tenant_id' => $tenant->id,
+                'sale_id' => $sale->id,
+                'shift_id' => $sale->shift_id,
+                'receipt_number' => 'RCPT-'.Str::upper(Str::random(8)),
+                'type' => 'void',
+                'amount' => (float) $sale->total_amount,
+                'currency' => $sale->currency,
+                'content' => json_encode([
+                    'voided_sale_reference' => $sale->reference,
+                    'receipt_number' => $sale->receipt_number,
+                    'terminal' => $sale->terminal?->name,
+                    'voided_by' => $user->name,
+                    'reason' => $reason,
+                    'total' => (float) $sale->total_amount,
+                    'payment_method' => $sale->payment_method,
+                    'payments' => $sale->payments->map(fn ($payment) => [
+                        'method' => $payment->method,
+                        'amount' => (float) $payment->amount,
+                        'reference' => $payment->reference,
+                    ])->all(),
+                    'items' => $sale->items->map(fn (PosSaleItem $item) => [
+                        'product_name' => $item->product_name,
+                        'quantity' => (float) $item->quantity,
+                        'line_total' => (float) $item->line_total,
+                    ])->all(),
+                ]),
+                'printed' => true,
+                'printed_at' => now(),
+            ]);
+
+            return $this->salePayload($sale->fresh(['items.variant.product', 'payments', 'receipt', 'terminal', 'activity', 'shift', 'user', 'customer', 'discountRequest']));
+        });
+    }
+
     public function listReturns(Tenant $tenant): array
     {
         return PosReturn::where('tenant_id', $tenant->id)
