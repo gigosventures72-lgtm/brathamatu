@@ -1837,45 +1837,47 @@ export function PosTerminalPage() {
                   </Link>
                 )}
               </div>
-              <div className="flex h-9 items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 text-[11px]">
-                <span
-                  className={`h-2 w-2 rounded-full ${openShift ? "bg-emerald-500" : "bg-amber-500"}`}
-                />
-                <span className="font-semibold text-slate-700">
-                  {openShift ? "Shift open" : "Shift closed"}
-                </span>
-                {openShift && (
-                  <span className="text-slate-400">
-                    · {money(openShift.opening_float, currency)}
+              <div className="flex items-center gap-2">
+                <div className="flex h-9 items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 text-[11px]">
+                  <span
+                    className={`h-2 w-2 rounded-full ${openShift ? "bg-emerald-500" : "bg-amber-500"}`}
+                  />
+                  <span className="font-semibold text-slate-700">
+                    {openShift ? "Shift open" : "Shift closed"}
                   </span>
+                  {openShift && (
+                    <span className="text-slate-400">
+                      · {money(openShift.opening_float, currency)}
+                    </span>
+                  )}
+                </div>
+                {openShift && canCloseShift && (
+                  <Button
+                    variant="secondary"
+                    className="h-9 px-3 text-xs text-red-600 hover:bg-red-50"
+                    onClick={() => {
+                      setClosingCash("");
+                      setClosingNotes("");
+                      setShowCloseShiftDialog(true);
+                    }}
+                  >
+                    End shift
+                  </Button>
+                )}
+                {activeTerminal && !openShift && canOpenShift && (
+                  <Button
+                    className="h-9 px-3 text-xs"
+                    onClick={() => setShowShiftDialog(true)}
+                    disabled={posClosed}
+                    title={posClosed ? posHours?.message : undefined}
+                  >
+                    Open shift
+                  </Button>
+                )}
+                {activeTerminal && !openShift && !canOpenShift && (
+                  <span className="text-[11px] text-slate-400">Manager required</span>
                 )}
               </div>
-              {openShift && canCloseShift && (
-                <Button
-                  variant="secondary"
-                  className="h-9 px-3 text-xs text-red-600 hover:bg-red-50"
-                  onClick={() => {
-                    setClosingCash("");
-                    setClosingNotes("");
-                    setShowCloseShiftDialog(true);
-                  }}
-                >
-                  End shift
-                </Button>
-              )}
-              {activeTerminal && !openShift && canOpenShift && (
-                <Button
-                  className="h-9 px-3 text-xs"
-                  onClick={() => setShowShiftDialog(true)}
-                  disabled={posClosed}
-                  title={posClosed ? posHours?.message : undefined}
-                >
-                  Open shift
-                </Button>
-              )}
-              {activeTerminal && !openShift && !canOpenShift && (
-                <span className="text-[11px] text-slate-400">Manager required</span>
-              )}
             </div>
           </div>
 
