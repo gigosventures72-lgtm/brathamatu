@@ -65,6 +65,7 @@ import { Route as platformWorkforceRouteImport } from './routes/platform/workfor
 import { Route as posBackOfficeRouteImport } from './routes/pos/back-office'
 import { Route as posConfigurationRouteImport } from './routes/pos/configuration'
 import { Route as posCustomersRouteImport } from './routes/pos/customers'
+import { Route as posDocumentsRouteImport } from './routes/pos/documents'
 import { Route as posFraudRouteImport } from './routes/pos/fraud'
 import { Route as posPurchasesRouteImport } from './routes/pos/purchases'
 import { Route as posSalesRouteImport } from './routes/pos/sales'
@@ -394,6 +395,11 @@ const posCustomersRoute = posCustomersRouteImport.update({
   path: '/pos/customers',
   getParentRoute: () => rootRouteImport,
 } as any)
+const posDocumentsRoute = posDocumentsRouteImport.update({
+  id: '/pos/documents',
+  path: '/pos/documents',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const posFraudRoute = posFraudRouteImport.update({
   id: '/pos/fraud',
   path: '/pos/fraud',
@@ -706,6 +712,7 @@ export interface FileRoutesByFullPath {
   '/pos/back-office': typeof posBackOfficeRoute
   '/pos/configuration': typeof posConfigurationRoute
   '/pos/customers': typeof posCustomersRoute
+  '/pos/documents': typeof posDocumentsRoute
   '/pos/fraud': typeof posFraudRoute
   '/pos/purchases': typeof posPurchasesRoute
   '/pos/sales': typeof posSalesRoute
@@ -810,6 +817,7 @@ export interface FileRoutesByTo {
   '/pos/back-office': typeof posBackOfficeRoute
   '/pos/configuration': typeof posConfigurationRoute
   '/pos/customers': typeof posCustomersRoute
+  '/pos/documents': typeof posDocumentsRoute
   '/pos/fraud': typeof posFraudRoute
   '/pos/purchases': typeof posPurchasesRoute
   '/pos/sales': typeof posSalesRoute
@@ -915,6 +923,7 @@ export interface FileRoutesById {
   '/pos/back-office': typeof posBackOfficeRoute
   '/pos/configuration': typeof posConfigurationRoute
   '/pos/customers': typeof posCustomersRoute
+  '/pos/documents': typeof posDocumentsRoute
   '/pos/fraud': typeof posFraudRoute
   '/pos/purchases': typeof posPurchasesRoute
   '/pos/sales': typeof posSalesRoute
@@ -1021,6 +1030,7 @@ export interface FileRouteTypes {
     | '/pos/back-office'
     | '/pos/configuration'
     | '/pos/customers'
+    | '/pos/documents'
     | '/pos/fraud'
     | '/pos/purchases'
     | '/pos/sales'
@@ -1125,6 +1135,7 @@ export interface FileRouteTypes {
     | '/pos/back-office'
     | '/pos/configuration'
     | '/pos/customers'
+    | '/pos/documents'
     | '/pos/fraud'
     | '/pos/purchases'
     | '/pos/sales'
@@ -1229,6 +1240,7 @@ export interface FileRouteTypes {
     | '/pos/back-office'
     | '/pos/configuration'
     | '/pos/customers'
+    | '/pos/documents'
     | '/pos/fraud'
     | '/pos/purchases'
     | '/pos/sales'
@@ -1334,6 +1346,7 @@ export interface RootRouteChildren {
   posBackOfficeRoute: typeof posBackOfficeRoute
   posConfigurationRoute: typeof posConfigurationRoute
   posCustomersRoute: typeof posCustomersRoute
+  posDocumentsRoute: typeof posDocumentsRoute
   posFraudRoute: typeof posFraudRoute
   posPurchasesRoute: typeof posPurchasesRoute
   posSalesRoute: typeof posSalesRoute
@@ -1776,6 +1789,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof posCustomersRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/pos/documents': {
+      id: '/pos/documents'
+      path: '/pos/documents'
+      fullPath: '/pos/documents'
+      preLoaderRoute: typeof posDocumentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/pos/fraud': {
       id: '/pos/fraud'
       path: '/pos/fraud'
@@ -2159,6 +2179,7 @@ const rootRouteChildren: RootRouteChildren = {
   posBackOfficeRoute: posBackOfficeRoute,
   posConfigurationRoute: posConfigurationRoute,
   posCustomersRoute: posCustomersRoute,
+  posDocumentsRoute: posDocumentsRoute,
   posFraudRoute: posFraudRoute,
   posPurchasesRoute: posPurchasesRoute,
   posSalesRoute: posSalesRoute,

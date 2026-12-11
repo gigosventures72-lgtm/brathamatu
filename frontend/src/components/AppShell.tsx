@@ -188,6 +188,16 @@ function useNavigation() {
           label: "Back office",
           icon: CreditCard,
         },
+        canAny(
+          "pos.sales.create",
+          "pos.manage",
+          "pos.refund.create",
+          "inventory.movement.create",
+        ) && {
+          to: "/pos/documents",
+          label: "Documents",
+          icon: FileText,
+        },
         can("pos.manage") && {
           to: "/pos/fraud",
           label: "POS suspicious activity",
