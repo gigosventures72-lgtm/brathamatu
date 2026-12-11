@@ -1508,7 +1508,7 @@ export function PosTerminalPage() {
           aria-expanded={navigationMenu.isOpen}
           aria-controls="app-navigation-drawer"
           title="Menu"
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-amber-500"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-amber-500"
         >
           <Menu className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -1529,8 +1529,7 @@ export function PosTerminalPage() {
               {brandName}
             </span>
             <span className="block max-w-40 truncate text-[10px] font-medium uppercase tracking-wide text-slate-400 sm:max-w-56">
-              {activeTerminal?.name ?? "No terminal"}
-              {resolvedActivity ? ` · ${resolvedActivity.name}` : ""}
+              {terminals.length > 0 ? "Point of sale" : "No terminal yet"}
             </span>
           </span>
         </div>
@@ -1546,7 +1545,7 @@ export function PosTerminalPage() {
               name="terminal"
               value={activeTerminal?.id ?? ""}
               onChange={(event) => setTerminalId(event.target.value)}
-              className="h-9 w-32 truncate rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 outline-none transition hover:border-slate-300 focus:border-amber-400 sm:w-40"
+              className="h-9 w-28 truncate rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 outline-none transition hover:border-slate-300 focus:border-amber-400 sm:w-36 xl:w-44"
             >
               {terminals.map((terminal) => (
                 <option key={terminal.id} value={terminal.id}>
@@ -1568,7 +1567,7 @@ export function PosTerminalPage() {
               value={resolvedActivityId}
               disabled={activityOptions.length === 1}
               onChange={(event) => requestActivityChange(event.target.value)}
-              className="h-9 w-32 truncate rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 outline-none transition hover:border-slate-300 focus:border-amber-400 disabled:opacity-60 sm:w-40"
+              className="h-9 w-28 truncate rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 outline-none transition hover:border-slate-300 focus:border-amber-400 disabled:opacity-60 sm:w-36 xl:w-44"
             >
               {!resolvedActivityId && <option value="">Select activity</option>}
               {activityOptions.map((activity) => (
@@ -1581,9 +1580,12 @@ export function PosTerminalPage() {
           </div>
         )}
         {activitiesQuery.isError && (
-          <p role="alert" className="text-xs text-red-500">
+          <span
+            role="alert"
+            className="rounded-full bg-red-50 px-2.5 py-1 text-[11px] font-semibold text-red-600"
+          >
             Activities unavailable
-          </p>
+          </span>
         )}
 
         <div className="ml-auto flex shrink-0 items-center gap-1.5">
