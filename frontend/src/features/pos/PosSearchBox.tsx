@@ -234,7 +234,7 @@ export function PosSearchBox({
             id={listboxId}
             role="listbox"
             aria-label="Product suggestions"
-            className="max-h-[55vh] overflow-y-auto py-1 sm:max-h-80"
+            className="max-h-[60vh] overflow-y-auto py-1.5 sm:max-h-96"
           >
             {results.map((product, index) => {
               const { price, belowCost } = suggestionPrice(product);
@@ -246,12 +246,13 @@ export function PosSearchBox({
                   id={`${listboxId}-option-${index}`}
                   role="option"
                   aria-selected={highlighted}
+                  aria-label={`${product.name}${price !== null ? `, KES ${price.toLocaleString("en-KE")}` : ", no price"}`}
                   onClick={() => choose(product)}
-                  className={`flex cursor-pointer items-center gap-3.5 px-4 py-3 transition active:bg-amber-50 sm:gap-3 sm:px-3 sm:py-2 ${
+                  className={`flex cursor-pointer items-center gap-3.5 px-4 py-3.5 transition active:bg-amber-50 sm:gap-3 sm:px-3 sm:py-2.5 ${
                     highlighted ? "bg-amber-100" : "hover:bg-slate-50"
                   }`}
                 >
-                  <span className="h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-slate-100 sm:h-10 sm:w-10 sm:rounded-lg">
+                  <span className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl bg-slate-100 sm:h-12 sm:w-12 sm:rounded-xl">
                     <ProductImage
                       imageUrl={product.image_url}
                       name={product.name}
@@ -259,8 +260,15 @@ export function PosSearchBox({
                     />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[15px] font-semibold leading-snug text-slate-800 sm:text-sm">
-                      {product.name}
+                    <span className="flex items-center gap-1.5">
+                      <span className="truncate text-[15px] font-semibold leading-snug text-slate-800 sm:text-sm">
+                        {product.name}
+                      </span>
+                      {product.tracking_mode === "service" && (
+                        <span className="shrink-0 rounded-full bg-sky-100 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-sky-700">
+                          Svc
+                        </span>
+                      )}
                     </span>
                     {meta !== "" && (
                       <span className="mt-0.5 block truncate text-xs text-slate-400 sm:text-[11px]">
@@ -269,15 +277,29 @@ export function PosSearchBox({
                     )}
                   </span>
                   <span
-                    className={`shrink-0 text-base font-bold sm:text-sm ${belowCost ? "text-red-600" : "text-[#43b02a]"}`}
+                    className={`shrink-0 text-right text-base font-bold leading-tight sm:text-sm ${belowCost ? "text-red-600" : "text-[#43b02a]"}`}
                     title={belowCost ? "Selling price is at or below cost" : undefined}
                   >
-                    {price === null ? "No price" : `KES ${price.toLocaleString("en-KE")}`}
+                    {price === null ? (
+                      <span className="text-xs font-medium text-slate-400">No price</span>
+                    ) : (
+                      <>
+                        <span className="block text-[9px] font-semibold uppercase tracking-wide text-slate-400">
+                          KES
+                        </span>
+                        {price.toLocaleString("en-KE")}
+                      </>
+                    )}
                   </span>
                 </li>
               );
             })}
           </ul>
+          {results.length > 0 && (
+            <p className="hidden border-t border-slate-100 px-4 py-2 text-[11px] text-slate-400 sm:block">
+              ↑↓ highlight · Enter add · Esc close
+            </p>
+          )}
         </div>
       )}
     </div>
