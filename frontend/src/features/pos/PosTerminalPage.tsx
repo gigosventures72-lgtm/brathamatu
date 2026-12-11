@@ -1496,7 +1496,7 @@ export function PosTerminalPage() {
 
   return (
     <div className="pos-terminal flex h-screen w-full supports-[height:100dvh]:h-dvh flex-col overflow-hidden bg-slate-100 text-slate-900">
-      <header className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-3 py-2 sm:px-4 lg:pr-[408px]">
+      <header className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-3 py-2 sm:px-4 lg:border-b-2 lg:border-slate-300 lg:pr-[408px]">
         <button
           type="button"
           ref={menuButtonRef}
@@ -1680,7 +1680,7 @@ export function PosTerminalPage() {
 
       <main className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-[minmax(0,1fr)_400px] lg:overflow-hidden">
         <section className="flex min-w-0 flex-col lg:min-h-0 lg:overflow-hidden">
-          <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200 bg-white px-3 py-1.5 sm:gap-2 sm:px-4 sm:py-2">
+          <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200 bg-white px-3 py-1.5 sm:gap-2 sm:px-4 sm:py-2 lg:border-b-2 lg:border-slate-300">
             {terminals.length > 0 ? (
               <div className="w-36 sm:w-40">
                 <Select
@@ -2247,7 +2247,7 @@ export function PosTerminalPage() {
 
         <aside
           aria-labelledby="pos-cart-heading"
-          className={`flex min-h-0 w-full flex-col overflow-hidden bg-white transition-[transform,visibility] duration-300 ease-out max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:top-auto max-lg:z-40 max-lg:h-[85dvh] max-lg:rounded-t-3xl max-lg:shadow-2xl lg:fixed lg:inset-y-0 lg:right-0 lg:left-auto lg:z-30 lg:w-[400px] lg:rounded-none lg:border-l lg:border-slate-200 lg:shadow-none ${
+          className={`flex min-h-0 w-full flex-col overflow-hidden bg-white transition-[transform,visibility] duration-300 ease-out max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:top-auto max-lg:z-40 max-lg:h-[85dvh] max-lg:rounded-t-3xl max-lg:shadow-2xl lg:fixed lg:inset-y-0 lg:right-0 lg:left-auto lg:z-30 lg:w-[400px] lg:rounded-none lg:border-l-2 lg:border-slate-300 lg:shadow-none ${
             cartOpen
               ? "max-lg:visible max-lg:translate-y-0"
               : cartItemCount > 0
@@ -2256,7 +2256,7 @@ export function PosTerminalPage() {
           }`}
         >
           <div
-            className={`flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 ${cartOpen ? "" : "max-lg:cursor-pointer"}`}
+            className={`flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 lg:border-b-2 lg:border-slate-300 ${cartOpen ? "" : "max-lg:cursor-pointer"}`}
             onClick={() => {
               if (!cartOpen) setCartOpen(true);
             }}
@@ -2272,7 +2272,7 @@ export function PosTerminalPage() {
                 >
                   Cart
                 </h2>
-                <p className="truncate text-xs text-slate-400">
+                <p className="truncate text-xs font-medium text-slate-500">
                   {activeTerminal?.name ?? "No terminal"} · {cartItemCount} item
                   {cartItemCount === 1 ? "" : "s"}
                 </p>
@@ -2525,7 +2525,7 @@ export function PosTerminalPage() {
                             className="h-9 w-9 shrink-0 rounded-lg object-cover"
                           />
                           <div className="min-w-0">
-                            <p className="truncate text-xs font-semibold text-slate-800">
+                            <p className="truncate text-xs font-bold text-slate-800">
                               {line.product_name}
                               {resolveLineKind(line) === "service" && (
                                 <span className="ml-1.5 rounded-full bg-violet-100 px-1.5 py-0.5 align-middle text-[9px] font-bold uppercase tracking-wide text-violet-700">
@@ -2533,7 +2533,7 @@ export function PosTerminalPage() {
                                 </span>
                               )}
                             </p>
-                            <p className="mt-0.5 truncate text-[10px] text-slate-400">
+                            <p className="mt-0.5 truncate text-[10px] font-medium text-slate-500">
                               {[line.sku, line.unit].filter(Boolean).join(" · ")}
                               {line.options.length > 0
                                 ? ` · ${line.options.map((option) => option.label).join(", ")}`
@@ -2594,7 +2594,7 @@ export function PosTerminalPage() {
                           </button>
                         </div>
                         <div className="text-right">
-                          <p className="text-[10px] text-slate-400">
+                          <p className="text-[10px] font-medium text-slate-500">
                             {money(unitTotal, currency)} each
                           </p>
                           <p className="text-xs font-bold text-slate-800">
@@ -2612,13 +2612,13 @@ export function PosTerminalPage() {
               type="button"
               aria-expanded={showOrderNote}
               onClick={() => setShowOrderNote((show) => !show)}
-              className="inline-flex min-h-8 items-center rounded-full border border-slate-200 bg-slate-50 px-3 text-[10px] font-semibold text-slate-500 transition hover:bg-slate-100"
+              className="inline-flex min-h-8 items-center rounded-full border border-slate-200 bg-slate-50 px-3 text-[10px] font-bold text-slate-600 transition hover:bg-slate-100"
             >
               {activeTerminal?.profile_key === "restaurant" ? "Cooking request" : "Order note"}
             </button>
             {showOrderNote && (
               <label className="block space-y-1">
-                <span className="text-xs font-medium text-slate-600">
+                <span className="text-xs font-semibold text-slate-700">
                   {activeTerminal?.profile_key === "restaurant"
                     ? "Kitchen or delivery instructions"
                     : "Order note"}
@@ -2638,7 +2638,7 @@ export function PosTerminalPage() {
             {(cartInsights.length > 0 || deliverySuggestion) && (
               <div className="space-y-1.5 rounded-xl border border-sky-200 bg-sky-50 p-3">
                 {cartInsights.map((insight) => (
-                  <p key={insight} className="text-xs font-medium text-sky-900">
+                  <p key={insight} className="text-xs font-semibold text-sky-900">
                     {insight}
                   </p>
                 ))}
@@ -2646,7 +2646,7 @@ export function PosTerminalPage() {
                   <button
                     type="button"
                     onClick={() => setShowOrderTypeDialog(true)}
-                    className="text-xs font-semibold text-sky-800 underline underline-offset-2 hover:text-sky-950"
+                    className="text-xs font-bold text-sky-800 underline underline-offset-2 hover:text-sky-950"
                   >
                     Heavy order? Switch order type to {deliverySuggestion} →
                   </button>
@@ -2655,27 +2655,27 @@ export function PosTerminalPage() {
             )}
 
             <div className="space-y-1.5 rounded-xl bg-slate-50 p-3">
-              <div className="flex justify-between text-sm text-slate-500">
+              <div className="flex justify-between text-sm font-bold text-slate-700">
                 <span>Subtotal</span>
                 <span>{money(subtotal, currency)}</span>
               </div>
-              <div className="flex justify-between text-sm text-slate-500">
+              <div className="flex justify-between text-sm font-bold text-slate-700">
                 <span>Tax</span>
                 <span>{money(taxTotal, currency)}</span>
               </div>
-              <div className="flex justify-between text-sm text-slate-500">
+              <div className="flex justify-between text-sm font-bold text-slate-700">
                 <span>Discount</span>
                 <span>-{money(discountTotal + approvedDiscountTotal, currency)}</span>
               </div>
               {effectiveAppliedDiscount && (
-                <p className="text-xs text-emerald-600">
+                <p className="text-xs font-semibold text-emerald-600">
                   Approved discount: {effectiveAppliedDiscount.label} −
                   {money(effectiveAppliedDiscount.amount, currency)}
                 </p>
               )}
               {discountStale && (
                 <div
-                  className="flex items-center justify-between gap-2 text-xs text-amber-600"
+                  className="flex items-center justify-between gap-2 text-xs font-semibold text-amber-600"
                   role="alert"
                 >
                   <span>
@@ -2690,16 +2690,16 @@ export function PosTerminalPage() {
                   </button>
                 </div>
               )}
-              <div className="flex justify-between border-t border-slate-200 pt-2 text-base font-bold text-slate-900">
+              <div className="flex justify-between border-t border-slate-200 pt-2 text-base font-bold text-slate-900 lg:border-t-2 lg:border-slate-300">
                 <span>Total</span>
                 <span>{money(total, currency)}</span>
               </div>
               {discountAllowanceBlocked && (
-                <p className="text-xs text-amber-600">{DISCOUNT_LIMIT_MESSAGE}</p>
+                <p className="text-xs font-semibold text-amber-600">{DISCOUNT_LIMIT_MESSAGE}</p>
               )}
             </div>
 
-            <div className="space-y-3 border-t border-slate-100 pt-3">
+            <div className="space-y-3 border-t border-slate-100 pt-3 lg:border-t-2 lg:border-slate-300">
               <Select
                 label="Payment method"
                 name="payment_method"
@@ -2753,7 +2753,7 @@ export function PosTerminalPage() {
               {paymentMethod === "mixed" && (
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-3">
-                    <p className="text-sm font-semibold text-slate-800">Split tender</p>
+                    <p className="text-sm font-bold text-slate-800">Split tender</p>
                     <Button
                       variant="secondary"
                       disabled={mixedPayments.length >= 3}
