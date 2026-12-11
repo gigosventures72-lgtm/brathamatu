@@ -1,0 +1,555 @@
+import { useMemo, useState } from "react";
+import { Link, useParams } from "@tanstack/react-router";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  CalendarClock,
+  HandCoins,
+  Mail,
+  MapPin,
+  Pencil,
+  Phone,
+  Plus,
+  Receipt,
+  User,
+  Wallet,
+} from "lucide-react";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Field,
+  PageHeader,
+  PageLoader,
+  StatCard,
+  Table,
+} from "../../components/ui";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "../../components/ui/dialog";
+import { ApiError } from "../../lib/api/client";
+import { useCurrentUser } from "../../lib/auth/hooks";
+import { formatDate, formatDateTime, formatMoney } from "../../lib/formatting";
+import type { PosSale } from "../../lib/api/pos";
+import { usePosCustomerProfile, useUpdatePosCustomer } from "../../lib/pos/hooks";
+import { CollectPaymentDialog, NewCreditSaleDialog } from "./PosCreditSalesPage";
+
+function errorText(error: unknown, fallback: string): string {
+  return error instanceof ApiError ? error.message : fallback;
+}
+
+function paymentStatusTone(status: string | null | undefined): "green" | "amber" | "red" | "gray" {
+  if (status === "paid") return "green";
+  if (status === "partial") return "amber";
+  if (status === "unpaid") return "red";
+  return "gray";
+}
+
+const PAYMENT_METHOD_LABELS: Record<string, string> = {
+  cash: "Cash",
+  mpesa: "M-Pesa",
+  card: "Card",
+  credit: "Credit",
+};
+
+export function PosCustomerProfilePage() {
+  const params = useParams({ strict: false }) as { customerId?: string };
+  const { data: user, isLoading: userLoading } = useCurrentUser();
+  const tenantId = user?.current_tenant?.id;
+  const permissions = user?.permissions ?? [];
+  const canSell = permissions.includes("pos.sales.create") || permissions.includes("pos.manage");
+  const canManage = permissions.includes("pos.manage");
+
+  const [saleDialogOpen, setSaleDialogOpen] = useState(false);
+  const [collectSale, setCollectSale] = useState<PosSale | null>(null);
+  const [editOpen, setEditOpen] = useState(false);
+
+  const profileQuery = usePosCustomerProfile(
+    canSell || canManage ? tenantId : undefined,
+    params.customerId,
+  );
+  const profile = profileQuery.data;
+  const customer = profile?.customer;
+  const stats = profile?.stats;
+
+  const openSales = useMemo(
+    () =>
+      (profile?.sales ?? []).filter(
+        (sale) =>
+          (sale.status === "completed" || sale.status === "partially_returned") &&
+          (sale.balance_due ?? 0) > 0.004,
+      ),
+    [profile?.sales],
+  );
+
+  if (userLoading || profileQuery.isLoading) return <PageLoader label="Loading customer…" />;
+
+  if (!canSell && !canManage) {
+    return (
+      <div className="space-y-6">
+        <PageHeader title="Customer profile" description="Customer credit and sales history." />
+        <EmptyState
+          title="No access"
+          description="You do not have permission to view POS customers. Ask a manager for access."
+        />
+      </div>
+    );
+  }
+
+  if (profileQuery.isError || !profile || !customer) {
+    return (
+      <div className="space-y-6">
+        <PageHeader title="Customer profile" description="Customer credit and sales history." />
+        <Alert kind="error">
+          {profileQuery.error instanceof ApiError
+            ? profileQuery.error.message
+            : "Could not load this customer."}
+        </Alert>
+      </div>
+    );
+  }
+
+  const balance = stats?.balance ?? 0;
+  const limit = stats?.credit_limit ?? null;
+  const currency = profile.sales[0]?.currency ?? "KES";
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Point of sale"
+        title={customer.name}
+        description={
+          [customer.phone, customer.email, customer.address].filter(Boolean).join(" · ") ||
+          "Customer profile"
+        }
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to="/pos/customers"
+              className="inline-flex items-center gap-2 rounded-full border border-ws-line-strong bg-ws-raised/60 px-4 py-2 text-sm font-medium text-ws-text transition-colors hover:border-ws-gold/40 hover:bg-ws-raised"
+            >
+              <ArrowLeft className="h-4 w-4" /> Customers
+            </Link>
+            {canManage && (
+              <Button variant="secondary" onClick={() => setEditOpen(true)}>
+                <Pencil className="h-4 w-4" /> Edit details
+              </Button>
+            )}
+            {canSell && (
+              <Button onClick={() => setSaleDialogOpen(true)}>
+                <Plus className="h-4 w-4" /> New credit sale
+              </Button>
+            )}
+          </div>
+        }
+      />
+
+      {!customer.active && (
+        <Alert kind="warning">
+          This customer is inactive — they cannot be sold to on credit until reactivated.
+        </Alert>
+      )}
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          label="Amount owed"
+          value={
+            balance > 0.004
+              ? formatMoney(balance, currency)
+              : balance < -0.004
+                ? `${formatMoney(-balance, currency)} in credit`
+                : formatMoney(0, currency)
+          }
+          icon={<HandCoins />}
+          loading={profileQuery.isLoading}
+        />
+        <StatCard
+          label="Credit limit"
+          value={
+            limit !== null
+              ? `${formatMoney(limit, currency)} · ${formatMoney(Math.max(0, stats?.available_credit ?? 0), currency)} available`
+              : "No limit"
+          }
+          icon={<Wallet />}
+          loading={profileQuery.isLoading}
+        />
+        <StatCard
+          label="Overdue"
+          value={
+            (stats?.overdue_balance ?? 0) > 0.004
+              ? `${formatMoney(stats?.overdue_balance ?? 0, currency)} · ${stats?.overdue_sales ?? 0} sale${(stats?.overdue_sales ?? 0) === 1 ? "" : "s"}`
+              : "Nothing overdue"
+          }
+          icon={<AlertTriangle />}
+          loading={profileQuery.isLoading}
+        />
+        <StatCard
+          label="Lifetime spent"
+          value={formatMoney(stats?.lifetime_total ?? 0, currency)}
+          icon={<Receipt />}
+          loading={profileQuery.isLoading}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="space-y-6 lg:col-span-8">
+          <Card
+            title="Outstanding credit sales"
+            description="Sales with an unpaid or partially paid balance."
+          >
+            {openSales.length === 0 ? (
+              <EmptyState
+                title="No outstanding balance"
+                description="This customer has no unpaid credit sales."
+              />
+            ) : (
+              <Table headers={["Reference", "Date", "Channel", "Total", "Balance", ""]}>
+                {openSales.map((sale) => (
+                  <tr key={sale.id} className="hover:bg-ws-raised/50">
+                    <td className="px-4 py-3">
+                      <div className="font-medium">{sale.reference}</div>
+                      {sale.external_reference && (
+                        <div className="text-xs text-ws-faint">Ref {sale.external_reference}</div>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-ws-muted">
+                      {sale.created_at ? formatDateTime(sale.created_at) : "—"}
+                    </td>
+                    <td className="px-4 py-3">
+                      {sale.channel ?? (sale.source === "external" ? "External" : "POS")}
+                    </td>
+                    <td className="px-4 py-3">{formatMoney(sale.total_amount, sale.currency)}</td>
+                    <td className="px-4 py-3">
+                      <Badge tone={paymentStatusTone(sale.payment_status)}>
+                        {formatMoney(sale.balance_due ?? 0, sale.currency)} due
+                      </Badge>
+                      <div className="mt-1 text-xs">
+                        {sale.is_overdue ? (
+                          <span className="font-medium text-ws-danger">
+                            {sale.overdue_days ?? 0}d overdue
+                          </span>
+                        ) : sale.due_date ? (
+                          <span className="text-ws-faint">due {sale.due_date}</span>
+                        ) : null}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      {canSell && (
+                        <Button variant="secondary" onClick={() => setCollectSale(sale)}>
+                          Collect
+                        </Button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </Table>
+            )}
+          </Card>
+
+          <Card title="Sales history" description="Every recorded sale for this customer.">
+            {profile.sales.length === 0 ? (
+              <EmptyState
+                title="No sales yet"
+                description="Sales will appear here once recorded."
+              />
+            ) : (
+              <Table
+                headers={["Reference", "Date", "Channel", "Total", "Paid", "Balance", "Status"]}
+              >
+                {profile.sales.map((sale) => (
+                  <tr key={sale.id} className="hover:bg-ws-raised/50">
+                    <td className="px-4 py-3 font-medium">{sale.reference}</td>
+                    <td className="px-4 py-3 text-ws-muted">
+                      {sale.created_at ? formatDateTime(sale.created_at) : "—"}
+                    </td>
+                    <td className="px-4 py-3">
+                      {sale.channel ?? (sale.source === "external" ? "External" : "POS")}
+                    </td>
+                    <td className="px-4 py-3">{formatMoney(sale.total_amount, sale.currency)}</td>
+                    <td className="px-4 py-3">
+                      {formatMoney(sale.amount_paid ?? 0, sale.currency)}
+                    </td>
+                    <td className="px-4 py-3">
+                      {(sale.balance_due ?? 0) > 0.004 ? (
+                        <span className="font-medium text-ws-danger">
+                          {formatMoney(sale.balance_due ?? 0, sale.currency)}
+                        </span>
+                      ) : (
+                        <span className="text-ws-muted">—</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
+                      <Badge tone={paymentStatusTone(sale.payment_status)}>
+                        {sale.payment_status ?? sale.status}
+                      </Badge>
+                    </td>
+                  </tr>
+                ))}
+              </Table>
+            )}
+          </Card>
+
+          <Card
+            title="Payment history"
+            description="Every collection recorded against this customer."
+          >
+            {profile.payments.length === 0 ? (
+              <EmptyState title="No payments yet" description="Collections will appear here." />
+            ) : (
+              <Table headers={["Date", "Sale", "Method", "Amount", "Reference", "By"]}>
+                {profile.payments.map((payment) => (
+                  <tr key={payment.id} className="hover:bg-ws-raised/50">
+                    <td className="px-4 py-3 text-ws-muted">
+                      {payment.created_at ? formatDateTime(payment.created_at) : "—"}
+                    </td>
+                    <td className="px-4 py-3 font-medium">{payment.sale_reference ?? "—"}</td>
+                    <td className="px-4 py-3">
+                      {PAYMENT_METHOD_LABELS[payment.method] ?? payment.method}
+                    </td>
+                    <td className="px-4 py-3 font-medium">
+                      {formatMoney(payment.amount, currency)}
+                    </td>
+                    <td className="px-4 py-3 text-ws-muted">{payment.reference ?? "—"}</td>
+                    <td className="px-4 py-3 text-ws-muted">{payment.collected_by ?? "—"}</td>
+                  </tr>
+                ))}
+              </Table>
+            )}
+          </Card>
+        </div>
+
+        <div className="lg:col-span-4">
+          <Card title="Profile details" description="Contact, credit and account information.">
+            <dl className="space-y-3 text-sm">
+              <div className="flex items-start gap-3">
+                <User className="mt-0.5 h-4 w-4 shrink-0 text-ws-faint" />
+                <div>
+                  <dt className="text-xs text-ws-faint">Name</dt>
+                  <dd className="font-medium text-ws-text">{customer.name}</dd>
+                </div>
+              </div>
+              <div className="flex items-start gap-3">
+                <Phone className="mt-0.5 h-4 w-4 shrink-0 text-ws-faint" />
+                <div>
+                  <dt className="text-xs text-ws-faint">Phone</dt>
+                  <dd className="text-ws-text">{customer.phone ?? "—"}</dd>
+                </div>
+              </div>
+              <div className="flex items-start gap-3">
+                <Mail className="mt-0.5 h-4 w-4 shrink-0 text-ws-faint" />
+                <div>
+                  <dt className="text-xs text-ws-faint">Email</dt>
+                  <dd className="text-ws-text">{customer.email ?? "—"}</dd>
+                </div>
+              </div>
+              <div className="flex items-start gap-3">
+                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-ws-faint" />
+                <div>
+                  <dt className="text-xs text-ws-faint">Address</dt>
+                  <dd className="text-ws-text">{customer.address ?? "—"}</dd>
+                </div>
+              </div>
+              <div className="flex items-start gap-3">
+                <CalendarClock className="mt-0.5 h-4 w-4 shrink-0 text-ws-faint" />
+                <div>
+                  <dt className="text-xs text-ws-faint">Customer since</dt>
+                  <dd className="text-ws-text">
+                    {customer.created_at ? formatDate(customer.created_at) : "—"}
+                  </dd>
+                </div>
+              </div>
+              <div className="flex items-start gap-3">
+                <Receipt className="mt-0.5 h-4 w-4 shrink-0 text-ws-faint" />
+                <div>
+                  <dt className="text-xs text-ws-faint">Loyalty ID</dt>
+                  <dd className="text-ws-text">{customer.loyalty_id ?? "—"}</dd>
+                </div>
+              </div>
+              <div className="border-t border-ws-line pt-3">
+                <dt className="text-xs text-ws-faint">Credit limit</dt>
+                <dd className="font-medium text-ws-text">
+                  {limit !== null ? formatMoney(limit, currency) : "No limit"}
+                </dd>
+                {customer.notes && (
+                  <p className="mt-2 whitespace-pre-wrap text-xs text-ws-muted">{customer.notes}</p>
+                )}
+              </div>
+            </dl>
+          </Card>
+        </div>
+      </div>
+
+      <NewCreditSaleDialog
+        tenantId={tenantId}
+        open={saleDialogOpen}
+        onOpenChange={setSaleDialogOpen}
+        defaultCustomerId={customer.id}
+      />
+      <CollectPaymentDialog
+        tenantId={tenantId}
+        sale={collectSale}
+        onClose={() => setCollectSale(null)}
+      />
+      {editOpen && customer && (
+        <EditCustomerDialog
+          tenantId={tenantId}
+          customer={customer}
+          canManage={canManage}
+          onClose={() => setEditOpen(false)}
+        />
+      )}
+    </div>
+  );
+}
+
+function EditCustomerDialog({
+  tenantId,
+  customer,
+  canManage,
+  onClose,
+}: {
+  tenantId: string | undefined;
+  customer: NonNullable<ReturnType<typeof usePosCustomerProfile>["data"]>["customer"];
+  canManage: boolean;
+  onClose: () => void;
+}) {
+  const updateCustomer = useUpdatePosCustomer(tenantId);
+  const [name, setName] = useState(customer.name);
+  const [phone, setPhone] = useState(customer.phone ?? "");
+  const [email, setEmail] = useState(customer.email ?? "");
+  const [address, setAddress] = useState(customer.address ?? "");
+  const [loyaltyId, setLoyaltyId] = useState(customer.loyalty_id ?? "");
+  const [creditLimit, setCreditLimit] = useState(
+    customer.credit_limit !== null && customer.credit_limit !== undefined
+      ? String(customer.credit_limit)
+      : "",
+  );
+  const [notes, setNotes] = useState(customer.notes ?? "");
+  const [active, setActive] = useState(customer.active);
+  const [error, setError] = useState<string | null>(null);
+
+  function submit() {
+    setError(null);
+    const trimmedLimit = creditLimit.trim();
+    const parsedLimit = trimmedLimit === "" ? null : Number(trimmedLimit);
+    if (parsedLimit !== null && (!Number.isFinite(parsedLimit) || parsedLimit < 0)) {
+      setError("Enter a credit limit of zero or more, or leave blank for no limit.");
+      return;
+    }
+    if (!name.trim()) {
+      setError("Customer name is required.");
+      return;
+    }
+
+    updateCustomer.mutate(
+      {
+        customerId: customer.id,
+        input: {
+          name: name.trim(),
+          phone: phone.trim() || undefined,
+          email: email.trim() || undefined,
+          address: address.trim() || null,
+          loyalty_id: loyaltyId.trim() || undefined,
+          credit_limit: parsedLimit,
+          notes: notes.trim() || undefined,
+          ...(canManage ? { active } : {}),
+        },
+      },
+      {
+        onSuccess: onClose,
+        onError: (err) => setError(errorText(err, "Could not update the customer.")),
+      },
+    );
+  }
+
+  return (
+    <Dialog open onOpenChange={(next) => !next && onClose()}>
+      <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Edit customer — {customer.name}</DialogTitle>
+          <DialogDescription>Contact details, credit limit and account status.</DialogDescription>
+        </DialogHeader>
+
+        {error && <Alert kind="error">{error}</Alert>}
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Field
+            label="Name"
+            name="name"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            required
+          />
+          <Field
+            label="Phone"
+            name="phone"
+            value={phone}
+            onChange={(event) => setPhone(event.target.value)}
+          />
+          <Field
+            label="Email"
+            name="email"
+            type="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+          <Field
+            label="Address"
+            name="address"
+            value={address}
+            onChange={(event) => setAddress(event.target.value)}
+          />
+          <Field
+            label="Loyalty ID"
+            name="loyalty_id"
+            value={loyaltyId}
+            onChange={(event) => setLoyaltyId(event.target.value)}
+          />
+          <Field
+            label="Credit limit"
+            name="credit_limit"
+            type="number"
+            min={0}
+            step="any"
+            value={creditLimit}
+            onChange={(event) => setCreditLimit(event.target.value)}
+            placeholder="No limit"
+          />
+        </div>
+        <Field
+          label="Notes"
+          name="notes"
+          value={notes}
+          onChange={(event) => setNotes(event.target.value)}
+          placeholder="Optional notes about this customer…"
+        />
+        {canManage && (
+          <label className="flex items-center gap-2 text-sm text-ws-text">
+            <input
+              type="checkbox"
+              checked={active}
+              onChange={(event) => setActive(event.target.checked)}
+              className="h-4 w-4 rounded border-ws-line-strong"
+            />
+            Customer is active (can buy on credit)
+          </label>
+        )}
+
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button onClick={submit} loading={updateCustomer.isPending}>
+            Save changes
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

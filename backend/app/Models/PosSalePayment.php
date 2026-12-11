@@ -27,4 +27,9 @@ class PosSalePayment extends Model
     {
         return $this->belongsTo(TenantActivity::class, 'activity_id');
     }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
 }

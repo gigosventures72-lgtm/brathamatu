@@ -200,6 +200,7 @@ final class PosController extends Controller
         $data = $request->validate([
             'sold_at' => ['nullable', 'date'],
             'channel' => ['nullable', 'string', 'max:60'],
+            'credit_due_date' => ['nullable', 'date'],
             'branch_id' => ['nullable', 'string', 'max:64'],
             'activity_id' => ['nullable', 'string', 'max:64'],
             'customer_id' => ['nullable', 'string', 'max:64'],
@@ -371,6 +372,7 @@ final class PosController extends Controller
             'name' => ['required', 'string', 'max:200'],
             'phone' => ['nullable', 'string', 'max:50'],
             'email' => ['nullable', 'email', 'max:200'],
+            'address' => ['nullable', 'string', 'max:500'],
             'loyalty_id' => ['nullable', 'string', 'max:100'],
             'credit_limit' => ['nullable', 'numeric', 'min:0'],
             'notes' => ['nullable', 'string', 'max:1000'],
@@ -387,6 +389,7 @@ final class PosController extends Controller
             'name' => ['sometimes', 'string', 'max:200'],
             'phone' => ['nullable', 'string', 'max:50'],
             'email' => ['nullable', 'email', 'max:200'],
+            'address' => ['nullable', 'string', 'max:500'],
             'loyalty_id' => ['nullable', 'string', 'max:100'],
             'credit_limit' => ['nullable', 'numeric', 'min:0'],
             'notes' => ['nullable', 'string', 'max:1000'],
@@ -394,6 +397,14 @@ final class PosController extends Controller
         ]);
 
         return ApiResponse::success($pos->updateCustomer($customer, $data));
+    }
+
+    public function showCustomer(Request $request, Tenant $tenant, PosCustomer $customer, PosService $pos): JsonResponse
+    {
+        $this->assertAnyCan($request, $tenant, ['pos.sales.create', 'pos.manage']);
+        abort_unless($customer->tenant_id === $tenant->id, 404);
+
+        return ApiResponse::success($pos->customerProfile($tenant, $customer));
     }
 
     public function returns(Request $request, Tenant $tenant, PosService $pos): JsonResponse

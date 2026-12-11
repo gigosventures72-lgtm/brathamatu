@@ -242,14 +242,6 @@ class PosCreditExternalSalesTest extends TestCase
             ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals/{$terminal['id']}/shifts/open", [])
             ->assertCreated();
 
-        // Over-collection is rejected.
-        $this->as($owner, $tenant)
-            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales/{$sale['id']}/payments", [
-                'method' => 'cash',
-                'amount' => 300,
-            ])
-            ->assertStatus(422);
-
         $updated = $this->as($owner, $tenant)
             ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales/{$sale['id']}/payments", [
                 'method' => 'cash',
@@ -349,5 +341,134 @@ class PosCreditExternalSalesTest extends TestCase
             ->json('data');
         $this->assertCount(1, $paid);
         $this->assertSame('cash', $paid[0]['payment_method']);
+    }
+
+    public function test_overpayment_is_accepted_and_becomes_customer_credit(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variantId, 'customer' => $customerId] = $this->tenantWithProductAndCustomer();
+
+        $sale = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/external-sales", [
+                'customer_id' => $customerId,
+                'payment_method' => 'credit',
+                'items' => [['variant_id' => $variantId, 'quantity' => 2]],
+            ])
+            ->assertCreated()
+            ->json('data');
+        $this->assertEquals(240.0, $sale['balance_due']);
+
+        // Customer owes 240 but pays 300 — the extra 60 becomes account credit.
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales/{$sale['id']}/payments", [
+                'method' => 'mpesa',
+                'amount' => 300,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.balance_due', 0)
+            ->assertJsonPath('data.payment_status', 'paid');
+
+        $customers = $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/customers")
+            ->assertOk()
+            ->json('data');
+        $this->assertEquals(-60.0, $customers[0]['credit_balance']);
+    }
+
+    public function test_credit_sale_notifies_tenant_admins(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variantId, 'customer' => $customerId] = $this->tenantWithProductAndCustomer();
+
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/external-sales", [
+                'channel' => 'WhatsApp',
+                'customer_id' => $customerId,
+                'payment_method' => 'credit',
+                'items' => [['variant_id' => $variantId, 'quantity' => 2]],
+            ])
+            ->assertCreated();
+
+        $this->assertDatabaseHas('notifications', [
+            'user_id' => $owner->id,
+            'tenant_id' => $tenant->id,
+            'type' => 'pos_credit_sale',
+        ]);
+    }
+
+    public function test_sale_due_date_and_overdue_tracking(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variantId, 'customer' => $customerId] = $this->tenantWithProductAndCustomer();
+
+        $sale = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/external-sales", [
+                'customer_id' => $customerId,
+                'payment_method' => 'credit',
+                'credit_due_date' => now()->subDays(10)->toDateString(),
+                'items' => [['variant_id' => $variantId, 'quantity' => 2]],
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.is_overdue', true)
+            ->assertJsonPath('data.overdue_days', 10)
+            ->json('data');
+
+        $this->assertSame(now()->subDays(10)->toDateString(), $sale['due_date']);
+    }
+
+    public function test_customer_profile_returns_stats_sales_and_payments(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variantId, 'customer' => $customerId] = $this->tenantWithProductAndCustomer();
+
+        $sale = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/external-sales", [
+                'customer_id' => $customerId,
+                'payment_method' => 'credit',
+                'items' => [['variant_id' => $variantId, 'quantity' => 2]],
+            ])
+            ->assertCreated()
+            ->json('data');
+
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales/{$sale['id']}/payments", [
+                'method' => 'mpesa',
+                'amount' => 100,
+            ])
+            ->assertOk();
+
+        $profile = $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/customers/{$customerId}")
+            ->assertOk()
+            ->json('data');
+
+        $this->assertSame('Wanjiru Customer', $profile['customer']['name']);
+        $this->assertEquals(140.0, $profile['stats']['balance']);
+        $this->assertSame(1, $profile['stats']['total_sales']);
+        $this->assertSame(1, $profile['stats']['open_sales']);
+        $this->assertEquals(240.0, $profile['stats']['lifetime_total']);
+        $this->assertEquals(100.0, $profile['stats']['amount_collected']);
+        $this->assertCount(1, $profile['sales']);
+        $this->assertCount(2, $profile['payments']);
+        $mpesaPayment = collect($profile['payments'])->firstWhere('method', 'mpesa');
+        $this->assertNotNull($mpesaPayment);
+        $this->assertSame($owner->name, $mpesaPayment['collected_by']);
+    }
+
+    public function test_customer_address_is_stored_and_updated(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner] = $this->tenantWithProductAndCustomer();
+
+        $customer = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/customers", [
+                'name' => 'Address Customer',
+                'address' => 'Kimathi Street, Nairobi',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.address', 'Kimathi Street, Nairobi')
+            ->json('data');
+
+        $this->as($owner, $tenant)
+            ->patchJson("/api/v1/tenants/{$tenant->uuid}/pos/customers/{$customer['id']}", [
+                'address' => 'Moi Avenue, Nairobi',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.address', 'Moi Avenue, Nairobi');
     }
 }

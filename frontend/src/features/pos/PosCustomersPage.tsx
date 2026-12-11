@@ -204,7 +204,15 @@ export function PosCustomersPage() {
                   const limit = customer.credit_limit;
                   return (
                     <tr key={customer.id} className="hover:bg-ws-raised/50">
-                      <td className="px-4 py-3 font-medium text-ws-text">{customer.name}</td>
+                      <td className="px-4 py-3 font-medium text-ws-text">
+                        <Link
+                          to="/pos/customers/$customerId"
+                          params={{ customerId: customer.id }}
+                          className="hover:text-ws-gold hover:underline"
+                        >
+                          {customer.name}
+                        </Link>
+                      </td>
                       <td className="px-4 py-3 text-ws-muted">{customer.phone ?? "—"}</td>
                       <td className="px-4 py-3 text-ws-muted">{customer.email ?? "—"}</td>
                       <td className="px-4 py-3">

@@ -31,6 +31,7 @@ use App\Models\Tenant;
 use App\Models\TenantActivity;
 use App\Models\User;
 use App\Services\Catalogue\ActivityCatalogueService;
+use App\Services\Notifications\NotificationService;
 use App\Services\Operations\ActivityContextResolver;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
@@ -48,6 +49,7 @@ final class PosService
         private readonly PosMpesaService $mpesa,
         private readonly PosOperatingHours $operatingHours,
         private readonly PosFraudDetectionService $fraud,
+        private readonly NotificationService $notifications,
     ) {}
 
     public function listTerminals(Tenant $tenant): array
@@ -1147,10 +1149,15 @@ final class PosService
             ? Carbon::parse((string) $data['sold_at'])
             : now();
 
-        return DB::transaction(function () use (
+        $creditAmount = round(collect($payments)->where('method', 'credit')->sum('amount'), 2);
+        $dueDate = ! empty($data['credit_due_date'])
+            ? Carbon::parse((string) $data['credit_due_date'])->toDateString()
+            : null;
+
+        $result = DB::transaction(function () use (
             $tenant, $data, $user, $branch, $activity, $customer,
             $lines, $subtotal, $taxAmount, $discountAmount, $totalAmount,
-            $paymentMethod, $cashTendered, $cashChange, $payments, $soldAt,
+            $paymentMethod, $cashTendered, $cashChange, $payments, $soldAt, $dueDate,
         ): array {
             $sale = PosSale::create([
                 'tenant_id' => $tenant->id,
@@ -1164,6 +1171,7 @@ final class PosService
                 'external_reference' => $this->blankToNull($data['external_reference'] ?? null),
                 'source' => 'external',
                 'channel' => $this->blankToNull($data['channel'] ?? null),
+                'credit_due_date' => $dueDate,
                 'status' => 'completed',
                 'subtotal' => $subtotal,
                 'tax_amount' => $taxAmount,
@@ -1228,11 +1236,73 @@ final class PosService
 
             return $this->salePayload($sale->fresh(['items.variant.product', 'payments', 'receipt', 'terminal', 'activity', 'shift', 'user', 'customer', 'discountRequest', 'returns', 'branch']));
         });
+
+        if ($creditAmount > 0) {
+            $this->notifyCreditSaleAdmins($tenant, $result, $customer, $creditAmount, $user);
+        }
+
+        return $result;
+    }
+
+    /**
+     * Alert tenant admins whenever a sale puts money on a customer's credit
+     * account, so credit exposure is never silent.
+     *
+     * @param  array<string, mixed>  $salePayload
+     */
+    private function notifyCreditSaleAdmins(
+        Tenant $tenant,
+        array $salePayload,
+        ?PosCustomer $customer,
+        float $creditAmount,
+        User $user,
+    ): void {
+        $admins = User::query()
+            ->whereHas('memberships', fn ($query) => $query
+                ->where('tenant_id', $tenant->id)
+                ->where('status', 'active'))
+            ->whereHas('roles', fn ($query) => $query
+                ->where('user_roles.tenant_id', $tenant->id)
+                ->whereIn('roles.slug', ['business-owner', 'business-admin', 'pos-manager']))
+            ->get();
+
+        if ($admins->isEmpty()) {
+            return;
+        }
+
+        $customerName = $customer?->name ?? 'a customer';
+        $channel = $salePayload['channel'] ?? null;
+        $channelLabel = $channel !== null ? " via {$channel}" : '';
+
+        $this->notifications->notify(
+            $admins,
+            'pos_credit_sale',
+            "Credit sale — {$customerName} owes ".number_format($creditAmount, 2),
+            "{$user->name} recorded sale {$salePayload['reference']}{$channelLabel} for "
+                .number_format((float) $salePayload['total_amount'], 2)
+                .'; outstanding balance is now '.number_format((float) $salePayload['balance_due'], 2).'.',
+            [
+                'event' => 'pos_credit_sale',
+                'sale_id' => $salePayload['id'],
+                'sale_reference' => $salePayload['reference'],
+                'customer_id' => $customer?->uuid,
+                'customer_name' => $customerName,
+                'channel' => $channel,
+                'credit_amount' => $creditAmount,
+                'total_amount' => (float) $salePayload['total_amount'],
+                'balance_due' => (float) $salePayload['balance_due'],
+                'due_date' => $salePayload['due_date'] ?? null,
+                'recorded_by' => $user->name,
+            ],
+            $tenant->id,
+        );
     }
 
     /**
      * Collect money owed on a credit sale. Cash collections are attributed to
      * the tenant's currently open shift so drawer reconciliation stays correct.
+     * Payments may exceed the sale balance — the surplus becomes credit on the
+     * customer's account.
      *
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
@@ -1253,11 +1323,6 @@ final class PosService
         $amount = round((float) $data['amount'], 2);
         if ($amount <= 0) {
             throw ValidationException::withMessages(['amount' => ['Payment amount must be greater than zero.']]);
-        }
-        if ($amount > $balance + 0.005) {
-            throw ValidationException::withMessages([
-                'amount' => ['Cannot collect more than the outstanding balance of '.number_format($balance, 2).'.'],
-            ]);
         }
 
         $method = (string) $data['method'];
@@ -1433,13 +1498,16 @@ final class PosService
         $balances = [];
         foreach ($sales as $sale) {
             $returned = $returns->get($sale->id);
-            $balance = max(0.0, round(
+            // Not clamped per sale: an overpayment on one sale becomes credit
+            // that offsets the customer's other outstanding balances, so the
+            // customer-level figure may go negative (customer in credit).
+            $balance = round(
                 (float) $sale->total_amount
                     - (float) ($returned->returned_total ?? 0)
                     - (float) $sale->paid_amount
                     + (float) ($returned->refunded_total ?? 0),
                 2,
-            ));
+            );
             $balances[$sale->customer_id] = round(($balances[$sale->customer_id] ?? 0.0) + $balance, 2);
         }
 
@@ -1813,6 +1881,7 @@ final class PosService
             'name' => $data['name'],
             'phone' => $data['phone'] ?? null,
             'email' => $data['email'] ?? null,
+            'address' => $data['address'] ?? null,
             'loyalty_id' => $data['loyalty_id'] ?? null,
             'credit_limit' => $data['credit_limit'] ?? null,
             'notes' => $data['notes'] ?? null,
@@ -1827,6 +1896,92 @@ final class PosService
         $customer->update($data);
 
         return $this->customerPayload($customer->fresh(), $this->customerCreditBalance($customer->fresh()));
+    }
+
+    /**
+     * Everything the customer profile page needs in one payload: contact and
+     * credit details, lifetime stats, their sales and every payment collected.
+     *
+     * @return array<string, mixed>
+     */
+    public function customerProfile(Tenant $tenant, PosCustomer $customer): array
+    {
+        abort_unless($customer->tenant_id === $tenant->id, 404);
+
+        $sales = PosSale::query()
+            ->where('tenant_id', $tenant->id)
+            ->where('customer_id', $customer->id)
+            ->with(['items.variant.product', 'payments', 'receipt', 'terminal', 'activity', 'shift', 'user', 'customer', 'discountRequest', 'returns', 'branch'])
+            ->orderByDesc('created_at')
+            ->limit(100)
+            ->get();
+
+        $salePayloads = $sales->map(fn (PosSale $sale) => $this->salePayload($sale))->all();
+
+        $openSales = array_values(array_filter(
+            $salePayloads,
+            fn (array $sale): bool => in_array($sale['status'], ['completed', 'partially_returned'], true)
+                && ($sale['balance_due'] ?? 0) > 0.004,
+        ));
+        $overdueSales = array_values(array_filter(
+            $openSales,
+            fn (array $sale): bool => (bool) ($sale['is_overdue'] ?? false),
+        ));
+
+        $balance = $this->customerCreditBalance($customer);
+        $limit = $customer->credit_limit !== null ? (float) $customer->credit_limit : null;
+
+        $activeSales = $sales->whereIn('status', ['completed', 'partially_returned']);
+        $lifetimeTotal = round((float) $activeSales->sum('total_amount'), 2);
+        $amountCollected = round((float) $activeSales
+            ->flatMap(fn (PosSale $sale) => $sale->payments)
+            ->where('method', '!=', 'credit')
+            ->sum('amount'), 2);
+
+        $payments = PosSalePayment::query()
+            ->where('tenant_id', $tenant->id)
+            ->whereIn('sale_id', $sales->pluck('id')->all())
+            ->with(['sale', 'user'])
+            ->orderByDesc('created_at')
+            ->limit(100)
+            ->get()
+            ->map(fn (PosSalePayment $payment) => [
+                'id' => $payment->uuid,
+                'sale_id' => $payment->sale?->uuid,
+                'sale_reference' => $payment->sale?->reference,
+                'method' => $payment->method,
+                'amount' => (float) $payment->amount,
+                'reference' => $payment->reference,
+                'phone' => $payment->phone,
+                'status' => $payment->status ?? 'recorded',
+                'collected_by' => $payment->user?->name,
+                'created_at' => $payment->created_at?->toIso8601String(),
+            ])->all();
+
+        $oldestOpen = collect($openSales)
+            ->sortBy('created_at')
+            ->first();
+
+        return [
+            'customer' => $this->customerPayload($customer, $balance),
+            'stats' => [
+                'balance' => $balance,
+                'credit_limit' => $limit,
+                'available_credit' => $limit !== null ? round($limit - $balance, 2) : null,
+                'overdue_balance' => round(array_sum(array_map(
+                    fn (array $sale): float => (float) ($sale['balance_due'] ?? 0),
+                    $overdueSales,
+                )), 2),
+                'overdue_sales' => count($overdueSales),
+                'open_sales' => count($openSales),
+                'total_sales' => $sales->count(),
+                'lifetime_total' => $lifetimeTotal,
+                'amount_collected' => $amountCollected,
+                'oldest_unpaid_at' => $oldestOpen['created_at'] ?? null,
+            ],
+            'sales' => $salePayloads,
+            'payments' => $payments,
+        ];
     }
 
     public function voidSale(Tenant $tenant, PosSale $sale, User $user, ?string $reason = null): array
@@ -2394,6 +2549,7 @@ final class PosService
             'name' => $customer->name,
             'phone' => $customer->phone,
             'email' => $customer->email,
+            'address' => $customer->address,
             'loyalty_id' => $customer->loyalty_id,
             'credit_limit' => $customer->credit_limit !== null ? (float) $customer->credit_limit : null,
             'credit_balance' => $creditBalance,
@@ -2529,6 +2685,7 @@ final class PosService
     private function salePayload(PosSale $sale): array
     {
         $balanceInfo = $this->saleBalanceInfo($sale);
+        $dueInfo = $this->saleDueInfo($sale, $balanceInfo['balance']);
 
         return [
             'id' => $sale->uuid,
@@ -2555,6 +2712,9 @@ final class PosService
             'amount_paid' => $balanceInfo['paid'],
             'balance_due' => $balanceInfo['balance'],
             'payment_status' => $balanceInfo['payment_status'],
+            'due_date' => $dueInfo['due_date'],
+            'is_overdue' => $dueInfo['is_overdue'],
+            'overdue_days' => $dueInfo['overdue_days'],
             'currency' => $sale->currency,
             'payment_method' => $sale->payment_method,
             'cash_tendered' => $sale->cash_tendered !== null ? (float) $sale->cash_tendered : null,
@@ -2594,6 +2754,34 @@ final class PosService
                 'amount' => (float) $sale->receipt->amount,
                 'printed' => (bool) $sale->receipt->printed,
             ] : null,
+        ];
+    }
+
+    /**
+     * Effective payment due date for a sale carrying a balance: the explicit
+     * credit due date when set, otherwise 30 days after the sale. A sale is
+     * overdue once that date has passed while a balance remains.
+     *
+     * @return array{due_date: ?string, is_overdue: bool, overdue_days: int}
+     */
+    private function saleDueInfo(PosSale $sale, float $balance): array
+    {
+        $dueDate = $sale->credit_due_date !== null
+            ? Carbon::parse($sale->credit_due_date)->startOfDay()
+            : $sale->created_at?->copy()->addDays(30)->startOfDay();
+
+        if ($dueDate === null) {
+            return ['due_date' => null, 'is_overdue' => false, 'overdue_days' => 0];
+        }
+
+        $isOverdue = $balance > 0.004
+            && in_array($sale->status, ['completed', 'partially_returned'], true)
+            && $dueDate->isPast();
+
+        return [
+            'due_date' => $dueDate->toDateString(),
+            'is_overdue' => $isOverdue,
+            'overdue_days' => $isOverdue ? (int) $dueDate->diffInDays(now()->startOfDay()) : 0,
         ];
     }
 

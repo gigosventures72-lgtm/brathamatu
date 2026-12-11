@@ -14,6 +14,7 @@ const EVENT_LABELS: Record<string, string> = {
   stocktake_updates: 'Stock-taking updates',
   pos_alerts: 'POS alerts',
   pos_fraud: 'POS suspicious activity',
+  pos_credit_sale: 'Credit sale',
   finance: 'Finance & payments',
   support: 'Support tickets',
   reports: 'Reports',

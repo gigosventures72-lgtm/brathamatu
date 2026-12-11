@@ -21,6 +21,7 @@ import {
   createPosTransfer,
   deletePosPurchase,
   dismissPosFraudIncident,
+  fetchPosCustomerProfile,
   fetchPosCustomers,
   fetchPosCategories,
   fetchPosActivities,
@@ -291,6 +292,9 @@ export function useCreatePosExternalSale(tenantId: string | undefined) {
       void queryClient.invalidateQueries({
         queryKey: ['tenants', tenantId, 'pos', 'customers'],
       })
+      void queryClient.invalidateQueries({
+        queryKey: ['tenants', tenantId, 'pos', 'customer-profile'],
+      })
     },
   })
 }
@@ -310,6 +314,9 @@ export function useRecordPosSalePayment(tenantId: string | undefined) {
       })
       void queryClient.invalidateQueries({
         queryKey: ['tenants', tenantId, 'pos', 'shifts'],
+      })
+      void queryClient.invalidateQueries({
+        queryKey: ['tenants', tenantId, 'pos', 'customer-profile'],
       })
     },
   })
@@ -380,12 +387,25 @@ export function usePosCustomers(tenantId: string | null | undefined, search?: st
   })
 }
 
+export function usePosCustomerProfile(
+  tenantId: string | null | undefined,
+  customerId: string | null | undefined,
+) {
+  return useQuery({
+    queryKey: ['tenants', tenantId, 'pos', 'customer-profile', customerId ?? ''],
+    queryFn: () => fetchPosCustomerProfile(tenantId as string, customerId as string),
+    enabled: Boolean(tenantId && customerId),
+    retry: false,
+  })
+}
+
 export function useCreatePosCustomer(tenantId: string | undefined) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (input: CreateCustomerInput) => createPosCustomer(tenantId as string, input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'pos', 'customers'] })
+      void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'pos', 'customer-profile'] })
     },
   })
 }
@@ -398,6 +418,7 @@ export function useUpdatePosCustomer(tenantId: string | undefined) {
       updatePosCustomer(tenantId as string, vars.customerId, vars.input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'pos', 'customers'] })
+      void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'pos', 'customer-profile'] })
     },
   })
 }

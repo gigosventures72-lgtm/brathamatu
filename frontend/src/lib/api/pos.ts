@@ -119,6 +119,9 @@ export const posSaleSchema = z.object({
   user: nullableString,
   customer: nullableString,
   customer_id: nullableString.optional(),
+  due_date: nullableString.optional(),
+  is_overdue: z.boolean().optional(),
+  overdue_days: z.number().optional(),
   status: z.string(),
   subtotal: z.number(),
   tax_amount: z.number(),
@@ -345,6 +348,7 @@ export type ExternalSaleItemInput = z.infer<typeof externalSaleItemInputSchema>;
 export const createExternalSaleInputSchema = z.object({
   sold_at: z.string().optional(),
   channel: z.string().max(60).optional(),
+  credit_due_date: z.string().optional(),
   branch_id: z.string().min(1).optional(),
   activity_id: z.string().min(1).optional(),
   customer_id: z.string().min(1).optional(),
@@ -471,6 +475,7 @@ export const posCustomerSchema = z.object({
   name: z.string(),
   phone: nullableString,
   email: nullableString,
+  address: nullableString,
   loyalty_id: nullableString,
   credit_limit: z.number().nullable().optional(),
   credit_balance: z.number().nullable().optional(),
@@ -479,6 +484,39 @@ export const posCustomerSchema = z.object({
   created_at: nullableString,
 });
 export type PosCustomer = z.infer<typeof posCustomerSchema>;
+
+export const posCustomerPaymentSchema = z.object({
+  id: z.string(),
+  sale_id: nullableString,
+  sale_reference: nullableString,
+  method: z.string(),
+  amount: z.number(),
+  reference: nullableString,
+  phone: nullableString,
+  status: z.string().optional(),
+  collected_by: nullableString,
+  created_at: nullableString,
+});
+export type PosCustomerPayment = z.infer<typeof posCustomerPaymentSchema>;
+
+export const posCustomerProfileSchema = z.object({
+  customer: posCustomerSchema,
+  stats: z.object({
+    balance: z.number(),
+    credit_limit: z.number().nullable(),
+    available_credit: z.number().nullable(),
+    overdue_balance: z.number(),
+    overdue_sales: z.number(),
+    open_sales: z.number(),
+    total_sales: z.number(),
+    lifetime_total: z.number(),
+    amount_collected: z.number(),
+    oldest_unpaid_at: nullableString,
+  }),
+  sales: z.array(posSaleSchema).default([]),
+  payments: z.array(posCustomerPaymentSchema).default([]),
+});
+export type PosCustomerProfile = z.infer<typeof posCustomerProfileSchema>;
 
 export const posReturnItemSchema = z.object({
   product_name: z.string(),
@@ -531,6 +569,7 @@ export const createCustomerInputSchema = z.object({
   name: z.string().min(1, "Customer name is required").max(200),
   phone: z.string().max(50).optional(),
   email: z.string().email().optional(),
+  address: z.string().max(500).optional(),
   loyalty_id: z.string().max(100).optional(),
   credit_limit: z.number().min(0).optional(),
   notes: z.string().max(1000).optional(),
@@ -541,6 +580,7 @@ export const updateCustomerInputSchema = z.object({
   name: z.string().min(1).max(200).optional(),
   phone: z.string().max(50).optional(),
   email: z.string().email().optional(),
+  address: z.string().max(500).nullable().optional(),
   loyalty_id: z.string().max(100).optional(),
   credit_limit: z.number().min(0).nullable().optional(),
   notes: z.string().max(1000).optional(),
@@ -934,6 +974,15 @@ export async function createPosCustomer(
   createCustomerInputSchema.parse(input);
   return posCustomerSchema.parse(
     await api.post<unknown>(`/tenants/${tenantId}/pos/customers`, input),
+  );
+}
+
+export async function fetchPosCustomerProfile(
+  tenantId: string,
+  customerId: string,
+): Promise<PosCustomerProfile> {
+  return posCustomerProfileSchema.parse(
+    await api.get<unknown>(`/tenants/${tenantId}/pos/customers/${customerId}`),
   );
 }
 

@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { HandCoins, Plus, Search, Trash2, UserPlus } from "lucide-react";
 import {
   Alert,
@@ -189,6 +190,15 @@ export function PosCreditSalesPage() {
                       <Badge tone={paymentStatusTone(sale.payment_status)}>
                         {formatMoney(sale.balance_due ?? 0, sale.currency)} due
                       </Badge>
+                      <div className="mt-1 text-xs">
+                        {sale.is_overdue ? (
+                          <span className="font-medium text-ws-danger">
+                            {sale.overdue_days ?? 0}d overdue
+                          </span>
+                        ) : sale.due_date ? (
+                          <span className="text-ws-faint">due {sale.due_date}</span>
+                        ) : null}
+                      </div>
                     </td>
                     <td className="px-4 py-3 text-right">
                       <Button variant="secondary" onClick={() => setCollectSale(sale)}>
@@ -220,7 +230,13 @@ export function PosCreditSalesPage() {
                   return (
                     <li key={customer.id} className="flex items-center justify-between gap-3 py-3">
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-ws-text">{customer.name}</p>
+                        <Link
+                          to="/pos/customers/$customerId"
+                          params={{ customerId: customer.id }}
+                          className="block truncate text-sm font-medium text-ws-text hover:text-ws-gold hover:underline"
+                        >
+                          {customer.name}
+                        </Link>
                         <p className="truncate text-xs text-ws-faint">
                           {customer.phone ?? customer.email ?? "—"}
                         </p>
@@ -258,22 +274,25 @@ export function PosCreditSalesPage() {
   );
 }
 
-function NewCreditSaleDialog({
+export function NewCreditSaleDialog({
   tenantId,
   open,
   onOpenChange,
+  defaultCustomerId,
 }: {
   tenantId: string | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  defaultCustomerId?: string;
 }) {
   const createSale = useCreatePosExternalSale(tenantId);
   const customersQuery = usePosCustomers(tenantId, undefined);
 
-  const [customerId, setCustomerId] = useState("");
+  const [customerId, setCustomerId] = useState(defaultCustomerId ?? "");
   const [channel, setChannel] = useState("");
   const [externalReference, setExternalReference] = useState("");
   const [soldAt, setSoldAt] = useState("");
+  const [creditDueDate, setCreditDueDate] = useState("");
   const [notes, setNotes] = useState("");
   const [taxAmount, setTaxAmount] = useState("");
   const [paymentMode, setPaymentMode] = useState<PaymentMode>("credit");
@@ -348,10 +367,11 @@ function NewCreditSaleDialog({
   }
 
   function reset() {
-    setCustomerId("");
+    setCustomerId(defaultCustomerId ?? "");
     setChannel("");
     setExternalReference("");
     setSoldAt("");
+    setCreditDueDate("");
     setNotes("");
     setTaxAmount("");
     setPaymentMode("credit");
@@ -423,6 +443,7 @@ function NewCreditSaleDialog({
       channel: channel.trim() || undefined,
       external_reference: externalReference.trim() || undefined,
       sold_at: soldAt ? new Date(`${soldAt}T12:00:00`).toISOString() : undefined,
+      credit_due_date: creditDueDate || undefined,
       tax_amount: tax > 0 ? tax : undefined,
       notes: notes.trim() || undefined,
     };
@@ -503,6 +524,16 @@ function NewCreditSaleDialog({
             onChange={(event) => setSoldAt(event.target.value)}
             hint="Defaults to now if left blank."
           />
+          {creditPortion > 0 && (
+            <Field
+              label="Payment due date"
+              name="credit_due_date"
+              type="date"
+              value={creditDueDate}
+              onChange={(event) => setCreditDueDate(event.target.value)}
+              hint="Optional — defaults to 30 days after the sale for overdue tracking."
+            />
+          )}
         </div>
 
         <div>
@@ -771,10 +802,6 @@ export function CollectPaymentDialog({
       setError("Enter a payment amount greater than zero.");
       return;
     }
-    if (value > balance + 0.005) {
-      setError(`Cannot collect more than the outstanding balance of ${formatMoney(balance)}.`);
-      return;
-    }
     recordPayment.mutate(
       {
         saleId: sale.id,
@@ -858,6 +885,7 @@ export function CollectPaymentDialog({
               value={amount}
               onChange={(event) => setAmount(event.target.value)}
               placeholder={balance.toFixed(2)}
+              hint="Amounts above the balance become credit on the customer's account."
             />
             {method === "mpesa" && (
               <Field
