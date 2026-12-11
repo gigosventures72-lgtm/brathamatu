@@ -72,4 +72,8 @@
         @endif
         <button type="button" class="footer-consent-link" data-consent-reopen hidden>Cookie preferences</button>
     </div>
+
+    <div class="container footer-powered">
+        <p>Powered by BrathaMatu</p>
+    </div>
 </footer>

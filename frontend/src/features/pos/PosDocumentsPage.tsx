@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { Printer } from "lucide-react";
 import {
   Alert,
@@ -378,7 +379,19 @@ export function PosDocumentsPage() {
         ))}
       </div>
 
-      {currentTab && <p className="text-sm text-slate-500">{currentTab.hint}</p>}
+      {currentTab && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-slate-500">{currentTab.hint}</p>
+          {has("tenant.update") && (
+            <Link
+              to="/settings"
+              className="text-xs font-semibold text-amber-700 underline-offset-2 hover:underline"
+            >
+              Configure document branding →
+            </Link>
+          )}
+        </div>
+      )}
 
       {error && <Alert kind="error">{error}</Alert>}
 

@@ -146,6 +146,12 @@ export function SiteFooter() {
           )}
         </div>
       </div>
+
+      <div className="border-t border-night-line/60">
+        <p className="container-site py-4 text-center text-[11px] tracking-wide text-night-muted">
+          Powered by BrathaMatu
+        </p>
+      </div>
     </footer>
   );
 }
