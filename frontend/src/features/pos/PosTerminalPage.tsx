@@ -5,7 +5,6 @@ import {
   ChevronDown,
   ChevronRight,
   ClipboardList,
-  Info,
   LogOut,
   Menu,
   Minus,
@@ -1967,10 +1966,7 @@ export function PosTerminalPage() {
                 </p>
               )}
             {searchResults.length > 0 && (
-              <ul
-                id="pos-product-results"
-                className="hidden grid-cols-[repeat(auto-fill,minmax(136px,1fr))] gap-2.5 sm:gap-3 lg:grid"
-              >
+              <ul id="pos-product-results" className="grid gap-2" aria-label="Products">
                 {searchResults.map((product, index) => {
                   const variant = product.variants.find(
                     (item) => item.status === "active" && item.selling_price !== null,
@@ -1995,161 +1991,18 @@ export function PosTerminalPage() {
                     <li
                       key={product.id}
                       id={`pos-product-${product.id}`}
-                      className={`flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${
+                      className={`flex items-center gap-3 rounded-2xl border bg-white p-2.5 shadow-sm transition active:bg-slate-50 lg:gap-4 lg:p-3.5 ${
                         selectedProductIndex === index
                           ? "border-amber-500 ring-2 ring-amber-300"
                           : "border-slate-200"
                       }`}
-                    >
-                      <div
-                        className="relative aspect-[4/3] cursor-pointer overflow-hidden bg-slate-100"
-                        onClick={() => openProductDetails(product)}
-                        role="button"
-                        tabIndex={-1}
-                        aria-label={`View options for ${product.name}`}
-                      >
-                        <ProductImage
-                          imageUrl={product.image_url}
-                          name={product.name}
-                          className="h-full w-full object-cover"
-                        />
-                        <span className="absolute bottom-2 left-2 max-w-[75%] truncate rounded-full bg-slate-900/80 px-2 py-1 text-[10px] font-medium text-white">
-                          {product.category?.name ?? product.brand ?? "Catalogue item"}
-                        </span>
-                        {product.tracking_mode === "service" && (
-                          <span className="absolute left-2 top-2 rounded-full bg-sky-600/90 px-2 py-1 text-[10px] font-semibold text-white">
-                            Service
-                          </span>
-                        )}
-                        <button
-                          type="button"
-                          aria-label={`Details and options for ${product.name}`}
-                          title="Details and options"
-                          onClick={() => openProductDetails(product)}
-                          className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-slate-600 shadow-sm transition hover:bg-white hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-amber-500"
-                        >
-                          <Info className="h-4 w-4" aria-hidden="true" />
-                        </button>
-                      </div>
-                      <div className="flex min-h-[4.5rem] flex-1 flex-col p-2.5">
-                        <p className="line-clamp-2 text-xs font-semibold leading-4 text-slate-800">
-                          {product.name}
-                        </p>
-                        <p className="mt-0.5 truncate text-[10px] text-slate-400">
-                          {product.variants.length > 1
-                            ? `${product.variants.length} variants`
-                            : (variant?.name ?? product.sku ?? product.base_unit ?? "")}
-                        </p>
-                        <div className="mt-auto flex items-center justify-between gap-1 pt-1.5">
-                          <span
-                            className={`text-sm font-bold ${belowCost ? "text-red-600" : "text-[#43b02a]"}`}
-                            title={belowCost ? "Selling price is at or below cost" : undefined}
-                          >
-                            {canAdd ? money(price) : "No price"}
-                          </span>
-                          {product.sku && (
-                            <span className="truncate text-[9px] text-slate-400">
-                              {product.sku}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                      <div className="flex items-center justify-between border-t border-slate-100 px-2.5 py-2">
-                        {cartQuantity > 0 ? (
-                          <div
-                            className="flex items-center gap-1.5"
-                            aria-label={`${cartQuantity} in current order`}
-                          >
-                            <button
-                              type="button"
-                              aria-label={`Remove one ${product.name}`}
-                              title="Decrease quantity"
-                              onClick={() => {
-                                if (firstLineIndex < 0) return;
-                                setActiveCartIndex(firstLineIndex);
-                                const line = cart[firstLineIndex];
-                                const step = quantityStep(resolveLineKind(line), line.unit);
-                                if (line.quantity - step <= 0) removeLine(firstLineIndex);
-                                else
-                                  updateLine(
-                                    firstLineIndex,
-                                    Math.round((line.quantity - step) * 1000) / 1000,
-                                  );
-                              }}
-                              className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-amber-500"
-                            >
-                              <Minus className="h-3.5 w-3.5" aria-hidden="true" />
-                            </button>
-                            <span className="min-w-5 text-center text-xs font-bold text-slate-800">
-                              {cartQuantity}
-                            </span>
-                            <button
-                              type="button"
-                              aria-label={`Add one ${product.name}`}
-                              title="Increase quantity"
-                              onClick={() => variant && addToCart(product, undefined, variant.id)}
-                              disabled={lookupBusy || !canAdd}
-                              className="flex h-8 w-8 items-center justify-center rounded-full bg-amber-500 text-slate-900 transition hover:bg-amber-400 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-amber-600"
-                            >
-                              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                            </button>
-                          </div>
-                        ) : (
-                          <span className="text-[10px] text-slate-400">
-                            {canAdd ? "Add to order" : "Unavailable"}
-                          </span>
-                        )}
-                        {cartQuantity === 0 && (
-                          <button
-                            type="button"
-                            aria-label={`Add ${product.name}`}
-                            onClick={() => variant && addToCart(product, undefined, variant.id)}
-                            disabled={lookupBusy || !canAdd}
-                            className="flex h-9 w-9 items-center justify-center rounded-full bg-amber-500 text-slate-900 shadow-sm transition hover:bg-amber-400 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-amber-600"
-                          >
-                            <Plus className="h-4 w-4" aria-hidden="true" />
-                          </button>
-                        )}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-
-            {searchResults.length > 0 && (
-              <ul className="grid gap-2 lg:hidden" aria-label="Products">
-                {searchResults.map((product) => {
-                  const variant = product.variants.find(
-                    (item) => item.status === "active" && item.selling_price !== null,
-                  );
-                  const price = variant?.selling_price;
-                  const belowCost = atOrBelowCostPrice(
-                    price,
-                    variantCostPrice(variant?.attributes, product.cost_price),
-                  );
-                  const canAdd = typeof price === "number" && price > 0;
-                  const cartQuantity = product.variants.reduce(
-                    (quantity, item) =>
-                      quantity + (cartQuantityByVariant.quantities.get(item.id) ?? 0),
-                    0,
-                  );
-                  const variantLineIndices = product.variants
-                    .map((item) => cartQuantityByVariant.firstIndex.get(item.id))
-                    .filter((index): index is number => index !== undefined);
-                  const firstLineIndex =
-                    variantLineIndices.length > 0 ? Math.min(...variantLineIndices) : -1;
-                  return (
-                    <li
-                      key={product.id}
-                      className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-sm transition active:bg-slate-50"
                     >
                       <button
                         type="button"
                         onClick={() => openProductDetails(product)}
                         aria-label={`Options for ${product.name}`}
                         title="Product options"
-                        className="relative h-14 w-14 shrink-0 overflow-hidden rounded-2xl bg-slate-100"
+                        className="relative h-14 w-14 shrink-0 overflow-hidden rounded-2xl bg-slate-100 lg:h-16 lg:w-16"
                       >
                         <ProductImage
                           imageUrl={product.image_url}
@@ -2167,10 +2020,10 @@ export function PosTerminalPage() {
                         onClick={() => openProductDetails(product)}
                         className="min-w-0 flex-1 py-1 text-left"
                       >
-                        <p className="line-clamp-2 break-words text-[15px] font-semibold leading-5 text-slate-800">
+                        <p className="line-clamp-2 break-words text-[15px] font-semibold leading-5 text-slate-800 lg:text-base">
                           {product.name}
                         </p>
-                        <p className="mt-0.5 truncate text-xs text-slate-400">
+                        <p className="mt-0.5 truncate text-xs text-slate-400 lg:text-sm">
                           {product.variants.length > 1
                             ? `${product.variants.length} variants`
                             : (variant?.name ?? product.sku ?? product.base_unit ?? "")}
