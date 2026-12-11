@@ -188,7 +188,7 @@ export function PosSearchBox({
         }}
         onBlur={() => setDismissed(true)}
         placeholder="Search products by name, SKU or barcode…"
-        className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-9 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-amber-400 focus:bg-white focus:ring-2 focus:ring-amber-200"
+        className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-9 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-amber-400 focus:bg-white focus:ring-2 focus:ring-amber-200 sm:h-10 sm:text-sm"
       />
       {value !== "" && (
         <button
@@ -212,17 +212,20 @@ export function PosSearchBox({
           onMouseDown={(event) => event.preventDefault()}
         >
           {isFetching && results.length === 0 && (
-            <p role="status" className="px-3 py-2.5 text-xs text-slate-400">
+            <p
+              role="status"
+              className="px-4 py-3 text-sm text-slate-400 sm:px-3 sm:py-2.5 sm:text-xs"
+            >
               Searching…
             </p>
           )}
           {isError && (
-            <p role="alert" className="px-3 py-2.5 text-xs text-red-500">
+            <p role="alert" className="px-4 py-3 text-sm text-red-500 sm:px-3 sm:py-2.5 sm:text-xs">
               Search failed. Check the connection and try again.
             </p>
           )}
           {!isFetching && !isError && results.length === 0 && (
-            <p className="px-3 py-2.5 text-xs text-slate-400">
+            <p className="px-4 py-3 text-sm text-slate-400 sm:px-3 sm:py-2.5 sm:text-xs">
               No products match “{value.trim()}”.
             </p>
           )}
@@ -231,7 +234,7 @@ export function PosSearchBox({
             id={listboxId}
             role="listbox"
             aria-label="Product suggestions"
-            className="max-h-80 overflow-y-auto py-1"
+            className="max-h-[55vh] overflow-y-auto py-1 sm:max-h-80"
           >
             {results.map((product, index) => {
               const { price, belowCost } = suggestionPrice(product);
@@ -244,11 +247,11 @@ export function PosSearchBox({
                   role="option"
                   aria-selected={highlighted}
                   onClick={() => choose(product)}
-                  className={`flex cursor-pointer items-center gap-3 px-3 py-2 transition ${
+                  className={`flex cursor-pointer items-center gap-3.5 px-4 py-3 transition active:bg-amber-50 sm:gap-3 sm:px-3 sm:py-2 ${
                     highlighted ? "bg-amber-100" : "hover:bg-slate-50"
                   }`}
                 >
-                  <span className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-slate-100">
+                  <span className="h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-slate-100 sm:h-10 sm:w-10 sm:rounded-lg">
                     <ProductImage
                       imageUrl={product.image_url}
                       name={product.name}
@@ -256,15 +259,17 @@ export function PosSearchBox({
                     />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold text-slate-800">
+                    <span className="block truncate text-[15px] font-semibold leading-snug text-slate-800 sm:text-sm">
                       {product.name}
                     </span>
                     {meta !== "" && (
-                      <span className="block truncate text-[11px] text-slate-400">{meta}</span>
+                      <span className="mt-0.5 block truncate text-xs text-slate-400 sm:text-[11px]">
+                        {meta}
+                      </span>
                     )}
                   </span>
                   <span
-                    className={`shrink-0 text-sm font-bold ${belowCost ? "text-red-600" : "text-amber-600"}`}
+                    className={`shrink-0 text-base font-bold sm:text-sm ${belowCost ? "text-red-600" : "text-amber-600"}`}
                     title={belowCost ? "Selling price is at or below cost" : undefined}
                   >
                     {price === null ? "No price" : `KES ${price.toLocaleString("en-KE")}`}

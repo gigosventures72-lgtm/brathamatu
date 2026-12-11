@@ -3,8 +3,6 @@ import {
   BadgeCheck,
   Bell,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   ClipboardList,
   Info,
   LogOut,
@@ -55,7 +53,6 @@ import {
   useCreatePosTerminal,
   useOpenPosShift,
   usePosActivities,
-  usePosCategories,
   usePosCustomers,
   usePosDiscountAllowance,
   usePosProducts,
@@ -78,9 +75,9 @@ import { PosSearchBox } from "./PosSearchBox";
 import { BarcodeScanDialog } from "./BarcodeScanDialog";
 import { POS_SHORTCUT_HELP, resolvePosShortcut, type PosShortcutAction } from "./posKeyboard";
 import { PosDiscountDialog, type AppliedDiscount } from "./PosDiscountDialog";
-import type { CreateSaleInput, PosCategory, PosCustomer, PosSale } from "../../lib/api/pos";
+import type { CreateSaleInput, PosCustomer, PosSale } from "../../lib/api/pos";
 import { getCheckoutOptionGuide } from "../../lib/pos/industryOptions";
-import { getCategoryIcon, getPosOrderTypes } from "../../lib/pos/categoryPresentation";
+import { getPosOrderTypes } from "../../lib/pos/categoryPresentation";
 import { atOrBelowCostPrice, variantCostPrice } from "../../lib/pricing";
 import {
   useMarkAllNotificationsRead,
@@ -179,7 +176,6 @@ export function PosTerminalPage() {
 
   const terminalsQuery = usePosTerminals(tenantId, posEnabled);
   const shiftsQuery = usePosShifts(tenantId, posEnabled && (canOpenShift || canManagePos));
-  const productCategoriesQuery = usePosCategories(tenantId, posEnabled);
   const createTerminal = useCreatePosTerminal(tenantId);
   const createSale = useCreatePosSale(tenantId);
   const notificationsQuery = useNotifications(undefined, posEnabled);
@@ -204,9 +200,6 @@ export function PosTerminalPage() {
   const [selectedProductIndex, setSelectedProductIndex] = useState(-1);
   const [brand, setBrand] = useState("");
   const [brandTerm, setBrandTerm] = useState("");
-  const [category, setCategory] = useState("");
-  const [categoryTerm, setCategoryTerm] = useState("");
-  const [selectedProductCategoryId, setSelectedProductCategoryId] = useState("");
   const [letter, setLetter] = useState("");
   const [letterTerm, setLetterTerm] = useState("");
   const [searchPage, setSearchPage] = useState(1);
@@ -368,10 +361,8 @@ export function PosTerminalPage() {
   const primaryRegisteredCategorySlug = (activitiesQuery.data ?? []).find(
     (activity) => activity.status === "active" && activity.is_primary,
   )?.category?.slug;
-  const productCategories = productCategoriesQuery.data ?? [];
   useEffect(() => {
     setProfileContext({});
-    setSelectedProductCategoryId("");
   }, [activeTerminal?.id]);
   useEffect(() => {
     if (!newTerminalCategory && primaryRegisteredCategorySlug) {
@@ -385,10 +376,6 @@ export function PosTerminalPage() {
       activityId: activityId || undefined,
       search: searchTerm || undefined,
       brand: brandTerm || undefined,
-      category:
-        searchTerm || brandTerm || letterTerm
-          ? undefined
-          : selectedProductCategoryId || categoryTerm || undefined,
       letter: letterTerm || undefined,
       page: searchPage,
       perPage: 24,
@@ -499,7 +486,6 @@ export function PosTerminalPage() {
     setActivityId(nextActivityId);
     setSearchPage(1);
     setSelectedProductIndex(-1);
-    setSelectedProductCategoryId("");
     setError(null);
   }
   function requestActivityChange(nextActivityId: string) {
@@ -660,10 +646,8 @@ export function PosTerminalPage() {
   });
 
   function runSearch() {
-    setSelectedProductCategoryId("");
     setSearchTerm(search.trim());
     setBrandTerm(brand.trim());
-    setCategoryTerm(category.trim());
     setLetterTerm(letter.trim());
     setSearchPage(1);
     setSelectedProductIndex(-1);
@@ -1174,11 +1158,7 @@ export function PosTerminalPage() {
       </Alert>
     );
   }
-  if (
-    terminalsQuery.isLoading ||
-    ((canOpenShift || canManagePos) && shiftsQuery.isLoading) ||
-    productCategoriesQuery.isLoading
-  ) {
+  if (terminalsQuery.isLoading || ((canOpenShift || canManagePos) && shiftsQuery.isLoading)) {
     return <div className="py-16 text-center text-gray-500">Loading POS…</div>;
   }
 
@@ -1189,16 +1169,6 @@ export function PosTerminalPage() {
       .slice(0, 2)
       .map((part) => part[0]?.toUpperCase())
       .join("") || "BM";
-
-  function chooseProductCategory(category: PosCategory | null) {
-    setSelectedProductCategoryId(category?.id ?? "");
-    setCategory("");
-    setCategoryTerm("");
-    setSearch("");
-    setSearchTerm("");
-    setSearchPage(1);
-    setSelectedProductIndex(-1);
-  }
 
   function startNewOrder() {
     if (cart.length > 0) {
@@ -1228,13 +1198,6 @@ export function PosTerminalPage() {
   const cartItemCount = cart.reduce((sum, line) => sum + line.quantity, 0);
   const customers = customersQuery.data ?? [];
   const numPadDoneDisabled = numPad?.mode === "quantity" ? !(Number(numPad.draft) > 0) : false;
-
-  function scrollCategoryRail(direction: -1 | 1) {
-    document.getElementById("pos-category-rail")?.scrollBy({
-      left: direction * 360,
-      behavior: "smooth",
-    });
-  }
 
   function openQuantityPad(index: number) {
     const line = cart[index];
@@ -1654,8 +1617,7 @@ export function PosTerminalPage() {
         unknownBarcode ||
         posClosed ||
         brandingQuery.isError ||
-        taxonomyQuery.isError ||
-        productCategoriesQuery.isError) && (
+        taxonomyQuery.isError) && (
         <div className="shrink-0 space-y-2 bg-white px-3 py-2 sm:px-4 lg:pr-[408px]">
         {notice && (
           <div
@@ -1713,86 +1675,8 @@ export function PosTerminalPage() {
             category.
           </Alert>
         )}
-        {productCategoriesQuery.isError && (
-          <Alert kind="error">
-            Catalogue categories could not be loaded. Product search is still available.
-          </Alert>
-        )}
         </div>
       )}
-
-      <nav
-        aria-label="Product categories"
-        className="flex shrink-0 items-center gap-1 border-b border-slate-200 bg-white px-2 py-2 lg:pr-[408px]"
-      >
-        <button
-          type="button"
-          aria-label="Scroll categories left"
-          onClick={() => scrollCategoryRail(-1)}
-          className="hidden h-9 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 sm:flex"
-        >
-          <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-        </button>
-        <div
-          id="pos-category-rail"
-          className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pb-0.5 [scrollbar-width:thin]"
-        >
-          <button
-            type="button"
-            aria-pressed={!selectedProductCategoryId && !categoryTerm}
-            onClick={() => chooseProductCategory(null)}
-            className={`flex h-9 shrink-0 items-center gap-2 rounded-full border px-3 text-sm font-semibold sm:h-10 sm:px-4 transition focus-visible:outline-2 focus-visible:outline-amber-500 ${
-              !selectedProductCategoryId && !categoryTerm
-                ? "border-amber-500 bg-amber-500 text-slate-900"
-                : "border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300 hover:bg-slate-100"
-            }`}
-          >
-            <ShoppingCart className="h-4 w-4" aria-hidden="true" />
-            All
-          </button>
-          {productCategories.map((productCategory) => {
-            const Icon = getCategoryIcon(productCategory.name);
-            const selected = selectedProductCategoryId === productCategory.id;
-            return (
-              <button
-                key={productCategory.id}
-                type="button"
-                aria-pressed={selected}
-                onClick={() => chooseProductCategory(productCategory)}
-                className={`flex h-9 shrink-0 items-center gap-2 rounded-full border px-3 text-sm font-semibold sm:h-10 sm:px-4 transition focus-visible:outline-2 focus-visible:outline-amber-500 ${
-                  selected
-                    ? "border-amber-500 bg-amber-500 text-slate-900"
-                    : "border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300 hover:bg-slate-100"
-                }`}
-              >
-                <Icon className="h-4 w-4" aria-hidden="true" />
-                {productCategory.name}
-                {productCategory.products_count > 0 && (
-                  <span
-                    className={`rounded-full px-1.5 text-[10px] font-bold ${selected ? "bg-slate-900/15" : "bg-slate-200 text-slate-500"}`}
-                  >
-                    {productCategory.products_count}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-          {productCategoriesQuery.isError && (
-            <p className="px-2 text-[10px] text-red-500">Categories could not be loaded.</p>
-          )}
-          {productCategories.length === 0 && !productCategoriesQuery.isError && (
-            <p className="px-2 text-[10px] text-slate-400">No catalogue categories yet.</p>
-          )}
-        </div>
-        <button
-          type="button"
-          aria-label="Scroll categories right"
-          onClick={() => scrollCategoryRail(1)}
-          className="hidden h-9 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 sm:flex"
-        >
-          <ChevronRight className="h-4 w-4" aria-hidden="true" />
-        </button>
-      </nav>
 
       <main className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-[minmax(0,1fr)_400px] lg:overflow-hidden">
         <section className="flex min-w-0 flex-col lg:min-h-0 lg:overflow-hidden">
@@ -2002,13 +1886,6 @@ export function PosTerminalPage() {
                   onChange={(event) => setBrand(event.target.value)}
                   placeholder="Any brand"
                 />
-                <Field
-                  label="Category"
-                  name="pos_category_filter"
-                  value={category}
-                  onChange={(event) => setCategory(event.target.value)}
-                  placeholder="Any category"
-                />
                 <Select
                   label="Letter"
                   name="pos_letter_filter"
@@ -2025,12 +1902,7 @@ export function PosTerminalPage() {
                 <Button
                   variant="secondary"
                   onClick={runSearch}
-                  disabled={
-                    search.trim() === "" &&
-                    brand.trim() === "" &&
-                    category.trim() === "" &&
-                    letter.trim() === ""
-                  }
+                  disabled={search.trim() === "" && brand.trim() === "" && letter.trim() === ""}
                 >
                   Apply filters
                 </Button>
@@ -2051,23 +1923,17 @@ export function PosTerminalPage() {
                   : "Products could not be loaded. Check the connection and try the search again."}
               </Alert>
             )}
-            {(searchTerm !== "" ||
-              brandTerm !== "" ||
-              categoryTerm !== "" ||
-              selectedProductCategoryId !== "" ||
-              letterTerm !== "") &&
+            {(searchTerm !== "" || brandTerm !== "" || letterTerm !== "") &&
               !productsQuery.isFetching &&
               searchResults.length === 0 && (
                 <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-400">
-                  No active products matched this search or category.
+                  No active products matched this search.
                 </p>
               )}
             {searchResults.length === 0 &&
               !productsQuery.isFetching &&
               searchTerm === "" &&
               brandTerm === "" &&
-              categoryTerm === "" &&
-              !selectedProductCategoryId &&
               letterTerm === "" && (
                 <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-400">
                   No active catalogue products are available for this terminal.
