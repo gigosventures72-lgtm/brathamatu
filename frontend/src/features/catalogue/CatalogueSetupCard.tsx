@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Clock, FileSpreadsheet, Sparkles, UploadCloud, XCircle } from "lucide-react";
-import { Alert, Badge, Button, Card, Field, Select } from "../../components/ui";
+import { Alert, Badge, Button, Field, Select } from "../../components/ui";
 import {
   Dialog,
   DialogContent,
@@ -166,46 +166,55 @@ export function CatalogueSetupCard({
 
   if (requests.isLoading) return null;
 
-  return (
-    <Card
-      title="Automatic catalogue setup"
-      description="Not sure how to list all your products? Send us your price lists, books or photos — we build the catalogue for you."
-    >
-      <div className="space-y-4">
-        {notice ? <Alert kind="success">{notice}</Alert> : null}
-        {error ? <Alert kind="error">{error}</Alert> : null}
+  const hasNotices = Boolean(notice || error);
 
-        {!active ? (
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-ws-muted">
-              Upload spreadsheets, manual books or images of your products. We quote a fixed price
-              and an estimated setup time based on your item count.
+  return (
+    <section className="ws-card px-4 py-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-ws-gold/10 text-ws-gold">
+            <Sparkles className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-sm font-semibold text-ws-text">Automatic catalogue setup</h2>
+            <p className="truncate text-xs text-ws-muted">
+              {active
+                ? "We are building your catalogue — track progress below."
+                : "Send us price lists, books or photos — we set up your catalogue for you."}
             </p>
-            {canRequest && (
-              <Button onClick={() => setDialogOpen(true)}>
-                <Sparkles className="h-4 w-4" aria-hidden="true" />
-                Request automatic setup
-              </Button>
-            )}
           </div>
-        ) : (
-          <SetupRequestStatus
-            request={active}
-            canAccept={canAccept}
-            canPay={canPay}
-            canCancel={canRequest}
-            payMethod={payMethod}
-            payReference={payReference}
-            onPayMethod={setPayMethod}
-            onPayReference={setPayReference}
-            onAction={(kind) => act.mutate({ id: active.id, kind })}
-            onCancelRequest={() => setConfirmCancel(active.id)}
-            onDownload={(documentId, name) => void downloadDocument(active, documentId, name)}
-            downloading={downloading}
-            busy={act.isPending}
-          />
+        </div>
+        {!active && canRequest && (
+          <Button className="px-3 py-1.5 text-xs" onClick={() => setDialogOpen(true)}>
+            Request setup
+          </Button>
         )}
       </div>
+
+      {(hasNotices || active) && (
+        <div className="mt-3 space-y-3 border-t border-ws-line pt-3">
+          {notice ? <Alert kind="success">{notice}</Alert> : null}
+          {error ? <Alert kind="error">{error}</Alert> : null}
+
+          {active && (
+            <SetupRequestStatus
+              request={active}
+              canAccept={canAccept}
+              canPay={canPay}
+              canCancel={canRequest}
+              payMethod={payMethod}
+              payReference={payReference}
+              onPayMethod={setPayMethod}
+              onPayReference={setPayReference}
+              onAction={(kind) => act.mutate({ id: active.id, kind })}
+              onCancelRequest={() => setConfirmCancel(active.id)}
+              onDownload={(documentId, name) => void downloadDocument(active, documentId, name)}
+              downloading={downloading}
+              busy={act.isPending}
+            />
+          )}
+        </div>
+      )}
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent>
@@ -299,7 +308,7 @@ export function CatalogueSetupCard({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </Card>
+    </section>
   );
 }
 
