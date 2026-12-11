@@ -3,6 +3,7 @@ import {
   BadgeCheck,
   Bell,
   ChevronDown,
+  ChevronRight,
   ClipboardList,
   Info,
   LogOut,
@@ -2275,9 +2276,7 @@ export function PosTerminalPage() {
           className={`flex min-h-0 w-full flex-col overflow-hidden bg-white transition-[transform,visibility] duration-300 ease-out max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:top-auto max-lg:z-40 max-lg:h-[85dvh] max-lg:rounded-t-3xl max-lg:shadow-2xl lg:fixed lg:inset-y-0 lg:right-0 lg:left-auto lg:z-30 lg:w-[400px] lg:rounded-none lg:border-l-2 lg:border-slate-300 lg:shadow-none ${
             cartOpen
               ? "max-lg:visible max-lg:translate-y-0"
-              : cartItemCount > 0
-                ? "max-lg:visible max-lg:translate-y-[calc(100%-72px)]"
-                : "max-lg:invisible max-lg:translate-y-full"
+              : "max-lg:invisible max-lg:translate-y-full"
           }`}
         >
           <div
@@ -3064,6 +3063,34 @@ export function PosTerminalPage() {
             )}
           </div>
         </aside>
+
+        {cartItemCount > 0 && !cartOpen && (
+          <button
+            type="button"
+            onClick={() => setCartOpen(true)}
+            aria-label={`Open cart — ${cartItemCount} item${cartItemCount === 1 ? "" : "s"}, total ${money(total, currency)}`}
+            className="fixed inset-x-0 bottom-0 z-40 flex items-center gap-3 border-t border-slate-200 bg-white/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 text-left shadow-[0_-10px_30px_rgba(15,23,42,0.10)] backdrop-blur transition-transform active:scale-[0.99] lg:hidden"
+          >
+            <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-amber-700">
+              <ShoppingCart className="h-5 w-5" aria-hidden="true" />
+              <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-bold text-slate-900">
+                {cartItemCount}
+              </span>
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Cart · {activeTerminal?.name ?? "No terminal"}
+              </span>
+              <span className="block truncate text-sm font-bold text-slate-900">
+                {cartItemCount} item{cartItemCount === 1 ? "" : "s"} · {money(total, currency)}
+              </span>
+            </span>
+            <span className="flex h-11 shrink-0 items-center gap-1.5 rounded-2xl bg-amber-500 px-4 text-sm font-bold text-slate-900">
+              Checkout
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
+            </span>
+          </button>
+        )}
       </main>
 
       <Dialog
