@@ -1505,6 +1505,7 @@ export function PosTerminalPage() {
           aria-haspopup="dialog"
           aria-expanded={navigationMenu.isOpen}
           aria-controls="app-navigation-drawer"
+          title="Menu"
           className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-amber-500"
         >
           <Menu className="h-4 w-4" aria-hidden="true" />
@@ -1593,6 +1594,7 @@ export function PosTerminalPage() {
             aria-label={`Notifications${(notificationsQuery.data?.unread_count ?? 0) > 0 ? `, ${notificationsQuery.data?.unread_count} unread` : ""}`}
             aria-haspopup="dialog"
             aria-expanded={showNotificationsDialog}
+            title="Notifications"
             className="relative flex h-9 w-9 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
           >
             <Bell className="h-4 w-4" aria-hidden="true" />
@@ -1605,6 +1607,7 @@ export function PosTerminalPage() {
           <Link
             to="/profile"
             aria-label={`Cashier ${user?.name ?? ""}`}
+            title={user?.name ? `Cashier — ${user.name}` : "Cashier profile"}
             className="flex h-9 w-9 items-center justify-center rounded-full bg-amber-400 text-[10px] font-bold text-slate-900"
           >
             {cashierInitials}
@@ -1631,6 +1634,7 @@ export function PosTerminalPage() {
             <button
               type="button"
               aria-label="Dismiss notice"
+              title="Dismiss"
               onClick={() => setNotice(null)}
               className="text-emerald-500 hover:text-emerald-800"
             >
@@ -1807,6 +1811,7 @@ export function PosTerminalPage() {
                     to="/pos/back-office"
                     className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 transition hover:bg-white hover:text-slate-700"
                     aria-label="POS back office"
+                    title="POS back office"
                   >
                     <ClipboardList className="h-4 w-4" aria-hidden="true" />
                   </Link>
@@ -1816,6 +1821,7 @@ export function PosTerminalPage() {
                     to="/pos/shifts"
                     className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 transition hover:bg-white hover:text-slate-700"
                     aria-label="POS shifts"
+                    title="POS shifts"
                   >
                     <Store className="h-4 w-4" aria-hidden="true" />
                   </Link>
@@ -1825,6 +1831,7 @@ export function PosTerminalPage() {
                     to="/pos/stocktake"
                     className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 transition hover:bg-white hover:text-slate-700"
                     aria-label="POS stock-taking"
+                    title="POS stock-taking"
                   >
                     <Tags className="h-4 w-4" aria-hidden="true" />
                   </Link>
@@ -2012,6 +2019,7 @@ export function PosTerminalPage() {
                         <button
                           type="button"
                           aria-label={`Details and options for ${product.name}`}
+                          title="Details and options"
                           onClick={() => openProductDetails(product)}
                           className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-slate-600 shadow-sm transition hover:bg-white hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-amber-500"
                         >
@@ -2050,6 +2058,7 @@ export function PosTerminalPage() {
                             <button
                               type="button"
                               aria-label={`Remove one ${product.name}`}
+                              title="Decrease quantity"
                               onClick={() => {
                                 if (firstLineIndex < 0) return;
                                 setActiveCartIndex(firstLineIndex);
@@ -2072,6 +2081,7 @@ export function PosTerminalPage() {
                             <button
                               type="button"
                               aria-label={`Add one ${product.name}`}
+                              title="Increase quantity"
                               onClick={() => variant && addToCart(product, undefined, variant.id)}
                               disabled={lookupBusy || !canAdd}
                               className="flex h-8 w-8 items-center justify-center rounded-full bg-amber-500 text-slate-900 transition hover:bg-amber-400 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-amber-600"
@@ -2133,6 +2143,7 @@ export function PosTerminalPage() {
                         type="button"
                         onClick={() => openProductDetails(product)}
                         aria-label={`Options for ${product.name}`}
+                        title="Product options"
                         className="relative h-14 w-14 shrink-0 overflow-hidden rounded-2xl bg-slate-100"
                       >
                         <ProductImage
@@ -2176,6 +2187,7 @@ export function PosTerminalPage() {
                             <button
                               type="button"
                               aria-label={`Remove one ${product.name}`}
+                              title="Decrease quantity"
                               onClick={() => {
                                 if (firstLineIndex < 0) return;
                                 setActiveCartIndex(firstLineIndex);
@@ -2198,6 +2210,7 @@ export function PosTerminalPage() {
                             <button
                               type="button"
                               aria-label={`Add one ${product.name}`}
+                              title="Increase quantity"
                               onClick={() => variant && addToCart(product, undefined, variant.id)}
                               disabled={lookupBusy || !canAdd}
                               className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-500 text-slate-900 transition hover:bg-amber-400 active:bg-amber-300 disabled:opacity-50"
@@ -2334,6 +2347,7 @@ export function PosTerminalPage() {
               <button
                 type="button"
                 aria-label="Close cart"
+                title="Close cart"
                 onClick={(event) => {
                   event.stopPropagation();
                   setCartOpen(false);
@@ -2554,6 +2568,7 @@ export function PosTerminalPage() {
                         <button
                           type="button"
                           aria-label={`Remove ${line.product_name} from order`}
+                          title="Remove item"
                           onClick={() => removeLine(index)}
                           className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-slate-400 hover:bg-red-50 hover:text-red-500"
                         >
@@ -2565,6 +2580,7 @@ export function PosTerminalPage() {
                           <button
                             type="button"
                             aria-label={`Decrease quantity of ${line.product_name}`}
+                            title="Decrease quantity"
                             onClick={() => {
                               setActiveCartIndex(index);
                               const step = quantityStep(resolveLineKind(line), line.unit);
@@ -2582,6 +2598,7 @@ export function PosTerminalPage() {
                           <button
                             type="button"
                             aria-label={`Set quantity for ${line.product_name}`}
+                            title="Set quantity"
                             onClick={() => openQuantityPad(index)}
                             className="h-8 min-w-12 rounded-lg border border-slate-200 bg-white px-2 text-center text-xs font-bold text-slate-800 transition hover:border-amber-400 focus-visible:outline-2 focus-visible:outline-amber-500"
                           >
@@ -2590,6 +2607,7 @@ export function PosTerminalPage() {
                           <button
                             type="button"
                             aria-label={`Increase quantity of ${line.product_name}`}
+                            title="Increase quantity"
                             onClick={() => {
                               setActiveCartIndex(index);
                               const step = quantityStep(resolveLineKind(line), line.unit);
@@ -3785,6 +3803,7 @@ export function PosTerminalPage() {
               <button
                 type="button"
                 aria-label="Dismiss receipt notice"
+                title="Dismiss"
                 onClick={() => setReceiptPopupDismissed(true)}
                 className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
               >

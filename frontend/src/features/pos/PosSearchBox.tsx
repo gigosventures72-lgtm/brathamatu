@@ -194,6 +194,7 @@ export function PosSearchBox({
         <button
           type="button"
           aria-label="Clear search"
+          title="Clear search"
           onClick={() => {
             onValueChange("");
             onActiveIndexChange(-1);
@@ -213,10 +214,11 @@ export function PosSearchBox({
           className="absolute left-0 right-0 top-full z-40 mt-1 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl max-lg:fixed max-lg:inset-0 max-lg:z-50 max-lg:m-0 max-lg:flex max-lg:flex-col max-lg:rounded-none max-lg:border-0 max-lg:shadow-none"
           onMouseDown={(event) => event.preventDefault()}
         >
-          <div className="flex items-center gap-3 border-b border-slate-100 px-4 py-3 lg:hidden">
+          <div className="flex items-center gap-3 border-b border-slate-100 px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] lg:hidden">
             <button
               type="button"
               aria-label="Close search results"
+              title="Close search"
               onClick={() => {
                 setDismissed(true);
                 onActiveIndexChange(-1);
@@ -229,6 +231,7 @@ export function PosSearchBox({
             <div className="min-w-0 flex-1">
               <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
                 Search results
+                {results.length > 0 ? ` · ${results.length} shown` : ""}
               </p>
               <p className="truncate text-sm font-semibold text-slate-800">
                 {value.trim() === "" ? "All products" : `“${value.trim()}”`}
@@ -258,7 +261,7 @@ export function PosSearchBox({
             id={listboxId}
             role="listbox"
             aria-label="Product suggestions"
-            className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-1.5 lg:max-h-96 lg:flex-none"
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] lg:max-h-96 lg:flex-none lg:pb-1.5"
           >
             {results.map((product, index) => {
               const { price, belowCost } = suggestionPrice(product);
