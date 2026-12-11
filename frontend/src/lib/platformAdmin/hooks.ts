@@ -20,6 +20,8 @@ import {
   fetchPlatformRoles,
   fetchPlatformReferrals,
   updatePlatformReferral,
+  fetchPlatformCatalogueSetupRequests,
+  platformCatalogueSetupAction,
   invitePlatformUser,
   assignPlatformRole,
   revokePlatformRole,
@@ -207,5 +209,34 @@ export function useUpdatePlatformReferral() {
     mutationFn: ({ uuid, status }: { uuid: string; status: "signed_up" | "rewarded" | "voided" }) =>
       updatePlatformReferral(uuid, status),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: key("referrals") }),
+  });
+}
+
+export function usePlatformCatalogueSetupRequests(params: {
+  search?: string;
+  status?: string;
+  page?: number;
+}) {
+  return useQuery({
+    queryKey: key("catalogue-setup-requests", params),
+    queryFn: () => fetchPlatformCatalogueSetupRequests(params),
+    retry: false,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function usePlatformCatalogueSetupAction() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      uuid,
+      action,
+      body,
+    }: {
+      uuid: string;
+      action: "quote" | "reject" | "mark-paid" | "start" | "complete";
+      body?: Record<string, unknown>;
+    }) => platformCatalogueSetupAction(uuid, action, body),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: key("catalogue-setup-requests") }),
   });
 }

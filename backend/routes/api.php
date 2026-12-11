@@ -49,6 +49,7 @@ use App\Http\Controllers\Api\V1\Platform\Marketing\SocialPostController;
 use App\Http\Controllers\Api\V1\Platform\Marketing\StructuredDataController;
 use App\Http\Controllers\Api\V1\Platform\PayoutController as PlatformPayoutController;
 use App\Http\Controllers\Api\V1\Platform\PlatformCapabilityController;
+use App\Http\Controllers\Api\V1\Platform\PlatformCatalogueSetupRequestController;
 use App\Http\Controllers\Api\V1\Platform\PlatformConfigurationController;
 use App\Http\Controllers\Api\V1\Platform\PlatformCountController;
 use App\Http\Controllers\Api\V1\Platform\PlatformEntitlementController;
@@ -80,6 +81,7 @@ use App\Http\Controllers\Api\V1\Tenant\CatalogueDeclarationController;
 use App\Http\Controllers\Api\V1\Tenant\CatalogueImportController;
 use App\Http\Controllers\Api\V1\Tenant\CatalogueIntelligenceController;
 use App\Http\Controllers\Api\V1\Tenant\CataloguePricingController;
+use App\Http\Controllers\Api\V1\Tenant\CatalogueSetupRequestController;
 use App\Http\Controllers\Api\V1\Tenant\DataImportController;
 use App\Http\Controllers\Api\V1\Tenant\DepartmentController;
 use App\Http\Controllers\Api\V1\Tenant\IntegrationController;
@@ -337,6 +339,14 @@ Route::prefix('v1')->group(function (): void {
         Route::patch('/tenants/{tenant:uuid}/catalogue/imports/{catalogueImport:uuid}/mapping', [CatalogueImportController::class, 'updateMapping']);
         Route::post('/tenants/{tenant:uuid}/catalogue/imports/{catalogueImport:uuid}/commit', [CatalogueImportController::class, 'commit']);
         Route::get('/tenants/{tenant:uuid}/catalogue/imports/{catalogueImport:uuid}/errors', [CatalogueImportController::class, 'errors']);
+
+        Route::get('/tenants/{tenant:uuid}/catalogue-setup-requests', [CatalogueSetupRequestController::class, 'index']);
+        Route::post('/tenants/{tenant:uuid}/catalogue-setup-requests', [CatalogueSetupRequestController::class, 'store'])->middleware('throttle:10,1');
+        Route::get('/tenants/{tenant:uuid}/catalogue-setup-requests/{setupRequest:uuid}', [CatalogueSetupRequestController::class, 'show']);
+        Route::post('/tenants/{tenant:uuid}/catalogue-setup-requests/{setupRequest:uuid}/accept-quote', [CatalogueSetupRequestController::class, 'acceptQuote']);
+        Route::post('/tenants/{tenant:uuid}/catalogue-setup-requests/{setupRequest:uuid}/payment', [CatalogueSetupRequestController::class, 'submitPayment']);
+        Route::post('/tenants/{tenant:uuid}/catalogue-setup-requests/{setupRequest:uuid}/cancel', [CatalogueSetupRequestController::class, 'cancel']);
+        Route::get('/tenants/{tenant:uuid}/catalogue-setup-requests/{setupRequest:uuid}/documents/{document:uuid}/download', [CatalogueSetupRequestController::class, 'document']);
 
         Route::get('/tenants/{tenant:uuid}/imports/types', [DataImportController::class, 'types']);
         Route::get('/tenants/{tenant:uuid}/imports/types/{type}/template', [DataImportController::class, 'template']);
@@ -684,6 +694,23 @@ Route::prefix('v1')->group(function (): void {
                 ->middleware('permission:tenant.view');
             Route::patch('/referrals/{referral:uuid}', [PlatformReferralController::class, 'update'])
                 ->middleware('permission:tenant.update');
+
+            Route::get('/catalogue-setup-requests', [PlatformCatalogueSetupRequestController::class, 'index'])
+                ->middleware('permission:tenant.view');
+            Route::get('/catalogue-setup-requests/{setupRequest:uuid}', [PlatformCatalogueSetupRequestController::class, 'show'])
+                ->middleware('permission:tenant.view');
+            Route::post('/catalogue-setup-requests/{setupRequest:uuid}/quote', [PlatformCatalogueSetupRequestController::class, 'issueQuote'])
+                ->middleware('permission:tenant.update');
+            Route::post('/catalogue-setup-requests/{setupRequest:uuid}/reject', [PlatformCatalogueSetupRequestController::class, 'reject'])
+                ->middleware('permission:tenant.update');
+            Route::post('/catalogue-setup-requests/{setupRequest:uuid}/mark-paid', [PlatformCatalogueSetupRequestController::class, 'markPaid'])
+                ->middleware('permission:tenant.update');
+            Route::post('/catalogue-setup-requests/{setupRequest:uuid}/start', [PlatformCatalogueSetupRequestController::class, 'start'])
+                ->middleware('permission:tenant.update');
+            Route::post('/catalogue-setup-requests/{setupRequest:uuid}/complete', [PlatformCatalogueSetupRequestController::class, 'complete'])
+                ->middleware('permission:tenant.update');
+            Route::get('/catalogue-setup-requests/{setupRequest:uuid}/documents/{document:uuid}/download', [PlatformCatalogueSetupRequestController::class, 'document'])
+                ->middleware('permission:tenant.view');
             Route::get('/users', [PlatformUserController::class, 'index'])
                 ->middleware('permission:platform.users.manage');
             Route::get('/roles', [PlatformUserController::class, 'roles'])

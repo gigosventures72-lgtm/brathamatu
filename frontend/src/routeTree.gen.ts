@@ -43,6 +43,7 @@ import { Route as businessTeamRouteImport } from './routes/business/team'
 import { Route as invitationsAcceptRouteImport } from './routes/invitations/accept'
 import { Route as platformAuditRouteImport } from './routes/platform/audit'
 import { Route as platformCataloguePricingRouteImport } from './routes/platform/catalogue-pricing'
+import { Route as platformCatalogueSetupRouteImport } from './routes/platform/catalogue-setup'
 import { Route as platformConfigurationRouteImport } from './routes/platform/configuration'
 import { Route as platformDevicesRouteImport } from './routes/platform/devices'
 import { Route as platformDomainsRouteImport } from './routes/platform/domains'
@@ -283,6 +284,11 @@ const platformCataloguePricingRoute =
     path: '/platform/catalogue-pricing',
     getParentRoute: () => rootRouteImport,
   } as any)
+const platformCatalogueSetupRoute = platformCatalogueSetupRouteImport.update({
+  id: '/platform/catalogue-setup',
+  path: '/platform/catalogue-setup',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const platformConfigurationRoute = platformConfigurationRouteImport.update({
   id: '/platform/configuration',
   path: '/platform/configuration',
@@ -678,6 +684,7 @@ export interface FileRoutesByFullPath {
   '/invitations/accept': typeof invitationsAcceptRoute
   '/platform/audit': typeof platformAuditRoute
   '/platform/catalogue-pricing': typeof platformCataloguePricingRoute
+  '/platform/catalogue-setup': typeof platformCatalogueSetupRoute
   '/platform/configuration': typeof platformConfigurationRoute
   '/platform/devices': typeof platformDevicesRoute
   '/platform/domains': typeof platformDomainsRoute
@@ -781,6 +788,7 @@ export interface FileRoutesByTo {
   '/invitations/accept': typeof invitationsAcceptRoute
   '/platform/audit': typeof platformAuditRoute
   '/platform/catalogue-pricing': typeof platformCataloguePricingRoute
+  '/platform/catalogue-setup': typeof platformCatalogueSetupRoute
   '/platform/configuration': typeof platformConfigurationRoute
   '/platform/devices': typeof platformDevicesRoute
   '/platform/domains': typeof platformDomainsRoute
@@ -885,6 +893,7 @@ export interface FileRoutesById {
   '/invitations/accept': typeof invitationsAcceptRoute
   '/platform/audit': typeof platformAuditRoute
   '/platform/catalogue-pricing': typeof platformCataloguePricingRoute
+  '/platform/catalogue-setup': typeof platformCatalogueSetupRoute
   '/platform/configuration': typeof platformConfigurationRoute
   '/platform/devices': typeof platformDevicesRoute
   '/platform/domains': typeof platformDomainsRoute
@@ -990,6 +999,7 @@ export interface FileRouteTypes {
     | '/invitations/accept'
     | '/platform/audit'
     | '/platform/catalogue-pricing'
+    | '/platform/catalogue-setup'
     | '/platform/configuration'
     | '/platform/devices'
     | '/platform/domains'
@@ -1093,6 +1103,7 @@ export interface FileRouteTypes {
     | '/invitations/accept'
     | '/platform/audit'
     | '/platform/catalogue-pricing'
+    | '/platform/catalogue-setup'
     | '/platform/configuration'
     | '/platform/devices'
     | '/platform/domains'
@@ -1196,6 +1207,7 @@ export interface FileRouteTypes {
     | '/invitations/accept'
     | '/platform/audit'
     | '/platform/catalogue-pricing'
+    | '/platform/catalogue-setup'
     | '/platform/configuration'
     | '/platform/devices'
     | '/platform/domains'
@@ -1300,6 +1312,7 @@ export interface RootRouteChildren {
   invitationsAcceptRoute: typeof invitationsAcceptRoute
   platformAuditRoute: typeof platformAuditRoute
   platformCataloguePricingRoute: typeof platformCataloguePricingRoute
+  platformCatalogueSetupRoute: typeof platformCatalogueSetupRoute
   platformConfigurationRoute: typeof platformConfigurationRoute
   platformDevicesRoute: typeof platformDevicesRoute
   platformDomainsRoute: typeof platformDomainsRoute
@@ -1607,6 +1620,13 @@ declare module '@tanstack/react-router' {
       path: '/platform/catalogue-pricing'
       fullPath: '/platform/catalogue-pricing'
       preLoaderRoute: typeof platformCataloguePricingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/platform/catalogue-setup': {
+      id: '/platform/catalogue-setup'
+      path: '/platform/catalogue-setup'
+      fullPath: '/platform/catalogue-setup'
+      preLoaderRoute: typeof platformCatalogueSetupRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/platform/configuration': {
@@ -2117,6 +2137,7 @@ const rootRouteChildren: RootRouteChildren = {
   invitationsAcceptRoute: invitationsAcceptRoute,
   platformAuditRoute: platformAuditRoute,
   platformCataloguePricingRoute: platformCataloguePricingRoute,
+  platformCatalogueSetupRoute: platformCatalogueSetupRoute,
   platformConfigurationRoute: platformConfigurationRoute,
   platformDevicesRoute: platformDevicesRoute,
   platformDomainsRoute: platformDomainsRoute,

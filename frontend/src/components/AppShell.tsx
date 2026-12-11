@@ -242,6 +242,11 @@ function useNavigation() {
           { to: "/platform", label: "Operations overview", icon: Gauge },
           can("tenant.view") && { to: "/platform/tenants", label: "Tenants", icon: Building2 },
           can("tenant.view") && { to: "/platform/referrals", label: "Referrals", icon: Gift },
+          can("tenant.view") && {
+            to: "/platform/catalogue-setup",
+            label: "Catalogue setup",
+            icon: PackageSearch,
+          },
           (can("stocktake.job.review") ||
             can("finance.payment.record") ||
             can("stocktake.quote.view")) && {

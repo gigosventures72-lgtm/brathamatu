@@ -209,6 +209,14 @@ class Tenant extends Model
     }
 
     /**
+     * Named for nested route model binding (/tenants/{tenant}/catalogue-setup-requests/{setupRequest}).
+     */
+    public function setupRequests(): HasMany
+    {
+        return $this->hasMany(CatalogueSetupRequest::class);
+    }
+
+    /**
      * Referrals this tenant created for other businesses.
      */
     public function referralsMade(): HasMany

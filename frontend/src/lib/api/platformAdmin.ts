@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { api } from "./client";
+import { catalogueSetupRequestSchema, type CatalogueSetupRequest } from "./catalogueSetup";
 
 const paginatedSchema = <T extends z.ZodTypeAny>(row: T) =>
   z.object({
@@ -348,4 +349,39 @@ export function updatePlatformReferral(
   return api
     .patch<{ uuid: string; status: string }>(`/platform/referrals/${uuid}`, { status })
     .then((data) => z.object({ uuid: z.string(), status: z.string() }).parse(data));
+}
+
+export interface PlatformCatalogueSetupRequestPage {
+  requests: CatalogueSetupRequest[];
+  pagination: { current_page: number; per_page: number; total: number; last_page: number };
+}
+
+export async function fetchPlatformCatalogueSetupRequests(params: {
+  search?: string;
+  status?: string;
+  page?: number;
+}): Promise<PlatformCatalogueSetupRequestPage> {
+  const { data, meta } = await api.getWithMeta<unknown>(
+    `/platform/catalogue-setup-requests${qs({ search: params.search, status: params.status, page: params.page })}`,
+  );
+  const extra = meta as Record<string, unknown> | undefined;
+  return {
+    requests: z.array(catalogueSetupRequestSchema).parse(data),
+    pagination: {
+      current_page: (extra?.current_page as number) ?? 1,
+      per_page: (extra?.per_page as number) ?? 20,
+      total: (extra?.total as number) ?? 0,
+      last_page: (extra?.last_page as number) ?? 1,
+    },
+  };
+}
+
+export function platformCatalogueSetupAction(
+  uuid: string,
+  action: "quote" | "reject" | "mark-paid" | "start" | "complete",
+  body?: Record<string, unknown>,
+): Promise<CatalogueSetupRequest> {
+  return api
+    .post<unknown>(`/platform/catalogue-setup-requests/${uuid}/${action}`, body)
+    .then((data) => catalogueSetupRequestSchema.parse(data));
 }

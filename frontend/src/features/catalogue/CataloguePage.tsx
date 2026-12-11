@@ -47,6 +47,7 @@ import {
 import { formatDateTime, formatKes } from "../../lib/formatting";
 import { atOrBelowCostPrice } from "../../lib/pricing";
 import { CollapsibleForm } from "../../components/ui";
+import { CatalogueSetupCard } from "./CatalogueSetupCard";
 
 function describeError(error: unknown): string {
   if (error instanceof ApiError) {
@@ -224,8 +225,8 @@ function ProductsPanel({
           {setupActivity && (
             <Alert kind="info">
               Setting up items for <strong>{setupActivity.name}</strong>. Products you add here
-              appear in the POS under the activities selected below — check{" "}
-              {setupActivity.name} (and any others) so they can be sold.
+              appear in the POS under the activities selected below — check {setupActivity.name}{" "}
+              (and any others) so they can be sold.
             </Alert>
           )}
 
@@ -1879,6 +1880,13 @@ export function CataloguePage() {
           </Button>
         ))}
       </div>
+
+      <CatalogueSetupCard
+        tenantId={tenantId}
+        canRequest={canImport}
+        canAccept={canUpdate}
+        canPay={permissions.includes("finance.payment.record")}
+      />
 
       {summary.isError && <Alert kind="error">The catalogue summary could not be loaded.</Alert>}
       {exportError && <Alert kind="error">{exportError}</Alert>}
