@@ -1535,36 +1535,56 @@ export function PosTerminalPage() {
           </span>
         </div>
 
-        <PosSearchBox
-          value={search}
-          onValueChange={(value) => {
-            setSearch(value);
-            setSelectedProductIndex(-1);
-          }}
-          results={searchResults}
-          isFetching={productsQuery.isFetching}
-          isError={productsQuery.isError}
-          activeIndex={selectedProductIndex}
-          onActiveIndexChange={setSelectedProductIndex}
-          onSelect={handleSearchSelect}
-          onCodeMiss={(code) => {
-            // Keyboard-wedge scanners (USB/Bluetooth guns) type the code then
-            // press Enter. Only treat barcode-shaped input as a missed scan —
-            // ordinary product-name searches stay silent.
-            if (/^(?=.*\d)[A-Za-z0-9\-_.]{4,29}$/.test(code)) {
-              setSearch("");
-              setSearchTerm("");
-              setSelectedProductIndex(-1);
-              setUnknownBarcode(code);
-            }
-          }}
-          inputRef={searchInputRef}
-        />
-        <p className="sr-only" aria-live="polite">
-          {searchResults[selectedProductIndex]
-            ? `Highlighted ${searchResults[selectedProductIndex].name}. Press Enter to add it to the order.`
-            : "Use the up and down arrow keys to highlight a product, then press Enter to add it."}
-        </p>
+        {terminals.length > 0 && (
+          <div className="flex items-center gap-1.5">
+            <span className="hidden text-[10px] font-bold uppercase tracking-wide text-slate-400 xl:inline">
+              Terminal
+            </span>
+            <select
+              aria-label="Terminal"
+              title="Terminal"
+              name="terminal"
+              value={activeTerminal?.id ?? ""}
+              onChange={(event) => setTerminalId(event.target.value)}
+              className="h-9 w-32 truncate rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 outline-none transition hover:border-slate-300 focus:border-amber-400 sm:w-40"
+            >
+              {terminals.map((terminal) => (
+                <option key={terminal.id} value={terminal.id}>
+                  {terminal.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        {activeTerminal && activityOptions.length > 0 && (
+          <div className="flex items-center gap-1.5">
+            <span className="hidden text-[10px] font-bold uppercase tracking-wide text-slate-400 xl:inline">
+              Activity
+            </span>
+            <select
+              aria-label="Activity"
+              title="Activity"
+              name="activity"
+              value={resolvedActivityId}
+              disabled={activityOptions.length === 1}
+              onChange={(event) => requestActivityChange(event.target.value)}
+              className="h-9 w-32 truncate rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 outline-none transition hover:border-slate-300 focus:border-amber-400 disabled:opacity-60 sm:w-40"
+            >
+              {!resolvedActivityId && <option value="">Select activity</option>}
+              {activityOptions.map((activity) => (
+                <option key={activity.id} value={activity.id}>
+                  {activity.name}
+                  {activity.assigned_to_terminal ? " · assigned" : ""}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        {activitiesQuery.isError && (
+          <p role="alert" className="text-xs text-red-500">
+            Activities unavailable
+          </p>
+        )}
 
         <div className="ml-auto flex shrink-0 items-center gap-1.5">
           <div
@@ -1580,16 +1600,6 @@ export function PosTerminalPage() {
               {online ? "Online" : "Offline"}
             </span>
           </div>
-          <button
-            type="button"
-            onClick={() => setShowBarcodeDialog(true)}
-            aria-label="Scan barcode"
-            title="Scan barcode — camera, scanner or manual entry"
-            className="flex h-9 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 transition hover:bg-slate-100"
-          >
-            <ScanLine className="h-3.5 w-3.5" aria-hidden="true" />
-            <span className="hidden sm:inline">Barcode</span>
-          </button>
           <button
             type="button"
             onClick={() => setShowNotificationsDialog(true)}
@@ -1687,22 +1697,8 @@ export function PosTerminalPage() {
       <main className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-[minmax(0,1fr)_400px] lg:overflow-hidden">
         <section className="flex min-w-0 flex-col lg:min-h-0 lg:overflow-hidden">
           <div className="flex flex-wrap items-end gap-x-3 gap-y-2 border-b border-slate-200 bg-white px-3 py-2 sm:px-4 lg:border-b-2 lg:border-blue-300">
-            {terminals.length > 0 ? (
-              <div className="w-36 sm:w-44">
-                <Select
-                  label="Terminal"
-                  name="terminal"
-                  value={activeTerminal?.id ?? ""}
-                  onChange={(event) => setTerminalId(event.target.value)}
-                >
-                  {terminals.map((terminal) => (
-                    <option key={terminal.id} value={terminal.id}>
-                      {terminal.name}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-            ) : canManagePos ? (
+            {terminals.length === 0 &&
+              (canManagePos ? (
               <div className="flex flex-wrap items-end gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2">
                 <div className="w-36 sm:w-44">
                   <Field
@@ -1755,32 +1751,52 @@ export function PosTerminalPage() {
               <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-500">
                 No terminal is set up yet. Ask a POS manager to create one.
               </p>
-            )}
-            {activitiesQuery.isError && (
-              <p role="alert" className="text-xs text-red-500">
-                Registered business activities could not be loaded.
-              </p>
-            )}
+            ))}
 
-            {activeTerminal && activityOptions.length > 0 && (
-              <div className="w-36 sm:w-44">
-                <Select
-                  label="Activity"
-                  name="activity"
-                  value={resolvedActivityId}
-                  disabled={activityOptions.length === 1}
-                  onChange={(event) => requestActivityChange(event.target.value)}
-                >
-                  {!resolvedActivityId && <option value="">Select activity</option>}
-                  {activityOptions.map((activity) => (
-                    <option key={activity.id} value={activity.id}>
-                      {activity.name}
-                      {activity.assigned_to_terminal ? " · assigned" : ""}
-                    </option>
-                  ))}
-                </Select>
+            <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:flex-1 sm:max-w-lg">
+              <div className="min-w-0 flex-1">
+                <PosSearchBox
+                  value={search}
+                  onValueChange={(value) => {
+                    setSearch(value);
+                    setSelectedProductIndex(-1);
+                  }}
+                  results={searchResults}
+                  isFetching={productsQuery.isFetching}
+                  isError={productsQuery.isError}
+                  activeIndex={selectedProductIndex}
+                  onActiveIndexChange={setSelectedProductIndex}
+                  onSelect={handleSearchSelect}
+                  onCodeMiss={(code) => {
+                    // Keyboard-wedge scanners (USB/Bluetooth guns) type the code then
+                    // press Enter. Only treat barcode-shaped input as a missed scan —
+                    // ordinary product-name searches stay silent.
+                    if (/^(?=.*\d)[A-Za-z0-9\-_.]{4,29}$/.test(code)) {
+                      setSearch("");
+                      setSearchTerm("");
+                      setSelectedProductIndex(-1);
+                      setUnknownBarcode(code);
+                    }
+                  }}
+                  inputRef={searchInputRef}
+                />
               </div>
-            )}
+              <button
+                type="button"
+                onClick={() => setShowBarcodeDialog(true)}
+                aria-label="Scan barcode"
+                title="Scan barcode — camera, scanner or manual entry"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-100 sm:h-10 sm:w-auto sm:gap-1.5 sm:px-3"
+              >
+                <ScanLine className="h-4 w-4" aria-hidden="true" />
+                <span className="hidden text-xs font-semibold sm:inline">Barcode</span>
+              </button>
+            </div>
+            <p className="sr-only" aria-live="polite">
+              {searchResults[selectedProductIndex]
+                ? `Highlighted ${searchResults[selectedProductIndex].name}. Press Enter to add it to the order.`
+                : "Use the up and down arrow keys to highlight a product, then press Enter to add it."}
+            </p>
 
             <div className="ml-auto flex flex-wrap items-center gap-1.5">
               {activeTerminal && (
