@@ -11,7 +11,9 @@ import {
   useCreatePosTransfer,
   usePosSales,
   usePosSuppliers,
+  useUpdatePosPurchase,
 } from "../../lib/pos/hooks";
+import type { PosPurchase } from "../../lib/api/pos";
 import { formatMoney } from "../../lib/formatting";
 
 function errorText(error: unknown, fallback: string): string {
@@ -305,23 +307,59 @@ interface PurchaseLine {
   option: VariantOption | null;
   quantity: string;
   unitCost: string;
+  batchId?: string | null;
 }
 
-export function RecordPurchaseForm({ tenantId, onSuccess, onCancel }: QuickActionProps) {
-  const purchases = useCreatePosPurchase(tenantId);
+function purchaseToLines(purchase: PosPurchase): PurchaseLine[] {
+  return purchase.items.map((item, index) => ({
+    key: index + 1,
+    option: item.variant_id
+      ? {
+          variantId: item.variant_id,
+          productName: item.product_name,
+          variantName: null,
+          sku: item.sku ?? null,
+          unit: item.unit,
+          category: null,
+        }
+      : null,
+    quantity: String(item.quantity),
+    unitCost: String(item.unit_cost),
+    batchId: item.batch_id ?? null,
+  }));
+}
+
+export function RecordPurchaseForm({
+  tenantId,
+  onSuccess,
+  onCancel,
+  purchase,
+}: QuickActionProps & { purchase?: PosPurchase | null }) {
+  const isEdit = purchase != null;
+  const createPurchase = useCreatePosPurchase(tenantId);
+  const updatePurchase = useUpdatePosPurchase(tenantId);
+  const saving = isEdit ? updatePurchase : createPurchase;
   const suppliers = usePosSuppliers(tenantId);
   const branches = useBranches(tenantId);
 
-  const [supplierId, setSupplierId] = useState("");
-  const [branchId, setBranchId] = useState("");
-  const [status, setStatus] = useState<"ordered" | "received">("received");
-  const [taxAmount, setTaxAmount] = useState("0");
-  const [notes, setNotes] = useState("");
-  const [lines, setLines] = useState<PurchaseLine[]>([
-    { key: 1, option: null, quantity: "1", unitCost: "0" },
-  ]);
-  const [nextKey, setNextKey] = useState(2);
+  const [supplierId, setSupplierId] = useState(purchase?.supplier_id ?? "");
+  const [branchId, setBranchId] = useState(purchase?.branch_id ?? "");
+  const [status, setStatus] = useState<"ordered" | "received" | "cancelled">(
+    purchase?.status === "cancelled" ? "cancelled" : purchase ? "ordered" : "received",
+  );
+  const [taxAmount, setTaxAmount] = useState(
+    purchase ? String(purchase.tax_amount) : "0",
+  );
+  const [notes, setNotes] = useState(purchase?.notes ?? "");
+  const [lines, setLines] = useState<PurchaseLine[]>(() =>
+    purchase ? purchaseToLines(purchase) : [{ key: 1, option: null, quantity: "1", unitCost: "0" }],
+  );
+  const [nextKey, setNextKey] = useState(() => (purchase?.items.length ?? 0) + 1);
   const [error, setError] = useState<string | null>(null);
+
+  const unmatchedCount = isEdit
+    ? (purchase?.items ?? []).filter((item) => !item.variant_id).length
+    : 0;
 
   const subtotal = lines.reduce((sum, line) => {
     const quantity = Number(line.quantity);
@@ -342,6 +380,7 @@ export function RecordPurchaseForm({ tenantId, onSuccess, onCancel }: QuickActio
       .filter((line) => line.option !== null)
       .map((line) => ({
         variant_id: line.option!.variantId,
+        batch_id: line.batchId ?? undefined,
         product_name: variantOptionLabel(line.option!),
         sku: line.option!.sku ?? undefined,
         quantity: Number(line.quantity),
@@ -359,36 +398,51 @@ export function RecordPurchaseForm({ tenantId, onSuccess, onCancel }: QuickActio
     }
 
     setError(null);
-    purchases.mutate(
-      {
-        supplier_id: supplierId || undefined,
-        branch_id: branchId || undefined,
-        status,
-        tax_amount: Number(taxAmount) || 0,
-        total_amount: total,
-        notes: notes.trim() || undefined,
-        items,
-      },
-      {
-        onSuccess: () => {
+    const input = {
+      supplier_id: supplierId || undefined,
+      branch_id: branchId || undefined,
+      status: isEdit ? (status === "received" ? ("ordered" as const) : status) : status,
+      tax_amount: Number(taxAmount) || 0,
+      total_amount: total,
+      notes: notes.trim() || undefined,
+      items,
+    };
+    const callbacks = {
+      onSuccess: () => {
+        if (!isEdit) {
           setLines([{ key: nextKey, option: null, quantity: "1", unitCost: "0" }]);
           setNextKey((key) => key + 1);
           setTaxAmount("0");
           setNotes("");
-          onSuccess?.(
-            status === "received"
+        }
+        onSuccess?.(
+          isEdit
+            ? "Purchase order updated."
+            : status === "received"
               ? "Purchase received and stock updated."
               : "Purchase order recorded.",
-          );
-        },
-        onError: (err) => setError(errorText(err, "Could not record the purchase.")),
+        );
       },
-    );
+      onError: (err: unknown) => setError(errorText(err, "Could not save the purchase.")),
+    };
+    if (isEdit) {
+      updatePurchase.mutate({ purchaseId: purchase!.id, input }, callbacks);
+    } else {
+      createPurchase.mutate(input, callbacks);
+    }
   }
 
   return (
     <div className="space-y-4">
       {error && <Alert kind="error">{error}</Alert>}
+      {unmatchedCount > 0 && (
+        <Alert kind="warning">
+          {unmatchedCount} item{unmatchedCount === 1 ? "" : "s"} reference
+          {unmatchedCount === 1 ? "s" : ""} a product that is no longer in the catalogue —{" "}
+          {unmatchedCount === 1 ? "it will" : "they will"} be removed on save unless you pick a
+          replacement.
+        </Alert>
+      )}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Select
           label="Supplier"
@@ -423,10 +477,21 @@ export function RecordPurchaseForm({ tenantId, onSuccess, onCancel }: QuickActio
           label="Status"
           name="purchase_status"
           value={status}
-          onChange={(event) => setStatus(event.target.value as "ordered" | "received")}
+          onChange={(event) =>
+            setStatus(event.target.value as "ordered" | "received" | "cancelled")
+          }
         >
-          <option value="received">Received — add stock now</option>
-          <option value="ordered">Ordered — stock arrives later</option>
+          {isEdit ? (
+            <>
+              <option value="ordered">Ordered — awaiting delivery</option>
+              <option value="cancelled">Cancelled</option>
+            </>
+          ) : (
+            <>
+              <option value="received">Received — add stock now</option>
+              <option value="ordered">Ordered — stock arrives later</option>
+            </>
+          )}
         </Select>
         <Field
           label="Tax / charges (KSh)"
@@ -531,10 +596,14 @@ export function RecordPurchaseForm({ tenantId, onSuccess, onCancel }: QuickActio
         )}
         <Button
           onClick={submit}
-          loading={purchases.isPending}
+          loading={saving.isPending}
           disabled={lines.every((line) => line.option === null)}
         >
-          {status === "received" ? "Receive purchase" : "Save purchase order"}
+          {isEdit
+            ? "Save changes"
+            : status === "received"
+              ? "Receive purchase"
+              : "Save purchase order"}
         </Button>
       </div>
     </div>

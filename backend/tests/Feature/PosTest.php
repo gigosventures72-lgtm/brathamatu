@@ -7,6 +7,7 @@ use App\Models\BusinessCapability;
 use App\Models\IndustryCategory;
 use App\Models\InventoryBalance;
 use App\Models\InventoryMovement;
+use App\Models\PosPurchase;
 use App\Models\PosReceipt;
 use App\Models\PosSale;
 use App\Models\Product;
@@ -861,6 +862,98 @@ class PosTest extends TestCase
         $this->as($owner, $tenant)
             ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/purchases/{$purchase['id']}/receive")
             ->assertStatus(422);
+    }
+
+    public function test_ordered_purchase_can_be_updated_and_deleted(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variant] = $this->tenantWithProduct();
+
+        $purchase = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/purchases", [
+                'status' => 'ordered',
+                'items' => [[
+                    'variant_id' => $variant,
+                    'product_name' => 'Sugar 1kg',
+                    'quantity' => 10,
+                    'unit_cost' => 90,
+                ]],
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.status', 'ordered')
+            ->assertJsonPath('data.items.0.variant_id', $variant)
+            ->json('data');
+
+        $updated = $this->as($owner, $tenant)
+            ->putJson("/api/v1/tenants/{$tenant->uuid}/pos/purchases/{$purchase['id']}", [
+                'notes' => 'Updated order',
+                'tax_amount' => 100,
+                'items' => [[
+                    'variant_id' => $variant,
+                    'product_name' => 'Sugar 1kg',
+                    'quantity' => 5,
+                    'unit_cost' => 100,
+                ]],
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'ordered')
+            ->assertJsonPath('data.subtotal', 500)
+            ->assertJsonPath('data.total_amount', 600)
+            ->assertJsonPath('data.notes', 'Updated order')
+            ->json('data');
+
+        $this->assertCount(1, $updated['items']);
+        $this->assertEquals(5, $updated['items'][0]['quantity']);
+        $this->assertDatabaseMissing('inventory_movements', [
+            'tenant_id' => $tenant->id,
+            'reference' => $purchase['reference'],
+        ]);
+
+        $record = PosPurchase::withoutGlobalScopes()
+            ->where('uuid', $purchase['id'])
+            ->firstOrFail();
+
+        $this->as($owner, $tenant)
+            ->deleteJson("/api/v1/tenants/{$tenant->uuid}/pos/purchases/{$purchase['id']}")
+            ->assertOk()
+            ->assertJsonPath('data.deleted', true);
+
+        $this->assertDatabaseMissing('pos_purchases', ['id' => $record->id]);
+        $this->assertDatabaseMissing('pos_purchase_items', ['purchase_id' => $record->id]);
+    }
+
+    public function test_received_purchase_cannot_be_edited_or_deleted(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variant] = $this->tenantWithProduct();
+
+        $purchase = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/purchases", [
+                'status' => 'received',
+                'items' => [[
+                    'variant_id' => $variant,
+                    'product_name' => 'Sugar 1kg',
+                    'quantity' => 10,
+                    'unit_cost' => 90,
+                ]],
+            ])
+            ->assertCreated()
+            ->json('data');
+
+        $this->as($owner, $tenant)
+            ->putJson("/api/v1/tenants/{$tenant->uuid}/pos/purchases/{$purchase['id']}", [
+                'items' => [[
+                    'variant_id' => $variant,
+                    'product_name' => 'Sugar 1kg',
+                    'quantity' => 1,
+                    'unit_cost' => 90,
+                ]],
+            ])
+            ->assertStatus(422);
+
+        $this->as($owner, $tenant)
+            ->deleteJson("/api/v1/tenants/{$tenant->uuid}/pos/purchases/{$purchase['id']}")
+            ->assertStatus(422);
+
+        $this->assertDatabaseHas('pos_purchases', ['uuid' => $purchase['id']]);
     }
 
     public function test_purchase_without_supplier_and_product_purchase_history(): void

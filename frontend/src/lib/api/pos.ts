@@ -363,6 +363,7 @@ export type CreatePurchaseInput = z.infer<typeof createPurchaseInputSchema>;
 
 export const posPurchaseItemSchema = z.object({
   variant_id: nullableString,
+  batch_id: nullableString.optional(),
   product_name: z.string(),
   sku: nullableString,
   quantity: z.number(),
@@ -376,10 +377,13 @@ export const posPurchaseSchema = z.object({
   id: z.string(),
   reference: z.string(),
   supplier: nullableString,
+  supplier_id: nullableString.optional(),
   supplier_phone: nullableString.optional(),
   user: nullableString,
   branch: nullableString.optional(),
+  branch_id: nullableString.optional(),
   activity: nullableString.optional(),
+  activity_id: nullableString.optional(),
   status: z.string(),
   source: z.string().optional(),
   subtotal: z.number(),
@@ -863,6 +867,21 @@ export async function createPosTransfer(
   return posTransferSchema.parse(
     await api.post<unknown>(`/tenants/${tenantId}/pos/transfers`, input),
   );
+}
+
+export async function updatePosPurchase(
+  tenantId: string,
+  purchaseId: string,
+  input: CreatePurchaseInput,
+): Promise<PosPurchase> {
+  createPurchaseInputSchema.parse(input);
+  return posPurchaseSchema.parse(
+    await api.put<unknown>(`/tenants/${tenantId}/pos/purchases/${purchaseId}`, input),
+  );
+}
+
+export async function deletePosPurchase(tenantId: string, purchaseId: string): Promise<void> {
+  await api.delete<unknown>(`/tenants/${tenantId}/pos/purchases/${purchaseId}`);
 }
 
 export async function receivePosPurchase(

@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, PackageCheck, Search, ShoppingBag, Wallet } from "lucide-react";
+import { ArrowLeft, PackageCheck, Pencil, Search, ShoppingBag, Trash2, Wallet } from "lucide-react";
 import {
   Alert,
   Badge,
@@ -15,8 +15,29 @@ import {
 import { ApiError } from "../../lib/api/client";
 import { useCurrentUser } from "../../lib/auth/hooks";
 import { formatDateTime, formatMoney } from "../../lib/formatting";
-import { usePosPurchases, useReceivePosPurchase } from "../../lib/pos/hooks";
+import {
+  useDeletePosPurchase,
+  usePosPurchases,
+  useReceivePosPurchase,
+} from "../../lib/pos/hooks";
 import type { PosPurchase } from "../../lib/api/pos";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "../../components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "../../components/ui/dialog";
 import { RecordPurchaseForm } from "./posQuickActions";
 
 const STATUS_TONES: Record<string, "green" | "amber" | "gray" | "red"> = {
@@ -34,11 +55,14 @@ export function PosPurchasesPage() {
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [editingPurchase, setEditingPurchase] = useState<PosPurchase | null>(null);
+  const [deletingPurchase, setDeletingPurchase] = useState<PosPurchase | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const purchases = usePosPurchases(canManage ? tenantId : undefined);
   const receivePurchase = useReceivePosPurchase(canManage ? tenantId : undefined);
+  const deletePurchase = useDeletePosPurchase(canManage ? tenantId : undefined);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 300);
@@ -259,6 +283,23 @@ export function PosPurchasesPage() {
                       {expanded && (
                         <tr className="bg-ws-sunken/40">
                           <td colSpan={7} className="px-4 py-3">
+                            {(purchase.status === "ordered" ||
+                              purchase.status === "cancelled") && (
+                              <div className="mb-3 flex flex-wrap gap-2">
+                                <Button
+                                  variant="secondary"
+                                  onClick={() => setEditingPurchase(purchase)}
+                                >
+                                  <Pencil className="h-4 w-4" /> Edit order
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  onClick={() => setDeletingPurchase(purchase)}
+                                >
+                                  <Trash2 className="h-4 w-4" /> Delete
+                                </Button>
+                              </div>
+                            )}
                             <PurchaseDetail purchase={purchase} />
                           </td>
                         </tr>
@@ -286,6 +327,78 @@ export function PosPurchasesPage() {
           </Card>
         </div>
       </div>
+
+      <Dialog
+        open={editingPurchase !== null}
+        onOpenChange={(open) => {
+          if (!open) setEditingPurchase(null);
+        }}
+      >
+        <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Edit purchase order {editingPurchase?.reference}</DialogTitle>
+            <DialogDescription>
+              Update the supplier, items, quantities and costs. Stock is not affected until the
+              order is received.
+            </DialogDescription>
+          </DialogHeader>
+          {editingPurchase && (
+            <RecordPurchaseForm
+              key={editingPurchase.id}
+              tenantId={tenantId}
+              purchase={editingPurchase}
+              onSuccess={(message) => {
+                setNotice(message);
+                setEditingPurchase(null);
+              }}
+              onCancel={() => setEditingPurchase(null)}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog
+        open={deletingPurchase !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeletingPurchase(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Delete purchase order {deletingPurchase?.reference}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              This permanently removes the order and its {deletingPurchase?.items.length ?? 0}{" "}
+              item{deletingPurchase?.items.length === 1 ? "" : "s"}. This cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deletePurchase.isPending}
+              onClick={(event) => {
+                event.preventDefault();
+                if (!deletingPurchase) return;
+                setActionError(null);
+                deletePurchase.mutate(deletingPurchase.id, {
+                  onSuccess: () => {
+                    setNotice(`Purchase order ${deletingPurchase.reference} deleted.`);
+                    setDeletingPurchase(null);
+                    setExpandedId(null);
+                  },
+                  onError: (err) =>
+                    setActionError(
+                      err instanceof ApiError ? err.message : "Could not delete this purchase.",
+                    ),
+                });
+              }}
+            >
+              {deletePurchase.isPending ? "Deleting…" : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

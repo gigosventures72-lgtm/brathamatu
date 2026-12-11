@@ -443,6 +443,8 @@ Route::prefix('v1')->group(function (): void {
             Route::get('/tenants/{tenant:uuid}/pos/purchases', [PosController::class, 'purchases']);
             Route::post('/tenants/{tenant:uuid}/pos/purchases', [PosController::class, 'storePurchase']);
             Route::post('/tenants/{tenant:uuid}/pos/purchases/{purchase:uuid}/receive', [PosController::class, 'receivePurchase']);
+            Route::put('/tenants/{tenant:uuid}/pos/purchases/{purchase:uuid}', [PosController::class, 'updatePurchase']);
+            Route::delete('/tenants/{tenant:uuid}/pos/purchases/{purchase:uuid}', [PosController::class, 'destroyPurchase']);
             Route::get('/tenants/{tenant:uuid}/pos/customers', [PosController::class, 'customers']);
             Route::post('/tenants/{tenant:uuid}/pos/customers', [PosController::class, 'storeCustomer']);
             Route::patch('/tenants/{tenant:uuid}/pos/customers/{customer:uuid}', [PosController::class, 'updateCustomer']);

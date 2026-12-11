@@ -1071,38 +1071,8 @@ final class PosService
             }
         }
 
-        $items = $data['items'] ?? [];
-        if (empty($items)) {
-            throw ValidationException::withMessages(['items' => ['At least one item is required.']]);
-        }
-
-        $lines = [];
-        $subtotal = 0.0;
-
-        foreach ($items as $item) {
-            $variant = ProductVariant::where('uuid', $item['variant_id'])->first();
-            if (! $variant || $variant->tenant_id !== $tenant->id) {
-                throw ValidationException::withMessages(['items' => ['One of the selected products is not in this catalogue.']]);
-            }
-
-            $quantity = (float) $item['quantity'];
-            $unitCost = (float) $item['unit_cost'];
-            $lineTotal = round($quantity * $unitCost, 2);
-            $subtotal += $lineTotal;
-
-            $lines[] = [
-                'variant' => $variant,
-                'batch_id' => $this->resolveBatchId($item['batch_id'] ?? null),
-                'product_name' => $item['product_name'],
-                'sku' => $item['sku'] ?? $variant->sku,
-                'quantity' => $quantity,
-                'unit' => $item['unit'] ?? 'pcs',
-                'unit_cost' => $unitCost,
-                'line_total' => $lineTotal,
-            ];
-        }
-
-        $subtotal = round($subtotal, 2);
+        $resolved = $this->resolvePurchaseLines($tenant, $data['items'] ?? []);
+        $subtotal = $resolved['subtotal'];
         $taxAmount = round((float) ($data['tax_amount'] ?? 0), 2);
         $totalAmount = round((float) ($data['total_amount'] ?? ($subtotal + $taxAmount)), 2);
         $activity = ! empty($data['activity_id'])
@@ -1124,7 +1094,7 @@ final class PosService
             'notes' => $data['notes'] ?? null,
         ]);
 
-        foreach ($lines as $line) {
+        foreach ($resolved['lines'] as $line) {
             PosPurchaseItem::create([
                 'purchase_id' => $purchase->id,
                 'activity_id' => $activity?->id,
@@ -1158,6 +1128,119 @@ final class PosService
         }
 
         return $this->purchasePayload($purchase->fresh(['supplier', 'user', 'branch', 'activity', 'items.variant']));
+    }
+
+    public function updatePurchase(Tenant $tenant, PosPurchase $purchase, array $data, User $user): array
+    {
+        if ($tenant->id !== $purchase->tenant_id) {
+            throw ValidationException::withMessages(['purchase' => ['Purchase not found.']]);
+        }
+        if ($purchase->status === 'received') {
+            throw ValidationException::withMessages(['purchase' => ['Received purchases cannot be edited — stock has already been booked. Process a return or stock adjustment instead.']]);
+        }
+
+        $supplier = null;
+        if (! empty($data['supplier_id'] ?? null)) {
+            $supplier = PosSupplier::where('uuid', $data['supplier_id'])->first();
+            if (! $supplier || $supplier->tenant_id !== $tenant->id) {
+                throw ValidationException::withMessages(['supplier_id' => ['Supplier not found.']]);
+            }
+        }
+
+        $resolved = $this->resolvePurchaseLines($tenant, $data['items'] ?? []);
+        $subtotal = $resolved['subtotal'];
+        $taxAmount = round((float) ($data['tax_amount'] ?? 0), 2);
+        $totalAmount = round((float) ($data['total_amount'] ?? ($subtotal + $taxAmount)), 2);
+        $activity = array_key_exists('activity_id', $data)
+            ? (! empty($data['activity_id'])
+                ? $this->activityCatalogue->resolveActivity($tenant, (string) $data['activity_id'], $user)
+                : null)
+            : $purchase->activity;
+
+        return DB::transaction(function () use ($tenant, $purchase, $data, $supplier, $resolved, $subtotal, $taxAmount, $totalAmount, $activity): array {
+            $purchase->update([
+                'branch_id' => $this->resolveBranchId($data['branch_id'] ?? null, $tenant->id),
+                'activity_id' => $activity?->id,
+                'supplier_id' => $supplier?->id,
+                'status' => $data['status'] ?? $purchase->status,
+                'subtotal' => $subtotal,
+                'tax_amount' => $taxAmount,
+                'total_amount' => $totalAmount,
+                'currency' => $data['currency'] ?? $purchase->currency,
+                'notes' => $data['notes'] ?? null,
+            ]);
+
+            $purchase->items()->delete();
+            foreach ($resolved['lines'] as $line) {
+                PosPurchaseItem::create([
+                    'purchase_id' => $purchase->id,
+                    'activity_id' => $activity?->id,
+                    'variant_id' => $line['variant']->id,
+                    'batch_id' => $line['batch_id'],
+                    'product_name' => $line['product_name'],
+                    'sku' => $line['sku'],
+                    'quantity' => $line['quantity'],
+                    'unit' => $line['unit'],
+                    'unit_cost' => $line['unit_cost'],
+                    'line_total' => $line['line_total'],
+                ]);
+            }
+
+            return $this->purchasePayload($purchase->fresh(['supplier', 'user', 'branch', 'activity', 'items.variant']));
+        });
+    }
+
+    public function destroyPurchase(Tenant $tenant, PosPurchase $purchase): void
+    {
+        if ($tenant->id !== $purchase->tenant_id) {
+            throw ValidationException::withMessages(['purchase' => ['Purchase not found.']]);
+        }
+        if ($purchase->status === 'received') {
+            throw ValidationException::withMessages(['purchase' => ['Received purchases cannot be deleted — stock has already been booked. Process a return or stock adjustment instead.']]);
+        }
+
+        DB::transaction(function () use ($purchase): void {
+            $purchase->items()->delete();
+            $purchase->delete();
+        });
+    }
+
+    /**
+     * @return array{lines: array<int, array<string, mixed>>, subtotal: float}
+     */
+    private function resolvePurchaseLines(Tenant $tenant, array $items): array
+    {
+        if (empty($items)) {
+            throw ValidationException::withMessages(['items' => ['At least one item is required.']]);
+        }
+
+        $lines = [];
+        $subtotal = 0.0;
+
+        foreach ($items as $item) {
+            $variant = ProductVariant::where('uuid', $item['variant_id'])->first();
+            if (! $variant || $variant->tenant_id !== $tenant->id) {
+                throw ValidationException::withMessages(['items' => ['One of the selected products is not in this catalogue.']]);
+            }
+
+            $quantity = (float) $item['quantity'];
+            $unitCost = (float) $item['unit_cost'];
+            $lineTotal = round($quantity * $unitCost, 2);
+            $subtotal += $lineTotal;
+
+            $lines[] = [
+                'variant' => $variant,
+                'batch_id' => $this->resolveBatchId($item['batch_id'] ?? null),
+                'product_name' => $item['product_name'],
+                'sku' => $item['sku'] ?? $variant->sku,
+                'quantity' => $quantity,
+                'unit' => $item['unit'] ?? 'pcs',
+                'unit_cost' => $unitCost,
+                'line_total' => $lineTotal,
+            ];
+        }
+
+        return ['lines' => $lines, 'subtotal' => round($subtotal, 2)];
     }
 
     public function receivePurchase(Tenant $tenant, PosPurchase $purchase, User $user): array
@@ -1965,10 +2048,13 @@ final class PosService
             'id' => $purchase->uuid,
             'reference' => $purchase->reference,
             'supplier' => $purchase->supplier?->name,
+            'supplier_id' => $purchase->supplier?->uuid,
             'supplier_phone' => $purchase->supplier?->phone,
             'user' => $purchase->user?->name,
             'branch' => $purchase->branch?->name,
+            'branch_id' => $purchase->branch?->uuid,
             'activity' => $purchase->activity?->name,
+            'activity_id' => $purchase->activity?->uuid,
             'status' => $purchase->status,
             'source' => $purchase->source ?? 'pos',
             'subtotal' => (float) $purchase->subtotal,
@@ -1979,6 +2065,7 @@ final class PosService
             'created_at' => $purchase->created_at?->toIso8601String(),
             'items' => $purchase->items->map(fn (PosPurchaseItem $item) => [
                 'variant_id' => $item->variant?->uuid,
+                'batch_id' => $item->batch_id !== null ? (string) $item->batch_id : null,
                 'product_name' => $item->product_name,
                 'sku' => $item->sku,
                 'quantity' => (float) $item->quantity,

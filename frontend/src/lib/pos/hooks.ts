@@ -18,6 +18,7 @@ import {
   createPosSupplier,
   createPosTerminal,
   createPosTransfer,
+  deletePosPurchase,
   dismissPosFraudIncident,
   fetchPosCustomers,
   fetchPosCategories,
@@ -43,6 +44,7 @@ import {
   reconcilePosShift,
   resolvePosFraudIncident,
   updatePosDiscountPolicy,
+  updatePosPurchase,
   updatePosTerminal,
   type CloseShiftInput,
   type CreateCustomerInput,
@@ -365,6 +367,29 @@ export function useCreatePosTransfer(tenantId: string | undefined) {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'pos', 'transfers'] })
       void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'inventory'] })
+    },
+  })
+}
+
+export function useUpdatePosPurchase(tenantId: string | undefined) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    meta: { successMessage: 'Purchase order updated' },
+    mutationFn: (vars: { purchaseId: string; input: CreatePurchaseInput }) =>
+      updatePosPurchase(tenantId as string, vars.purchaseId, vars.input),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'pos', 'purchases'] })
+    },
+  })
+}
+
+export function useDeletePosPurchase(tenantId: string | undefined) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    meta: { successMessage: 'Purchase order deleted' },
+    mutationFn: (purchaseId: string) => deletePosPurchase(tenantId as string, purchaseId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'pos', 'purchases'] })
     },
   })
 }

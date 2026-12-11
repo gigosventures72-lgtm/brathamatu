@@ -265,6 +265,43 @@ final class PosController extends Controller
         return ApiResponse::success($pos->receivePurchase($tenant, $purchase, $request->user()));
     }
 
+    public function updatePurchase(Request $request, Tenant $tenant, PosPurchase $purchase, PosService $pos): JsonResponse
+    {
+        $this->assertAnyCan($request, $tenant, ['pos.manage']);
+        abort_unless($purchase->tenant_id === $tenant->id, 404);
+        $data = $request->validate([
+            'supplier_id' => ['nullable', 'string', 'max:64'],
+            'branch_id' => ['nullable', 'string', 'max:64'],
+            'activity_id' => ['nullable', 'string', 'max:64'],
+            'status' => ['sometimes', 'string', 'in:ordered,cancelled'],
+            'subtotal' => ['nullable', 'numeric', 'min:0'],
+            'tax_amount' => ['nullable', 'numeric', 'min:0'],
+            'total_amount' => ['nullable', 'numeric', 'min:0'],
+            'currency' => ['sometimes', 'string', 'size:3'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.variant_id' => ['required', 'string', 'max:64'],
+            'items.*.batch_id' => ['nullable', 'string', 'max:64'],
+            'items.*.product_name' => ['required', 'string', 'max:200'],
+            'items.*.sku' => ['nullable', 'string', 'max:100'],
+            'items.*.quantity' => ['required', 'numeric', 'gt:0'],
+            'items.*.unit' => ['sometimes', 'string', 'max:20'],
+            'items.*.unit_cost' => ['required', 'numeric', 'min:0'],
+        ]);
+
+        return ApiResponse::success($pos->updatePurchase($tenant, $purchase, $data, $request->user()));
+    }
+
+    public function destroyPurchase(Request $request, Tenant $tenant, PosPurchase $purchase, PosService $pos): JsonResponse
+    {
+        $this->assertAnyCan($request, $tenant, ['pos.manage']);
+        abort_unless($purchase->tenant_id === $tenant->id, 404);
+
+        $pos->destroyPurchase($tenant, $purchase);
+
+        return ApiResponse::success(['deleted' => true]);
+    }
+
     public function customers(Request $request, Tenant $tenant, PosService $pos): JsonResponse
     {
         $this->assertAnyCan($request, $tenant, ['pos.sales.create', 'pos.manage']);
