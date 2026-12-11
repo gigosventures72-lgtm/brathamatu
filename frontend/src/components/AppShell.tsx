@@ -25,6 +25,7 @@ import {
   Gauge,
   Gift,
   Globe,
+  HandCoins,
   Image,
   LayoutDashboard,
   LifeBuoy,
@@ -182,6 +183,11 @@ function useNavigation() {
           to: "/pos/sales",
           label: "Sales history",
           icon: Receipt,
+        },
+        canAny("pos.sales.create", "pos.manage") && {
+          to: "/pos/credit",
+          label: "Credit sales",
+          icon: HandCoins,
         },
         canAny("pos.sales.create", "pos.manage", "pos.refund.create") && {
           to: "/pos/back-office",

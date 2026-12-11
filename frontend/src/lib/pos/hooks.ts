@@ -12,6 +12,7 @@ import {
   createPosCustomer,
   createPosDiscountPolicy,
   createPosDiscountRequest,
+  createPosExternalSale,
   createPosPurchase,
   createPosReturn,
   createPosSale,
@@ -40,9 +41,11 @@ import {
   openPosShift,
   receivePosPurchase,
   receivePosTransfer,
+  recordPosSalePayment,
   rejectPosDiscountRequest,
   reconcilePosShift,
   resolvePosFraudIncident,
+  updatePosCustomer,
   updatePosDiscountPolicy,
   updatePosPurchase,
   updatePosTerminal,
@@ -50,6 +53,7 @@ import {
   type CloseShiftInput,
   type CreateCustomerInput,
   type CreateDiscountRequestInput,
+  type CreateExternalSaleInput,
   type CreatePurchaseInput,
   type CreateReturnInput,
   type CreateSaleInput,
@@ -60,7 +64,9 @@ import {
   type PosActivityList,
   type PosFraudFilters,
   type PosProductSearch,
+  type RecordSalePaymentInput,
   type SaveDiscountPolicyInput,
+  type UpdateCustomerInput,
 } from '../api/pos'
 
 export function usePosTerminals(tenantId: string | null | undefined, enabled = true) {
@@ -184,6 +190,11 @@ export function usePosShiftReconciliation(
 export function usePosSales(tenantId: string | null | undefined, filters: {
   status?: string
   terminal_id?: string
+  activity_id?: string
+  source?: string
+  channel?: string
+  customer_id?: string
+  payment_status?: string
   from?: string
   to?: string
 } = {}) {
@@ -196,7 +207,7 @@ export function usePosSales(tenantId: string | null | undefined, filters: {
 }
 
 export function usePosProducts(tenantId: string | null | undefined, filters: {
-  terminalId: string
+  terminalId?: string
   activityId?: string
   search?: string
   brand?: string
@@ -208,7 +219,7 @@ export function usePosProducts(tenantId: string | null | undefined, filters: {
   return useQuery({
     queryKey: ['tenants', tenantId, 'pos', 'products', filters],
     queryFn: (): Promise<PosProductSearch> => fetchPosProducts(tenantId as string, filters),
-    enabled: Boolean(tenantId && filters.terminalId && enabled),
+    enabled: Boolean(tenantId && enabled),
     placeholderData: keepPreviousData,
     staleTime: 30_000,
     retry: false,
@@ -264,6 +275,43 @@ export function usePosSale(tenantId: string | null | undefined, saleId: string |
     queryFn: () => fetchPosSale(tenantId as string, saleId as string),
     enabled: Boolean(tenantId && saleId),
     retry: false,
+  })
+}
+
+export function useCreatePosExternalSale(tenantId: string | undefined) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    meta: { successMessage: 'Sale recorded' },
+    mutationFn: (input: CreateExternalSaleInput) =>
+      createPosExternalSale(tenantId as string, input),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: ['tenants', tenantId, 'pos', 'sales'],
+      })
+      void queryClient.invalidateQueries({
+        queryKey: ['tenants', tenantId, 'pos', 'customers'],
+      })
+    },
+  })
+}
+
+export function useRecordPosSalePayment(tenantId: string | undefined) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    meta: { successMessage: 'Payment recorded' },
+    mutationFn: (vars: { saleId: string; input: RecordSalePaymentInput }) =>
+      recordPosSalePayment(tenantId as string, vars.saleId, vars.input),
+    onSuccess: (_data, vars) => {
+      void queryClient.invalidateQueries({
+        queryKey: ['tenants', tenantId, 'pos', 'sales'],
+      })
+      void queryClient.invalidateQueries({
+        queryKey: ['tenants', tenantId, 'pos', 'customers'],
+      })
+      void queryClient.invalidateQueries({
+        queryKey: ['tenants', tenantId, 'pos', 'shifts'],
+      })
+    },
   })
 }
 
@@ -336,6 +384,18 @@ export function useCreatePosCustomer(tenantId: string | undefined) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (input: CreateCustomerInput) => createPosCustomer(tenantId as string, input),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'pos', 'customers'] })
+    },
+  })
+}
+
+export function useUpdatePosCustomer(tenantId: string | undefined) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    meta: { successMessage: 'Customer updated' },
+    mutationFn: (vars: { customerId: string; input: UpdateCustomerInput }) =>
+      updatePosCustomer(tenantId as string, vars.customerId, vars.input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['tenants', tenantId, 'pos', 'customers'] })
     },

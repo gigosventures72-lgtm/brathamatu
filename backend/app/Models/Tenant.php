@@ -177,6 +177,14 @@ class Tenant extends Model
     }
 
     /**
+     * Named for nested route model binding (/tenants/{tenant}/pos/customers/{customer}).
+     */
+    public function customers(): HasMany
+    {
+        return $this->hasMany(PosCustomer::class);
+    }
+
+    /**
      * Named for nested route model binding (/tenants/{tenant}/pos/purchases/{purchase}).
      */
     public function purchases(): HasMany

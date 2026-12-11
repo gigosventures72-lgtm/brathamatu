@@ -41,6 +41,7 @@ import {
   usePosTerminals,
   useVoidPosSale,
 } from "../../lib/pos/hooks";
+import { CollectPaymentDialog } from "./PosCreditSalesPage";
 
 const PAGE_SIZE = 15;
 
@@ -58,6 +59,20 @@ const PAYMENT_OPTIONS = [
   { value: "mpesa", label: "M-Pesa" },
   { value: "card", label: "Card" },
   { value: "mixed", label: "Mixed" },
+  { value: "credit", label: "Credit" },
+];
+
+const SOURCE_OPTIONS = [
+  { value: "", label: "All sources" },
+  { value: "pos", label: "POS terminal" },
+  { value: "external", label: "Other channels" },
+];
+
+const BALANCE_OPTIONS = [
+  { value: "", label: "Any balance" },
+  { value: "unpaid", label: "Unpaid" },
+  { value: "partial", label: "Part paid" },
+  { value: "paid", label: "Fully paid" },
 ];
 
 function statusTone(status: string): "gray" | "green" | "red" | "amber" {
@@ -80,22 +95,33 @@ export function PosSalesHistoryPage() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [terminalId, setTerminalId] = useState("");
+  const [source, setSource] = useState("");
+  const [paymentStatus, setPaymentStatus] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("");
   const [cashier, setCashier] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [page, setPage] = useState(1);
   const [selectedSaleId, setSelectedSaleId] = useState<string | null>(null);
+  const [collectingSale, setCollectingSale] = useState<PosSale | null>(null);
   const [confirmingVoid, setConfirmingVoid] = useState(false);
   const [voidReason, setVoidReason] = useState("");
   const [voidError, setVoidError] = useState<string | null>(null);
 
   const canVoid = user?.permissions.includes("pos.manage") ?? false;
+  const canCollect = user?.permissions.includes("pos.sales.create") ?? false;
+  const canSellPayments = (sale: PosSale | null) =>
+    canCollect &&
+    sale !== null &&
+    (sale.balance_due ?? 0) > 0.004 &&
+    (sale.status === "completed" || sale.status === "partially_returned");
   const voidSale = useVoidPosSale(canVoid ? tenantId : undefined);
 
   const salesQuery = usePosSales(tenantId, {
     status: status || undefined,
     terminal_id: terminalId || undefined,
+    source: source || undefined,
+    payment_status: paymentStatus || undefined,
     from: from || undefined,
     to: to || undefined,
   });
@@ -119,7 +145,14 @@ export function PosSalesHistoryPage() {
       if (paymentMethod && sale.payment_method !== paymentMethod) return false;
       if (cashier && sale.user !== cashier) return false;
       if (!term) return true;
-      return [sale.reference, sale.receipt_number, sale.user, sale.customer]
+      return [
+        sale.reference,
+        sale.receipt_number,
+        sale.user,
+        sale.customer,
+        sale.channel,
+        sale.external_reference,
+      ]
         .filter(Boolean)
         .some((field) => field!.toLowerCase().includes(term));
     });
@@ -137,6 +170,8 @@ export function PosSalesHistoryPage() {
     setSearch("");
     setStatus("");
     setTerminalId("");
+    setSource("");
+    setPaymentStatus("");
     setPaymentMethod("");
     setCashier("");
     setFrom("");
@@ -215,6 +250,34 @@ export function PosSalesHistoryPage() {
             ))}
           </Select>
           <Select
+            label="Source"
+            value={source}
+            onChange={(e) => {
+              setSource(e.target.value);
+              resetPage();
+            }}
+          >
+            {SOURCE_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </Select>
+          <Select
+            label="Balance"
+            value={paymentStatus}
+            onChange={(e) => {
+              setPaymentStatus(e.target.value);
+              resetPage();
+            }}
+          >
+            {BALANCE_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </Select>
+          <Select
             label="Payment"
             value={paymentMethod}
             onChange={(e) => {
@@ -280,10 +343,11 @@ export function PosSalesHistoryPage() {
               headers={[
                 "Reference",
                 "Date",
-                "Terminal",
+                "Terminal / channel",
                 "Cashier",
                 "Customer",
                 "Payment",
+                "Balance",
                 "Status",
                 "Total",
               ]}
@@ -303,10 +367,27 @@ export function PosSalesHistoryPage() {
                   <td className="px-4 py-3 text-ws-muted">
                     {sale.created_at ? formatDateTime(sale.created_at) : "—"}
                   </td>
-                  <td className="px-4 py-3">{sale.terminal_name ?? "—"}</td>
+                  <td className="px-4 py-3">
+                    <div>{sale.terminal_name ?? "—"}</div>
+                    {sale.source === "external" && (
+                      <div className="text-xs text-ws-faint">
+                        {sale.channel ?? "External"}
+                        {sale.external_reference ? ` · ${sale.external_reference}` : ""}
+                      </div>
+                    )}
+                  </td>
                   <td className="px-4 py-3">{sale.user ?? "—"}</td>
                   <td className="px-4 py-3">{sale.customer ?? "—"}</td>
                   <td className="px-4 py-3">{paymentLabel(sale.payment_method)}</td>
+                  <td className="px-4 py-3">
+                    {(sale.balance_due ?? 0) > 0.004 ? (
+                      <Badge tone="amber">
+                        {formatMoney(sale.balance_due ?? 0, sale.currency)} due
+                      </Badge>
+                    ) : (
+                      <span className="text-ws-faint">—</span>
+                    )}
+                  </td>
                   <td className="px-4 py-3">
                     <Badge tone={statusTone(sale.status)}>{sale.status.replaceAll("_", " ")}</Badge>
                   </td>
@@ -362,8 +443,17 @@ export function PosSalesHistoryPage() {
             <div className="space-y-5">
               <div className="grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
                 <div>
-                  <p className="text-xs text-ws-faint">Terminal</p>
-                  <p>{detail.terminal_name ?? "—"}</p>
+                  <p className="text-xs text-ws-faint">Terminal / channel</p>
+                  <p>
+                    {detail.terminal_name ?? "—"}
+                    {detail.source === "external" && (
+                      <span className="text-ws-muted">
+                        {" "}
+                        · {detail.channel ?? "External"}
+                        {detail.external_reference ? ` (${detail.external_reference})` : ""}
+                      </span>
+                    )}
+                  </p>
                 </div>
                 <div>
                   <p className="text-xs text-ws-faint">Cashier</p>
@@ -471,6 +561,18 @@ export function PosSalesHistoryPage() {
                       <dt>Total</dt>
                       <dd>{money(detail.total_amount)}</dd>
                     </div>
+                    {(detail.amount_paid ?? 0) > 0 && (
+                      <div className="flex justify-between">
+                        <dt className="text-ws-muted">Paid</dt>
+                        <dd>{money(detail.amount_paid)}</dd>
+                      </div>
+                    )}
+                    {(detail.balance_due ?? 0) > 0.004 && (
+                      <div className="flex justify-between font-medium text-ws-danger">
+                        <dt>Balance due</dt>
+                        <dd>{money(detail.balance_due)}</dd>
+                      </div>
+                    )}
                   </dl>
                   {detail.discount_reason && (
                     <p className="mt-2 text-xs text-ws-faint">Discount: {detail.discount_reason}</p>
@@ -494,6 +596,20 @@ export function PosSalesHistoryPage() {
                       </li>
                     ))}
                   </ul>
+                </div>
+              )}
+
+              {canSellPayments(detail) && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-ws-gold/40 bg-ws-gold/5 px-4 py-3">
+                  <div>
+                    <p className="text-sm font-medium text-ws-text">Collect outstanding balance</p>
+                    <p className="text-xs text-ws-muted">
+                      {money(detail.balance_due)} still owed on this sale.
+                    </p>
+                  </div>
+                  <Button variant="secondary" onClick={() => setCollectingSale(detail)}>
+                    Record payment
+                  </Button>
                 </div>
               )}
 
@@ -572,6 +688,12 @@ export function PosSalesHistoryPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <CollectPaymentDialog
+        tenantId={tenantId}
+        sale={collectingSale}
+        onClose={() => setCollectingSale(null)}
+      />
     </div>
   );
 }

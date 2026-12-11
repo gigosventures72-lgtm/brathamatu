@@ -64,6 +64,7 @@ import { Route as platformUsersRouteImport } from './routes/platform/users'
 import { Route as platformWorkforceRouteImport } from './routes/platform/workforce'
 import { Route as posBackOfficeRouteImport } from './routes/pos/back-office'
 import { Route as posConfigurationRouteImport } from './routes/pos/configuration'
+import { Route as posCreditRouteImport } from './routes/pos/credit'
 import { Route as posCustomersRouteImport } from './routes/pos/customers'
 import { Route as posDocumentsRouteImport } from './routes/pos/documents'
 import { Route as posFraudRouteImport } from './routes/pos/fraud'
@@ -390,6 +391,11 @@ const posConfigurationRoute = posConfigurationRouteImport.update({
   path: '/pos/configuration',
   getParentRoute: () => rootRouteImport,
 } as any)
+const posCreditRoute = posCreditRouteImport.update({
+  id: '/pos/credit',
+  path: '/pos/credit',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const posCustomersRoute = posCustomersRouteImport.update({
   id: '/pos/customers',
   path: '/pos/customers',
@@ -711,6 +717,7 @@ export interface FileRoutesByFullPath {
   '/platform/workforce': typeof platformWorkforceRoute
   '/pos/back-office': typeof posBackOfficeRoute
   '/pos/configuration': typeof posConfigurationRoute
+  '/pos/credit': typeof posCreditRoute
   '/pos/customers': typeof posCustomersRoute
   '/pos/documents': typeof posDocumentsRoute
   '/pos/fraud': typeof posFraudRoute
@@ -816,6 +823,7 @@ export interface FileRoutesByTo {
   '/platform/workforce': typeof platformWorkforceRoute
   '/pos/back-office': typeof posBackOfficeRoute
   '/pos/configuration': typeof posConfigurationRoute
+  '/pos/credit': typeof posCreditRoute
   '/pos/customers': typeof posCustomersRoute
   '/pos/documents': typeof posDocumentsRoute
   '/pos/fraud': typeof posFraudRoute
@@ -922,6 +930,7 @@ export interface FileRoutesById {
   '/platform/workforce': typeof platformWorkforceRoute
   '/pos/back-office': typeof posBackOfficeRoute
   '/pos/configuration': typeof posConfigurationRoute
+  '/pos/credit': typeof posCreditRoute
   '/pos/customers': typeof posCustomersRoute
   '/pos/documents': typeof posDocumentsRoute
   '/pos/fraud': typeof posFraudRoute
@@ -1029,6 +1038,7 @@ export interface FileRouteTypes {
     | '/platform/workforce'
     | '/pos/back-office'
     | '/pos/configuration'
+    | '/pos/credit'
     | '/pos/customers'
     | '/pos/documents'
     | '/pos/fraud'
@@ -1134,6 +1144,7 @@ export interface FileRouteTypes {
     | '/platform/workforce'
     | '/pos/back-office'
     | '/pos/configuration'
+    | '/pos/credit'
     | '/pos/customers'
     | '/pos/documents'
     | '/pos/fraud'
@@ -1239,6 +1250,7 @@ export interface FileRouteTypes {
     | '/platform/workforce'
     | '/pos/back-office'
     | '/pos/configuration'
+    | '/pos/credit'
     | '/pos/customers'
     | '/pos/documents'
     | '/pos/fraud'
@@ -1345,6 +1357,7 @@ export interface RootRouteChildren {
   platformWorkforceRoute: typeof platformWorkforceRoute
   posBackOfficeRoute: typeof posBackOfficeRoute
   posConfigurationRoute: typeof posConfigurationRoute
+  posCreditRoute: typeof posCreditRoute
   posCustomersRoute: typeof posCustomersRoute
   posDocumentsRoute: typeof posDocumentsRoute
   posFraudRoute: typeof posFraudRoute
@@ -1782,6 +1795,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof posConfigurationRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/pos/credit': {
+      id: '/pos/credit'
+      path: '/pos/credit'
+      fullPath: '/pos/credit'
+      preLoaderRoute: typeof posCreditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/pos/customers': {
       id: '/pos/customers'
       path: '/pos/customers'
@@ -2178,6 +2198,7 @@ const rootRouteChildren: RootRouteChildren = {
   platformWorkforceRoute: platformWorkforceRoute,
   posBackOfficeRoute: posBackOfficeRoute,
   posConfigurationRoute: posConfigurationRoute,
+  posCreditRoute: posCreditRoute,
   posCustomersRoute: posCustomersRoute,
   posDocumentsRoute: posDocumentsRoute,
   posFraudRoute: posFraudRoute,

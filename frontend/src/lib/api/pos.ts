@@ -94,7 +94,7 @@ export type PosSaleItem = z.infer<typeof posSaleItemSchema>;
 
 export const posSalePaymentSchema = z.object({
   id: z.string(),
-  method: z.enum(["cash", "mpesa", "card"]),
+  method: z.enum(["cash", "mpesa", "card", "credit"]),
   amount: z.number(),
   reference: nullableString,
   status: z.string().optional(),
@@ -107,18 +107,26 @@ export const posSaleSchema = z.object({
   id: z.string(),
   reference: z.string(),
   receipt_number: nullableString,
-  terminal_id: z.string(),
+  source: z.string().optional(),
+  channel: nullableString.optional(),
+  external_reference: nullableString.optional(),
+  terminal_id: nullableString,
   terminal_name: nullableString,
+  branch_name: nullableString.optional(),
   activity_id: nullableString,
   activity_name: nullableString,
-  shift_id: z.string(),
+  shift_id: nullableString,
   user: nullableString,
   customer: nullableString,
+  customer_id: nullableString.optional(),
   status: z.string(),
   subtotal: z.number(),
   tax_amount: z.number(),
   discount_amount: z.number(),
   total_amount: z.number(),
+  amount_paid: z.number().optional(),
+  balance_due: z.number().optional(),
+  payment_status: z.string().optional(),
   currency: z.string(),
   payment_method: nullableString,
   cash_tendered: z.number().nullable(),
@@ -218,7 +226,7 @@ export const posProductSearchSchema = z.object({
     total: z.number(),
     last_page: z.number(),
   }),
-  terminal_id: z.string(),
+  terminal_id: nullableString,
   branch_id: nullableString,
   activity: z
     .object({ id: z.string(), name: z.string(), is_primary: z.boolean() })
@@ -326,6 +334,48 @@ export const createSaleInputSchema = z.object({
 });
 export type CreateSaleInput = z.infer<typeof createSaleInputSchema>;
 
+export const externalSaleItemInputSchema = z.object({
+  variant_id: z.string().min(1),
+  quantity: z.number().positive("Quantity must be greater than zero"),
+  unit_price: z.number().positive().optional(),
+  discount_amount: z.number().min(0).optional(),
+});
+export type ExternalSaleItemInput = z.infer<typeof externalSaleItemInputSchema>;
+
+export const createExternalSaleInputSchema = z.object({
+  sold_at: z.string().optional(),
+  channel: z.string().max(60).optional(),
+  branch_id: z.string().min(1).optional(),
+  activity_id: z.string().min(1).optional(),
+  customer_id: z.string().min(1).optional(),
+  external_reference: z.string().max(120).optional(),
+  payment_method: z.enum(["cash", "mpesa", "card", "mixed", "credit"]).optional(),
+  cash_tendered: z.number().min(0).optional(),
+  payments: z
+    .array(
+      z.object({
+        method: z.enum(["cash", "mpesa", "card", "credit"]),
+        amount: z.number().positive(),
+        reference: z.string().max(100).optional(),
+      }),
+    )
+    .min(2)
+    .optional(),
+  tax_amount: z.number().min(0).optional(),
+  currency: z.string().length(3).optional(),
+  notes: z.string().max(1000).optional(),
+  items: z.array(externalSaleItemInputSchema).min(1, "At least one item is required"),
+});
+export type CreateExternalSaleInput = z.infer<typeof createExternalSaleInputSchema>;
+
+export const recordSalePaymentInputSchema = z.object({
+  method: z.enum(["cash", "mpesa", "card"]),
+  amount: z.number().positive("Amount must be greater than zero"),
+  reference: z.string().max(100).optional(),
+  phone: z.string().max(30).optional(),
+});
+export type RecordSalePaymentInput = z.infer<typeof recordSalePaymentInputSchema>;
+
 export const createSupplierInputSchema = z.object({
   name: z.string().min(1, "Supplier name is required").max(200),
   contact_person: z.string().max(200).optional(),
@@ -422,6 +472,8 @@ export const posCustomerSchema = z.object({
   phone: nullableString,
   email: nullableString,
   loyalty_id: nullableString,
+  credit_limit: z.number().nullable().optional(),
+  credit_balance: z.number().nullable().optional(),
   active: z.boolean(),
   notes: nullableString,
   created_at: nullableString,
@@ -480,9 +532,21 @@ export const createCustomerInputSchema = z.object({
   phone: z.string().max(50).optional(),
   email: z.string().email().optional(),
   loyalty_id: z.string().max(100).optional(),
+  credit_limit: z.number().min(0).optional(),
   notes: z.string().max(1000).optional(),
 });
 export type CreateCustomerInput = z.infer<typeof createCustomerInputSchema>;
+
+export const updateCustomerInputSchema = z.object({
+  name: z.string().min(1).max(200).optional(),
+  phone: z.string().max(50).optional(),
+  email: z.string().email().optional(),
+  loyalty_id: z.string().max(100).optional(),
+  credit_limit: z.number().min(0).nullable().optional(),
+  notes: z.string().max(1000).optional(),
+  active: z.boolean().optional(),
+});
+export type UpdateCustomerInput = z.infer<typeof updateCustomerInputSchema>;
 
 export const createReturnInputSchema = z.object({
   sale_id: z.string().min(1),
@@ -704,6 +768,11 @@ export async function fetchPosSales(
   filters: {
     status?: string;
     terminal_id?: string;
+    activity_id?: string;
+    source?: string;
+    channel?: string;
+    customer_id?: string;
+    payment_status?: string;
     from?: string;
     to?: string;
   } = {},
@@ -711,6 +780,11 @@ export async function fetchPosSales(
   const params = new URLSearchParams();
   if (filters.status) params.set("status", filters.status);
   if (filters.terminal_id) params.set("terminal_id", filters.terminal_id);
+  if (filters.activity_id) params.set("activity_id", filters.activity_id);
+  if (filters.source) params.set("source", filters.source);
+  if (filters.channel) params.set("channel", filters.channel);
+  if (filters.customer_id) params.set("customer_id", filters.customer_id);
+  if (filters.payment_status) params.set("payment_status", filters.payment_status);
   if (filters.from) params.set("from", filters.from);
   if (filters.to) params.set("to", filters.to);
   const query = params.toString() ? `?${params.toString()}` : "";
@@ -733,7 +807,7 @@ export async function fetchPosActivities(
 export async function fetchPosProducts(
   tenantId: string,
   filters: {
-    terminalId: string;
+    terminalId?: string;
     activityId?: string;
     search?: string;
     brand?: string;
@@ -743,7 +817,8 @@ export async function fetchPosProducts(
     perPage?: number;
   },
 ): Promise<PosProductSearch> {
-  const params = new URLSearchParams({ terminal_id: filters.terminalId });
+  const params = new URLSearchParams();
+  if (filters.terminalId) params.set("terminal_id", filters.terminalId);
   if (filters.activityId) params.set("activity_id", filters.activityId);
   if (filters.search) params.set("search", filters.search);
   if (filters.brand) params.set("brand", filters.brand);
@@ -779,6 +854,27 @@ export async function createPosSale(tenantId: string, input: CreateSaleInput): P
 
 export async function fetchPosSale(tenantId: string, saleId: string): Promise<PosSale> {
   return posSaleSchema.parse(await api.get<unknown>(`/tenants/${tenantId}/pos/sales/${saleId}`));
+}
+
+export async function createPosExternalSale(
+  tenantId: string,
+  input: CreateExternalSaleInput,
+): Promise<PosSale> {
+  createExternalSaleInputSchema.parse(input);
+  return posSaleSchema.parse(
+    await api.post<unknown>(`/tenants/${tenantId}/pos/external-sales`, input),
+  );
+}
+
+export async function recordPosSalePayment(
+  tenantId: string,
+  saleId: string,
+  input: RecordSalePaymentInput,
+): Promise<PosSale> {
+  recordSalePaymentInputSchema.parse(input);
+  return posSaleSchema.parse(
+    await api.post<unknown>(`/tenants/${tenantId}/pos/sales/${saleId}/payments`, input),
+  );
 }
 
 export async function fetchPosSuppliers(tenantId: string): Promise<PosSupplier[]> {
@@ -838,6 +934,17 @@ export async function createPosCustomer(
   createCustomerInputSchema.parse(input);
   return posCustomerSchema.parse(
     await api.post<unknown>(`/tenants/${tenantId}/pos/customers`, input),
+  );
+}
+
+export async function updatePosCustomer(
+  tenantId: string,
+  customerId: string,
+  input: UpdateCustomerInput,
+): Promise<PosCustomer> {
+  updateCustomerInputSchema.parse(input);
+  return posCustomerSchema.parse(
+    await api.patch<unknown>(`/tenants/${tenantId}/pos/customers/${customerId}`, input),
   );
 }
 

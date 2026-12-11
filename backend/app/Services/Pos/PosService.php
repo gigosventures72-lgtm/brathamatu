@@ -32,6 +32,8 @@ use App\Models\TenantActivity;
 use App\Models\User;
 use App\Services\Catalogue\ActivityCatalogueService;
 use App\Services\Operations\ActivityContextResolver;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -112,22 +114,29 @@ final class PosService
 
     public function searchProducts(Tenant $tenant, array $filters, ?User $user = null): array
     {
-        $terminal = PosTerminal::query()
-            ->where('tenant_id', $tenant->id)
-            ->where('uuid', $filters['terminal_id'])
-            ->first();
+        $terminal = null;
+        if (! empty($filters['terminal_id'])) {
+            $terminal = PosTerminal::query()
+                ->where('tenant_id', $tenant->id)
+                ->where('uuid', $filters['terminal_id'])
+                ->first();
 
-        if (! $terminal) {
-            throw ValidationException::withMessages([
-                'terminal_id' => ['Select a POS terminal belonging to this business.'],
-            ]);
+            if (! $terminal) {
+                throw ValidationException::withMessages([
+                    'terminal_id' => ['Select a POS terminal belonging to this business.'],
+                ]);
+            }
         }
 
-        $activity = $this->activityContext->resolve($tenant, $terminal, $filters['activity_id'] ?? null, $user);
+        $activity = $terminal !== null
+            ? $this->activityContext->resolve($tenant, $terminal, $filters['activity_id'] ?? null, $user)
+            : null;
         $activeActivities = $this->activityContext->activeActivities($tenant, $user);
-        $assignedActivityIds = $this->activityContext->assignedActivityIds($tenant, $terminal)
-            ->filter(fn (int $id): bool => $activeActivities->contains('id', $id))
-            ->values();
+        $assignedActivityIds = $terminal !== null
+            ? $this->activityContext->assignedActivityIds($tenant, $terminal)
+                ->filter(fn (int $id): bool => $activeActivities->contains('id', $id))
+                ->values()
+            : collect();
 
         $query = Product::query()
             ->where('tenant_id', $tenant->id)
@@ -199,7 +208,8 @@ final class PosService
                 ->where('status', 'active'))
             ->orderBy('name');
 
-        if ($terminal->branch_id !== null
+        if ($terminal !== null
+            && $terminal->branch_id !== null
             && InventoryBalance::query()->where('tenant_id', $tenant->id)->whereNotNull('branch_id')->exists()) {
             $query->where(function ($products) use ($tenant, $terminal): void {
                 $products->whereExists(function ($branchStock) use ($tenant, $terminal): void {
@@ -279,8 +289,8 @@ final class PosService
                 'total' => $page->total(),
                 'last_page' => $page->lastPage(),
             ],
-            'terminal_id' => $terminal->uuid,
-            'branch_id' => $terminal->branch?->uuid,
+            'terminal_id' => $terminal?->uuid,
+            'branch_id' => $terminal?->branch?->uuid,
             'activity' => $activity !== null ? [
                 'id' => $activity->uuid,
                 'name' => $activity->name,
@@ -292,7 +302,9 @@ final class PosService
                 'is_primary' => (bool) $item->is_primary,
                 'assigned_to_terminal' => $assignedActivityIds->contains($item->id),
             ])->values()->all(),
-            'activity_selection_required' => $activity === null && $activeActivities->count() > 1,
+            'activity_selection_required' => $terminal !== null
+                && $activity === null
+                && $activeActivities->count() > 1,
         ];
     }
 
@@ -738,6 +750,12 @@ final class PosService
 
         [$paymentMethod, $cashTendered, $cashChange, $payments] = $this->resolveSalePayments($data, $totalAmount);
 
+        if (collect($payments)->contains(fn (array $payment): bool => $payment['method'] === 'credit')) {
+            throw ValidationException::withMessages([
+                'payment_method' => ['Products cannot be sold on credit at the POS terminal. Record the sale under external sales instead.'],
+            ]);
+        }
+
         $sale = PosSale::create([
             'tenant_id' => $tenant->id,
             'branch_id' => $terminal->branch_id,
@@ -774,6 +792,7 @@ final class PosService
                 'method' => $payment['method'],
                 'amount' => $payment['amount'],
                 'reference' => $payment['reference'],
+                'user_id' => $user->id,
             ]);
         }
 
@@ -978,11 +997,20 @@ final class PosService
     public function listSales(Tenant $tenant, array $filters = []): array
     {
         $query = PosSale::where('tenant_id', $tenant->id)
-            ->with(['items.variant.product', 'payments', 'receipt', 'terminal', 'activity', 'shift', 'user', 'customer', 'discountRequest'])
+            ->with(['items.variant.product', 'payments', 'receipt', 'terminal', 'activity', 'shift', 'user', 'customer', 'discountRequest', 'returns', 'branch'])
             ->orderByDesc('created_at');
 
         if (! empty($filters['status'])) {
             $query->where('status', $filters['status']);
+        }
+        if (! empty($filters['source'])) {
+            $query->where('source', $filters['source']);
+        }
+        if (! empty($filters['channel'])) {
+            $query->where('channel', $filters['channel']);
+        }
+        if (! empty($filters['customer_id'])) {
+            $query->whereHas('customer', fn ($customer) => $customer->where('uuid', $filters['customer_id']));
         }
         if (! empty($filters['terminal_id'])) {
             $query->whereHas('terminal', fn ($terminal) => $terminal->where('uuid', $filters['terminal_id']));
@@ -997,7 +1025,15 @@ final class PosService
             $query->whereDate('created_at', '<=', $filters['to']);
         }
 
-        return $query->limit(100)->get()->map(fn (PosSale $sale) => $this->salePayload($sale))->all();
+        $sales = $query->limit(100)->get();
+
+        if (! empty($filters['payment_status'])) {
+            $sales = $sales
+                ->filter(fn (PosSale $sale): bool => $this->saleBalanceInfo($sale)['payment_status'] === $filters['payment_status'])
+                ->values();
+        }
+
+        return $sales->map(fn (PosSale $sale) => $this->salePayload($sale))->all();
     }
 
     public function getSale(Tenant $tenant, PosSale $sale): array
@@ -1005,6 +1041,419 @@ final class PosService
         abort_unless($sale->tenant_id === $tenant->id, 404);
 
         return $this->salePayload($sale->fresh(['items.variant.product', 'payments', 'receipt', 'terminal', 'activity', 'shift', 'user', 'customer', 'discountRequest']));
+    }
+
+    /**
+     * Record a sale that happened outside a POS terminal — another shop,
+     * WhatsApp, phone order, market stall. These sales carry no terminal or
+     * shift; stock only moves when a branch is chosen for the record.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    public function recordExternalSale(Tenant $tenant, array $data, User $user): array
+    {
+        $branch = null;
+        if (! empty($data['branch_id'])) {
+            $branch = Branch::where('tenant_id', $tenant->id)
+                ->where('uuid', $data['branch_id'])
+                ->first();
+            if ($branch === null) {
+                throw ValidationException::withMessages(['branch_id' => ['Branch not found.']]);
+            }
+        }
+
+        $activity = null;
+        if (! empty($data['activity_id'])) {
+            $activity = $this->activityCatalogue->resolveActivity($tenant, (string) $data['activity_id'], $user);
+        }
+
+        $customer = $this->resolveSaleCustomer($tenant, $data['customer_id'] ?? null);
+
+        $items = $data['items'] ?? [];
+        if (empty($items)) {
+            throw ValidationException::withMessages(['items' => ['At least one item is required.']]);
+        }
+
+        $subtotal = 0.0;
+        $taxAmount = round((float) ($data['tax_amount'] ?? 0), 2);
+        $discountAmount = 0.0;
+        $lines = [];
+
+        foreach ($items as $item) {
+            $variant = ProductVariant::with(['product', 'baseUnit', 'barcodes'])
+                ->where('uuid', $item['variant_id'] ?? '')
+                ->first();
+            if (! $variant || $variant->tenant_id !== $tenant->id) {
+                throw ValidationException::withMessages(['items' => ['One of the selected products is not in this catalogue.']]);
+            }
+            if ($variant->status !== 'active' || $variant->product?->status !== 'active') {
+                throw ValidationException::withMessages(['items' => ['Only active catalogue products can be sold.']]);
+            }
+
+            $quantity = (float) $item['quantity'];
+            if ($quantity <= 0) {
+                throw ValidationException::withMessages(['items' => ['Item quantities must be greater than zero.']]);
+            }
+
+            $cataloguePrice = $this->configuredSellingPrice($variant, $activity);
+            $customPrice = $item['unit_price'] ?? null;
+            $unitPrice = $customPrice !== null && $customPrice !== ''
+                ? round((float) $customPrice, 2)
+                : $cataloguePrice;
+            if ($unitPrice === null) {
+                throw ValidationException::withMessages([
+                    'items' => ["No selling price is configured for {$variant->product->name}. Add a retail_price, selling_price, unit_price or price to the catalogue variant before selling."],
+                ]);
+            }
+            if ($unitPrice <= 0) {
+                throw ValidationException::withMessages(['items' => ['Item prices must be greater than zero.']]);
+            }
+
+            $lineTotal = round($quantity * $unitPrice, 2);
+            $discount = round((float) ($item['discount_amount'] ?? 0), 2);
+            if ($discount > $lineTotal) {
+                throw ValidationException::withMessages(['items' => ['A line discount cannot exceed its selling amount.']]);
+            }
+
+            $primaryBarcode = $variant->barcodes->firstWhere('is_primary', true)
+                ?? $variant->barcodes->first();
+
+            $subtotal += $lineTotal;
+            $discountAmount += $discount;
+
+            $lines[] = [
+                'variant' => $variant,
+                'product_name' => $variant->product->name.($variant->name ? ' — '.$variant->name : ''),
+                'sku' => $variant->sku,
+                'barcode' => $primaryBarcode?->barcode,
+                'quantity' => $quantity,
+                'unit' => $variant->baseUnit?->code ?? 'pcs',
+                'unit_price' => $unitPrice,
+                'price_overridden' => $customPrice !== null && $customPrice !== '',
+                'line_total' => $lineTotal,
+                'discount_amount' => $discount,
+            ];
+        }
+
+        $subtotal = round($subtotal, 2);
+        $discountAmount = round($discountAmount, 2);
+        $totalAmount = round($subtotal + $taxAmount - $discountAmount, 2);
+
+        [$paymentMethod, $cashTendered, $cashChange, $payments] = $this->resolveSalePayments($data, $totalAmount);
+        $this->assertCreditAllowed($customer, $payments);
+
+        $soldAt = ! empty($data['sold_at'])
+            ? Carbon::parse((string) $data['sold_at'])
+            : now();
+
+        return DB::transaction(function () use (
+            $tenant, $data, $user, $branch, $activity, $customer,
+            $lines, $subtotal, $taxAmount, $discountAmount, $totalAmount,
+            $paymentMethod, $cashTendered, $cashChange, $payments, $soldAt,
+        ): array {
+            $sale = PosSale::create([
+                'tenant_id' => $tenant->id,
+                'branch_id' => $branch?->id,
+                'terminal_id' => null,
+                'activity_id' => $activity?->id,
+                'shift_id' => null,
+                'user_id' => $user->id,
+                'customer_id' => $customer?->id,
+                'reference' => 'EXT-'.Str::upper(Str::random(8)),
+                'external_reference' => $this->blankToNull($data['external_reference'] ?? null),
+                'source' => 'external',
+                'channel' => $this->blankToNull($data['channel'] ?? null),
+                'status' => 'completed',
+                'subtotal' => $subtotal,
+                'tax_amount' => $taxAmount,
+                'discount_amount' => $discountAmount,
+                'total_amount' => $totalAmount,
+                'currency' => $data['currency'] ?? 'KES',
+                'payment_method' => $paymentMethod,
+                'cash_tendered' => $cashTendered,
+                'cash_change' => $cashChange,
+                'notes' => $data['notes'] ?? null,
+                'created_at' => $soldAt,
+                'updated_at' => $soldAt,
+            ]);
+
+            foreach ($payments as $payment) {
+                PosSalePayment::create([
+                    'tenant_id' => $tenant->id,
+                    'sale_id' => $sale->id,
+                    'activity_id' => $activity?->id,
+                    'method' => $payment['method'],
+                    'amount' => $payment['amount'],
+                    'reference' => $payment['reference'],
+                    'user_id' => $user->id,
+                ]);
+            }
+
+            foreach ($lines as $line) {
+                PosSaleItem::create([
+                    'sale_id' => $sale->id,
+                    'activity_id' => $activity?->id,
+                    'variant_id' => $line['variant']->id,
+                    'product_name' => $line['product_name'],
+                    'sku' => $line['sku'],
+                    'barcode' => $line['barcode'],
+                    'quantity' => $line['quantity'],
+                    'unit' => $line['unit'],
+                    'unit_price' => $line['unit_price'],
+                    'price_overridden' => $line['price_overridden'],
+                    'line_total' => $line['line_total'],
+                    'tax_amount' => 0,
+                    'discount_amount' => $line['discount_amount'],
+                ]);
+
+                if ($branch !== null) {
+                    $this->recordMovement(
+                        $tenant,
+                        $branch->id,
+                        $line['variant'],
+                        -$line['quantity'],
+                        $sale->reference,
+                        'sale',
+                        'external_sale',
+                        $sale->uuid,
+                        $user,
+                        0,
+                        null,
+                        ['sale_id' => $sale->id, 'channel' => $sale->channel],
+                        $activity?->id,
+                    );
+                }
+            }
+
+            return $this->salePayload($sale->fresh(['items.variant.product', 'payments', 'receipt', 'terminal', 'activity', 'shift', 'user', 'customer', 'discountRequest', 'returns', 'branch']));
+        });
+    }
+
+    /**
+     * Collect money owed on a credit sale. Cash collections are attributed to
+     * the tenant's currently open shift so drawer reconciliation stays correct.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    public function recordSalePayment(Tenant $tenant, PosSale $sale, array $data, User $user): array
+    {
+        abort_unless($sale->tenant_id === $tenant->id, 404);
+
+        if (! in_array($sale->status, ['completed', 'partially_returned'], true)) {
+            throw ValidationException::withMessages(['sale' => ['Payments can only be collected on completed sales.']]);
+        }
+
+        $balance = $this->saleBalanceInfo($sale)['balance'];
+        if ($balance <= 0.004) {
+            throw ValidationException::withMessages(['sale' => ['This sale has no outstanding balance.']]);
+        }
+
+        $amount = round((float) $data['amount'], 2);
+        if ($amount <= 0) {
+            throw ValidationException::withMessages(['amount' => ['Payment amount must be greater than zero.']]);
+        }
+        if ($amount > $balance + 0.005) {
+            throw ValidationException::withMessages([
+                'amount' => ['Cannot collect more than the outstanding balance of '.number_format($balance, 2).'.'],
+            ]);
+        }
+
+        $method = (string) $data['method'];
+        $shift = $this->openShiftForCollection($tenant, $sale);
+        if ($method === 'cash' && $shift === null) {
+            throw ValidationException::withMessages([
+                'shift' => ['Open a shift before recording a cash collection.'],
+            ]);
+        }
+
+        return DB::transaction(function () use ($tenant, $sale, $data, $user, $method, $amount, $shift): array {
+            PosSalePayment::create([
+                'tenant_id' => $tenant->id,
+                'sale_id' => $sale->id,
+                'activity_id' => $sale->activity_id,
+                'method' => $method,
+                'amount' => $amount,
+                'reference' => $this->blankToNull($data['reference'] ?? null),
+                'phone' => $this->blankToNull($data['phone'] ?? null),
+                'shift_id' => $shift?->id,
+                'user_id' => $user->id,
+            ]);
+
+            return $this->salePayload($sale->fresh(['items.variant.product', 'payments', 'receipt', 'terminal', 'activity', 'shift', 'user', 'customer', 'discountRequest', 'returns', 'branch']));
+        });
+    }
+
+    /**
+     * @param  list<array{method: string, amount: float, reference: ?string}>  $payments
+     */
+    private function assertCreditAllowed(?PosCustomer $customer, array $payments): void
+    {
+        $creditAmount = round(collect($payments)
+            ->where('method', 'credit')
+            ->sum('amount'), 2);
+        if ($creditAmount <= 0) {
+            return;
+        }
+
+        if ($customer === null) {
+            throw ValidationException::withMessages([
+                'customer_id' => ['A customer is required to sell on credit.'],
+            ]);
+        }
+        if (! $customer->active) {
+            throw ValidationException::withMessages([
+                'customer_id' => ['This customer is inactive and cannot buy on credit.'],
+            ]);
+        }
+
+        if ($customer->credit_limit !== null) {
+            $outstanding = $this->customerCreditBalance($customer);
+            if ($outstanding + $creditAmount > (float) $customer->credit_limit + 0.005) {
+                throw ValidationException::withMessages([
+                    'customer_id' => ['This sale would exceed the customer\'s credit limit of '.number_format((float) $customer->credit_limit, 2).'.'],
+                ]);
+            }
+        }
+    }
+
+    private function resolveSaleCustomer(Tenant $tenant, ?string $uuid): ?PosCustomer
+    {
+        if ($uuid === null || $uuid === '') {
+            return null;
+        }
+
+        $customer = PosCustomer::where('tenant_id', $tenant->id)->where('uuid', $uuid)->first();
+        if ($customer === null) {
+            throw ValidationException::withMessages(['customer_id' => ['Customer not found.']]);
+        }
+
+        return $customer;
+    }
+
+    private function openShiftForCollection(Tenant $tenant, PosSale $sale): ?PosShift
+    {
+        $base = PosShift::query()
+            ->where('tenant_id', $tenant->id)
+            ->where('status', 'open')
+            ->orderByDesc('opened_at');
+
+        if ($sale->terminal_id !== null) {
+            $shift = (clone $base)->where('terminal_id', $sale->terminal_id)->first();
+            if ($shift !== null) {
+                return $shift;
+            }
+        }
+
+        if ($sale->branch_id !== null) {
+            $shift = (clone $base)
+                ->whereHas('terminal', fn ($terminal) => $terminal->where('branch_id', $sale->branch_id))
+                ->first();
+            if ($shift !== null) {
+                return $shift;
+            }
+        }
+
+        return $base->first();
+    }
+
+    /**
+     * @return array{paid: float, balance: float, payment_status: string}
+     */
+    private function saleBalanceInfo(PosSale $sale): array
+    {
+        $sale->loadMissing(['payments', 'returns']);
+
+        $paid = round((float) $sale->payments
+            ->where('method', '!=', 'credit')
+            ->sum('amount'), 2);
+
+        $active = in_array($sale->status, ['completed', 'partially_returned'], true);
+        $returns = $active
+            ? $sale->returns->where('status', 'completed')
+            : collect();
+        $returned = round((float) $returns->sum('total_amount'), 2);
+        $refunded = round((float) $returns->where('refund_method', '!=', 'none')->sum('total_amount'), 2);
+
+        $balance = $active
+            ? max(0.0, round((float) $sale->total_amount - $returned - $paid + $refunded, 2))
+            : 0.0;
+
+        $paymentStatus = match (true) {
+            ! $active => 'closed',
+            $balance <= 0.004 => 'paid',
+            $paid > 0.004 => 'partial',
+            default => 'unpaid',
+        };
+
+        return ['paid' => $paid, 'balance' => $balance, 'payment_status' => $paymentStatus];
+    }
+
+    private function customerCreditBalance(PosCustomer $customer): float
+    {
+        return $this->customerCreditBalances($customer->tenant, new Collection([$customer]))[$customer->id] ?? 0.0;
+    }
+
+    /**
+     * Outstanding credit per customer: sale totals less completed returns,
+     * less money actually collected (non-credit payments), plus cash/card
+     * refunds already handed back.
+     *
+     * @param  Collection<int, PosCustomer>  $customers
+     * @return array<int, float>
+     */
+    private function customerCreditBalances(Tenant $tenant, Collection $customers): array
+    {
+        $ids = $customers->modelKeys();
+        if ($ids === []) {
+            return [];
+        }
+
+        $sales = PosSale::query()
+            ->where('tenant_id', $tenant->id)
+            ->whereIn('customer_id', $ids)
+            ->whereIn('status', ['completed', 'partially_returned'])
+            ->withSum(['payments as paid_amount' => fn ($payments) => $payments->where('method', '!=', 'credit')], 'amount')
+            ->get(['id', 'customer_id', 'total_amount', 'paid_amount']);
+
+        if ($sales->isEmpty()) {
+            return [];
+        }
+
+        $returns = PosReturn::query()
+            ->where('tenant_id', $tenant->id)
+            ->where('status', 'completed')
+            ->whereIn('sale_id', $sales->pluck('id')->all())
+            ->selectRaw('sale_id, COALESCE(SUM(total_amount), 0) AS returned_total, COALESCE(SUM(CASE WHEN refund_method <> "none" THEN total_amount ELSE 0 END), 0) AS refunded_total')
+            ->groupBy('sale_id')
+            ->get()
+            ->keyBy('sale_id');
+
+        $balances = [];
+        foreach ($sales as $sale) {
+            $returned = $returns->get($sale->id);
+            $balance = max(0.0, round(
+                (float) $sale->total_amount
+                    - (float) ($returned->returned_total ?? 0)
+                    - (float) $sale->paid_amount
+                    + (float) ($returned->refunded_total ?? 0),
+                2,
+            ));
+            $balances[$sale->customer_id] = round(($balances[$sale->customer_id] ?? 0.0) + $balance, 2);
+        }
+
+        return $balances;
+    }
+
+    private function blankToNull(mixed $value): ?string
+    {
+        if (! is_string($value)) {
+            return null;
+        }
+        $trimmed = trim($value);
+
+        return $trimmed === '' ? null : $trimmed;
     }
 
     public function reconcileShift(PosShift $shift, User $user): array
@@ -1301,11 +1750,21 @@ final class PosService
             ->whereIn('status', ['completed', 'partially_returned', 'returned'])
             ->get();
         $returns = $shift->returns()->where('status', 'completed')->get();
-        $salesByMethod = fn (string $method): float => (float) $sales->sum(
-            fn (PosSale $sale): float => $sale->payments->isNotEmpty()
-                ? (float) $sale->payments->where('method', $method)->sum('amount')
-                : ($sale->payment_method === $method ? (float) $sale->total_amount : 0.0),
-        );
+
+        // Payments attribute to a shift explicitly (debt collections recorded
+        // during the shift) or implicitly through their sale's shift.
+        $tendered = PosSalePayment::query()
+            ->where('tenant_id', $tenant->id)
+            ->where(function ($query) use ($shift): void {
+                $query->where('shift_id', $shift->id)
+                    ->orWhere(fn ($inner) => $inner
+                        ->whereNull('shift_id')
+                        ->whereHas('sale', fn ($sale) => $sale
+                            ->where('shift_id', $shift->id)
+                            ->whereIn('status', ['completed', 'partially_returned', 'returned'])));
+            })
+            ->get(['method', 'amount']);
+        $salesByMethod = fn (string $method): float => (float) $tendered->where('method', $method)->sum('amount');
         $cashSales = $salesByMethod('cash');
         $cashRefunds = (float) $returns->where('refund_method', 'cash')->sum('total_amount');
 
@@ -1339,7 +1798,12 @@ final class PosService
                 ->orWhere('email', 'like', $search));
         }
 
-        return $query->limit(200)->get()->map(fn (PosCustomer $customer) => $this->customerPayload($customer))->all();
+        $customers = $query->limit(200)->get();
+        $balances = $this->customerCreditBalances($tenant, $customers);
+
+        return $customers
+            ->map(fn (PosCustomer $customer) => $this->customerPayload($customer, $balances[$customer->id] ?? 0.0))
+            ->all();
     }
 
     public function createCustomer(Tenant $tenant, array $data): array
@@ -1350,18 +1814,19 @@ final class PosService
             'phone' => $data['phone'] ?? null,
             'email' => $data['email'] ?? null,
             'loyalty_id' => $data['loyalty_id'] ?? null,
+            'credit_limit' => $data['credit_limit'] ?? null,
             'notes' => $data['notes'] ?? null,
             'active' => true,
         ]);
 
-        return $this->customerPayload($customer);
+        return $this->customerPayload($customer, 0.0);
     }
 
     public function updateCustomer(PosCustomer $customer, array $data): array
     {
         $customer->update($data);
 
-        return $this->customerPayload($customer->fresh());
+        return $this->customerPayload($customer->fresh(), $this->customerCreditBalance($customer->fresh()));
     }
 
     public function voidSale(Tenant $tenant, PosSale $sale, User $user, ?string $reason = null): array
@@ -1383,7 +1848,7 @@ final class PosService
             $sale->loadMissing(['items.variant', 'payments', 'terminal', 'shift']);
 
             foreach ($sale->items as $item) {
-                if ($item->variant === null) {
+                if ($sale->source !== 'pos' || $item->variant === null) {
                     continue;
                 }
                 $this->recordMovement(
@@ -1542,21 +2007,23 @@ final class PosService
                     'line_total' => $line['line_total'],
                 ]);
 
-                $this->recordMovement(
-                    $tenant,
-                    $sale->branch_id,
-                    $saleItem->variant,
-                    $line['quantity'],
-                    $reference,
-                    'return',
-                    'brathamatu_pos',
-                    $return->uuid,
-                    $user,
-                    0,
-                    $saleItem->batch_id,
-                    ['return_id' => $return->id, 'sale_id' => $sale->id],
-                    $sale->activity_id,
-                );
+                if ($sale->source === 'pos' && $saleItem->variant !== null) {
+                    $this->recordMovement(
+                        $tenant,
+                        $sale->branch_id,
+                        $saleItem->variant,
+                        $line['quantity'],
+                        $reference,
+                        'return',
+                        'brathamatu_pos',
+                        $return->uuid,
+                        $user,
+                        0,
+                        $saleItem->batch_id,
+                        ['return_id' => $return->id, 'sale_id' => $sale->id],
+                        $sale->activity_id,
+                    );
+                }
             }
 
             $fullyReturned = PosReturnItem::query()
@@ -1920,7 +2387,7 @@ final class PosService
         return (int) $id;
     }
 
-    private function customerPayload(PosCustomer $customer): array
+    private function customerPayload(PosCustomer $customer, ?float $creditBalance = null): array
     {
         return [
             'id' => $customer->uuid,
@@ -1928,6 +2395,8 @@ final class PosService
             'phone' => $customer->phone,
             'email' => $customer->email,
             'loyalty_id' => $customer->loyalty_id,
+            'credit_limit' => $customer->credit_limit !== null ? (float) $customer->credit_limit : null,
+            'credit_balance' => $creditBalance,
             'active' => (bool) $customer->active,
             'notes' => $customer->notes,
             'created_at' => $customer->created_at?->toIso8601String(),
@@ -2059,23 +2528,33 @@ final class PosService
 
     private function salePayload(PosSale $sale): array
     {
+        $balanceInfo = $this->saleBalanceInfo($sale);
+
         return [
             'id' => $sale->uuid,
             'reference' => $sale->reference,
             'receipt_number' => $sale->receipt_number,
+            'source' => $sale->source ?? 'pos',
+            'channel' => $sale->channel,
+            'external_reference' => $sale->external_reference,
             'terminal_id' => $sale->terminal?->uuid,
             'terminal_name' => $sale->terminal?->name,
+            'branch_name' => $sale->branch?->name,
             'activity_id' => $sale->activity?->uuid,
             'activity_name' => $sale->activity?->name,
             'activity_resolution' => $sale->activity_resolution,
             'shift_id' => $sale->shift?->uuid,
             'user' => $sale->user?->name,
             'customer' => $sale->customer?->name,
+            'customer_id' => $sale->customer?->uuid,
             'status' => $sale->status,
             'subtotal' => (float) $sale->subtotal,
             'tax_amount' => (float) $sale->tax_amount,
             'discount_amount' => (float) $sale->discount_amount,
             'total_amount' => (float) $sale->total_amount,
+            'amount_paid' => $balanceInfo['paid'],
+            'balance_due' => $balanceInfo['balance'],
+            'payment_status' => $balanceInfo['payment_status'],
             'currency' => $sale->currency,
             'payment_method' => $sale->payment_method,
             'cash_tendered' => $sale->cash_tendered !== null ? (float) $sale->cash_tendered : null,

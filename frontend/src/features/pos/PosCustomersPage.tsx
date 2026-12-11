@@ -4,6 +4,7 @@ import { ArrowLeft, Search, UserPlus, Users } from "lucide-react";
 import {
   Alert,
   Badge,
+  Button,
   Card,
   EmptyState,
   Field,
@@ -12,10 +13,18 @@ import {
   StatCard,
   Table,
 } from "../../components/ui";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "../../components/ui/dialog";
 import { ApiError } from "../../lib/api/client";
 import { useCurrentUser } from "../../lib/auth/hooks";
-import { formatDateTime } from "../../lib/formatting";
-import { usePosCustomers } from "../../lib/pos/hooks";
+import { formatDateTime, formatMoney } from "../../lib/formatting";
+import type { PosCustomer } from "../../lib/api/pos";
+import { usePosCustomers, useUpdatePosCustomer } from "../../lib/pos/hooks";
 import { NewCustomerForm } from "./posQuickActions";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -24,12 +33,48 @@ export function PosCustomersPage() {
   const { data: user } = useCurrentUser();
   const tenantId = user?.current_tenant?.id;
   const permissions = user?.permissions ?? [];
-  const canView =
-    permissions.includes("pos.sales.create") || permissions.includes("pos.manage");
+  const canView = permissions.includes("pos.sales.create") || permissions.includes("pos.manage");
+  const canManage = permissions.includes("pos.manage");
 
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
+  const [editingCustomer, setEditingCustomer] = useState<PosCustomer | null>(null);
+  const [creditLimit, setCreditLimit] = useState("");
+  const [limitError, setLimitError] = useState<string | null>(null);
+
+  const updateCustomer = useUpdatePosCustomer(canManage ? tenantId : undefined);
+
+  function openLimitEditor(customer: PosCustomer) {
+    setEditingCustomer(customer);
+    setCreditLimit(
+      customer.credit_limit !== null && customer.credit_limit !== undefined
+        ? String(customer.credit_limit)
+        : "",
+    );
+    setLimitError(null);
+  }
+
+  function saveLimit() {
+    if (!editingCustomer) return;
+    setLimitError(null);
+    const trimmed = creditLimit.trim();
+    const parsed = trimmed === "" ? null : Number(trimmed);
+    if (parsed !== null && (!Number.isFinite(parsed) || parsed < 0)) {
+      setLimitError("Enter a credit limit of zero or more, or leave blank for no limit.");
+      return;
+    }
+    updateCustomer.mutate(
+      { customerId: editingCustomer.id, input: { credit_limit: parsed } },
+      {
+        onSuccess: () => setEditingCustomer(null),
+        onError: (err) =>
+          setLimitError(
+            err instanceof ApiError ? err.message : "Could not update the credit limit.",
+          ),
+      },
+    );
+  }
 
   const customers = usePosCustomers(canView ? tenantId : undefined, debouncedSearch || undefined);
 
@@ -153,23 +198,56 @@ export function PosCustomersPage() {
                 }
               />
             ) : (
-              <Table headers={["Name", "Phone", "Email", "Loyalty", "Added", "Status"]}>
-                {sorted.map((customer) => (
-                  <tr key={customer.id} className="hover:bg-ws-raised/50">
-                    <td className="px-4 py-3 font-medium text-ws-text">{customer.name}</td>
-                    <td className="px-4 py-3 text-ws-muted">{customer.phone ?? "—"}</td>
-                    <td className="px-4 py-3 text-ws-muted">{customer.email ?? "—"}</td>
-                    <td className="px-4 py-3 text-ws-muted">{customer.loyalty_id ?? "—"}</td>
-                    <td className="px-4 py-3 text-ws-muted">
-                      {customer.created_at ? formatDateTime(customer.created_at) : "—"}
-                    </td>
-                    <td className="px-4 py-3">
-                      <Badge tone={customer.active ? "green" : "gray"}>
-                        {customer.active ? "active" : "inactive"}
-                      </Badge>
-                    </td>
-                  </tr>
-                ))}
+              <Table headers={["Name", "Phone", "Email", "Credit", "Loyalty", "Added", "Status"]}>
+                {sorted.map((customer) => {
+                  const balance = customer.credit_balance ?? 0;
+                  const limit = customer.credit_limit;
+                  return (
+                    <tr key={customer.id} className="hover:bg-ws-raised/50">
+                      <td className="px-4 py-3 font-medium text-ws-text">{customer.name}</td>
+                      <td className="px-4 py-3 text-ws-muted">{customer.phone ?? "—"}</td>
+                      <td className="px-4 py-3 text-ws-muted">{customer.email ?? "—"}</td>
+                      <td className="px-4 py-3">
+                        {balance > 0.004 ? (
+                          <div>
+                            <span className="font-medium text-ws-danger">
+                              {formatMoney(balance)} due
+                            </span>
+                            <div className="text-xs text-ws-faint">
+                              {limit !== null && limit !== undefined
+                                ? `limit ${formatMoney(limit)}`
+                                : "no limit"}
+                            </div>
+                          </div>
+                        ) : (
+                          <span className="text-ws-muted">
+                            {limit !== null && limit !== undefined
+                              ? `limit ${formatMoney(limit)}`
+                              : "—"}
+                          </span>
+                        )}
+                        {canManage && (
+                          <button
+                            type="button"
+                            onClick={() => openLimitEditor(customer)}
+                            className="mt-1 text-xs font-medium text-ws-gold hover:underline"
+                          >
+                            Edit limit
+                          </button>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-ws-muted">{customer.loyalty_id ?? "—"}</td>
+                      <td className="px-4 py-3 text-ws-muted">
+                        {customer.created_at ? formatDateTime(customer.created_at) : "—"}
+                      </td>
+                      <td className="px-4 py-3">
+                        <Badge tone={customer.active ? "green" : "gray"}>
+                          {customer.active ? "active" : "inactive"}
+                        </Badge>
+                      </td>
+                    </tr>
+                  );
+                })}
               </Table>
             )}
           </Card>
@@ -190,6 +268,50 @@ export function PosCustomersPage() {
           </Card>
         </div>
       </div>
+
+      <Dialog
+        open={editingCustomer !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setEditingCustomer(null);
+            setLimitError(null);
+          }
+        }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Credit limit — {editingCustomer?.name}</DialogTitle>
+            <DialogDescription>
+              The maximum amount this customer can owe across all credit sales. Leave blank for no
+              limit.
+            </DialogDescription>
+          </DialogHeader>
+          {limitError && <Alert kind="error">{limitError}</Alert>}
+          <Field
+            label="Credit limit"
+            name="credit_limit"
+            type="number"
+            min={0}
+            step="any"
+            value={creditLimit}
+            onChange={(event) => setCreditLimit(event.target.value)}
+            placeholder="No limit"
+          />
+          {editingCustomer && (editingCustomer.credit_balance ?? 0) > 0 && (
+            <p className="text-xs text-ws-faint">
+              Currently owes {formatMoney(editingCustomer.credit_balance ?? 0)}.
+            </p>
+          )}
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setEditingCustomer(null)}>
+              Cancel
+            </Button>
+            <Button onClick={saveLimit} loading={updateCustomer.isPending}>
+              Save limit
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

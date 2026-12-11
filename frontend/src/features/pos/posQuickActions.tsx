@@ -33,17 +33,27 @@ export function NewCustomerForm({ tenantId, onSuccess, onCancel }: QuickActionPr
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
+  const [creditLimit, setCreditLimit] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   function submit() {
     setError(null);
+    const limit = Number(creditLimit);
+    const creditLimitValue =
+      creditLimit.trim() !== "" && Number.isFinite(limit) && limit >= 0 ? limit : undefined;
     createCustomer.mutate(
-      { name: name.trim(), phone: phone.trim() || undefined, email: email.trim() || undefined },
+      {
+        name: name.trim(),
+        phone: phone.trim() || undefined,
+        email: email.trim() || undefined,
+        credit_limit: creditLimitValue,
+      },
       {
         onSuccess: () => {
           setName("");
           setPhone("");
           setEmail("");
+          setCreditLimit("");
           onSuccess?.(`Customer "${name.trim()}" added.`);
         },
         onError: (err) => setError(errorText(err, "Could not create the customer.")),
@@ -76,6 +86,16 @@ export function NewCustomerForm({ tenantId, onSuccess, onCancel }: QuickActionPr
         value={email}
         onChange={(event) => setEmail(event.target.value)}
         placeholder="Enter email address"
+      />
+      <Field
+        label="Credit limit"
+        name="customer_credit_limit"
+        type="number"
+        min={0}
+        step="any"
+        value={creditLimit}
+        onChange={(event) => setCreditLimit(event.target.value)}
+        placeholder="Optional — max amount they can owe"
       />
       <div className="flex flex-wrap justify-end gap-2">
         {onCancel && (

@@ -11,9 +11,4 @@ class PosCustomer extends Model
     use BelongsToTenant, HasPublicId;
 
     protected $guarded = [];
-
-    public function tenant(): BelongsTo
-    {
-        return $this->belongsTo(Tenant::class);
-    }
 }

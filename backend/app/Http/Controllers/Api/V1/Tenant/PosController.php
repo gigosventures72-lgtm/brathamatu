@@ -92,7 +92,7 @@ final class PosController extends Controller
     {
         $this->assertAnyCan($request, $tenant, ['pos.sales.create']);
         $filters = $request->validate([
-            'terminal_id' => ['required', 'string', 'max:64'],
+            'terminal_id' => ['nullable', 'string', 'max:64'],
             'activity_id' => ['nullable', 'string', 'max:64'],
             'search' => ['nullable', 'string', 'max:120'],
             'brand' => ['nullable', 'string', 'max:120'],
@@ -152,7 +152,7 @@ final class PosController extends Controller
     {
         $this->assertAnyCan($request, $tenant, ['pos.sales.create']);
 
-        return ApiResponse::success($pos->listSales($tenant, $request->only(['status', 'terminal_id', 'activity_id', 'from', 'to'])));
+        return ApiResponse::success($pos->listSales($tenant, $request->only(['status', 'terminal_id', 'activity_id', 'from', 'to', 'source', 'channel', 'customer_id', 'payment_status'])));
     }
 
     public function storeSale(Request $request, Tenant $tenant, PosService $pos): JsonResponse
@@ -192,6 +192,51 @@ final class PosController extends Controller
             $pos->createSale($tenant, $data, $request->user(), $request->header('Idempotency-Key')),
             201,
         );
+    }
+
+    public function storeExternalSale(Request $request, Tenant $tenant, PosService $pos): JsonResponse
+    {
+        $this->assertAnyCan($request, $tenant, ['pos.sales.create']);
+        $data = $request->validate([
+            'sold_at' => ['nullable', 'date'],
+            'channel' => ['nullable', 'string', 'max:60'],
+            'branch_id' => ['nullable', 'string', 'max:64'],
+            'activity_id' => ['nullable', 'string', 'max:64'],
+            'customer_id' => ['nullable', 'string', 'max:64'],
+            'external_reference' => ['nullable', 'string', 'max:120'],
+            'payment_method' => ['required', 'string', 'in:cash,mpesa,card,mixed,credit'],
+            'cash_tendered' => ['nullable', 'numeric', 'min:0'],
+            'payments' => ['required_if:payment_method,mixed', 'array', 'min:2'],
+            'payments.*.method' => ['required_with:payments', 'string', 'in:cash,mpesa,card,credit'],
+            'payments.*.amount' => ['required_with:payments', 'numeric', 'gt:0'],
+            'payments.*.reference' => ['nullable', 'string', 'max:100'],
+            'tax_amount' => ['nullable', 'numeric', 'min:0'],
+            'currency' => ['sometimes', 'string', 'size:3'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.variant_id' => ['required', 'string', 'max:64'],
+            'items.*.quantity' => ['required', 'numeric', 'gt:0'],
+            'items.*.unit_price' => ['nullable', 'numeric', 'gt:0'],
+            'items.*.discount_amount' => ['nullable', 'numeric', 'min:0'],
+        ]);
+
+        return ApiResponse::success(
+            $pos->recordExternalSale($tenant, $data, $request->user()),
+            201,
+        );
+    }
+
+    public function recordSalePayment(Request $request, Tenant $tenant, PosSale $sale, PosService $pos): JsonResponse
+    {
+        $this->assertAnyCan($request, $tenant, ['pos.sales.create']);
+        $data = $request->validate([
+            'method' => ['required', 'string', 'in:cash,mpesa,card'],
+            'amount' => ['required', 'numeric', 'gt:0'],
+            'reference' => ['nullable', 'string', 'max:100'],
+            'phone' => ['nullable', 'string', 'max:30'],
+        ]);
+
+        return ApiResponse::success($pos->recordSalePayment($tenant, $sale, $data, $request->user()));
     }
 
     public function showSale(Request $request, Tenant $tenant, PosSale $sale, PosService $pos): JsonResponse
@@ -327,6 +372,7 @@ final class PosController extends Controller
             'phone' => ['nullable', 'string', 'max:50'],
             'email' => ['nullable', 'email', 'max:200'],
             'loyalty_id' => ['nullable', 'string', 'max:100'],
+            'credit_limit' => ['nullable', 'numeric', 'min:0'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
 
@@ -342,6 +388,7 @@ final class PosController extends Controller
             'phone' => ['nullable', 'string', 'max:50'],
             'email' => ['nullable', 'email', 'max:200'],
             'loyalty_id' => ['nullable', 'string', 'max:100'],
+            'credit_limit' => ['nullable', 'numeric', 'min:0'],
             'notes' => ['nullable', 'string', 'max:1000'],
             'active' => ['sometimes', 'boolean'],
         ]);
