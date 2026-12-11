@@ -229,9 +229,11 @@ export function PosCustomersPage() {
                           </div>
                         ) : (
                           <span className="text-ws-muted">
-                            {limit !== null && limit !== undefined
-                              ? `limit ${formatMoney(limit)}`
-                              : "—"}
+                            {limit === 0
+                              ? "no credit"
+                              : limit !== null && limit !== undefined
+                                ? `limit ${formatMoney(limit)}`
+                                : "—"}
                           </span>
                         )}
                         {canManage && (

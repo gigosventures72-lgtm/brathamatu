@@ -85,6 +85,7 @@ class PosCreditExternalSalesTest extends TestCase
             ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/customers", [
                 'name' => 'Wanjiru Customer',
                 'phone' => '0712345678',
+                'credit_limit' => 1000000,
             ])
             ->assertCreated()
             ->json('data');
@@ -470,5 +471,26 @@ class PosCreditExternalSalesTest extends TestCase
             ])
             ->assertOk()
             ->assertJsonPath('data.address', 'Moi Avenue, Nairobi');
+    }
+
+    public function test_new_customers_default_to_zero_credit_limit(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variantId] = $this->tenantWithProductAndCustomer();
+
+        $customer = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/customers", [
+                'name' => 'No Credit Customer',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.credit_limit', 0)
+            ->json('data');
+
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/external-sales", [
+                'customer_id' => $customer['id'],
+                'payment_method' => 'credit',
+                'items' => [['variant_id' => $variantId, 'quantity' => 1]],
+            ])
+            ->assertStatus(422);
     }
 }

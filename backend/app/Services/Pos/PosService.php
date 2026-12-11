@@ -1883,7 +1883,7 @@ final class PosService
             'email' => $data['email'] ?? null,
             'address' => $data['address'] ?? null,
             'loyalty_id' => $data['loyalty_id'] ?? null,
-            'credit_limit' => $data['credit_limit'] ?? null,
+            'credit_limit' => $data['credit_limit'] ?? 0,
             'notes' => $data['notes'] ?? null,
             'active' => true,
         ]);
