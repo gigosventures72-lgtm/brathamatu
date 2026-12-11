@@ -205,12 +205,36 @@ export function PosSearchBox({
       )}
 
       {open && (
+        // On phones/tablets this becomes a full-screen results sheet so every
+        // suggestion is readable and tappable; on desktop it stays a dropdown.
         // preventDefault on mouse down keeps focus in the combobox while the
         // cashier clicks a suggestion; keyboard users never leave the input.
         <div
-          className="absolute left-0 right-0 top-full z-40 mt-1 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl"
+          className="absolute left-0 right-0 top-full z-40 mt-1 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl max-lg:fixed max-lg:inset-0 max-lg:z-50 max-lg:m-0 max-lg:flex max-lg:flex-col max-lg:rounded-none max-lg:border-0 max-lg:shadow-none"
           onMouseDown={(event) => event.preventDefault()}
         >
+          <div className="flex items-center gap-3 border-b border-slate-100 px-4 py-3 lg:hidden">
+            <button
+              type="button"
+              aria-label="Close search results"
+              onClick={() => {
+                setDismissed(true);
+                onActiveIndexChange(-1);
+                inputRef?.current?.blur();
+              }}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 active:bg-slate-200"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+            <div className="min-w-0 flex-1">
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                Search results
+              </p>
+              <p className="truncate text-sm font-semibold text-slate-800">
+                {value.trim() === "" ? "All products" : `“${value.trim()}”`}
+              </p>
+            </div>
+          </div>
           {isFetching && results.length === 0 && (
             <p
               role="status"
@@ -234,7 +258,7 @@ export function PosSearchBox({
             id={listboxId}
             role="listbox"
             aria-label="Product suggestions"
-            className="max-h-[60vh] overflow-y-auto py-1.5 sm:max-h-96"
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-1.5 lg:max-h-96 lg:flex-none"
           >
             {results.map((product, index) => {
               const { price, belowCost } = suggestionPrice(product);
@@ -296,7 +320,7 @@ export function PosSearchBox({
             })}
           </ul>
           {results.length > 0 && (
-            <p className="hidden border-t border-slate-100 px-4 py-2 text-[11px] text-slate-400 sm:block">
+            <p className="hidden border-t border-slate-100 px-4 py-2 text-[11px] text-slate-400 lg:block">
               ↑↓ highlight · Enter add · Esc close
             </p>
           )}

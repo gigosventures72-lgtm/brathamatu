@@ -2141,10 +2141,10 @@ export function PosTerminalPage() {
                         onClick={() => openProductDetails(product)}
                         className="min-w-0 flex-1 py-1 text-left"
                       >
-                        <p className="line-clamp-2 text-sm font-semibold leading-5 text-slate-800">
+                        <p className="line-clamp-2 break-words text-[15px] font-semibold leading-5 text-slate-800">
                           {product.name}
                         </p>
-                        <p className="mt-0.5 truncate text-[11px] text-slate-400">
+                        <p className="mt-0.5 truncate text-xs text-slate-400">
                           {product.variants.length > 1
                             ? `${product.variants.length} variants`
                             : (variant?.name ?? product.sku ?? product.base_unit ?? "")}
@@ -2153,7 +2153,7 @@ export function PosTerminalPage() {
                       </button>
                       <div className="flex shrink-0 flex-col items-end gap-1.5">
                         <p
-                          className={`text-sm font-bold leading-none ${belowCost ? "text-red-600" : "text-[#43b02a]"}`}
+                          className={`whitespace-nowrap text-sm font-bold leading-none ${belowCost ? "text-red-600" : "text-[#43b02a]"}`}
                           title={belowCost ? "Selling price is at or below cost" : undefined}
                         >
                           {canAdd ? money(price) : "No price"}
