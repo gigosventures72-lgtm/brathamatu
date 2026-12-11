@@ -100,12 +100,12 @@ export function PosFraudPage() {
     return (
       <div className="space-y-6">
         <PageHeader
-          title="Fraud detection"
-          description="Suspicious POS activity flagged for review by managers."
+          title="POS suspicious activity"
+          description="Suspicious till activity flagged for review by managers."
         />
         <EmptyState
           title="No access"
-          description="Fraud alerts require the POS management permission. Ask a manager for access."
+          description="Suspicious activity alerts require the POS management permission. Ask a manager for access."
         />
       </div>
     );
@@ -115,7 +115,7 @@ export function PosFraudPage() {
     <div className="space-y-6">
       <PageHeader
         eyebrow="POS oversight"
-        title="Fraud detection"
+        title="POS suspicious activity"
         description="Automatic alerts for suspicious till activity — discounts, refunds, cash variances, price overrides and after-hours access."
       />
 
@@ -212,12 +212,12 @@ export function PosFraudPage() {
           </div>
         )}
         {incidents.isLoading ? (
-          <PageLoader label="Loading fraud incidents…" />
+          <PageLoader label="Loading suspicious activity…" />
         ) : incidents.isError ? (
           <Alert kind="error">
             {incidents.error instanceof ApiError
               ? incidents.error.message
-              : "Could not load fraud incidents."}
+              : "Could not load suspicious activity."}
           </Alert>
         ) : (incidents.data?.incidents.length ?? 0) === 0 ? (
           <EmptyState

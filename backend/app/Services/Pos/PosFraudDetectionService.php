@@ -663,7 +663,7 @@ final class PosFraudDetectionService
         $severityLabel = strtoupper($incident->severity);
         $actorName = $incident->actor?->name ?? 'Unknown staff member';
         $prefix = $escalation ? '[Escalated] ' : '';
-        $alertLabel = self::ALERT_LABELS[$incident->rule_key] ?? 'POS Fraud Alert';
+        $alertLabel = self::ALERT_LABELS[$incident->rule_key] ?? 'POS Suspicious Activity Alert';
 
         $this->notifications->notify(
             $admins,

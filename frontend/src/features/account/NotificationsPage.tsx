@@ -13,6 +13,7 @@ import {
 const EVENT_LABELS: Record<string, string> = {
   stocktake_updates: 'Stock-taking updates',
   pos_alerts: 'POS alerts',
+  pos_fraud: 'POS suspicious activity',
   finance: 'Finance & payments',
   support: 'Support tickets',
   reports: 'Reports',

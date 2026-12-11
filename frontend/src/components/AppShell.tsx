@@ -190,7 +190,7 @@ function useNavigation() {
         },
         can("pos.manage") && {
           to: "/pos/fraud",
-          label: "Fraud alerts",
+          label: "POS suspicious activity",
           icon: ShieldAlert,
         },
         canAny("pos.shift.open", "pos.shift.close") && {
