@@ -269,7 +269,7 @@ export function PosSearchBox({
                     )}
                   </span>
                   <span
-                    className={`shrink-0 text-base font-bold sm:text-sm ${belowCost ? "text-red-600" : "text-amber-600"}`}
+                    className={`shrink-0 text-base font-bold sm:text-sm ${belowCost ? "text-red-600" : "text-[#43b02a]"}`}
                     title={belowCost ? "Selling price is at or below cost" : undefined}
                   >
                     {price === null ? "No price" : `KES ${price.toLocaleString("en-KE")}`}

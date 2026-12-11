@@ -2014,7 +2014,7 @@ export function PosTerminalPage() {
                         </p>
                         <div className="mt-auto flex items-center justify-between gap-1 pt-1.5">
                           <span
-                            className={`text-sm font-bold ${belowCost ? "text-red-600" : "text-amber-600"}`}
+                            className={`text-sm font-bold ${belowCost ? "text-red-600" : "text-[#43b02a]"}`}
                             title={belowCost ? "Selling price is at or below cost" : undefined}
                           >
                             {canAdd ? money(price) : "No price"}
@@ -2149,7 +2149,7 @@ export function PosTerminalPage() {
                           {product.sku ? ` · ${product.sku}` : ""}
                         </p>
                         <p
-                          className={`text-sm font-bold ${belowCost ? "text-red-600" : "text-amber-600"}`}
+                          className={`text-sm font-bold ${belowCost ? "text-red-600" : "text-[#43b02a]"}`}
                           title={belowCost ? "Selling price is at or below cost" : undefined}
                         >
                           {canAdd ? money(price) : "No price"}
