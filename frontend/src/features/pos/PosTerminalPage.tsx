@@ -1498,7 +1498,7 @@ export function PosTerminalPage() {
 
   return (
     <div className="pos-terminal flex h-screen w-full supports-[height:100dvh]:h-dvh flex-col overflow-hidden bg-slate-100 text-slate-900">
-      <header className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-3 py-2 sm:px-4 lg:border-b-2 lg:border-slate-300 lg:pr-[408px]">
+      <header className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-3 py-2 sm:px-4 lg:border-b-2 lg:border-blue-300 lg:pr-[408px]">
         <button
           type="button"
           ref={menuButtonRef}
@@ -1686,7 +1686,7 @@ export function PosTerminalPage() {
 
       <main className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-[minmax(0,1fr)_400px] lg:overflow-hidden">
         <section className="flex min-w-0 flex-col lg:min-h-0 lg:overflow-hidden">
-          <div className="flex flex-wrap items-end gap-x-3 gap-y-2 border-b border-slate-200 bg-white px-3 py-2 sm:px-4 lg:border-b-2 lg:border-slate-300">
+          <div className="flex flex-wrap items-end gap-x-3 gap-y-2 border-b border-slate-200 bg-white px-3 py-2 sm:px-4 lg:border-b-2 lg:border-blue-300">
             {terminals.length > 0 ? (
               <div className="w-36 sm:w-44">
                 <Select
@@ -2128,14 +2128,14 @@ export function PosTerminalPage() {
 
         <aside
           aria-labelledby="pos-cart-heading"
-          className={`flex min-h-0 w-full flex-col overflow-hidden bg-white transition-[transform,visibility] duration-300 ease-out max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:top-auto max-lg:z-40 max-lg:h-[85dvh] max-lg:rounded-t-3xl max-lg:shadow-2xl lg:fixed lg:inset-y-0 lg:right-0 lg:left-auto lg:z-30 lg:w-[400px] lg:rounded-none lg:border-l-2 lg:border-slate-300 lg:shadow-none ${
+          className={`flex min-h-0 w-full flex-col overflow-hidden bg-white transition-[transform,visibility] duration-300 ease-out max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:top-auto max-lg:z-40 max-lg:h-[85dvh] max-lg:rounded-t-3xl max-lg:shadow-2xl lg:fixed lg:inset-y-0 lg:right-0 lg:left-auto lg:z-30 lg:w-[400px] lg:rounded-none lg:border-l-2 lg:border-blue-300 lg:shadow-none ${
             cartOpen
               ? "max-lg:visible max-lg:translate-y-0"
               : "max-lg:invisible max-lg:translate-y-full"
           }`}
         >
           <div
-            className={`flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 lg:border-b-2 lg:border-slate-300 ${cartOpen ? "" : "max-lg:cursor-pointer"}`}
+            className={`flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 lg:border-b-2 lg:border-blue-300 ${cartOpen ? "" : "max-lg:cursor-pointer"}`}
             onClick={() => {
               if (!cartOpen) setCartOpen(true);
             }}
@@ -2574,7 +2574,7 @@ export function PosTerminalPage() {
                   </button>
                 </div>
               )}
-              <div className="flex justify-between border-t border-slate-200 pt-2 text-base font-bold text-slate-900 lg:border-t-2 lg:border-slate-300">
+              <div className="flex justify-between border-t border-slate-200 pt-2 text-base font-bold text-slate-900 lg:border-t-2 lg:border-blue-300">
                 <span>Total</span>
                 <span>{money(total, currency)}</span>
               </div>
@@ -2583,7 +2583,7 @@ export function PosTerminalPage() {
               )}
             </div>
 
-            <div className="space-y-3 border-t border-slate-100 pt-3 lg:border-t-2 lg:border-slate-300">
+            <div className="space-y-3 border-t border-slate-100 pt-3 lg:border-t-2 lg:border-blue-300">
               <Select
                 label="Payment method"
                 name="payment_method"
