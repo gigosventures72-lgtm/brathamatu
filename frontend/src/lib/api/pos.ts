@@ -453,6 +453,22 @@ export const posSummarySchema = z.object({
     cash_differences: z.number(),
     open_shifts: z.number(),
   }),
+  analytics: z.object({
+    trend_7d: z.array(
+      z.object({
+        date: z.string(),
+        sales_total: z.number(),
+        transaction_count: z.number(),
+      }),
+    ),
+    top_products: z.array(
+      z.object({
+        product_name: z.string(),
+        quantity: z.number(),
+        total_amount: z.number(),
+      }),
+    ),
+  }),
 });
 export type PosSummary = z.infer<typeof posSummarySchema>;
 

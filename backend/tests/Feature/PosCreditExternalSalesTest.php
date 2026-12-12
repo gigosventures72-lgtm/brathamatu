@@ -743,5 +743,14 @@ class PosCreditExternalSalesTest extends TestCase
         $this->assertArrayHasKey('discount_requests', $summary['pending']);
         $this->assertArrayHasKey('cash_differences', $summary['pending']);
         $this->assertSame(1, $summary['pending']['open_shifts']);
+
+        $this->assertCount(7, $summary['analytics']['trend_7d']);
+        $this->assertSame(now()->toDateString(), $summary['analytics']['trend_7d'][6]['date']);
+        $this->assertEquals(360.0, $summary['analytics']['trend_7d'][6]['sales_total']);
+        $this->assertEquals(2, $summary['analytics']['trend_7d'][6]['transaction_count']);
+        $this->assertEquals(0.0, $summary['analytics']['trend_7d'][0]['sales_total']);
+        $this->assertCount(1, $summary['analytics']['top_products']);
+        $this->assertSame('Sugar 1kg', $summary['analytics']['top_products'][0]['product_name']);
+        $this->assertEquals(360.0, $summary['analytics']['top_products'][0]['total_amount']);
     }
 }

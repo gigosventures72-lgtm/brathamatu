@@ -2366,6 +2366,44 @@ final class PosService
             ->selectRaw('COUNT(*) AS aggregate, COALESCE(SUM(total_amount), 0) AS total')
             ->first();
 
+        // Last 7 days of sales for the trend chart — zero-filled so the
+        // chart always shows a continuous week.
+        $weekStart = Carbon::today()->subDays(6)->startOfDay();
+        $dailyRows = PosSale::query()
+            ->where('tenant_id', $tenant->id)
+            ->where('created_at', '>=', $weekStart)
+            ->whereIn('status', ['completed', 'partially_returned', 'returned'])
+            ->selectRaw('DATE(created_at) AS day, COALESCE(SUM(total_amount), 0) AS total, COUNT(*) AS transactions')
+            ->groupBy('day')
+            ->orderBy('day')
+            ->get()
+            ->keyBy('day');
+
+        $trend = collect(range(6, 0))->map(function (int $daysAgo) use ($dailyRows): array {
+            $day = Carbon::today()->subDays($daysAgo)->toDateString();
+            $row = $dailyRows->get($day);
+
+            return [
+                'date' => $day,
+                'sales_total' => round((float) ($row->total ?? 0), 2),
+                'transaction_count' => (int) ($row->transactions ?? 0),
+            ];
+        })->all();
+
+        $topProducts = PosSaleItem::query()
+            ->whereIn('sale_id', (clone $todaySales)->pluck('id'))
+            ->selectRaw('product_name, SUM(quantity) AS total_quantity, SUM(line_total) AS total_amount')
+            ->groupBy('product_name')
+            ->orderByDesc('total_amount')
+            ->limit(5)
+            ->get()
+            ->map(fn ($item): array => [
+                'product_name' => $item->product_name,
+                'quantity' => (float) $item->total_quantity,
+                'total_amount' => round((float) $item->total_amount, 2),
+            ])
+            ->all();
+
         return [
             'today' => [
                 'date' => Carbon::today()->toDateString(),
@@ -2402,6 +2440,10 @@ final class PosService
                     ->where('tenant_id', $tenant->id)
                     ->where('status', 'open')
                     ->count(),
+            ],
+            'analytics' => [
+                'trend_7d' => $trend,
+                'top_products' => $topProducts,
             ],
         ];
     }

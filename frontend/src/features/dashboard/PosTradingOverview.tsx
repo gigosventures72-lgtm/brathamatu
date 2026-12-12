@@ -9,6 +9,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { Skeleton, StatCard } from "../../components/ui";
+import { DonutLegend, GlowDonut, RankedBars, TrendArea } from "../../components/charts";
 import type { PosSummary } from "../../lib/api/pos";
 import { formatMoney } from "../../lib/formatting";
 import { Panel, PanelLink } from "./widgets";
@@ -55,6 +56,24 @@ export function PosTradingOverview({
       collectionsTotal -
       today.cash_refunds
     : 0;
+
+  const analytics = data?.analytics;
+  const trendPoints = (analytics?.trend_7d ?? []).map((day) => ({
+    date: day.date,
+    value: day.sales_total,
+  }));
+  const paymentMix = today
+    ? [
+        { label: "Cash", value: today.cash_sales },
+        { label: "M-Pesa", value: today.mpesa_sales },
+        { label: "Card", value: today.card_sales },
+        { label: "Credit", value: today.credit_sales },
+      ].filter((slice) => slice.value > 0)
+    : [];
+  const topProducts = (analytics?.top_products ?? []).map((product) => ({
+    label: `${product.product_name} · ${product.quantity} sold`,
+    value: product.total_amount,
+  }));
 
   return (
     <div className="space-y-4">
@@ -271,6 +290,47 @@ export function PosTradingOverview({
                 </Link>
               </li>
             </ul>
+          )}
+        </Panel>
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-3">
+        <Panel
+          title="Sales — last 7 days"
+          description="Daily sales totals across all terminals"
+          actions={<PanelLink to="/pos/daily-summary">Daily summary</PanelLink>}
+        >
+          {isLoading ? (
+            <Skeleton className="h-[260px] w-full" />
+          ) : (
+            <TrendArea points={trendPoints} format="money" height={240} />
+          )}
+        </Panel>
+
+        <Panel title="Today's payment mix" description="Sales value by mode of payment">
+          {isLoading || !today ? (
+            <Skeleton className="h-[240px] w-full" />
+          ) : paymentMix.length === 0 ? (
+            <p className="py-10 text-center text-sm text-ws-faint">No sales recorded yet today.</p>
+          ) : (
+            <div className="space-y-4">
+              <GlowDonut data={paymentMix} format="money" centerLabel="today" size={180} />
+              <DonutLegend data={paymentMix} format="money" />
+            </div>
+          )}
+        </Panel>
+
+        <Panel title="Top products today" description="Best sellers by revenue">
+          {isLoading ? (
+            <div className="space-y-3">
+              {Array.from({ length: 5 }).map((_, index) => (
+                <Skeleton key={index} className="h-8 w-full" />
+              ))}
+            </div>
+          ) : topProducts.length === 0 ? (
+            <p className="py-10 text-center text-sm text-ws-faint">No products sold yet today.</p>
+          ) : (
+            <RankedBars items={topProducts} format="money" />
           )}
         </Panel>
       </div>
