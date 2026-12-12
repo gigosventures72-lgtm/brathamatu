@@ -248,13 +248,25 @@ final class PortalService
             'category' => $product['category'] ?? null,
             'description' => $product['description'] ?? null,
             'base_unit' => $product['base_unit'] ?? null,
-            'variants' => collect($product['variants'] ?? [])->map(fn (array $variant) => [
-                'id' => $variant['id'],
-                'name' => $variant['name'],
-                'sku' => $variant['sku'],
-                'base_unit' => $variant['base_unit'] ?? null,
-                'selling_price' => $variant['selling_price'] ?? null,
-            ])->values()->all(),
+            'variants' => collect($product['variants'] ?? [])->map(function (array $variant) use ($product): array {
+                $sellingPrice = $variant['selling_price'] ?? null;
+                $attributes = $variant['attributes'] ?? [];
+                $attributeCost = is_array($attributes)
+                    ? ($attributes['cost_price'] ?? null)
+                    : ($attributes->cost_price ?? null);
+                $costPrice = $attributeCost ?? $product['cost_price'] ?? null;
+                $belowCost = is_numeric($sellingPrice) && is_numeric($costPrice)
+                    && (float) $sellingPrice <= (float) $costPrice;
+
+                return [
+                    'id' => $variant['id'],
+                    'name' => $variant['name'],
+                    'sku' => $variant['sku'],
+                    'base_unit' => $variant['base_unit'] ?? null,
+                    'selling_price' => $sellingPrice,
+                    'below_cost' => $belowCost,
+                ];
+            })->values()->all(),
         ])->values()->all();
 
         return $result;

@@ -45,7 +45,7 @@ import {
   useUploadProductImage,
 } from "../../lib/auth/hooks";
 import { formatDateTime, formatKes } from "../../lib/formatting";
-import { atOrBelowCostPrice } from "../../lib/pricing";
+import { atOrBelowCostPrice, anyVariantBelowCost } from "../../lib/pricing";
 import { CollapsibleForm } from "../../components/ui";
 import { CatalogueSetupCard } from "./CatalogueSetupCard";
 
@@ -286,107 +286,129 @@ function ProductsPanel({
                   "",
                 ]}
               >
-                {products.data.products.map((product: Product) => (
-                  <tr key={product.id} className="hover:bg-gray-50">
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-3">
-                        <ProductImage
-                          imageUrl={product.image_url}
-                          name={product.name}
-                          className="h-10 w-10 shrink-0 rounded-lg border border-gray-200 object-cover"
-                        />
-                        <div className="min-w-0">
-                          <p className="font-medium text-gray-900">{product.name}</p>
-                          <p className="text-xs text-gray-500">{product.brand ?? "No brand"}</p>
+                {products.data.products.map((product: Product) => {
+                  const priceBelowCost = atOrBelowCostPrice(
+                    product.selling_price,
+                    product.cost_price,
+                  );
+                  const variantBelowCost = anyVariantBelowCost(
+                    product.variants,
+                    product.cost_price,
+                  );
+                  return (
+                    <tr key={product.id} className="hover:bg-gray-50">
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-3">
+                          <ProductImage
+                            imageUrl={product.image_url}
+                            name={product.name}
+                            className="h-10 w-10 shrink-0 rounded-lg border border-gray-200 object-cover"
+                          />
+                          <div className="min-w-0">
+                            <p className="font-medium text-gray-900">{product.name}</p>
+                            <p className="text-xs text-gray-500">{product.brand ?? "No brand"}</p>
+                          </div>
                         </div>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 font-mono text-xs text-gray-600">
-                      {product.sku ?? "—"}
-                    </td>
-                    <td className="px-4 py-3 font-mono text-xs text-gray-600">
-                      {product.barcode ?? "—"}
-                    </td>
-                    <td className="px-4 py-3 text-gray-600">{product.category?.name ?? "—"}</td>
-                    <td className="px-4 py-3 text-gray-600">
-                      {product.packaging_unit
-                        ? `1 ${product.packaging_unit} = ${product.packaging_factor ?? "?"} ${product.base_unit ?? ""}`
-                        : (product.base_unit ?? "—")}
-                    </td>
-                    <td
-                      className={`px-4 py-3 ${
-                        atOrBelowCostPrice(product.selling_price, product.cost_price)
-                          ? "font-semibold text-red-600"
-                          : "text-gray-600"
-                      }`}
-                      title={
-                        atOrBelowCostPrice(product.selling_price, product.cost_price)
-                          ? "Selling price is at or below cost"
-                          : undefined
-                      }
-                    >
-                      {product.selling_price != null ? formatKes(product.selling_price) : "—"}
-                    </td>
-                    <td className="px-4 py-3 text-gray-600">
-                      {product.stock_on_hand != null
-                        ? `${product.stock_on_hand.toLocaleString()}${product.stock_reserved ? ` (${product.stock_reserved.toLocaleString()} reserved)` : ""}`
-                        : "—"}
-                    </td>
-                    <td className="px-4 py-3">
-                      <Badge tone={statusTone(product.status)}>{product.status}</Badge>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="flex justify-end gap-2">
-                        <Link
-                          to="/business/catalogue/products/$productId"
-                          params={{ productId: product.id }}
-                          className="inline-flex items-center rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
-                        >
-                          Open
-                        </Link>
-                        {canUpdate && product.status === "discontinued" && (
-                          <Button
-                            variant="secondary"
-                            loading={
-                              updateProduct.isPending &&
-                              updateProduct.variables?.productId === product.id
-                            }
-                            onClick={() => {
-                              setError(null);
-                              setNotice(null);
-                              updateProduct.mutate(
-                                { productId: product.id, input: { status: "active" } },
-                                {
-                                  onSuccess: () => setNotice(`${product.name} reactivated.`),
+                      </td>
+                      <td className="px-4 py-3 font-mono text-xs text-gray-600">
+                        {product.sku ?? "—"}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-xs text-gray-600">
+                        {product.barcode ?? "—"}
+                      </td>
+                      <td className="px-4 py-3 text-gray-600">{product.category?.name ?? "—"}</td>
+                      <td className="px-4 py-3 text-gray-600">
+                        {product.packaging_unit
+                          ? `1 ${product.packaging_unit} = ${product.packaging_factor ?? "?"} ${product.base_unit ?? ""}`
+                          : (product.base_unit ?? "—")}
+                      </td>
+                      <td
+                        className={`px-4 py-3 ${
+                          priceBelowCost ? "font-semibold text-red-600" : "text-gray-600"
+                        }`}
+                        title={
+                          priceBelowCost
+                            ? "Selling price is at or below cost"
+                            : variantBelowCost
+                              ? "A variant sells at or below cost"
+                              : undefined
+                        }
+                      >
+                        {product.selling_price != null ? formatKes(product.selling_price) : "—"}
+                        {variantBelowCost && !priceBelowCost && (
+                          <span
+                            className="ml-1.5 inline-flex items-center rounded-full bg-red-100 px-1.5 py-0.5 text-[10px] font-semibold text-red-700"
+                            title="A variant sells at or below cost"
+                          >
+                            variant
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-gray-600">
+                        {product.stock_on_hand != null
+                          ? `${product.stock_on_hand.toLocaleString()}${product.stock_reserved ? ` (${product.stock_reserved.toLocaleString()} reserved)` : ""}`
+                          : "—"}
+                      </td>
+                      <td className="px-4 py-3">
+                        <Badge tone={statusTone(product.status)}>{product.status}</Badge>
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <div className="flex justify-end gap-2">
+                          <Link
+                            to="/business/catalogue/products/$productId"
+                            params={{ productId: product.id }}
+                            className="inline-flex items-center rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                          >
+                            Open
+                          </Link>
+                          {canUpdate && product.status === "discontinued" && (
+                            <Button
+                              variant="secondary"
+                              loading={
+                                updateProduct.isPending &&
+                                updateProduct.variables?.productId === product.id
+                              }
+                              onClick={() => {
+                                setError(null);
+                                setNotice(null);
+                                updateProduct.mutate(
+                                  { productId: product.id, input: { status: "active" } },
+                                  {
+                                    onSuccess: () => setNotice(`${product.name} reactivated.`),
+                                    onError: (err) => setError(describeError(err)),
+                                  },
+                                );
+                              }}
+                            >
+                              Reactivate
+                            </Button>
+                          )}
+                          {canUpdate && product.status !== "discontinued" && (
+                            <Button
+                              variant="secondary"
+                              loading={
+                                discontinue.isPending && discontinue.variables === product.id
+                              }
+                              onClick={() => {
+                                if (!window.confirm(`Mark ${product.name} as discontinued?`))
+                                  return;
+                                setError(null);
+                                setNotice(null);
+                                discontinue.mutate(product.id, {
+                                  onSuccess: () =>
+                                    setNotice(`${product.name} marked discontinued.`),
                                   onError: (err) => setError(describeError(err)),
-                                },
-                              );
-                            }}
-                          >
-                            Reactivate
-                          </Button>
-                        )}
-                        {canUpdate && product.status !== "discontinued" && (
-                          <Button
-                            variant="secondary"
-                            loading={discontinue.isPending && discontinue.variables === product.id}
-                            onClick={() => {
-                              if (!window.confirm(`Mark ${product.name} as discontinued?`)) return;
-                              setError(null);
-                              setNotice(null);
-                              discontinue.mutate(product.id, {
-                                onSuccess: () => setNotice(`${product.name} marked discontinued.`),
-                                onError: (err) => setError(describeError(err)),
-                              });
-                            }}
-                          >
-                            Discontinue
-                          </Button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                                });
+                              }}
+                            >
+                              Discontinue
+                            </Button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </Table>
               <div className="flex items-center justify-between text-xs text-gray-500">
                 <span>

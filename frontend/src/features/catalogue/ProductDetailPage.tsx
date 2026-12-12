@@ -28,7 +28,7 @@ import {
   useUpdateProduct,
 } from "../../lib/auth/hooks";
 import { formatDateTime, formatKes } from "../../lib/formatting";
-import { atOrBelowCostPrice } from "../../lib/pricing";
+import { atOrBelowCostPrice, attributeSellingPrice, variantCostPrice } from "../../lib/pricing";
 import { CollapsibleForm } from "../../components/ui";
 
 function describeError(error: unknown): string {
@@ -958,25 +958,43 @@ export function ProductDetailPage() {
 
       <Card title="Variants">
         <div className="space-y-3">
-          {item.variants.map((variant) => (
-            <div key={variant.id} className="rounded-lg border border-gray-200 px-4 py-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="font-medium text-gray-900">{variant.name ?? item.name}</p>
-                  <p className="font-mono text-xs text-gray-500">{variant.sku}</p>
+          {item.variants.map((variant) => {
+            const variantPrice = attributeSellingPrice(variant.attributes);
+            const variantBelowCost = atOrBelowCostPrice(
+              variantPrice,
+              variantCostPrice(variant.attributes, item.cost_price),
+            );
+            return (
+              <div key={variant.id} className="rounded-lg border border-gray-200 px-4 py-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="font-medium text-gray-900">{variant.name ?? item.name}</p>
+                    <p className="font-mono text-xs text-gray-500">{variant.sku}</p>
+                  </div>
+                  <Badge tone={variant.status === "active" ? "green" : "gray"}>
+                    {variant.status}
+                  </Badge>
                 </div>
-                <Badge tone={variant.status === "active" ? "green" : "gray"}>
-                  {variant.status}
-                </Badge>
+                <p className="mt-1 text-xs text-gray-500">
+                  {variant.base_unit ?? "—"}
+                  {variant.packaging_unit
+                    ? ` · 1 ${variant.packaging_unit} = ${variant.packaging_factor ?? "?"} ${variant.base_unit ?? ""}`
+                    : ""}
+                </p>
+                {variantPrice !== null && (
+                  <p
+                    className={`mt-1 text-xs ${
+                      variantBelowCost ? "font-semibold text-red-600" : "text-gray-500"
+                    }`}
+                    title={variantBelowCost ? "Selling price is at or below cost" : undefined}
+                  >
+                    Selling {formatKes(variantPrice)}
+                    {variantBelowCost ? " — at or below cost" : ""}
+                  </p>
+                )}
               </div>
-              <p className="mt-1 text-xs text-gray-500">
-                {variant.base_unit ?? "—"}
-                {variant.packaging_unit
-                  ? ` · 1 ${variant.packaging_unit} = ${variant.packaging_factor ?? "?"} ${variant.base_unit ?? ""}`
-                  : ""}
-              </p>
-            </div>
-          ))}
+            );
+          })}
           {canUpdate && <AddVariantForm tenantId={tenantId} product={item} />}
         </div>
       </Card>

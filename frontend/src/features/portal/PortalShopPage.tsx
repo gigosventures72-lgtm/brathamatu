@@ -218,7 +218,10 @@ function ProductCard({
               <div className="min-w-0 text-xs">
                 <span className="block truncate text-ws-muted">{variant.name}</span>
                 {variant.selling_price !== null && (
-                  <span className="font-medium text-ws-text">
+                  <span
+                    className={`font-medium ${variant.below_cost ? "text-ws-danger" : "text-ws-text"}`}
+                    title={variant.below_cost ? "Selling price is at or below cost" : undefined}
+                  >
                     {formatMoney(variant.selling_price)}
                   </span>
                 )}

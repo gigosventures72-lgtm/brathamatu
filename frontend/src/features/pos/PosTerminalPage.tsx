@@ -97,6 +97,7 @@ interface CartLine {
   unit: string;
   item_kind?: PosItemKind;
   unit_price: number;
+  below_cost?: boolean;
   options: Array<{ id: string; label: string; price: number }>;
   tax_amount: number;
   discount_amount: number;
@@ -738,6 +739,10 @@ export function PosTerminalPage() {
           unit,
           item_kind: classifyPosItem(product.tracking_mode, unit),
           unit_price: unitPrice,
+          below_cost: atOrBelowCostPrice(
+            unitPrice,
+            variantCostPrice(variant.attributes, product.cost_price),
+          ),
           options,
           tax_amount: 0,
           discount_amount: 0,
@@ -2413,10 +2418,17 @@ export function PosTerminalPage() {
                             </button>
                           </div>
                           <div className="text-right">
-                            <p className="text-[10px] font-medium text-slate-500">
+                            <p
+                              className={`text-[10px] font-medium ${line.below_cost ? "text-red-600" : "text-slate-500"}`}
+                              title={
+                                line.below_cost ? "Selling price is at or below cost" : undefined
+                              }
+                            >
                               {money(unitTotal, currency)} each
                             </p>
-                            <p className="text-xs font-bold text-slate-800">
+                            <p
+                              className={`text-xs font-bold ${line.below_cost ? "text-red-600" : "text-slate-800"}`}
+                            >
                               {money(line.quantity * unitTotal, currency)}
                             </p>
                           </div>
@@ -3468,6 +3480,12 @@ export function PosTerminalPage() {
                         variant.name,
                         variant.sku,
                         variant.selling_price === null ? null : money(variant.selling_price),
+                        atOrBelowCostPrice(
+                          variant.selling_price,
+                          variantCostPrice(variant.attributes, detailsProduct.cost_price),
+                        )
+                          ? "below cost"
+                          : null,
                       ]
                         .filter(Boolean)
                         .join(" · ")}

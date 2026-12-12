@@ -10,6 +10,7 @@ import {
 } from "../../components/ui/dialog";
 import { ApiError } from "../../lib/api/client";
 import { formatMoney } from "../../lib/formatting";
+import { atOrBelowCostPrice, variantCostPrice } from "../../lib/pricing";
 import type { PosCustomer, PosProduct, PosSale } from "../../lib/api/pos";
 import {
   useCreatePosExternalSale,
@@ -326,31 +327,40 @@ export function NewCreditSaleDialog({
               ) : (
                 productResults.map((product) => (
                   <div key={product.id} className="border-b border-ws-line last:border-0">
-                    {product.variants.map((variant) => (
-                      <button
-                        key={variant.id}
-                        type="button"
-                        onClick={() => addVariant(product, variant.id)}
-                        className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left text-sm hover:bg-ws-raised/60"
-                      >
-                        <span className="min-w-0">
-                          <span className="block truncate font-medium text-ws-text">
-                            {product.name}
-                            {variant.name ? ` — ${variant.name}` : ""}
+                    {product.variants.map((variant) => {
+                      const belowCost = atOrBelowCostPrice(
+                        variant.selling_price,
+                        variantCostPrice(variant.attributes, product.cost_price),
+                      );
+                      return (
+                        <button
+                          key={variant.id}
+                          type="button"
+                          onClick={() => addVariant(product, variant.id)}
+                          className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left text-sm hover:bg-ws-raised/60"
+                        >
+                          <span className="min-w-0">
+                            <span className="block truncate font-medium text-ws-text">
+                              {product.name}
+                              {variant.name ? ` — ${variant.name}` : ""}
+                            </span>
+                            <span className="block truncate text-xs text-ws-faint">
+                              {[variant.sku || product.sku, variant.base_unit]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </span>
                           </span>
-                          <span className="block truncate text-xs text-ws-faint">
-                            {[variant.sku || product.sku, variant.base_unit]
-                              .filter(Boolean)
-                              .join(" · ")}
+                          <span
+                            className={`shrink-0 font-medium ${belowCost ? "text-ws-danger" : "text-ws-text"}`}
+                            title={belowCost ? "Selling price is at or below cost" : undefined}
+                          >
+                            {variant.selling_price !== null
+                              ? formatMoney(variant.selling_price)
+                              : "no price"}
                           </span>
-                        </span>
-                        <span className="shrink-0 font-medium text-ws-text">
-                          {variant.selling_price !== null
-                            ? formatMoney(variant.selling_price)
-                            : "no price"}
-                        </span>
-                      </button>
-                    ))}
+                        </button>
+                      );
+                    })}
                   </div>
                 ))
               )}

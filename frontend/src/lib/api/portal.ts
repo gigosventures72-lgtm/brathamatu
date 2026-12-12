@@ -25,6 +25,7 @@ export const portalProductVariantSchema = z.object({
   sku: nullableString,
   base_unit: nullableString,
   selling_price: z.number().nullable(),
+  below_cost: z.boolean().optional(),
 });
 export type PortalProductVariant = z.infer<typeof portalProductVariantSchema>;
 
