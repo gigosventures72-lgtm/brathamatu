@@ -1432,6 +1432,7 @@ final class PosService
                 'customer_id' => $customer?->id,
                 'activity_id' => $target->activity_id,
                 'method' => $method,
+                'collection_type' => 'credit_collection',
                 'amount' => $portion,
                 'reference' => $this->blankToNull($data['reference'] ?? null),
                 'phone' => $this->blankToNull($data['phone'] ?? null),
@@ -1455,6 +1456,7 @@ final class PosService
                     'sale_id' => $prioritySale?->id,
                     'activity_id' => $prioritySale?->activity_id,
                     'method' => $method,
+                    'collection_type' => 'credit_collection',
                     'amount' => $remaining,
                     'reference' => $this->blankToNull($data['reference'] ?? null),
                     'phone' => $this->blankToNull($data['phone'] ?? null),
@@ -1469,6 +1471,7 @@ final class PosService
                     'customer_id' => $customer->id,
                     'activity_id' => null,
                     'method' => $method,
+                    'collection_type' => 'credit_collection',
                     'amount' => $remaining,
                     'reference' => $this->blankToNull($data['reference'] ?? null),
                     'phone' => $this->blankToNull($data['phone'] ?? null),
@@ -2145,6 +2148,7 @@ final class PosService
                 'sale_id' => $payment->sale?->uuid,
                 'sale_reference' => $payment->sale?->reference,
                 'method' => $payment->method,
+                'collection_type' => $payment->collection_type,
                 'amount' => (float) $payment->amount,
                 'reference' => $payment->reference,
                 'phone' => $payment->phone,
@@ -2252,11 +2256,12 @@ final class PosService
 
         foreach ($payments as $payment) {
             $via = $payment->sale !== null ? ' on '.$payment->sale->reference : ' (account payment)';
+            $kind = $payment->collection_type === 'credit_collection' ? ' credit collection' : ' payment';
             $entries[] = [
                 'date' => $payment->created_at?->toIso8601String(),
                 'type' => 'payment',
                 'reference' => $payment->reference,
-                'description' => ucfirst($payment->method).' payment'.$via
+                'description' => ucfirst($payment->method).$kind.$via
                     .($payment->reference ? ' · ref '.$payment->reference : '')
                     .($payment->user ? ' · '.$payment->user->name : ''),
                 'debit' => 0.0,
@@ -3068,6 +3073,7 @@ final class PosService
             'payments' => $sale->payments->map(fn (PosSalePayment $payment) => [
                 'id' => $payment->uuid,
                 'method' => $payment->method,
+                'collection_type' => $payment->collection_type,
                 'amount' => (float) $payment->amount,
                 'reference' => $payment->reference,
                 'status' => $payment->status ?? 'recorded',

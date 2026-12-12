@@ -536,6 +536,9 @@ export function PosSalesHistoryPage() {
                         <li key={payment.id} className="flex justify-between">
                           <span>
                             {paymentLabel(payment.method)}
+                            {payment.collection_type === "credit_collection"
+                              ? " · credit collection"
+                              : ""}
                             {payment.reference ? ` · ${payment.reference}` : ""}
                           </span>
                           <span>{money(payment.amount)}</span>

@@ -95,6 +95,7 @@ export type PosSaleItem = z.infer<typeof posSaleItemSchema>;
 export const posSalePaymentSchema = z.object({
   id: z.string(),
   method: z.enum(["cash", "mpesa", "card", "credit"]),
+  collection_type: nullableString.optional(),
   amount: z.number(),
   reference: nullableString,
   status: z.string().optional(),
@@ -490,6 +491,7 @@ export const posCustomerPaymentSchema = z.object({
   sale_id: nullableString,
   sale_reference: nullableString,
   method: z.string(),
+  collection_type: nullableString.optional(),
   amount: z.number(),
   reference: nullableString,
   phone: nullableString,

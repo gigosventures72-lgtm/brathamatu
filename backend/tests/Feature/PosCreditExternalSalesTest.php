@@ -255,6 +255,7 @@ class PosCreditExternalSalesTest extends TestCase
             ->json('data');
 
         $this->assertCount(2, $updated['payments']);
+        $this->assertSame('credit_collection', $updated['payments'][1]['collection_type']);
 
         $this->as($owner, $tenant)
             ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales/{$sale['id']}/payments", [
@@ -263,7 +264,8 @@ class PosCreditExternalSalesTest extends TestCase
             ])
             ->assertOk()
             ->assertJsonPath('data.balance_due', 0)
-            ->assertJsonPath('data.payment_status', 'paid');
+            ->assertJsonPath('data.payment_status', 'paid')
+            ->assertJsonPath('data.payments.2.collection_type', 'credit_collection');
 
         // The cash collection must appear in the open shift's expected cash.
         $shift = PosShift::where('tenant_id', $tenant->id)->where('status', 'open')->firstOrFail();
@@ -675,6 +677,7 @@ class PosCreditExternalSalesTest extends TestCase
         $this->assertSame($second['reference'], $statement['entries'][1]['reference']);
         $this->assertEquals(360.0, $statement['entries'][1]['balance']);
         $this->assertSame('payment', $statement['entries'][2]['type']);
+        $this->assertStringContainsString('credit collection', $statement['entries'][2]['description']);
         $this->assertEquals(120.0, $statement['entries'][2]['credit']);
         $this->assertEquals(240.0, $statement['entries'][2]['balance']);
         $this->assertSame('payment', $statement['entries'][3]['type']);

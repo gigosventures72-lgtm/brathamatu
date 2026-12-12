@@ -35,7 +35,7 @@ export function buildReceiptHtml(
   const payments = sale.payments
     .map(
       (payment) => `
-      <p><span>${escapeHtml(payment.method.toUpperCase())}${payment.reference ? ` · ${escapeHtml(payment.reference)}` : ""}</span>
+      <p><span>${escapeHtml(payment.method.toUpperCase())}${payment.collection_type === "credit_collection" ? " · CREDIT COLLECTION" : ""}${payment.reference ? ` · ${escapeHtml(payment.reference)}` : ""}</span>
       <strong>${money(payment.amount, sale.currency)}</strong></p>`,
     )
     .join("");

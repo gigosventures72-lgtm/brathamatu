@@ -165,7 +165,7 @@ export function PosDocumentsPage() {
         },
       ],
       payments: detail.payments.map((payment) => ({
-        label: `${paymentLabel(payment.method)}${payment.reference ? ` · ${payment.reference}` : ""}`,
+        label: `${paymentLabel(payment.method)}${payment.collection_type === "credit_collection" ? " · credit collection" : ""}${payment.reference ? ` · ${payment.reference}` : ""}`,
         value: formatMoney(payment.amount, detail.currency),
       })),
       notes: detail.notes ?? null,

@@ -362,6 +362,11 @@ export function PosCustomerProfilePage() {
                     </td>
                     <td className="px-4 py-3">
                       {PAYMENT_METHOD_LABELS[payment.method] ?? payment.method}
+                      {payment.collection_type === "credit_collection" && (
+                        <span className="ml-2">
+                          <Badge tone="blue">credit collection</Badge>
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-3 font-medium">
                       {formatMoney(payment.amount, currency)}
