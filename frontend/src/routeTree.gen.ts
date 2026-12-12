@@ -63,6 +63,9 @@ import { Route as platformTaxonomyRouteImport } from './routes/platform/taxonomy
 import { Route as platformTenantsRouteImport } from './routes/platform/tenants'
 import { Route as platformUsersRouteImport } from './routes/platform/users'
 import { Route as platformWorkforceRouteImport } from './routes/platform/workforce'
+import { Route as portalOrdersRouteImport } from './routes/portal/orders'
+import { Route as portalShopRouteImport } from './routes/portal/shop'
+import { Route as portalStatementRouteImport } from './routes/portal/statement'
 import { Route as posBackOfficeRouteImport } from './routes/pos/back-office'
 import { Route as posConfigurationRouteImport } from './routes/pos/configuration'
 import { Route as posCreditRouteImport } from './routes/pos/credit'
@@ -386,6 +389,21 @@ const platformUsersRoute = platformUsersRouteImport.update({
 const platformWorkforceRoute = platformWorkforceRouteImport.update({
   id: '/platform/workforce',
   path: '/platform/workforce',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const portalOrdersRoute = portalOrdersRouteImport.update({
+  id: '/portal/orders',
+  path: '/portal/orders',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const portalShopRoute = portalShopRouteImport.update({
+  id: '/portal/shop',
+  path: '/portal/shop',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const portalStatementRoute = portalStatementRouteImport.update({
+  id: '/portal/statement',
+  path: '/portal/statement',
   getParentRoute: () => rootRouteImport,
 } as any)
 const posBackOfficeRoute = posBackOfficeRouteImport.update({
@@ -728,6 +746,9 @@ export interface FileRoutesByFullPath {
   '/platform/tenants': typeof platformTenantsRoute
   '/platform/users': typeof platformUsersRoute
   '/platform/workforce': typeof platformWorkforceRoute
+  '/portal/orders': typeof portalOrdersRoute
+  '/portal/shop': typeof portalShopRoute
+  '/portal/statement': typeof portalStatementRoute
   '/pos/back-office': typeof posBackOfficeRoute
   '/pos/configuration': typeof posConfigurationRoute
   '/pos/credit': typeof posCreditRoute
@@ -836,6 +857,9 @@ export interface FileRoutesByTo {
   '/platform/tenants': typeof platformTenantsRoute
   '/platform/users': typeof platformUsersRoute
   '/platform/workforce': typeof platformWorkforceRoute
+  '/portal/orders': typeof portalOrdersRoute
+  '/portal/shop': typeof portalShopRoute
+  '/portal/statement': typeof portalStatementRoute
   '/pos/back-office': typeof posBackOfficeRoute
   '/pos/configuration': typeof posConfigurationRoute
   '/pos/credit': typeof posCreditRoute
@@ -945,6 +969,9 @@ export interface FileRoutesById {
   '/platform/tenants': typeof platformTenantsRoute
   '/platform/users': typeof platformUsersRoute
   '/platform/workforce': typeof platformWorkforceRoute
+  '/portal/orders': typeof portalOrdersRoute
+  '/portal/shop': typeof portalShopRoute
+  '/portal/statement': typeof portalStatementRoute
   '/pos/back-office': typeof posBackOfficeRoute
   '/pos/configuration': typeof posConfigurationRoute
   '/pos/credit': typeof posCreditRoute
@@ -1055,6 +1082,9 @@ export interface FileRouteTypes {
     | '/platform/tenants'
     | '/platform/users'
     | '/platform/workforce'
+    | '/portal/orders'
+    | '/portal/shop'
+    | '/portal/statement'
     | '/pos/back-office'
     | '/pos/configuration'
     | '/pos/credit'
@@ -1163,6 +1193,9 @@ export interface FileRouteTypes {
     | '/platform/tenants'
     | '/platform/users'
     | '/platform/workforce'
+    | '/portal/orders'
+    | '/portal/shop'
+    | '/portal/statement'
     | '/pos/back-office'
     | '/pos/configuration'
     | '/pos/credit'
@@ -1271,6 +1304,9 @@ export interface FileRouteTypes {
     | '/platform/tenants'
     | '/platform/users'
     | '/platform/workforce'
+    | '/portal/orders'
+    | '/portal/shop'
+    | '/portal/statement'
     | '/pos/back-office'
     | '/pos/configuration'
     | '/pos/credit'
@@ -1380,6 +1416,9 @@ export interface RootRouteChildren {
   platformTenantsRoute: typeof platformTenantsRoute
   platformUsersRoute: typeof platformUsersRoute
   platformWorkforceRoute: typeof platformWorkforceRoute
+  portalOrdersRoute: typeof portalOrdersRoute
+  portalShopRoute: typeof portalShopRoute
+  portalStatementRoute: typeof portalStatementRoute
   posBackOfficeRoute: typeof posBackOfficeRoute
   posConfigurationRoute: typeof posConfigurationRoute
   posCreditRoute: typeof posCreditRoute
@@ -1814,6 +1853,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof platformWorkforceRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/portal/orders': {
+      id: '/portal/orders'
+      path: '/portal/orders'
+      fullPath: '/portal/orders'
+      preLoaderRoute: typeof portalOrdersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/portal/shop': {
+      id: '/portal/shop'
+      path: '/portal/shop'
+      fullPath: '/portal/shop'
+      preLoaderRoute: typeof portalShopRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/portal/statement': {
+      id: '/portal/statement'
+      path: '/portal/statement'
+      fullPath: '/portal/statement'
+      preLoaderRoute: typeof portalStatementRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/pos/back-office': {
       id: '/pos/back-office'
       path: '/pos/back-office'
@@ -2237,6 +2297,9 @@ const rootRouteChildren: RootRouteChildren = {
   platformTenantsRoute: platformTenantsRoute,
   platformUsersRoute: platformUsersRoute,
   platformWorkforceRoute: platformWorkforceRoute,
+  portalOrdersRoute: portalOrdersRoute,
+  portalShopRoute: portalShopRoute,
+  portalStatementRoute: portalStatementRoute,
   posBackOfficeRoute: posBackOfficeRoute,
   posConfigurationRoute: posConfigurationRoute,
   posCreditRoute: posCreditRoute,

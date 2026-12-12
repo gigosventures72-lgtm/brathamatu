@@ -115,4 +115,7 @@ export const routes = rootRoute("__root.tsx", [
   route("/pos/documents", "pos/documents.tsx"),
   route("/pos/fraud", "pos/fraud.tsx"),
   route("/portal", "portal.tsx"),
+  route("/portal/shop", "portal/shop.tsx"),
+  route("/portal/statement", "portal/statement.tsx"),
+  route("/portal/orders", "portal/orders.tsx"),
 ]);
