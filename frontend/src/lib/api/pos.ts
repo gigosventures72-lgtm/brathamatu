@@ -61,6 +61,7 @@ export const posShiftSchema = z.object({
   terminal_id: z.string(),
   terminal_name: nullableString,
   opened_by: nullableString,
+  opened_by_id: nullableString,
   closed_by: nullableString,
   opening_float: z.number(),
   expected_cash: z.number(),

@@ -480,6 +480,12 @@ final class PosService
             throw ValidationException::withMessages(['shift' => ['Shift is not open.']]);
         }
 
+        if ($shift->opened_by !== null && $shift->opened_by !== $user->id) {
+            throw ValidationException::withMessages([
+                'shift' => ['Only the cashier who opened this shift can close it.'],
+            ]);
+        }
+
         $actualCash = (float) ($data['actual_cash'] ?? 0);
         $expectedCash = (float) $shift->opening_float + $shift->totalCashSales() - $shift->totalCashRefunds();
         $variance = $actualCash - $expectedCash;
@@ -3597,6 +3603,7 @@ final class PosService
             'terminal_id' => $shift->terminal?->uuid,
             'terminal_name' => $shift->terminal?->name,
             'opened_by' => $shift->openedBy?->name,
+            'opened_by_id' => $shift->openedBy?->uuid,
             'closed_by' => $shift->closedBy?->name,
             'opening_float' => (float) $shift->opening_float,
             'expected_cash' => $shift->status === 'open'

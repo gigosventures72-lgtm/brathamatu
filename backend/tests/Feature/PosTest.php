@@ -717,6 +717,43 @@ class PosTest extends TestCase
         $this->assertSame(-20.0, (float) $performance[0]['net_variance']);
     }
 
+    public function test_only_the_shift_opener_can_close_it(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner] = $this->tenantWithProduct();
+        $other = $this->memberOf($tenant);
+
+        $terminal = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals", ['name' => 'Till 1'])
+            ->assertCreated()
+            ->json('data');
+
+        $shift = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals/{$terminal['id']}/shifts/open", [
+                'opening_float' => 500,
+            ])
+            ->assertCreated()
+            ->json('data');
+
+        $this->as($other, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/shifts/{$shift['id']}/close", [
+                'actual_cash' => 500,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonPath('error.details.shift.0', 'Only the cashier who opened this shift can close it.');
+
+        $this->assertDatabaseHas('pos_shifts', [
+            'uuid' => $shift['id'],
+            'status' => 'open',
+        ]);
+
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/shifts/{$shift['id']}/close", [
+                'actual_cash' => 500,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'closed');
+    }
+
     public function test_completed_sale_can_be_voided_and_restores_stock(): void
     {
         ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variant] = $this->tenantWithProduct();

@@ -8,6 +8,7 @@ import {
   usePosShifts,
   useReconcilePosShift,
 } from "../../lib/pos/hooks";
+import { useCurrentUser } from "../../lib/auth/hooks";
 
 function money(value: number | null, currency = "KES"): string {
   if (value === null) return "—";
@@ -18,6 +19,7 @@ function money(value: number | null, currency = "KES"): string {
 }
 
 export function PosShiftsPanel({ tenantId }: { tenantId: string | undefined }) {
+  const { data: user } = useCurrentUser();
   const shiftsQuery = usePosShifts(tenantId);
   const closeShift = useClosePosShift(tenantId);
   const reconcileShift = useReconcilePosShift(tenantId);
@@ -46,6 +48,7 @@ export function PosShiftsPanel({ tenantId }: { tenantId: string | undefined }) {
       ? Number(actualCash) - (selectedShift.expected_cash ?? 0)
       : null;
   const hasVariance = previewVariance !== null && Math.abs(previewVariance) > 0.01;
+  const canCloseSelected = !selectedShift?.opened_by_id || selectedShift.opened_by_id === user?.id;
 
   function handleClose() {
     if (!selectedShift) return;
@@ -178,7 +181,14 @@ export function PosShiftsPanel({ tenantId }: { tenantId: string | undefined }) {
                   </p>
                 </div>
 
-                {selectedShift.status === "open" && (
+                {selectedShift.status === "open" && !canCloseSelected && (
+                  <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                    This shift was opened by {selectedShift.opened_by ?? "another cashier"} — only
+                    they can close it.
+                  </p>
+                )}
+
+                {selectedShift.status === "open" && canCloseSelected && (
                   <div className="space-y-3 border-t border-gray-100 pt-4">
                     <div className="flex justify-between text-sm">
                       <span className="text-gray-500">Expected cash</span>

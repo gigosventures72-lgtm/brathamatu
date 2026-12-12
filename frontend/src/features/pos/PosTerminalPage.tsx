@@ -498,6 +498,7 @@ export function PosTerminalPage() {
   const openShift = shifts.find(
     (shift) => shift.status === "open" && shift.terminal_id === activeTerminal?.id,
   );
+  const canCloseThisShift = !openShift?.opened_by_id || openShift.opened_by_id === user?.id;
   const openShiftMutation = useOpenPosShift(tenantId, activeTerminal?.id);
   const closeShiftMutation = useClosePosShift(tenantId);
 
@@ -1792,7 +1793,7 @@ export function PosTerminalPage() {
                     </span>
                   )}
                 </div>
-                {openShift && canCloseShift && (
+                {openShift && canCloseShift && canCloseThisShift && (
                   <Button
                     variant="secondary"
                     className="h-9 px-3 text-xs text-red-600 hover:bg-red-50"
@@ -1804,6 +1805,14 @@ export function PosTerminalPage() {
                   >
                     End shift
                   </Button>
+                )}
+                {openShift && !canCloseThisShift && (
+                  <span
+                    className="text-[11px] text-slate-400"
+                    title={`Opened by ${openShift.opened_by ?? "another cashier"}`}
+                  >
+                    Only {openShift.opened_by ?? "the opener"} can close
+                  </span>
                 )}
                 {activeTerminal && !openShift && canOpenShift && (
                   <Button
