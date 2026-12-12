@@ -18,6 +18,7 @@ interface MpesaForm {
   environment: "sandbox" | "production";
   shortcode: string;
   transaction_type: "CustomerPayBillOnline" | "CustomerBuyGoodsOnline";
+  account_reference: string;
   consumer_key: string;
   consumer_secret: string;
   passkey: string;
@@ -27,6 +28,7 @@ const emptyForm: MpesaForm = {
   environment: "sandbox",
   shortcode: "",
   transaction_type: "CustomerPayBillOnline",
+  account_reference: "",
   consumer_key: "",
   consumer_secret: "",
   passkey: "",
@@ -59,6 +61,7 @@ export function TenantMpesaSettingsPanel({ tenantId, canUpdate }: TenantMpesaSet
       environment: settings.data.environment,
       shortcode: settings.data.shortcode,
       transaction_type: settings.data.transaction_type,
+      account_reference: settings.data.account_reference,
     }));
   }, [settings.data]);
 
@@ -98,12 +101,13 @@ export function TenantMpesaSettingsPanel({ tenantId, canUpdate }: TenantMpesaSet
   const configured = settings.data?.configured ?? false;
 
   return (
-    <Card title="M-Pesa STK Push">
+    <Card title="M-Pesa — STK Push, Paybill & Till">
       <div className="space-y-4">
         <Alert kind="info">
-          POS M-Pesa is currently sandbox-only. No real payment requests are sent; saved credentials
-          are encrypted and never returned to the browser. The Production selection records your
-          intended environment but does not enable live payments.
+          Configure your Safaricom Daraja (M-Pesa) credentials to offer STK Push, Paybill and Till
+          payments at POS checkout. Sandbox uses the Daraja sandbox — no real money moves. Select
+          Production with live Daraja production credentials to accept real M-Pesa payments. Saved
+          credentials are encrypted and never returned to the browser.
         </Alert>
         {settings.isError && <Alert kind="error">M-Pesa settings could not be loaded.</Alert>}
         {error && <Alert kind="error">{error}</Alert>}
@@ -127,8 +131,8 @@ export function TenantMpesaSettingsPanel({ tenantId, canUpdate }: TenantMpesaSet
                   }
                 }}
               >
-                <option value="sandbox">Sandbox</option>
-                <option value="production">Production (saved only)</option>
+                <option value="sandbox">Sandbox (Daraja test)</option>
+                <option value="production">Production (live M-Pesa)</option>
               </Select>
               <Field
                 label="Business shortcode"
@@ -157,8 +161,21 @@ export function TenantMpesaSettingsPanel({ tenantId, canUpdate }: TenantMpesaSet
                 }}
               >
                 <option value="CustomerPayBillOnline">Paybill</option>
-                <option value="CustomerBuyGoodsOnline">Buy goods / till</option>
+                <option value="CustomerBuyGoodsOnline">Till (Buy Goods)</option>
               </Select>
+              <Field
+                label="Account reference (optional)"
+                name="mpesa_account_reference"
+                maxLength={50}
+                value={values.account_reference}
+                onChange={(event) =>
+                  setValues((current) => ({
+                    ...current,
+                    account_reference: event.target.value,
+                  }))
+                }
+                hint="Shown on the customer's M-Pesa statement — e.g. your paybill account number or till name. Leave blank to use the sale reference."
+              />
             </div>
             <Field
               label="Daraja consumer key"

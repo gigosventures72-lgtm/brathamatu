@@ -67,7 +67,9 @@ final class MpesaDarajaProvider implements PaymentProvider
             'PartyB' => $credentials['shortcode'],
             'PhoneNumber' => $phone,
             'CallBackURL' => $credentials['callback_url'] ?? config('payments.mpesa.callback_url'),
-            'AccountReference' => $payment->internal_reference ?? $payment->uuid,
+            'AccountReference' => $credentials['account_reference']
+                ?? $payment->internal_reference
+                ?? $payment->uuid,
             'TransactionDesc' => 'BrathaMatu stock take '.$payment->purpose,
         ];
 
@@ -215,6 +217,7 @@ final class MpesaDarajaProvider implements PaymentProvider
                 'initiator_password' => config('payments.mpesa.initiator_password'),
                 'environment' => $tenantSettings->environment ?? 'sandbox',
                 'transaction_type' => $tenantSettings->transaction_type ?? 'CustomerPayBillOnline',
+                'account_reference' => $credentials['account_reference'] ?? null,
             ];
         }
 

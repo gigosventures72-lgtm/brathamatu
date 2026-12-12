@@ -36,7 +36,8 @@ export const tenantMpesaSettingsSchema = z.object({
     consumer_secret: z.boolean(),
     passkey: z.boolean(),
   }),
-  checkout_mode: z.literal("sandbox"),
+  account_reference: z.string(),
+  checkout_mode: z.enum(["sandbox", "production"]),
 });
 
 export type TenantMpesaSettings = z.infer<typeof tenantMpesaSettingsSchema>;
@@ -80,6 +81,7 @@ export async function updateTenantMpesaSettings(
     consumer_key: string;
     consumer_secret: string;
     passkey: string;
+    account_reference?: string;
   },
 ): Promise<TenantMpesaSettings> {
   return tenantMpesaSettingsSchema.parse(

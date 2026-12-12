@@ -2567,6 +2567,16 @@ export function PosTerminalPage() {
                     hint="An STK push prompt will be sent to this number to approve the payment."
                   />
                 )}
+                {(paymentMethod === "mpesa" ||
+                  (paymentMethod === "mixed" &&
+                    mixedPayments.some((payment) => payment.method === "mpesa"))) &&
+                  activeTerminal?.mpesa_stk?.configured === false && (
+                    <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
+                      M-Pesa STK is not configured for this business — the sale will be recorded
+                      without an STK prompt. Ask a manager to add Daraja credentials in Settings →
+                      M-Pesa.
+                    </p>
+                  )}
                 {paymentMethod === "cash" && (
                   <div className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
                     <Field

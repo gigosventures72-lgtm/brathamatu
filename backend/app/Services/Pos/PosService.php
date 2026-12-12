@@ -58,6 +58,7 @@ final class PosService
     public function listTerminals(Tenant $tenant): array
     {
         return PosTerminal::where('tenant_id', $tenant->id)
+            ->with('tenant.paymentSettings')
             ->orderBy('name')
             ->get()
             ->map(fn (PosTerminal $terminal) => $this->terminalPayload($terminal))
@@ -3587,12 +3588,33 @@ final class PosService
             'cart_mode' => $terminal->cart_mode ?? 'retail',
             'status' => $terminal->status,
             'operating_hours' => $this->operatingHours->status($terminal->tenant),
+            'mpesa_stk' => $this->mpesaStkStatus($terminal->tenant),
             'current_shift' => $activeShift ? [
                 'id' => $activeShift->uuid,
                 'status' => $activeShift->status,
                 'opened_at' => $activeShift->opened_at?->toIso8601String(),
             ] : null,
             'created_at' => $terminal->created_at?->toIso8601String(),
+        ];
+    }
+
+    /**
+     * @return array{configured: bool, environment: string, transaction_type: string}
+     */
+    private function mpesaStkStatus(?Tenant $tenant): array
+    {
+        $settings = $tenant?->paymentSettings;
+        $credentials = $settings?->credentials ?? [];
+        $configured = $settings !== null
+            && filled($settings->shortcode)
+            && filled($credentials['consumer_key'] ?? null)
+            && filled($credentials['consumer_secret'] ?? null)
+            && filled($credentials['passkey'] ?? null);
+
+        return [
+            'configured' => $configured,
+            'environment' => $settings?->environment ?? 'sandbox',
+            'transaction_type' => $settings?->transaction_type ?? 'CustomerPayBillOnline',
         ];
     }
 

@@ -44,6 +44,13 @@ export const posTerminalSchema = z.object({
       message: z.string(),
     })
     .optional(),
+  mpesa_stk: z
+    .object({
+      configured: z.boolean(),
+      environment: z.string(),
+      transaction_type: z.string(),
+    })
+    .optional(),
   current_shift: z
     .object({
       id: z.string(),

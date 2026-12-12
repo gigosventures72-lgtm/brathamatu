@@ -154,6 +154,7 @@ final class TenantSettingsController extends Controller
             'consumer_key' => [$secretRule, 'string', 'max:255'],
             'consumer_secret' => [$secretRule, 'string', 'max:255'],
             'passkey' => [$secretRule, 'string', 'max:500'],
+            'account_reference' => ['nullable', 'string', 'max:50'],
         ]);
 
         $credentials = $existing?->credentials ?? [];
@@ -161,6 +162,13 @@ final class TenantSettingsController extends Controller
             if (isset($data[$field]) && trim($data[$field]) !== '') {
                 $credentials[$field] = trim($data[$field]);
             }
+        }
+
+        $accountReference = trim((string) ($data['account_reference'] ?? ''));
+        if ($accountReference !== '') {
+            $credentials['account_reference'] = $accountReference;
+        } else {
+            unset($credentials['account_reference']);
         }
 
         foreach (['consumer_key', 'consumer_secret', 'passkey'] as $field) {
@@ -367,7 +375,8 @@ final class TenantSettingsController extends Controller
                 'consumer_secret' => filled($credentials['consumer_secret'] ?? null),
                 'passkey' => filled($credentials['passkey'] ?? null),
             ],
-            'checkout_mode' => 'sandbox',
+            'account_reference' => $credentials['account_reference'] ?? '',
+            'checkout_mode' => $setting?->environment === 'production' ? 'production' : 'sandbox',
         ];
     }
 

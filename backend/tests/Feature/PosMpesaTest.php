@@ -222,6 +222,56 @@ class PosMpesaTest extends TestCase
         ]);
     }
 
+    public function test_tenant_can_configure_paybill_till_and_account_reference(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variant, 'terminal' => $terminal] = $this->posReadyTenant();
+
+        $settings = $this->as($owner, $tenant)
+            ->putJson("/api/v1/tenants/{$tenant->uuid}/settings/mpesa", [
+                'environment' => 'production',
+                'shortcode' => '600984',
+                'transaction_type' => 'CustomerBuyGoodsOnline',
+                'account_reference' => 'BRATHA HARDWARE',
+                'consumer_key' => 'ck',
+                'consumer_secret' => 'cs',
+                'passkey' => 'pk',
+            ])
+            ->assertOk()
+            ->json('data');
+
+        $this->assertTrue($settings['configured']);
+        $this->assertSame('production', $settings['environment']);
+        $this->assertSame('CustomerBuyGoodsOnline', $settings['transaction_type']);
+        $this->assertSame('BRATHA HARDWARE', $settings['account_reference']);
+        $this->assertSame('production', $settings['checkout_mode']);
+        $this->assertTrue($settings['credentials_configured']['consumer_key']);
+
+        Http::fake([
+            'api.safaricom.co.ke/oauth/*' => Http::response(['access_token' => 'live-token']),
+            'api.safaricom.co.ke/mpesa/stkpush/*' => Http::response([
+                'MerchantRequestID' => 'm1',
+                'CheckoutRequestID' => 'ws_CO_LIVE1',
+                'ResponseCode' => '0',
+                'ResponseDescription' => 'Success',
+            ]),
+        ]);
+
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                'terminal_id' => $terminal['id'],
+                'payment_method' => 'mpesa',
+                'mpesa_phone' => '0712345678',
+                'items' => [['variant_id' => $variant, 'quantity' => 1]],
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.mpesa.status', 'pending');
+
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'stkpush')
+            && $request['TransactionType'] === 'CustomerBuyGoodsOnline'
+            && $request['PartyB'] === '600984'
+            && $request['AccountReference'] === 'BRATHA HARDWARE');
+    }
+
     public function test_daraja_callback_marks_cancelled_tender_failed(): void
     {
         ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variant, 'terminal' => $terminal] = $this->posReadyTenant(true);
