@@ -24,7 +24,6 @@ import {
   Field,
   PageHeader,
   PageLoader,
-  Select,
   StatCard,
   Table,
 } from "../../components/ui";
@@ -52,10 +51,13 @@ import type { PosCustomer, PosSale } from "../../lib/api/pos";
 import {
   usePosCustomerProfile,
   usePosCustomerStatement,
-  useRecordPosCustomerPayment,
   useUpdatePosCustomer,
 } from "../../lib/pos/hooks";
-import { CollectPaymentDialog, NewCreditSaleDialog } from "./PosCreditSalesPage";
+import {
+  CollectPaymentDialog,
+  NewCreditSaleDialog,
+  RecordCustomerPaymentDialog,
+} from "./PosCreditSalesPage";
 
 function errorText(error: unknown, fallback: string): string {
   return error instanceof ApiError ? error.message : fallback;
@@ -592,131 +594,6 @@ function EditCustomerDialog({
           </Button>
           <Button onClick={submit} loading={updateCustomer.isPending}>
             Save changes
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function RecordCustomerPaymentDialog({
-  tenantId,
-  customer,
-  currency,
-  onClose,
-}: {
-  tenantId: string | undefined;
-  customer: PosCustomer;
-  currency: string;
-  onClose: () => void;
-}) {
-  const recordPayment = useRecordPosCustomerPayment(tenantId);
-  const [method, setMethod] = useState<"cash" | "mpesa" | "card">("cash");
-  const [amount, setAmount] = useState("");
-  const [reference, setReference] = useState("");
-  const [phone, setPhone] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<string | null>(null);
-
-  function submit() {
-    setError(null);
-    setResult(null);
-    const value = Number(amount);
-    if (!Number.isFinite(value) || value <= 0) {
-      setError("Enter a payment amount greater than zero.");
-      return;
-    }
-    recordPayment.mutate(
-      {
-        customerId: customer.id,
-        input: {
-          method,
-          amount: Math.round(value * 100) / 100,
-          reference: reference.trim() || undefined,
-          phone: method === "mpesa" ? phone.trim() || undefined : undefined,
-        },
-      },
-      {
-        onSuccess: (data) => {
-          const parts = [`Balance: ${formatMoney(data.balance, currency)}`];
-          if (data.allocated.length > 0) {
-            parts.push(
-              `${data.allocated.length} invoice${data.allocated.length === 1 ? "" : "s"} settled`,
-            );
-          }
-          if (data.unallocated > 0.004) {
-            parts.push(`${formatMoney(data.unallocated, currency)} kept as account credit`);
-          }
-          setResult(parts.join(" · "));
-          setAmount("");
-          setReference("");
-          setPhone("");
-        },
-        onError: (err) => setError(errorText(err, "Could not record the payment.")),
-      },
-    );
-  }
-
-  return (
-    <Dialog open onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>Record payment — {customer.name}</DialogTitle>
-          <DialogDescription>
-            Applies to the oldest unpaid invoices first; any surplus stays on the account.
-          </DialogDescription>
-        </DialogHeader>
-
-        {error && <Alert kind="error">{error}</Alert>}
-        {result && <Alert kind="success">{result}</Alert>}
-
-        <Select
-          label="Method"
-          value={method}
-          onChange={(event) => setMethod(event.target.value as "cash" | "mpesa" | "card")}
-        >
-          <option value="cash">Cash</option>
-          <option value="mpesa">M-Pesa</option>
-          <option value="card">Card</option>
-        </Select>
-        <Field
-          label="Amount"
-          name="customer_payment_amount"
-          type="number"
-          min={0}
-          step="any"
-          value={amount}
-          onChange={(event) => setAmount(event.target.value)}
-          placeholder="0.00"
-        />
-        {method === "mpesa" && (
-          <Field
-            label="M-Pesa phone"
-            name="customer_payment_phone"
-            value={phone}
-            onChange={(event) => setPhone(event.target.value)}
-            placeholder="07XX XXX XXX"
-          />
-        )}
-        <Field
-          label="Reference"
-          name="customer_payment_reference"
-          value={reference}
-          onChange={(event) => setReference(event.target.value)}
-          placeholder="Receipt / transaction ref (optional)"
-        />
-        {method === "cash" && (
-          <p className="text-xs text-ws-faint">
-            Cash collections are recorded against your currently open shift.
-          </p>
-        )}
-
-        <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>
-            {result ? "Done" : "Cancel"}
-          </Button>
-          <Button onClick={submit} loading={recordPayment.isPending}>
-            Record payment
           </Button>
         </div>
       </DialogContent>

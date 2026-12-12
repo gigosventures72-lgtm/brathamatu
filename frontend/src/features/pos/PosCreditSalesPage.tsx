@@ -24,12 +24,13 @@ import {
 import { ApiError } from "../../lib/api/client";
 import { useCurrentUser } from "../../lib/auth/hooks";
 import { formatDateTime, formatMoney } from "../../lib/formatting";
-import type { PosProduct, PosSale } from "../../lib/api/pos";
+import type { PosCustomer, PosProduct, PosSale } from "../../lib/api/pos";
 import {
   useCreatePosExternalSale,
   usePosCustomers,
   usePosProducts,
   usePosSales,
+  useRecordPosCustomerPayment,
   useRecordPosSalePayment,
 } from "../../lib/pos/hooks";
 
@@ -66,6 +67,7 @@ export function PosCreditSalesPage() {
 
   const [saleDialogOpen, setSaleDialogOpen] = useState(false);
   const [collectSale, setCollectSale] = useState<PosSale | null>(null);
+  const [paymentOpen, setPaymentOpen] = useState(false);
 
   const salesQuery = usePosSales(canSell ? tenantId : undefined);
   const customersQuery = usePosCustomers(canSell ? tenantId : undefined);
@@ -117,9 +119,14 @@ export function PosCreditSalesPage() {
         title="Credit sales"
         description="Record sales on credit or from other sales channels, then collect outstanding balances."
         actions={
-          <Button onClick={() => setSaleDialogOpen(true)}>
-            <Plus className="h-4 w-4" /> New credit sale
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="secondary" onClick={() => setPaymentOpen(true)}>
+              <HandCoins className="h-4 w-4" /> Record payment
+            </Button>
+            <Button onClick={() => setSaleDialogOpen(true)}>
+              <Plus className="h-4 w-4" /> New credit sale
+            </Button>
+          </div>
         }
       />
 
@@ -270,6 +277,14 @@ export function PosCreditSalesPage() {
         sale={collectSale}
         onClose={() => setCollectSale(null)}
       />
+      {paymentOpen && (
+        <RecordCustomerPaymentDialog
+          tenantId={tenantId}
+          customers={customersQuery.data ?? []}
+          currency="KES"
+          onClose={() => setPaymentOpen(false)}
+        />
+      )}
     </div>
   );
 }
@@ -919,6 +934,166 @@ export function CollectPaymentDialog({
             </div>
           </div>
         )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function RecordCustomerPaymentDialog({
+  tenantId,
+  customer,
+  customers,
+  currency = "KES",
+  onClose,
+}: {
+  tenantId: string | undefined;
+  /** Fixed customer (profile page). Omit to let the user pick one. */
+  customer?: PosCustomer | null;
+  /** Customer options shown when no fixed customer is provided. */
+  customers?: PosCustomer[];
+  currency?: string;
+  onClose: () => void;
+}) {
+  const recordPayment = useRecordPosCustomerPayment(tenantId);
+  const [selectedId, setSelectedId] = useState(customer?.id ?? "");
+  const [method, setMethod] = useState<"cash" | "mpesa" | "card">("cash");
+  const [amount, setAmount] = useState("");
+  const [reference, setReference] = useState("");
+  const [phone, setPhone] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<string | null>(null);
+
+  const activeCustomer =
+    customer ?? (customers ?? []).find((item) => item.id === selectedId) ?? null;
+
+  function submit() {
+    if (!activeCustomer) {
+      setError("Select a customer first.");
+      return;
+    }
+    setError(null);
+    setResult(null);
+    const value = Number(amount);
+    if (!Number.isFinite(value) || value <= 0) {
+      setError("Enter a payment amount greater than zero.");
+      return;
+    }
+    recordPayment.mutate(
+      {
+        customerId: activeCustomer.id,
+        input: {
+          method,
+          amount: Math.round(value * 100) / 100,
+          reference: reference.trim() || undefined,
+          phone: method === "mpesa" ? phone.trim() || undefined : undefined,
+        },
+      },
+      {
+        onSuccess: (data) => {
+          const parts = [`Balance: ${formatMoney(data.balance, currency)}`];
+          if (data.allocated.length > 0) {
+            parts.push(
+              `${data.allocated.length} invoice${data.allocated.length === 1 ? "" : "s"} settled`,
+            );
+          }
+          if (data.unallocated > 0.004) {
+            parts.push(`${formatMoney(data.unallocated, currency)} kept as account credit`);
+          }
+          setResult(parts.join(" · "));
+          setAmount("");
+          setReference("");
+          setPhone("");
+        },
+        onError: (err) => setError(errorText(err, "Could not record the payment.")),
+      },
+    );
+  }
+
+  return (
+    <Dialog open onOpenChange={(next) => !next && onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>
+            Record payment{activeCustomer ? ` — ${activeCustomer.name}` : ""}
+          </DialogTitle>
+          <DialogDescription>
+            Applies to the oldest unpaid invoices first; any surplus stays on the account.
+          </DialogDescription>
+        </DialogHeader>
+
+        {error && <Alert kind="error">{error}</Alert>}
+        {result && <Alert kind="success">{result}</Alert>}
+
+        {!customer && (
+          <Select
+            label="Customer"
+            value={selectedId}
+            onChange={(event) => {
+              setSelectedId(event.target.value);
+              setResult(null);
+            }}
+          >
+            <option value="">Select a customer…</option>
+            {(customers ?? []).map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+                {(item.credit_balance ?? 0) > 0.004
+                  ? ` — owes ${formatMoney(item.credit_balance ?? 0, currency)}`
+                  : ""}
+              </option>
+            ))}
+          </Select>
+        )}
+
+        <Select
+          label="Method"
+          value={method}
+          onChange={(event) => setMethod(event.target.value as "cash" | "mpesa" | "card")}
+        >
+          <option value="cash">Cash</option>
+          <option value="mpesa">M-Pesa</option>
+          <option value="card">Card</option>
+        </Select>
+        <Field
+          label="Amount"
+          name="customer_payment_amount"
+          type="number"
+          min={0}
+          step="any"
+          value={amount}
+          onChange={(event) => setAmount(event.target.value)}
+          placeholder="0.00"
+        />
+        {method === "mpesa" && (
+          <Field
+            label="M-Pesa phone"
+            name="customer_payment_phone"
+            value={phone}
+            onChange={(event) => setPhone(event.target.value)}
+            placeholder="07XX XXX XXX"
+          />
+        )}
+        <Field
+          label="Reference"
+          name="customer_payment_reference"
+          value={reference}
+          onChange={(event) => setReference(event.target.value)}
+          placeholder="Receipt / transaction ref (optional)"
+        />
+        {method === "cash" && (
+          <p className="text-xs text-ws-faint">
+            Cash collections are recorded against your currently open shift.
+          </p>
+        )}
+
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={onClose}>
+            {result ? "Done" : "Cancel"}
+          </Button>
+          <Button onClick={submit} loading={recordPayment.isPending} disabled={!activeCustomer}>
+            Record payment
+          </Button>
+        </div>
       </DialogContent>
     </Dialog>
   );
