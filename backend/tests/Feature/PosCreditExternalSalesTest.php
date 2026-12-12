@@ -473,6 +473,44 @@ class PosCreditExternalSalesTest extends TestCase
             ->assertJsonPath('data.address', 'Moi Avenue, Nairobi');
     }
 
+    public function test_sale_receipts_are_numbered_sequentially_in_sale_order(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variantId, 'customer' => $customerId] = $this->tenantWithProductAndCustomer();
+        $terminal = $this->openTill($tenant, $owner);
+
+        $first = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                'terminal_id' => $terminal['id'],
+                'payment_method' => 'cash',
+                'items' => [['variant_id' => $variantId, 'quantity' => 1]],
+            ])
+            ->assertCreated()
+            ->json('data');
+        $second = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                'terminal_id' => $terminal['id'],
+                'payment_method' => 'cash',
+                'items' => [['variant_id' => $variantId, 'quantity' => 1]],
+            ])
+            ->assertCreated()
+            ->json('data');
+
+        $this->assertSame('RCPT-000001', $first['receipt_number']);
+        $this->assertSame('RCPT-000002', $second['receipt_number']);
+
+        $external = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/external-sales", [
+                'channel' => 'whatsapp',
+                'customer_id' => $customerId,
+                'payment_method' => 'credit',
+                'items' => [['variant_id' => $variantId, 'quantity' => 1]],
+            ])
+            ->assertCreated()
+            ->json('data');
+
+        $this->assertSame('RCPT-000003', $external['receipt_number']);
+    }
+
     public function test_new_customers_default_to_zero_credit_limit(): void
     {
         ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variantId] = $this->tenantWithProductAndCustomer();

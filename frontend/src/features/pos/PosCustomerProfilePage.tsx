@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   CalendarClock,
+  Download,
   FileText,
   HandCoins,
   Mail,
@@ -11,7 +12,9 @@ import {
   Pencil,
   Phone,
   Plus,
+  Printer,
   Receipt,
+  Share2,
   User,
   Wallet,
 } from "lucide-react";
@@ -46,6 +49,7 @@ import {
   shareDocumentHtml,
   type BrandedDocument,
 } from "../../lib/documents/document";
+import { buildReceiptHtml } from "../../lib/documents/receipt";
 import { formatDate, formatDateTime, formatMoney } from "../../lib/formatting";
 import type { PosCustomer, PosSale } from "../../lib/api/pos";
 import {
@@ -289,11 +293,27 @@ export function PosCustomerProfilePage() {
               />
             ) : (
               <Table
-                headers={["Reference", "Date", "Channel", "Total", "Paid", "Balance", "Status"]}
+                headers={[
+                  "Reference",
+                  "Receipt",
+                  "Date",
+                  "Channel",
+                  "Total",
+                  "Paid",
+                  "Balance",
+                  "Status",
+                ]}
               >
                 {profile.sales.map((sale) => (
                   <tr key={sale.id} className="hover:bg-ws-raised/50">
                     <td className="px-4 py-3 font-medium">{sale.reference}</td>
+                    <td className="px-4 py-3">
+                      <SaleReceiptActions
+                        sale={sale}
+                        tenantId={tenantId}
+                        tenantName={user?.current_tenant?.name ?? "BrathaMatu"}
+                      />
+                    </td>
                     <td className="px-4 py-3 text-ws-muted">
                       {sale.created_at ? formatDateTime(sale.created_at) : "—"}
                     </td>
@@ -772,5 +792,97 @@ function CustomerStatementDialog({
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+export function SaleReceiptActions({
+  sale,
+  tenantId,
+  tenantName,
+}: {
+  sale: PosSale;
+  tenantId: string | undefined;
+  tenantName: string;
+}) {
+  const [error, setError] = useState<string | null>(null);
+  const receiptNumber = sale.receipt?.receipt_number ?? sale.receipt_number;
+  const brandingQuery = useQuery({
+    queryKey: ["tenants", tenantId, "settings", "branding"],
+    queryFn: () => fetchTenantBranding(tenantId as string),
+    enabled: Boolean(tenantId) && Boolean(receiptNumber),
+  });
+
+  if (!receiptNumber) {
+    return <span className="text-ws-faint">—</span>;
+  }
+
+  function receiptHtml(): string | null {
+    if (!brandingQuery.data && brandingQuery.isPending) return null;
+    return buildReceiptHtml(sale, brandingQuery.data, tenantName);
+  }
+
+  function run(action: "print" | "download" | "share") {
+    setError(null);
+    const html = receiptHtml();
+    if (html === null) {
+      setError("Receipt is still loading — try again.");
+      return;
+    }
+    const title = `Receipt ${receiptNumber}`;
+    const fileName = `receipt-${receiptNumber}.html`;
+    if (action === "print") {
+      const win = printDocumentHtml(title, html);
+      if (!win) setError("Pop-ups are blocked. Allow pop-ups to print the receipt.");
+    } else if (action === "download") {
+      downloadDocumentHtml(fileName, html);
+    } else {
+      void shareDocumentHtml(
+        title,
+        html,
+        `${title} — ${sale.reference} — ${formatMoney(sale.total_amount, sale.currency)}`,
+        fileName,
+      ).then((result) => {
+        if (result === "failed") {
+          setError("Could not share the receipt. Try downloading it instead.");
+        }
+      });
+    }
+  }
+
+  const iconButton =
+    "inline-flex h-7 w-7 items-center justify-center rounded-md text-ws-muted transition hover:bg-ws-raised hover:text-ws-text";
+
+  return (
+    <div className="flex items-center gap-0.5">
+      <span className="mr-1 font-mono text-xs text-ws-muted">{receiptNumber}</span>
+      <button
+        type="button"
+        className={iconButton}
+        title="Print receipt"
+        aria-label={`Print receipt ${receiptNumber}`}
+        onClick={() => run("print")}
+      >
+        <Printer className="h-3.5 w-3.5" />
+      </button>
+      <button
+        type="button"
+        className={iconButton}
+        title="Download receipt"
+        aria-label={`Download receipt ${receiptNumber}`}
+        onClick={() => run("download")}
+      >
+        <Download className="h-3.5 w-3.5" />
+      </button>
+      <button
+        type="button"
+        className={iconButton}
+        title="Share receipt"
+        aria-label={`Share receipt ${receiptNumber}`}
+        onClick={() => run("share")}
+      >
+        <Share2 className="h-3.5 w-3.5" />
+      </button>
+      {error && <span className="ml-1 text-xs text-ws-danger">{error}</span>}
+    </div>
   );
 }

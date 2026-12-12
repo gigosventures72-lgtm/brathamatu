@@ -53,7 +53,7 @@ export interface BrandedDocument {
   wide?: boolean;
 }
 
-function escapeHtml(value: string): string {
+export function escapeHtml(value: string): string {
   return value
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -64,7 +64,7 @@ function escapeHtml(value: string): string {
 
 /**
  * Render a tenant-branded printable document. The tenant's footer text is
- * always followed by the mandatory "Powered by BrathaMatu" credit, which is
+ * always followed by the mandatory "Powered by BrathaMatu Technologies" credit, which is
  * the literal last element in the document body.
  */
 export function buildDocumentHtml(
@@ -168,7 +168,7 @@ ${table}
 ${(doc.payments ?? []).length ? `<h2>Payment</h2>${doc.payments!.map((p) => `<p class="pay"><span>${escapeHtml(p.label)}</span><strong>${escapeHtml(p.value)}</strong></p>`).join("")}` : ""}
 ${doc.notes ? `<div class="notes"><strong>Notes:</strong> ${escapeHtml(doc.notes)}</div>` : ""}
 <p class="muted">${escapeHtml(branding?.footer_text || "Thank you for shopping with us.")}</p>
-<p class="powered">Powered by BrathaMatu</p>
+<p class="powered">Powered by BrathaMatu Technologies</p>
 <button onclick="window.print()">Print / Save as PDF</button>
 </body></html>`;
 }

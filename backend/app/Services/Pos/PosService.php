@@ -838,7 +838,7 @@ final class PosService
             $this->discounts->consume($tenant, $discountRequest, $sale, $user);
         }
 
-        $receiptNumber = 'RCPT-'.Str::upper(Str::random(8));
+        $receiptNumber = $this->nextReceiptNumber($tenant);
         $sale->load('items.variant.product');
 
         PosReceipt::create([
@@ -1168,6 +1168,7 @@ final class PosService
                 'user_id' => $user->id,
                 'customer_id' => $customer?->id,
                 'reference' => 'EXT-'.Str::upper(Str::random(8)),
+                'receipt_number' => $this->nextReceiptNumber($tenant),
                 'external_reference' => $this->blankToNull($data['external_reference'] ?? null),
                 'source' => 'external',
                 'channel' => $this->blankToNull($data['channel'] ?? null),
@@ -1667,6 +1668,35 @@ final class PosService
         }
 
         return $balances;
+    }
+
+    /**
+     * Sequential per-tenant receipt numbers so receipts follow sale order.
+     * Must be called inside a database transaction — the counter row is
+     * locked to keep concurrent tills from issuing duplicates.
+     */
+    private function nextReceiptNumber(Tenant $tenant): string
+    {
+        $counter = DB::table('pos_receipt_counters')
+            ->where('tenant_id', $tenant->id)
+            ->lockForUpdate()
+            ->first();
+
+        $next = ((int) ($counter->last_number ?? 0)) + 1;
+        if ($counter === null) {
+            DB::table('pos_receipt_counters')->insert([
+                'tenant_id' => $tenant->id,
+                'last_number' => $next,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        } else {
+            DB::table('pos_receipt_counters')
+                ->where('tenant_id', $tenant->id)
+                ->update(['last_number' => $next, 'updated_at' => now()]);
+        }
+
+        return 'RCPT-'.str_pad((string) $next, 6, '0', STR_PAD_LEFT);
     }
 
     private function blankToNull(mixed $value): ?string
@@ -2325,7 +2355,7 @@ final class PosService
                 'tenant_id' => $tenant->id,
                 'sale_id' => $sale->id,
                 'shift_id' => $sale->shift_id,
-                'receipt_number' => 'RCPT-'.Str::upper(Str::random(8)),
+                'receipt_number' => $this->nextReceiptNumber($tenant),
                 'type' => 'void',
                 'amount' => (float) $sale->total_amount,
                 'currency' => $sale->currency,
@@ -2489,7 +2519,7 @@ final class PosService
                 'tenant_id' => $tenant->id,
                 'sale_id' => $sale->id,
                 'shift_id' => $sale->shift_id,
-                'receipt_number' => 'RCPT-'.Str::upper(Str::random(8)),
+                'receipt_number' => $this->nextReceiptNumber($tenant),
                 'type' => 'refund',
                 'amount' => $return->total_amount,
                 'currency' => $return->currency,

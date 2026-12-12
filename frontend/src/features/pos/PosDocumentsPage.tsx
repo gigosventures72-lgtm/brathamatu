@@ -405,7 +405,7 @@ export function PosDocumentsPage() {
       <PageHeader
         eyebrow="POS"
         title="Documents"
-        description="Pick a transaction and generate a branded, printable document — invoices, purchase orders, receiving notes, returns and transfers. All documents carry your branding and end with Powered by BrathaMatu."
+        description="Pick a transaction and generate a branded, printable document — invoices, purchase orders, receiving notes, returns and transfers. All documents carry your branding and end with Powered by BrathaMatu Technologies."
       />
 
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="Document type">

@@ -74,6 +74,6 @@
     </div>
 
     <div class="container footer-powered">
-        <p>Powered by BrathaMatu</p>
+        <p>Powered by BrathaMatu Technologies</p>
     </div>
 </footer>

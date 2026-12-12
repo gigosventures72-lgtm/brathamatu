@@ -42,6 +42,7 @@ import {
   useVoidPosSale,
 } from "../../lib/pos/hooks";
 import { CollectPaymentDialog } from "./PosCreditSalesPage";
+import { SaleReceiptActions } from "./PosCustomerProfilePage";
 
 const PAGE_SIZE = 15;
 
@@ -475,13 +476,14 @@ export function PosSalesHistoryPage() {
                     <p>{detail.activity_name}</p>
                   </div>
                 )}
-                {detail.receipt && (
+                {(detail.receipt || detail.receipt_number) && (
                   <div>
                     <p className="text-xs text-ws-faint">Receipt</p>
-                    <p>
-                      {detail.receipt.receipt_number} (
-                      {detail.receipt.printed ? "printed" : "not printed"})
-                    </p>
+                    <SaleReceiptActions
+                      sale={detail}
+                      tenantId={tenantId}
+                      tenantName={user?.current_tenant?.name ?? "BrathaMatu"}
+                    />
                   </div>
                 )}
               </div>
