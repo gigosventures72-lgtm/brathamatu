@@ -407,6 +407,28 @@ final class PosController extends Controller
         return ApiResponse::success($pos->customerProfile($tenant, $customer));
     }
 
+    public function customerStatement(Request $request, Tenant $tenant, PosCustomer $customer, PosService $pos): JsonResponse
+    {
+        $this->assertAnyCan($request, $tenant, ['pos.sales.create', 'pos.manage']);
+        abort_unless($customer->tenant_id === $tenant->id, 404);
+
+        return ApiResponse::success($pos->customerStatement($tenant, $customer));
+    }
+
+    public function storeCustomerPayment(Request $request, Tenant $tenant, PosCustomer $customer, PosService $pos): JsonResponse
+    {
+        $this->assertAnyCan($request, $tenant, ['pos.sales.create', 'pos.manage']);
+        abort_unless($customer->tenant_id === $tenant->id, 404);
+        $data = $request->validate([
+            'method' => ['required', 'string', 'in:cash,mpesa,card'],
+            'amount' => ['required', 'numeric', 'gt:0'],
+            'reference' => ['nullable', 'string', 'max:100'],
+            'phone' => ['nullable', 'string', 'max:30'],
+        ]);
+
+        return ApiResponse::success($pos->recordCustomerPayment($tenant, $customer, $data, $request->user()), 201);
+    }
+
     public function returns(Request $request, Tenant $tenant, PosService $pos): JsonResponse
     {
         $this->assertAnyCan($request, $tenant, ['pos.refund.create', 'pos.manage']);

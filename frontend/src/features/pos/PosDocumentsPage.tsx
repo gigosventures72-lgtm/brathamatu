@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Printer } from "lucide-react";
+import { Download, Printer, Share2 } from "lucide-react";
 import {
   Alert,
   Badge,
@@ -24,13 +24,18 @@ import { useQuery } from "@tanstack/react-query";
 import { fetchTenantBranding } from "../../lib/api/tenant-settings";
 import {
   buildDocumentHtml,
+  documentFileName,
+  downloadDocumentHtml,
   printDocumentHtml,
+  shareDocumentHtml,
   type BrandedDocument,
 } from "../../lib/documents/document";
 import { formatDateTime, formatMoney, formatStatusLabel } from "../../lib/formatting";
 import { usePosPurchases, usePosReturns, usePosSales, usePosTransfers } from "../../lib/pos/hooks";
 
 type DocKind = "invoice" | "purchase-order" | "goods-received" | "return-note" | "stock-transfer";
+type DocAction = "print" | "download" | "share";
+type DocRecord = PosSale | PosPurchase | PosReturn | PosTransfer;
 
 interface DocTab {
   id: DocKind;
@@ -103,6 +108,7 @@ export function PosDocumentsPage() {
   const [search, setSearch] = useState("");
   const [generating, setGenerating] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const brandingQuery = useQuery({
     queryKey: ["tenants", tenantId, "settings", "branding"],
@@ -119,62 +125,107 @@ export function PosDocumentsPage() {
   const branding = brandingQuery.data;
   const tenantName = user?.current_tenant?.name ?? "BrathaMatu";
 
-  function openDocument(doc: BrandedDocument) {
-    const html = buildDocumentHtml(doc, branding, tenantName);
-    const win = printDocumentHtml(`${doc.kind} ${doc.reference}`, html);
-    if (!win) {
-      setError("Pop-ups are blocked. Allow pop-ups to print documents.");
+  function docHtml(doc: BrandedDocument): string {
+    return buildDocumentHtml(doc, branding, tenantName);
+  }
+
+  async function invoiceDoc(sale: PosSale): Promise<BrandedDocument> {
+    const detail = await fetchPosSale(tenantId as string, sale.id);
+    return {
+      kind: "TAX INVOICE",
+      reference: detail.reference,
+      subtitle: detail.receipt?.receipt_number ?? detail.receipt_number ?? null,
+      date: detail.created_at ? formatDateTime(detail.created_at) : null,
+      status: formatStatusLabel(detail.status),
+      partyLabel: "Customer",
+      partyName: detail.customer ?? "Walk-in customer",
+      metaRows: [
+        { label: "Terminal", value: detail.terminal_name ?? "—" },
+        { label: "Cashier", value: detail.user ?? "—" },
+        { label: "Activity", value: detail.activity_name ?? "—" },
+        { label: "Payment", value: paymentLabel(detail.payment_method) },
+      ],
+      lines: detail.items.map((item) => ({
+        name: item.product_name,
+        detail:
+          [item.sku, ...(item.options ?? []).map((o) => o.label)].filter(Boolean).join(" · ") ||
+          null,
+        quantity: item.quantity,
+        unitPrice: item.unit_price,
+        total: item.line_total + item.tax_amount - item.discount_amount,
+      })),
+      totals: [
+        { label: "Subtotal", value: formatMoney(detail.subtotal, detail.currency) },
+        { label: "Tax", value: formatMoney(detail.tax_amount, detail.currency) },
+        { label: "Discount", value: `-${formatMoney(detail.discount_amount, detail.currency)}` },
+        {
+          label: "Total",
+          value: formatMoney(detail.total_amount, detail.currency),
+          strong: true,
+        },
+      ],
+      payments: detail.payments.map((payment) => ({
+        label: `${paymentLabel(payment.method)}${payment.reference ? ` · ${payment.reference}` : ""}`,
+        value: formatMoney(payment.amount, detail.currency),
+      })),
+      notes: detail.notes ?? null,
+      currency: detail.currency,
+    };
+  }
+
+  function docFor(kind: DocKind, record: DocRecord): Promise<BrandedDocument> {
+    switch (kind) {
+      case "invoice":
+        return invoiceDoc(record as PosSale);
+      case "purchase-order":
+        return Promise.resolve(purchaseDoc(record as PosPurchase, "PURCHASE ORDER"));
+      case "goods-received":
+        return Promise.resolve(purchaseDoc(record as PosPurchase, "GOODS RECEIVED NOTE"));
+      case "return-note":
+        return Promise.resolve(returnDoc(record as PosReturn));
+      case "stock-transfer":
+        return Promise.resolve(transferDoc(record as PosTransfer));
     }
   }
 
-  async function generateInvoice(sale: PosSale) {
-    setGenerating(`sale-${sale.id}`);
+  async function runDocAction(kind: DocKind, record: DocRecord, action: DocAction) {
+    const key = `${kind}-${record.id}-${action}`;
+    setGenerating(key);
     setError(null);
+    setNotice(null);
     try {
-      const detail = await fetchPosSale(tenantId as string, sale.id);
-      const doc: BrandedDocument = {
-        kind: "TAX INVOICE",
-        reference: detail.reference,
-        subtitle: detail.receipt?.receipt_number ?? detail.receipt_number ?? null,
-        date: detail.created_at ? formatDateTime(detail.created_at) : null,
-        status: formatStatusLabel(detail.status),
-        partyLabel: "Customer",
-        partyName: detail.customer ?? "Walk-in customer",
-        metaRows: [
-          { label: "Terminal", value: detail.terminal_name ?? "—" },
-          { label: "Cashier", value: detail.user ?? "—" },
-          { label: "Activity", value: detail.activity_name ?? "—" },
-          { label: "Payment", value: paymentLabel(detail.payment_method) },
-        ],
-        lines: detail.items.map((item) => ({
-          name: item.product_name,
-          detail:
-            [item.sku, ...(item.options ?? []).map((o) => o.label)].filter(Boolean).join(" · ") ||
-            null,
-          quantity: item.quantity,
-          unitPrice: item.unit_price,
-          total: item.line_total + item.tax_amount - item.discount_amount,
-        })),
-        totals: [
-          { label: "Subtotal", value: formatMoney(detail.subtotal, detail.currency) },
-          { label: "Tax", value: formatMoney(detail.tax_amount, detail.currency) },
-          { label: "Discount", value: `-${formatMoney(detail.discount_amount, detail.currency)}` },
-          {
-            label: "Total",
-            value: formatMoney(detail.total_amount, detail.currency),
-            strong: true,
-          },
-        ],
-        payments: detail.payments.map((payment) => ({
-          label: `${paymentLabel(payment.method)}${payment.reference ? ` · ${payment.reference}` : ""}`,
-          value: formatMoney(payment.amount, detail.currency),
-        })),
-        notes: detail.notes ?? null,
-        currency: detail.currency,
-      };
-      openDocument(doc);
+      const doc = await docFor(kind, record);
+      const html = docHtml(doc);
+      const title = `${doc.kind} ${doc.reference}`;
+      const fileName = documentFileName(doc);
+      if (action === "print") {
+        const win = printDocumentHtml(title, html);
+        if (!win) {
+          setError("Pop-ups are blocked. Allow pop-ups to print documents.");
+        }
+      } else if (action === "download") {
+        downloadDocumentHtml(fileName, html);
+      } else {
+        const result = await shareDocumentHtml(
+          title,
+          html,
+          `${title} — ${doc.partyName}`,
+          fileName,
+        );
+        if (result === "copied") {
+          setNotice("Sharing is not supported here — document details copied to clipboard.");
+        } else if (result === "downloaded") {
+          setNotice("Sharing is not supported here — document downloaded instead.");
+        } else if (result === "failed") {
+          setError("Could not share the document. Try downloading it instead.");
+        }
+      }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not load the sale for invoicing.");
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : "Could not generate the document. Please try again.",
+      );
     } finally {
       setGenerating(null);
     }
@@ -394,6 +445,7 @@ export function PosDocumentsPage() {
       )}
 
       {error && <Alert kind="error">{error}</Alert>}
+      {notice && <Alert kind="info">{notice}</Alert>}
 
       <Card>
         <div className="mb-4 flex flex-wrap items-end gap-3">
@@ -420,20 +472,46 @@ export function PosDocumentsPage() {
             returns={returnRows}
             transfers={transferRows}
             generating={generating}
-            onInvoice={generateInvoice}
-            onPurchase={(purchase) =>
-              openDocument(
-                purchaseDoc(
-                  purchase,
-                  currentTab?.id === "goods-received" ? "GOODS RECEIVED NOTE" : "PURCHASE ORDER",
-                ),
-              )
-            }
-            onReturn={(ret) => openDocument(returnDoc(ret))}
-            onTransfer={(transfer) => openDocument(transferDoc(transfer))}
+            onAction={(kind, record, action) => void runDocAction(kind, record, action)}
           />
         )}
       </Card>
+    </div>
+  );
+}
+
+function DocActionButtons({
+  recordKey,
+  generating,
+  onAction,
+}: {
+  recordKey: string;
+  generating: string | null;
+  onAction: (action: DocAction) => void;
+}) {
+  const busy = generating?.startsWith(recordKey) ?? false;
+  const actions: { action: DocAction; label: string; icon: typeof Printer }[] = [
+    { action: "print", label: "Print", icon: Printer },
+    { action: "download", label: "Download", icon: Download },
+    { action: "share", label: "Share", icon: Share2 },
+  ];
+  return (
+    <div className="flex items-center gap-1">
+      {actions.map(({ action, label, icon: Icon }) => (
+        <Button
+          key={action}
+          variant="secondary"
+          className="h-8 px-2 text-xs"
+          title={label}
+          aria-label={label}
+          loading={busy && generating?.endsWith(`-${action}`)}
+          disabled={busy}
+          onClick={() => onAction(action)}
+        >
+          <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+          <span className="hidden sm:inline">{label}</span>
+        </Button>
+      ))}
     </div>
   );
 }
@@ -445,10 +523,7 @@ function DocRows({
   returns,
   transfers,
   generating,
-  onInvoice,
-  onPurchase,
-  onReturn,
-  onTransfer,
+  onAction,
 }: {
   kind: DocKind;
   sales: PosSale[];
@@ -456,11 +531,10 @@ function DocRows({
   returns: PosReturn[];
   transfers: PosTransfer[];
   generating: string | null;
-  onInvoice: (sale: PosSale) => void;
-  onPurchase: (purchase: PosPurchase) => void;
-  onReturn: (ret: PosReturn) => void;
-  onTransfer: (transfer: PosTransfer) => void;
+  onAction: (kind: DocKind, record: DocRecord, action: DocAction) => void;
 }) {
+  const act = (record: DocRecord) => (action: DocAction) => onAction(kind, record, action);
+  const recordKey = (record: DocRecord) => `${kind}-${record.id}`;
   if (kind === "invoice") {
     if (sales.length === 0)
       return <EmptyState title="No sales found" description="Completed sales will appear here." />;
@@ -486,15 +560,11 @@ function DocRows({
             <span className="w-28 text-right text-sm font-bold text-slate-900">
               {formatMoney(sale.total_amount, sale.currency)}
             </span>
-            <Button
-              variant="secondary"
-              className="h-9 px-3 text-xs"
-              loading={generating === `sale-${sale.id}`}
-              onClick={() => onInvoice(sale)}
-            >
-              <Printer className="h-3.5 w-3.5" aria-hidden="true" />
-              Invoice
-            </Button>
+            <DocActionButtons
+              recordKey={recordKey(sale)}
+              generating={generating}
+              onAction={act(sale)}
+            />
           </li>
         ))}
       </ul>
@@ -529,14 +599,11 @@ function DocRows({
             <span className="w-28 text-right text-sm font-bold text-slate-900">
               {formatMoney(purchase.total_amount, purchase.currency)}
             </span>
-            <Button
-              variant="secondary"
-              className="h-9 px-3 text-xs"
-              onClick={() => onPurchase(purchase)}
-            >
-              <Printer className="h-3.5 w-3.5" aria-hidden="true" />
-              {kind === "goods-received" ? "GRN" : "PO"}
-            </Button>
+            <DocActionButtons
+              recordKey={recordKey(purchase)}
+              generating={generating}
+              onAction={act(purchase)}
+            />
           </li>
         ))}
       </ul>
@@ -571,10 +638,11 @@ function DocRows({
             <span className="w-28 text-right text-sm font-bold text-slate-900">
               {formatMoney(ret.total_amount, ret.currency)}
             </span>
-            <Button variant="secondary" className="h-9 px-3 text-xs" onClick={() => onReturn(ret)}>
-              <Printer className="h-3.5 w-3.5" aria-hidden="true" />
-              Note
-            </Button>
+            <DocActionButtons
+              recordKey={recordKey(ret)}
+              generating={generating}
+              onAction={act(ret)}
+            />
           </li>
         ))}
       </ul>
@@ -600,14 +668,11 @@ function DocRows({
           <span className="w-28 text-right text-sm font-bold text-slate-900">
             {transfer.items.length} lines
           </span>
-          <Button
-            variant="secondary"
-            className="h-9 px-3 text-xs"
-            onClick={() => onTransfer(transfer)}
-          >
-            <Printer className="h-3.5 w-3.5" aria-hidden="true" />
-            Doc
-          </Button>
+          <DocActionButtons
+            recordKey={recordKey(transfer)}
+            generating={generating}
+            onAction={act(transfer)}
+          />
         </li>
       ))}
     </ul>

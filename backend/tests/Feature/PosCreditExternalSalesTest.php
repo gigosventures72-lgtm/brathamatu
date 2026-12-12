@@ -493,4 +493,157 @@ class PosCreditExternalSalesTest extends TestCase
             ])
             ->assertStatus(422);
     }
+
+    public function test_sale_payment_overflow_cascades_to_oldest_invoices(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variantId, 'customer' => $customerId] = $this->tenantWithProductAndCustomer();
+
+        $older = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/external-sales", [
+                'customer_id' => $customerId,
+                'payment_method' => 'credit',
+                'items' => [['variant_id' => $variantId, 'quantity' => 2]],
+            ])
+            ->assertCreated()
+            ->json('data');
+        $newer = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/external-sales", [
+                'customer_id' => $customerId,
+                'payment_method' => 'credit',
+                'items' => [['variant_id' => $variantId, 'quantity' => 1]],
+            ])
+            ->assertCreated()
+            ->json('data');
+
+        // Force deterministic invoice ages: older = 240, newer = 120.
+        PosSale::where('uuid', $older['id'])->update(['created_at' => now()->subDays(2)]);
+        PosSale::where('uuid', $newer['id'])->update(['created_at' => now()->subDay()]);
+
+        // Paying the newer invoice with 300 settles it (120) then cascades
+        // 180 to the oldest invoice, leaving 60 due there.
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales/{$newer['id']}/payments", [
+                'method' => 'mpesa',
+                'amount' => 300,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.balance_due', 0);
+
+        $olderAfter = $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/sales/{$older['id']}")
+            ->assertOk()
+            ->json('data');
+        $this->assertEquals(60.0, $olderAfter['balance_due']);
+
+        // A further 100 pays the remaining 60 on the oldest invoice; the
+        // surplus 40 becomes unallocated account credit.
+        $result = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/customers/{$customerId}/payments", [
+                'method' => 'mpesa',
+                'amount' => 100,
+            ])
+            ->assertCreated()
+            ->json('data');
+
+        $this->assertCount(1, $result['allocated']);
+        $this->assertSame($older['id'], $result['allocated'][0]['sale_id']);
+        $this->assertEquals(60.0, $result['allocated'][0]['amount']);
+        $this->assertEquals(40.0, $result['unallocated']);
+        $this->assertEquals(-40.0, $result['balance']);
+
+        $olderAfter = $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/sales/{$older['id']}")
+            ->assertOk()
+            ->json('data');
+        $this->assertEquals(0.0, $olderAfter['balance_due']);
+        $this->assertSame('paid', $olderAfter['payment_status']);
+    }
+
+    public function test_standalone_customer_payment_with_no_open_debt(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner, 'customer' => $customerId] = $this->tenantWithProductAndCustomer();
+
+        $result = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/customers/{$customerId}/payments", [
+                'method' => 'cash',
+                'amount' => 500,
+                'reference' => 'ADV-1',
+            ])
+            ->assertStatus(422); // no open shift for cash
+
+        $result = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/customers/{$customerId}/payments", [
+                'method' => 'mpesa',
+                'amount' => 500,
+                'reference' => 'ADV-1',
+            ])
+            ->assertCreated()
+            ->json('data');
+
+        $this->assertSame([], $result['allocated']);
+        $this->assertEquals(500.0, $result['unallocated']);
+        $this->assertEquals(-500.0, $result['balance']);
+
+        $payment = PosSalePayment::whereNull('sale_id')
+            ->where('customer_id', PosCustomer::where('uuid', $customerId)->value('id'))
+            ->firstOrFail();
+        $this->assertSame('mpesa', $payment->method);
+        $this->assertEquals(500.0, (float) $payment->amount);
+    }
+
+    public function test_customer_statement_is_date_ordered_with_running_balance(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variantId, 'customer' => $customerId] = $this->tenantWithProductAndCustomer();
+
+        $first = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/external-sales", [
+                'customer_id' => $customerId,
+                'payment_method' => 'credit',
+                'items' => [['variant_id' => $variantId, 'quantity' => 1]],
+            ])
+            ->assertCreated()
+            ->json('data');
+        $second = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/external-sales", [
+                'customer_id' => $customerId,
+                'payment_method' => 'credit',
+                'items' => [['variant_id' => $variantId, 'quantity' => 2]],
+            ])
+            ->assertCreated()
+            ->json('data');
+
+        PosSale::where('uuid', $first['id'])->update(['created_at' => now()->subDays(3)]);
+        PosSale::where('uuid', $second['id'])->update(['created_at' => now()->subDays(2)]);
+
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/customers/{$customerId}/payments", [
+                'method' => 'mpesa',
+                'amount' => 200,
+            ])
+            ->assertCreated();
+
+        $statement = $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/customers/{$customerId}/statement")
+            ->assertOk()
+            ->json('data');
+
+        // 120 invoice, 240 invoice, then a 200 payment split across invoices
+        // oldest-first (120 + 80) → closing balance 160.
+        $this->assertCount(4, $statement['entries']);
+        $this->assertSame('sale', $statement['entries'][0]['type']);
+        $this->assertSame($first['reference'], $statement['entries'][0]['reference']);
+        $this->assertEquals(120.0, $statement['entries'][0]['balance']);
+        $this->assertSame('sale', $statement['entries'][1]['type']);
+        $this->assertSame($second['reference'], $statement['entries'][1]['reference']);
+        $this->assertEquals(360.0, $statement['entries'][1]['balance']);
+        $this->assertSame('payment', $statement['entries'][2]['type']);
+        $this->assertEquals(120.0, $statement['entries'][2]['credit']);
+        $this->assertEquals(240.0, $statement['entries'][2]['balance']);
+        $this->assertSame('payment', $statement['entries'][3]['type']);
+        $this->assertEquals(80.0, $statement['entries'][3]['credit']);
+        $this->assertEquals(160.0, $statement['entries'][3]['balance']);
+        $this->assertEquals(160.0, $statement['totals']['closing_balance']);
+        $this->assertEquals(360.0, $statement['totals']['billed']);
+        $this->assertEquals(200.0, $statement['totals']['paid']);
+    }
 }

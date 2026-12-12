@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   CalendarClock,
+  FileText,
   HandCoins,
   Mail,
   MapPin,
@@ -23,6 +24,7 @@ import {
   Field,
   PageHeader,
   PageLoader,
+  Select,
   StatCard,
   Table,
 } from "../../components/ui";
@@ -35,9 +37,24 @@ import {
 } from "../../components/ui/dialog";
 import { ApiError } from "../../lib/api/client";
 import { useCurrentUser } from "../../lib/auth/hooks";
+import { useQuery } from "@tanstack/react-query";
+import { fetchTenantBranding } from "../../lib/api/tenant-settings";
+import {
+  buildDocumentHtml,
+  documentFileName,
+  downloadDocumentHtml,
+  printDocumentHtml,
+  shareDocumentHtml,
+  type BrandedDocument,
+} from "../../lib/documents/document";
 import { formatDate, formatDateTime, formatMoney } from "../../lib/formatting";
-import type { PosSale } from "../../lib/api/pos";
-import { usePosCustomerProfile, useUpdatePosCustomer } from "../../lib/pos/hooks";
+import type { PosCustomer, PosSale } from "../../lib/api/pos";
+import {
+  usePosCustomerProfile,
+  usePosCustomerStatement,
+  useRecordPosCustomerPayment,
+  useUpdatePosCustomer,
+} from "../../lib/pos/hooks";
 import { CollectPaymentDialog, NewCreditSaleDialog } from "./PosCreditSalesPage";
 
 function errorText(error: unknown, fallback: string): string {
@@ -68,6 +85,8 @@ export function PosCustomerProfilePage() {
 
   const [saleDialogOpen, setSaleDialogOpen] = useState(false);
   const [collectSale, setCollectSale] = useState<PosSale | null>(null);
+  const [paymentOpen, setPaymentOpen] = useState(false);
+  const [statementOpen, setStatementOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
 
   const profileQuery = usePosCustomerProfile(
@@ -142,10 +161,18 @@ export function PosCustomerProfilePage() {
               </Button>
             )}
             {canSell && (
-              <Button onClick={() => setSaleDialogOpen(true)}>
-                <Plus className="h-4 w-4" /> New credit sale
-              </Button>
+              <>
+                <Button variant="secondary" onClick={() => setPaymentOpen(true)}>
+                  <HandCoins className="h-4 w-4" /> Record payment
+                </Button>
+                <Button onClick={() => setSaleDialogOpen(true)}>
+                  <Plus className="h-4 w-4" /> New credit sale
+                </Button>
+              </>
             )}
+            <Button variant="secondary" onClick={() => setStatementOpen(true)}>
+              <FileText className="h-4 w-4" /> Statement
+            </Button>
           </div>
         }
       />
@@ -308,7 +335,9 @@ export function PosCustomerProfilePage() {
                     <td className="px-4 py-3 text-ws-muted">
                       {payment.created_at ? formatDateTime(payment.created_at) : "—"}
                     </td>
-                    <td className="px-4 py-3 font-medium">{payment.sale_reference ?? "—"}</td>
+                    <td className="px-4 py-3 font-medium">
+                      {payment.sale_reference ?? "Account payment"}
+                    </td>
                     <td className="px-4 py-3">
                       {PAYMENT_METHOD_LABELS[payment.method] ?? payment.method}
                     </td>
@@ -396,6 +425,22 @@ export function PosCustomerProfilePage() {
         sale={collectSale}
         onClose={() => setCollectSale(null)}
       />
+      {paymentOpen && customer && (
+        <RecordCustomerPaymentDialog
+          tenantId={tenantId}
+          customer={customer}
+          currency={currency}
+          onClose={() => setPaymentOpen(false)}
+        />
+      )}
+      {statementOpen && customer && (
+        <CustomerStatementDialog
+          tenantId={tenantId}
+          tenantName={user?.current_tenant?.name ?? "BrathaMatu"}
+          customer={customer}
+          onClose={() => setStatementOpen(false)}
+        />
+      )}
       {editOpen && customer && (
         <EditCustomerDialog
           tenantId={tenantId}
@@ -547,6 +592,305 @@ function EditCustomerDialog({
           </Button>
           <Button onClick={submit} loading={updateCustomer.isPending}>
             Save changes
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function RecordCustomerPaymentDialog({
+  tenantId,
+  customer,
+  currency,
+  onClose,
+}: {
+  tenantId: string | undefined;
+  customer: PosCustomer;
+  currency: string;
+  onClose: () => void;
+}) {
+  const recordPayment = useRecordPosCustomerPayment(tenantId);
+  const [method, setMethod] = useState<"cash" | "mpesa" | "card">("cash");
+  const [amount, setAmount] = useState("");
+  const [reference, setReference] = useState("");
+  const [phone, setPhone] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<string | null>(null);
+
+  function submit() {
+    setError(null);
+    setResult(null);
+    const value = Number(amount);
+    if (!Number.isFinite(value) || value <= 0) {
+      setError("Enter a payment amount greater than zero.");
+      return;
+    }
+    recordPayment.mutate(
+      {
+        customerId: customer.id,
+        input: {
+          method,
+          amount: Math.round(value * 100) / 100,
+          reference: reference.trim() || undefined,
+          phone: method === "mpesa" ? phone.trim() || undefined : undefined,
+        },
+      },
+      {
+        onSuccess: (data) => {
+          const parts = [`Balance: ${formatMoney(data.balance, currency)}`];
+          if (data.allocated.length > 0) {
+            parts.push(
+              `${data.allocated.length} invoice${data.allocated.length === 1 ? "" : "s"} settled`,
+            );
+          }
+          if (data.unallocated > 0.004) {
+            parts.push(`${formatMoney(data.unallocated, currency)} kept as account credit`);
+          }
+          setResult(parts.join(" · "));
+          setAmount("");
+          setReference("");
+          setPhone("");
+        },
+        onError: (err) => setError(errorText(err, "Could not record the payment.")),
+      },
+    );
+  }
+
+  return (
+    <Dialog open onOpenChange={(next) => !next && onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Record payment — {customer.name}</DialogTitle>
+          <DialogDescription>
+            Applies to the oldest unpaid invoices first; any surplus stays on the account.
+          </DialogDescription>
+        </DialogHeader>
+
+        {error && <Alert kind="error">{error}</Alert>}
+        {result && <Alert kind="success">{result}</Alert>}
+
+        <Select
+          label="Method"
+          value={method}
+          onChange={(event) => setMethod(event.target.value as "cash" | "mpesa" | "card")}
+        >
+          <option value="cash">Cash</option>
+          <option value="mpesa">M-Pesa</option>
+          <option value="card">Card</option>
+        </Select>
+        <Field
+          label="Amount"
+          name="customer_payment_amount"
+          type="number"
+          min={0}
+          step="any"
+          value={amount}
+          onChange={(event) => setAmount(event.target.value)}
+          placeholder="0.00"
+        />
+        {method === "mpesa" && (
+          <Field
+            label="M-Pesa phone"
+            name="customer_payment_phone"
+            value={phone}
+            onChange={(event) => setPhone(event.target.value)}
+            placeholder="07XX XXX XXX"
+          />
+        )}
+        <Field
+          label="Reference"
+          name="customer_payment_reference"
+          value={reference}
+          onChange={(event) => setReference(event.target.value)}
+          placeholder="Receipt / transaction ref (optional)"
+        />
+        {method === "cash" && (
+          <p className="text-xs text-ws-faint">
+            Cash collections are recorded against your currently open shift.
+          </p>
+        )}
+
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={onClose}>
+            {result ? "Done" : "Cancel"}
+          </Button>
+          <Button onClick={submit} loading={recordPayment.isPending}>
+            Record payment
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function CustomerStatementDialog({
+  tenantId,
+  tenantName,
+  customer,
+  onClose,
+}: {
+  tenantId: string | undefined;
+  tenantName: string;
+  customer: PosCustomer;
+  onClose: () => void;
+}) {
+  const statementQuery = usePosCustomerStatement(tenantId, customer.id);
+  const statement = statementQuery.data;
+  const [shareState, setShareState] = useState<string | null>(null);
+  const [docError, setDocError] = useState<string | null>(null);
+
+  const brandingQuery = useQuery({
+    queryKey: ["tenants", tenantId, "settings", "branding"],
+    queryFn: () => fetchTenantBranding(tenantId as string),
+    enabled: Boolean(tenantId) && statement !== undefined,
+    retry: false,
+  });
+
+  function buildDoc(): { doc: BrandedDocument; html: string; fileName: string } | null {
+    if (!statement) return null;
+    const currency = statement.currency;
+    const doc: BrandedDocument = {
+      kind: "CUSTOMER STATEMENT",
+      reference: `STMT-${customer.id.slice(0, 8).toUpperCase()}`,
+      date: statement.generated_at ? formatDateTime(statement.generated_at) : null,
+      partyLabel: "Customer",
+      partyName: customer.name,
+      partyLines: [customer.phone, customer.email, customer.address].filter(
+        (line): line is string => Boolean(line),
+      ),
+      metaRows: [
+        {
+          label: "Closing balance",
+          value: formatMoney(statement.totals.closing_balance, currency),
+        },
+        { label: "Period", value: "All transactions to date" },
+      ],
+      lines: [],
+      ledger: {
+        headers: ["Date", "Description", "Debit", "Credit", "Balance"],
+        rows: statement.entries.map((entry) => ({
+          date: entry.date ? formatDate(entry.date) : "—",
+          description: entry.description,
+          debit: entry.debit > 0 ? formatMoney(entry.debit, currency) : "",
+          credit: entry.credit > 0 ? formatMoney(entry.credit, currency) : "",
+          balance: formatMoney(entry.balance, currency),
+        })),
+      },
+      totals: [
+        { label: "Total billed", value: formatMoney(statement.totals.billed, currency) },
+        { label: "Total paid", value: formatMoney(statement.totals.paid, currency) },
+        {
+          label: "Closing balance",
+          value: formatMoney(statement.totals.closing_balance, currency),
+          strong: true,
+        },
+      ],
+      currency,
+      wide: true,
+    };
+    const html = buildDocumentHtml(doc, brandingQuery.data, tenantName);
+    return { doc, html, fileName: documentFileName(doc) };
+  }
+
+  function withDoc(action: "print" | "download" | "share") {
+    setDocError(null);
+    setShareState(null);
+    const built = buildDoc();
+    if (!built) {
+      setDocError("Statement is still loading — try again in a moment.");
+      return;
+    }
+    const title = `${built.doc.kind} ${built.doc.reference}`;
+    if (action === "print") {
+      const win = printDocumentHtml(title, built.html);
+      if (!win) setDocError("Pop-ups are blocked. Allow pop-ups to print documents.");
+    } else if (action === "download") {
+      downloadDocumentHtml(built.fileName, built.html);
+    } else {
+      void shareDocumentHtml(
+        title,
+        built.html,
+        `${title} — ${customer.name} — balance ${formatMoney(statement?.totals.closing_balance ?? 0, statement?.currency ?? "KES")}`,
+        built.fileName,
+      ).then((result) => {
+        if (result === "copied") {
+          setShareState("Sharing is not supported here — details copied to clipboard.");
+        } else if (result === "downloaded") {
+          setShareState("Sharing is not supported here — document downloaded instead.");
+        } else if (result === "failed") {
+          setDocError("Could not share the statement. Try downloading it instead.");
+        }
+      });
+    }
+  }
+
+  return (
+    <Dialog open onOpenChange={(next) => !next && onClose()}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Customer statement — {customer.name}</DialogTitle>
+          <DialogDescription>
+            Date-ordered ledger of invoices, returns, refunds and payments with a running balance.
+          </DialogDescription>
+        </DialogHeader>
+
+        {statementQuery.isLoading && <PageLoader label="Building statement…" />}
+        {statementQuery.isError && (
+          <Alert kind="error">
+            {statementQuery.error instanceof ApiError
+              ? statementQuery.error.message
+              : "Could not build the statement."}
+          </Alert>
+        )}
+        {docError && <Alert kind="error">{docError}</Alert>}
+        {shareState && <Alert kind="info">{shareState}</Alert>}
+
+        {statement && (
+          <dl className="grid grid-cols-2 gap-3 rounded-xl bg-ws-sunken/60 p-3 text-sm sm:grid-cols-4">
+            <div>
+              <dt className="text-xs text-ws-faint">Billed</dt>
+              <dd className="font-medium">
+                {formatMoney(statement.totals.billed, statement.currency)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-ws-faint">Paid</dt>
+              <dd className="font-medium">
+                {formatMoney(statement.totals.paid, statement.currency)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-ws-faint">Returned</dt>
+              <dd className="font-medium">
+                {formatMoney(statement.totals.returned, statement.currency)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-ws-faint">Balance</dt>
+              <dd className="font-semibold">
+                {formatMoney(statement.totals.closing_balance, statement.currency)}
+              </dd>
+            </div>
+          </dl>
+        )}
+
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button variant="ghost" onClick={onClose}>
+            Close
+          </Button>
+          <Button variant="secondary" onClick={() => withDoc("share")} disabled={!statement}>
+            Share
+          </Button>
+          <Button variant="secondary" onClick={() => withDoc("download")} disabled={!statement}>
+            Download
+          </Button>
+          <Button
+            onClick={() => withDoc("print")}
+            loading={statementQuery.isLoading}
+            disabled={!statement}
+          >
+            Print / PDF
           </Button>
         </div>
       </DialogContent>

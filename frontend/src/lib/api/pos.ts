@@ -518,6 +518,39 @@ export const posCustomerProfileSchema = z.object({
 });
 export type PosCustomerProfile = z.infer<typeof posCustomerProfileSchema>;
 
+export const posCustomerPaymentResultSchema = z.object({
+  customer_id: z.string(),
+  allocated: z.array(z.object({ sale_id: z.string(), amount: z.number() })).default([]),
+  unallocated: z.number(),
+  balance: z.number(),
+});
+export type PosCustomerPaymentResult = z.infer<typeof posCustomerPaymentResultSchema>;
+
+export const posStatementEntrySchema = z.object({
+  date: nullableString,
+  type: z.enum(["sale", "return", "refund", "payment"]),
+  reference: nullableString,
+  description: z.string(),
+  debit: z.number(),
+  credit: z.number(),
+  balance: z.number(),
+});
+export type PosStatementEntry = z.infer<typeof posStatementEntrySchema>;
+
+export const posCustomerStatementSchema = z.object({
+  customer: posCustomerSchema,
+  currency: z.string(),
+  generated_at: nullableString,
+  entries: z.array(posStatementEntrySchema).default([]),
+  totals: z.object({
+    billed: z.number(),
+    paid: z.number(),
+    returned: z.number(),
+    closing_balance: z.number(),
+  }),
+});
+export type PosCustomerStatement = z.infer<typeof posCustomerStatementSchema>;
+
 export const posReturnItemSchema = z.object({
   product_name: z.string(),
   sku: nullableString,
@@ -955,9 +988,7 @@ export async function fetchProductPurchaseHistory(
 ): Promise<ProductPurchaseHistoryEntry[]> {
   return z
     .array(productPurchaseHistorySchema)
-    .parse(
-      await api.get<unknown>(`/tenants/${tenantId}/products/${productId}/purchase-history`),
-    );
+    .parse(await api.get<unknown>(`/tenants/${tenantId}/products/${productId}/purchase-history`));
 }
 
 export async function fetchPosCustomers(tenantId: string, search?: string): Promise<PosCustomer[]> {
@@ -983,6 +1014,26 @@ export async function fetchPosCustomerProfile(
 ): Promise<PosCustomerProfile> {
   return posCustomerProfileSchema.parse(
     await api.get<unknown>(`/tenants/${tenantId}/pos/customers/${customerId}`),
+  );
+}
+
+export async function fetchPosCustomerStatement(
+  tenantId: string,
+  customerId: string,
+): Promise<PosCustomerStatement> {
+  return posCustomerStatementSchema.parse(
+    await api.get<unknown>(`/tenants/${tenantId}/pos/customers/${customerId}/statement`),
+  );
+}
+
+export async function recordPosCustomerPayment(
+  tenantId: string,
+  customerId: string,
+  input: RecordSalePaymentInput,
+): Promise<PosCustomerPaymentResult> {
+  recordSalePaymentInputSchema.parse(input);
+  return posCustomerPaymentResultSchema.parse(
+    await api.post<unknown>(`/tenants/${tenantId}/pos/customers/${customerId}/payments`, input),
   );
 }
 

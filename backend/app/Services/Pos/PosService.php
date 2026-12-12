@@ -1333,21 +1333,161 @@ final class PosService
             ]);
         }
 
-        return DB::transaction(function () use ($tenant, $sale, $data, $user, $method, $amount, $shift): array {
-            PosSalePayment::create([
-                'tenant_id' => $tenant->id,
-                'sale_id' => $sale->id,
-                'activity_id' => $sale->activity_id,
-                'method' => $method,
-                'amount' => $amount,
-                'reference' => $this->blankToNull($data['reference'] ?? null),
-                'phone' => $this->blankToNull($data['phone'] ?? null),
-                'shift_id' => $shift?->id,
-                'user_id' => $user->id,
-            ]);
+        return DB::transaction(function () use ($tenant, $sale, $data, $user, $method, $amount): array {
+            $this->allocateCustomerPayment($tenant, $sale->customer, $sale, $amount, $method, $data, $user);
 
             return $this->salePayload($sale->fresh(['items.variant.product', 'payments', 'receipt', 'terminal', 'activity', 'shift', 'user', 'customer', 'discountRequest', 'returns', 'branch']));
         });
+    }
+
+    /**
+     * Record a standalone payment against a customer's account — no specific
+     * sale required. Money is applied to the customer's open invoices oldest
+     * first; any surplus stays on the account as credit.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    public function recordCustomerPayment(Tenant $tenant, PosCustomer $customer, array $data, User $user): array
+    {
+        abort_unless($customer->tenant_id === $tenant->id, 404);
+
+        $amount = round((float) $data['amount'], 2);
+        if ($amount <= 0) {
+            throw ValidationException::withMessages(['amount' => ['Payment amount must be greater than zero.']]);
+        }
+
+        $method = (string) $data['method'];
+        if ($method === 'cash' && $this->latestOpenShift($tenant) === null) {
+            throw ValidationException::withMessages([
+                'shift' => ['Open a shift before recording a cash collection.'],
+            ]);
+        }
+
+        return DB::transaction(function () use ($tenant, $customer, $data, $user, $method, $amount): array {
+            $result = $this->allocateCustomerPayment($tenant, $customer, null, $amount, $method, $data, $user);
+
+            return [
+                'customer_id' => $customer->uuid,
+                'allocated' => $result['allocated'],
+                'unallocated' => $result['unallocated'],
+                'balance' => $this->customerCreditBalance($customer->fresh()),
+            ];
+        });
+    }
+
+    /**
+     * Distribute a collected amount across a customer's debt. When a specific
+     * sale is targeted it is settled first; any surplus then flows to the
+     * customer's other open invoices oldest-first, and whatever remains is
+     * kept as unallocated account credit.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array{allocated: list<array{sale_id: string, amount: float}>, unallocated: float}
+     */
+    private function allocateCustomerPayment(
+        Tenant $tenant,
+        ?PosCustomer $customer,
+        ?PosSale $prioritySale,
+        float $amount,
+        string $method,
+        array $data,
+        User $user,
+    ): array {
+        $remaining = $amount;
+        $allocated = [];
+
+        $targets = [];
+        if ($prioritySale !== null) {
+            $targets[] = $prioritySale;
+        }
+        if ($customer !== null) {
+            PosSale::query()
+                ->where('tenant_id', $tenant->id)
+                ->where('customer_id', $customer->id)
+                ->whereIn('status', ['completed', 'partially_returned'])
+                ->orderBy('created_at')
+                ->with(['payments', 'returns'])
+                ->get()
+                ->each(function (PosSale $open) use (&$targets, $prioritySale): void {
+                    if ($prioritySale === null || $open->id !== $prioritySale->id) {
+                        $targets[] = $open;
+                    }
+                });
+        }
+
+        foreach ($targets as $target) {
+            if ($remaining <= 0.004) {
+                break;
+            }
+            $balance = $this->saleBalanceInfo($target)['balance'];
+            if ($balance <= 0.004) {
+                continue;
+            }
+            $portion = round(min($remaining, $balance), 2);
+            PosSalePayment::create([
+                'tenant_id' => $tenant->id,
+                'sale_id' => $target->id,
+                'customer_id' => $customer?->id,
+                'activity_id' => $target->activity_id,
+                'method' => $method,
+                'amount' => $portion,
+                'reference' => $this->blankToNull($data['reference'] ?? null),
+                'phone' => $this->blankToNull($data['phone'] ?? null),
+                'shift_id' => $this->openShiftForCollection($tenant, $target)?->id,
+                'user_id' => $user->id,
+            ]);
+            $remaining = round($remaining - $portion, 2);
+            $allocated[] = ['sale_id' => $target->uuid, 'amount' => $portion];
+        }
+
+        $unallocated = 0.0;
+        if ($remaining > 0.004) {
+            if ($customer === null) {
+                // Walk-in sale with no customer: keep the surplus on the sale
+                // itself, matching historical behaviour.
+                if ($prioritySale === null) {
+                    return ['allocated' => $allocated, 'unallocated' => 0.0];
+                }
+                PosSalePayment::create([
+                    'tenant_id' => $tenant->id,
+                    'sale_id' => $prioritySale?->id,
+                    'activity_id' => $prioritySale?->activity_id,
+                    'method' => $method,
+                    'amount' => $remaining,
+                    'reference' => $this->blankToNull($data['reference'] ?? null),
+                    'phone' => $this->blankToNull($data['phone'] ?? null),
+                    'shift_id' => $this->openShiftForCollection($tenant, $prioritySale)?->id,
+                    'user_id' => $user->id,
+                ]);
+                $allocated[] = ['sale_id' => $prioritySale->uuid, 'amount' => $remaining];
+            } else {
+                PosSalePayment::create([
+                    'tenant_id' => $tenant->id,
+                    'sale_id' => null,
+                    'customer_id' => $customer->id,
+                    'activity_id' => null,
+                    'method' => $method,
+                    'amount' => $remaining,
+                    'reference' => $this->blankToNull($data['reference'] ?? null),
+                    'phone' => $this->blankToNull($data['phone'] ?? null),
+                    'shift_id' => $this->latestOpenShift($tenant)?->id,
+                    'user_id' => $user->id,
+                ]);
+                $unallocated = $remaining;
+            }
+        }
+
+        return ['allocated' => $allocated, 'unallocated' => $unallocated];
+    }
+
+    private function latestOpenShift(Tenant $tenant): ?PosShift
+    {
+        return PosShift::query()
+            ->where('tenant_id', $tenant->id)
+            ->where('status', 'open')
+            ->orderByDesc('opened_at')
+            ->first();
     }
 
     /**
@@ -1482,8 +1622,24 @@ final class PosService
             ->withSum(['payments as paid_amount' => fn ($payments) => $payments->where('method', '!=', 'credit')], 'amount')
             ->get(['id', 'customer_id', 'total_amount', 'paid_amount']);
 
+        // Payments not tied to a specific sale sit on the customer's account
+        // as credit and reduce the overall balance.
+        $unallocated = PosSalePayment::query()
+            ->where('tenant_id', $tenant->id)
+            ->whereNull('sale_id')
+            ->whereIn('customer_id', $ids)
+            ->where('method', '!=', 'credit')
+            ->selectRaw('customer_id, COALESCE(SUM(amount), 0) AS total')
+            ->groupBy('customer_id')
+            ->pluck('total', 'customer_id');
+
+        $balances = [];
+        foreach ($unallocated as $customerId => $total) {
+            $balances[(int) $customerId] = -1 * round((float) $total, 2);
+        }
+
         if ($sales->isEmpty()) {
-            return [];
+            return $balances;
         }
 
         $returns = PosReturn::query()
@@ -1495,7 +1651,6 @@ final class PosService
             ->get()
             ->keyBy('sale_id');
 
-        $balances = [];
         foreach ($sales as $sale) {
             $returned = $returns->get($sale->id);
             // Not clamped per sale: an overpayment on one sale becomes credit
@@ -1933,14 +2088,24 @@ final class PosService
 
         $activeSales = $sales->whereIn('status', ['completed', 'partially_returned']);
         $lifetimeTotal = round((float) $activeSales->sum('total_amount'), 2);
+        $unallocatedCollected = round((float) PosSalePayment::query()
+            ->where('tenant_id', $tenant->id)
+            ->where('customer_id', $customer->id)
+            ->whereNull('sale_id')
+            ->where('method', '!=', 'credit')
+            ->sum('amount'), 2);
         $amountCollected = round((float) $activeSales
             ->flatMap(fn (PosSale $sale) => $sale->payments)
             ->where('method', '!=', 'credit')
-            ->sum('amount'), 2);
+            ->sum('amount') + $unallocatedCollected, 2);
 
         $payments = PosSalePayment::query()
             ->where('tenant_id', $tenant->id)
-            ->whereIn('sale_id', $sales->pluck('id')->all())
+            ->where(fn ($query) => $query
+                ->whereIn('sale_id', $sales->pluck('id')->all())
+                ->orWhere(fn ($inner) => $inner
+                    ->where('customer_id', $customer->id)
+                    ->whereNull('sale_id')))
             ->with(['sale', 'user'])
             ->orderByDesc('created_at')
             ->limit(100)
@@ -1981,6 +2146,137 @@ final class PosService
             ],
             'sales' => $salePayloads,
             'payments' => $payments,
+        ];
+    }
+
+    /**
+     * Date-ordered account statement: every invoice, return, refund and
+     * payment with a running balance, oldest first.
+     *
+     * @return array<string, mixed>
+     */
+    public function customerStatement(Tenant $tenant, PosCustomer $customer): array
+    {
+        abort_unless($customer->tenant_id === $tenant->id, 404);
+
+        $sales = PosSale::query()
+            ->where('tenant_id', $tenant->id)
+            ->where('customer_id', $customer->id)
+            ->whereIn('status', ['completed', 'partially_returned'])
+            ->with(['payments', 'returns'])
+            ->orderBy('created_at')
+            ->get();
+
+        $saleIds = $sales->pluck('id')->all();
+        $entries = [];
+
+        foreach ($sales as $sale) {
+            $entries[] = [
+                'date' => $sale->created_at?->toIso8601String(),
+                'type' => 'sale',
+                'reference' => $sale->reference,
+                'description' => 'Invoice '.$sale->reference.($sale->channel ? ' · '.$sale->channel : ''),
+                'debit' => round((float) $sale->total_amount, 2),
+                'credit' => 0.0,
+                'order' => 0,
+            ];
+        }
+
+        foreach ($sales as $sale) {
+            foreach ($sale->returns->where('status', 'completed') as $return) {
+                $entries[] = [
+                    'date' => ($return->returned_at ?? $return->created_at)?->toIso8601String(),
+                    'type' => 'return',
+                    'reference' => $return->reference,
+                    'description' => 'Return '.$return->reference.' against '.$sale->reference,
+                    'debit' => 0.0,
+                    'credit' => round((float) $return->total_amount, 2),
+                    'order' => 1,
+                ];
+                if ($return->refund_method !== 'none') {
+                    $entries[] = [
+                        'date' => ($return->returned_at ?? $return->created_at)?->toIso8601String(),
+                        'type' => 'refund',
+                        'reference' => $return->reference,
+                        'description' => 'Refund ('.$return->refund_method.') '.$return->reference,
+                        'debit' => round((float) $return->total_amount, 2),
+                        'credit' => 0.0,
+                        'order' => 2,
+                    ];
+                }
+            }
+        }
+
+        $payments = PosSalePayment::query()
+            ->where('tenant_id', $tenant->id)
+            ->where('method', '!=', 'credit')
+            ->where(fn ($query) => $query
+                ->whereIn('sale_id', $saleIds)
+                ->orWhere(fn ($inner) => $inner
+                    ->where('customer_id', $customer->id)
+                    ->whereNull('sale_id')))
+            ->with(['sale', 'user'])
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->get();
+
+        foreach ($payments as $payment) {
+            $via = $payment->sale !== null ? ' on '.$payment->sale->reference : ' (account payment)';
+            $entries[] = [
+                'date' => $payment->created_at?->toIso8601String(),
+                'type' => 'payment',
+                'reference' => $payment->reference,
+                'description' => ucfirst($payment->method).' payment'.$via
+                    .($payment->reference ? ' · ref '.$payment->reference : '')
+                    .($payment->user ? ' · '.$payment->user->name : ''),
+                'debit' => 0.0,
+                'credit' => round((float) $payment->amount, 2),
+                'order' => 3,
+            ];
+        }
+
+        usort($entries, function (array $a, array $b): int {
+            $byDate = strcmp((string) $a['date'], (string) $b['date']);
+
+            return $byDate !== 0 ? $byDate : $a['order'] <=> $b['order'];
+        });
+
+        $balance = 0.0;
+        $billed = 0.0;
+        $paid = 0.0;
+        $returned = 0.0;
+        $ledger = [];
+        foreach ($entries as $entry) {
+            $balance = round($balance + $entry['debit'] - $entry['credit'], 2);
+            $billed = round($billed + $entry['debit'] * ($entry['type'] === 'sale' ? 1 : 0), 2);
+            if ($entry['type'] === 'payment') {
+                $paid = round($paid + $entry['credit'], 2);
+            }
+            if ($entry['type'] === 'return') {
+                $returned = round($returned + $entry['credit'], 2);
+            }
+            $ledger[] = [
+                'date' => $entry['date'],
+                'type' => $entry['type'],
+                'reference' => $entry['reference'],
+                'description' => $entry['description'],
+                'debit' => $entry['debit'],
+                'credit' => $entry['credit'],
+                'balance' => $balance,
+            ];
+        }
+
+        return [
+            'customer' => $this->customerPayload($customer, $this->customerCreditBalance($customer)),
+            'currency' => $sales->first()?->currency ?? 'KES',
+            'generated_at' => now()->toIso8601String(),
+            'entries' => $ledger,
+            'totals' => [
+                'billed' => $billed,
+                'paid' => $paid,
+                'returned' => $returned,
+                'closing_balance' => $balance,
+            ],
         ];
     }
 

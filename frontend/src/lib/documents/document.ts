@@ -31,6 +31,17 @@ export interface BrandedDocument {
   /** Key/value rows under the header (terminal, cashier, status…). */
   metaRows?: DocumentMetaRow[];
   lines: DocumentLine[];
+  /** Optional dated ledger (e.g. customer statement) rendered instead of the item table. */
+  ledger?: {
+    headers: [string, string, string, string, string];
+    rows: {
+      date: string;
+      description: string;
+      debit: string;
+      credit: string;
+      balance: string;
+    }[];
+  };
   /** Totals rows; the last `strong` row renders as the grand total. */
   totals: { label: string; value: string; strong?: boolean }[];
   /** Payment breakdown rows rendered under a "Payment" heading. */
@@ -94,6 +105,21 @@ export function buildDocumentHtml(
     })
     .join("");
 
+  const ledgerRows = (doc.ledger?.rows ?? [])
+    .map(
+      (row) => `<tr>
+        <td>${escapeHtml(row.date)}</td>
+        <td>${escapeHtml(row.description)}</td>
+        <td class="num">${escapeHtml(row.debit)}</td>
+        <td class="num">${escapeHtml(row.credit)}</td>
+        <td class="num"><strong>${escapeHtml(row.balance)}</strong></td>
+      </tr>`,
+    )
+    .join("");
+  const table = doc.ledger
+    ? `<table><thead><tr><th>${escapeHtml(doc.ledger.headers[0])}</th><th>${escapeHtml(doc.ledger.headers[1])}</th><th class="num">${escapeHtml(doc.ledger.headers[2])}</th><th class="num">${escapeHtml(doc.ledger.headers[3])}</th><th class="num">${escapeHtml(doc.ledger.headers[4])}</th></tr></thead><tbody>${ledgerRows}</tbody></table>`
+    : `<table><thead><tr><th>Item</th><th class="num">Qty / Price</th><th class="num">Total</th></tr></thead><tbody>${rows}</tbody></table>`;
+
   const totals = doc.totals
     .map(
       (row) =>
@@ -137,7 +163,7 @@ ${doc.date ? `<p class="muted">${escapeHtml(doc.date)}</p>` : ""}
 ${doc.status ? `<p><span class="status">${escapeHtml(doc.status)}</span></p>` : ""}
 ${metaRows}
 <div class="party"><strong>${escapeHtml(doc.partyLabel)}: ${escapeHtml(doc.partyName)}</strong>${partyLines}</div>
-<table><thead><tr><th>Item</th><th class="num">Qty / Price</th><th class="num">Total</th></tr></thead><tbody>${rows}</tbody></table>
+${table}
 <div class="totals">${totals}</div>
 ${(doc.payments ?? []).length ? `<h2>Payment</h2>${doc.payments!.map((p) => `<p class="pay"><span>${escapeHtml(p.label)}</span><strong>${escapeHtml(p.value)}</strong></p>`).join("")}` : ""}
 ${doc.notes ? `<div class="notes"><strong>Notes:</strong> ${escapeHtml(doc.notes)}</div>` : ""}
@@ -161,4 +187,61 @@ export function printDocumentHtml(title: string, html: string): Window | null {
     printWindow.print();
   }, 250);
   return printWindow;
+}
+
+/** Build a filesystem-safe download name from a document's kind and reference. */
+export function documentFileName(doc: Pick<BrandedDocument, "kind" | "reference">): string {
+  const slug = `${doc.kind} ${doc.reference}`
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return `${slug || "document"}.html`;
+}
+
+/** Download the rendered document HTML as a file. */
+export function downloadDocumentHtml(fileName: string, html: string): void {
+  const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = fileName;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
+}
+
+export type DocumentShareResult = "shared" | "copied" | "downloaded" | "failed";
+
+/**
+ * Share a generated document. Prefers the native share sheet with the HTML
+ * file attached, falls back to sharing text, then copying details to the
+ * clipboard, and finally triggers a download.
+ */
+export async function shareDocumentHtml(
+  title: string,
+  html: string,
+  text: string,
+  fileName: string,
+): Promise<DocumentShareResult> {
+  const file = new File([html], fileName, { type: "text/html;charset=utf-8" });
+  try {
+    if (typeof navigator !== "undefined" && navigator.canShare?.({ files: [file] })) {
+      await navigator.share({ files: [file], title });
+      return "shared";
+    }
+    if (typeof navigator !== "undefined" && navigator.share) {
+      await navigator.share({ title, text });
+      return "shared";
+    }
+  } catch {
+    return "failed";
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    return "copied";
+  } catch {
+    downloadDocumentHtml(fileName, html);
+    return "downloaded";
+  }
 }
