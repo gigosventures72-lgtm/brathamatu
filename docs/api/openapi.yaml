@@ -5956,6 +5956,75 @@ paths:
         '200': { description: OK }
         '401': { description: Authentication required }
         '403': { description: Not permitted }
+  /tenants/{tenant}/pos/customers/{customer}/portal-access:
+    post:
+      tags: [POS]
+      summary: 'POST /tenants/{tenant}/pos/customers/{customer}/portal-access'
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: tenant, in: path, required: true, schema: { type: string } }
+        - { name: customer, in: path, required: true, schema: { type: string } }
+      responses:
+        '201': { description: Created }
+        '422': { description: Validation failed }
+        '401': { description: Authentication required }
+        '403': { description: Not permitted }
+    delete:
+      tags: [POS]
+      summary: 'DELETE /tenants/{tenant}/pos/customers/{customer}/portal-access'
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: tenant, in: path, required: true, schema: { type: string } }
+        - { name: customer, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '401': { description: Authentication required }
+        '403': { description: Not permitted }
+  /tenants/{tenant}/portal/overview:
+    get:
+      tags: [POS]
+      summary: 'GET /tenants/{tenant}/portal/overview'
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: tenant, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '401': { description: Authentication required }
+        '403': { description: Not permitted }
+  /tenants/{tenant}/portal/products:
+    get:
+      tags: [POS]
+      summary: 'GET /tenants/{tenant}/portal/products'
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: tenant, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '401': { description: Authentication required }
+        '403': { description: Not permitted }
+  /tenants/{tenant}/portal/statement:
+    get:
+      tags: [POS]
+      summary: 'GET /tenants/{tenant}/portal/statement'
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: tenant, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '401': { description: Authentication required }
+        '403': { description: Not permitted }
+  /tenants/{tenant}/portal/order-requests:
+    post:
+      tags: [POS]
+      summary: 'POST /tenants/{tenant}/portal/order-requests'
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: tenant, in: path, required: true, schema: { type: string } }
+      responses:
+        '201': { description: Created }
+        '422': { description: Validation failed }
+        '401': { description: Authentication required }
+        '403': { description: Not permitted }
   /tenants/{tenant}/pos/purchases:
     get:
       tags: [POS]
@@ -6452,6 +6521,30 @@ paths:
       responses:
         '200': { description: OK }
         '422': { description: Validation failed }
+        '401': { description: Authentication required }
+        '403': { description: Not permitted }
+  /tenants/{tenant}/pos/suppliers/{supplier}/portal-access:
+    post:
+      tags: [POS]
+      summary: 'POST /tenants/{tenant}/pos/suppliers/{supplier}/portal-access'
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: tenant, in: path, required: true, schema: { type: string } }
+        - { name: supplier, in: path, required: true, schema: { type: string } }
+      responses:
+        '201': { description: Created }
+        '422': { description: Validation failed }
+        '401': { description: Authentication required }
+        '403': { description: Not permitted }
+    delete:
+      tags: [POS]
+      summary: 'DELETE /tenants/{tenant}/pos/suppliers/{supplier}/portal-access'
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: tenant, in: path, required: true, schema: { type: string } }
+        - { name: supplier, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
         '401': { description: Authentication required }
         '403': { description: Not permitted }
   /tenants/{tenant}/pos/terminals:

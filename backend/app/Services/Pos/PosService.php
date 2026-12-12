@@ -2892,6 +2892,7 @@ final class PosService
             'credit_limit' => $customer->credit_limit !== null ? (float) $customer->credit_limit : null,
             'credit_balance' => $creditBalance,
             'active' => (bool) $customer->active,
+            'portal_access' => $customer->portal_user_id !== null,
             'notes' => $customer->notes,
             'created_at' => $customer->created_at?->toIso8601String(),
         ];
@@ -2957,6 +2958,7 @@ final class PosService
             'address' => $supplier->address,
             'tax_pin' => $supplier->tax_pin,
             'active' => (bool) $supplier->active,
+            'portal_access' => $supplier->portal_user_id !== null,
             'created_at' => $supplier->created_at?->toIso8601String(),
         ];
     }

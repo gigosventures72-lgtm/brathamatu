@@ -93,6 +93,7 @@ use App\Http\Controllers\Api\V1\Tenant\InventorySnapshotController;
 use App\Http\Controllers\Api\V1\Tenant\InvitationController;
 use App\Http\Controllers\Api\V1\Tenant\JobOperationsController as TenantJobOperationsController;
 use App\Http\Controllers\Api\V1\Tenant\MixedActivityController;
+use App\Http\Controllers\Api\V1\Tenant\PortalController;
 use App\Http\Controllers\Api\V1\Tenant\PosController;
 use App\Http\Controllers\Api\V1\Tenant\PosDiscountController;
 use App\Http\Controllers\Api\V1\Tenant\PosFraudController;
@@ -464,6 +465,18 @@ Route::prefix('v1')->group(function (): void {
             Route::get('/tenants/{tenant:uuid}/pos/customers/{customer:uuid}/statement', [PosController::class, 'customerStatement']);
             Route::post('/tenants/{tenant:uuid}/pos/customers/{customer:uuid}/payments', [PosController::class, 'storeCustomerPayment']);
             Route::patch('/tenants/{tenant:uuid}/pos/customers/{customer:uuid}', [PosController::class, 'updateCustomer']);
+            Route::post('/tenants/{tenant:uuid}/pos/customers/{customer:uuid}/portal-access', [PortalController::class, 'grantCustomerAccess']);
+            Route::delete('/tenants/{tenant:uuid}/pos/customers/{customer:uuid}/portal-access', [PortalController::class, 'revokeCustomerAccess']);
+            Route::post('/tenants/{tenant:uuid}/pos/suppliers/{supplier:uuid}/portal-access', [PortalController::class, 'grantSupplierAccess']);
+            Route::delete('/tenants/{tenant:uuid}/pos/suppliers/{supplier:uuid}/portal-access', [PortalController::class, 'revokeSupplierAccess']);
+            Route::middleware('permission:portal.customer.access|portal.supplier.access')->group(function (): void {
+                Route::get('/tenants/{tenant:uuid}/portal/overview', [PortalController::class, 'overview']);
+                Route::get('/tenants/{tenant:uuid}/portal/products', [PortalController::class, 'products']);
+            });
+            Route::middleware('permission:portal.customer.access')->group(function (): void {
+                Route::get('/tenants/{tenant:uuid}/portal/statement', [PortalController::class, 'statement']);
+                Route::post('/tenants/{tenant:uuid}/portal/order-requests', [PortalController::class, 'orderRequest']);
+            });
             Route::get('/tenants/{tenant:uuid}/pos/returns', [PosController::class, 'returns']);
             Route::post('/tenants/{tenant:uuid}/pos/returns', [PosController::class, 'storeReturn']);
             Route::get('/tenants/{tenant:uuid}/pos/transfers', [PosController::class, 'transfers']);

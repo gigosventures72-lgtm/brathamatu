@@ -29,6 +29,11 @@ final class UserResource extends JsonResource
         $currentTenant = $tenantContext->tenant()
             ?? ($memberships->count() === 1 ? $memberships->first()->tenant : null);
         $currentTenantId = $currentTenant?->id;
+        $portalType = $currentTenantId === null ? null : $roles
+            ->first(fn ($role) => $role->pivot->tenant_id === $currentTenantId
+                && in_array($role->slug, ['customer-portal', 'supplier-portal'], true))
+            ?->slug;
+        $portalType = $portalType === 'customer-portal' ? 'customer' : ($portalType === 'supplier-portal' ? 'supplier' : null);
 
         $tenants = $memberships
             ->map(fn ($membership) => [
@@ -49,6 +54,7 @@ final class UserResource extends JsonResource
             'email' => $this->email,
             'email_verified_at' => $this->email_verified_at?->toIso8601String(),
             'must_change_password' => (bool) $this->must_change_password,
+            'portal_type' => $portalType,
             'created_at' => $this->created_at->toIso8601String(),
             'roles' => $roles
                 ->map(fn ($role) => [

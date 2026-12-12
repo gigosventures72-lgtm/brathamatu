@@ -7,6 +7,7 @@ import {
   Download,
   FileText,
   HandCoins,
+  KeyRound,
   Mail,
   MapPin,
   Pencil,
@@ -62,6 +63,7 @@ import {
   NewCreditSaleDialog,
   RecordCustomerPaymentDialog,
 } from "./PosCreditSalesPage";
+import { PortalAccessDialog } from "./PortalAccessDialog";
 
 function errorText(error: unknown, fallback: string): string {
   return error instanceof ApiError ? error.message : fallback;
@@ -94,6 +96,7 @@ export function PosCustomerProfilePage() {
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [statementOpen, setStatementOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  const [portalOpen, setPortalOpen] = useState(false);
 
   const profileQuery = usePosCustomerProfile(
     canSell || canManage ? tenantId : undefined,
@@ -162,9 +165,14 @@ export function PosCustomerProfilePage() {
               <ArrowLeft className="h-4 w-4" /> Customers
             </Link>
             {canManage && (
-              <Button variant="secondary" onClick={() => setEditOpen(true)}>
-                <Pencil className="h-4 w-4" /> Edit details
-              </Button>
+              <>
+                <Button variant="secondary" onClick={() => setEditOpen(true)}>
+                  <Pencil className="h-4 w-4" /> Edit details
+                </Button>
+                <Button variant="secondary" onClick={() => setPortalOpen(true)}>
+                  <KeyRound className="h-4 w-4" /> Portal access
+                </Button>
+              </>
             )}
             {canSell && (
               <>
@@ -474,6 +482,17 @@ export function PosCustomerProfilePage() {
           customer={customer}
           canManage={canManage}
           onClose={() => setEditOpen(false)}
+        />
+      )}
+      {portalOpen && customer && (
+        <PortalAccessDialog
+          kind="customer"
+          tenantId={tenantId}
+          recordId={customer.id}
+          recordName={customer.name}
+          recordEmail={customer.email}
+          hasAccess={customer.portal_access === true}
+          onClose={() => setPortalOpen(false)}
         />
       )}
     </div>

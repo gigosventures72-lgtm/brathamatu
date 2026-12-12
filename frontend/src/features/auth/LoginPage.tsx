@@ -6,11 +6,14 @@ import { Alert, Button, Field } from "../../components/ui";
 import { ApiError, setStoredTenantId } from "../../lib/api/client";
 import { loginInputSchema } from "../../lib/api/schemas";
 import { useGoogleExchange, useGoogleSignIn, useLogin } from "../../lib/auth/hooks";
+import { isPortalOnlyUser } from "../../lib/auth/permissions";
 import { publicSiteUrl } from "../../lib/publicSite";
 import { clearWorkspaceContext, getWorkspaceContext } from "../../lib/tenant-path";
 
 interface SignedInUser {
   must_change_password?: boolean;
+  portal_type?: "customer" | "supplier" | null;
+  permissions?: string[];
   current_tenant?: { id: string } | null;
   tenants?: Array<{ id: string }>;
 }
@@ -46,6 +49,10 @@ export function LoginPage() {
         router.navigate({ to: "/change-initial-password" });
         return;
       }
+      if (isPortalOnlyUser(user)) {
+        router.navigate({ to: "/portal" });
+        return;
+      }
       const redirect = new URLSearchParams(window.location.search).get("redirect");
       if (redirect && redirect.startsWith("/")) {
         window.location.assign(redirect);
@@ -60,6 +67,10 @@ export function LoginPage() {
     }
     if (user.must_change_password) {
       router.navigate({ to: "/change-initial-password" });
+      return;
+    }
+    if (isPortalOnlyUser(user)) {
+      router.navigate({ to: "/portal" });
       return;
     }
     const redirect = new URLSearchParams(window.location.search).get("redirect");
@@ -152,8 +163,8 @@ export function LoginPage() {
       {workspace && !workspaceDenied && (
         <div className="mb-5">
           <Alert kind="info">
-            You opened the {workspace.name} workspace link. Sign in with an account that belongs
-            to {workspace.name} to continue there.
+            You opened the {workspace.name} workspace link. Sign in with an account that belongs to{" "}
+            {workspace.name} to continue there.
           </Alert>
         </div>
       )}

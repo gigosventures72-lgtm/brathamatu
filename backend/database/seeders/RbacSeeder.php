@@ -47,6 +47,7 @@ class RbacSeeder extends Seeder
         'workforce.view', 'workforce.manage', 'workforce.verify', 'workforce.profile.view',
         'assignment.view', 'assignment.accept', 'sop.acknowledge', 'job.checkin', 'sop.manage',
         'count.exception.create', 'earnings.view', 'qa.review', 'verification.manage',
+        'portal.customer.access', 'portal.supplier.access',
     ];
 
     private const WORKER_BASE = [
@@ -133,6 +134,10 @@ class RbacSeeder extends Seeder
             ['workforce-supervisor', 'Stock-taking Supervisor (Workforce)', 'workforce', array_merge(self::WORKER_BASE, ['qa.review', 'verification.manage'])],
             ['agency-manager', 'Agency Manager', 'workforce', ['workforce.profile.view', 'workforce.view', 'assignment.view']],
             ['agency-stock-taker', 'Agency Stock Taker', 'workforce', self::WORKER_BASE],
+
+            // Portals
+            ['customer-portal', 'Customer Portal', 'tenant', ['portal.customer.access', 'support.request']],
+            ['supplier-portal', 'Supplier Portal', 'tenant', ['portal.supplier.access', 'support.request']],
         ];
 
         foreach ($roles as [$slug, $name, $scope, $perms]) {

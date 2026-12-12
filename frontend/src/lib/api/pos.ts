@@ -258,6 +258,7 @@ export const posSupplierSchema = z.object({
   address: nullableString,
   tax_pin: nullableString,
   active: z.boolean(),
+  portal_access: z.boolean().optional(),
   created_at: nullableString,
 });
 export type PosSupplier = z.infer<typeof posSupplierSchema>;
@@ -481,6 +482,7 @@ export const posCustomerSchema = z.object({
   credit_limit: z.number().nullable().optional(),
   credit_balance: z.number().nullable().optional(),
   active: z.boolean(),
+  portal_access: z.boolean().optional(),
   notes: nullableString,
   created_at: nullableString,
 });

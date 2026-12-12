@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, Building2, Search, Truck, UserCheck } from "lucide-react";
+import { ArrowLeft, Building2, KeyRound, Search, Truck, UserCheck } from "lucide-react";
 import {
   Alert,
   Badge,
@@ -14,8 +14,10 @@ import {
 import { ApiError } from "../../lib/api/client";
 import { useCurrentUser } from "../../lib/auth/hooks";
 import { formatDateTime } from "../../lib/formatting";
+import type { PosSupplier } from "../../lib/api/pos";
 import { usePosSuppliers } from "../../lib/pos/hooks";
 import { NewSupplierForm } from "./posQuickActions";
+import { PortalAccessDialog } from "./PortalAccessDialog";
 
 export function PosSuppliersPage() {
   const { data: user } = useCurrentUser();
@@ -25,6 +27,7 @@ export function PosSuppliersPage() {
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
+  const [portalSupplier, setPortalSupplier] = useState<PosSupplier | null>(null);
 
   const suppliers = usePosSuppliers(canManage ? tenantId : undefined);
 
@@ -87,8 +90,18 @@ export function PosSuppliersPage() {
       />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <StatCard label="Total suppliers" value={stats.total} icon={<Truck />} loading={suppliers.isLoading} />
-        <StatCard label="Active suppliers" value={stats.active} icon={<UserCheck />} loading={suppliers.isLoading} />
+        <StatCard
+          label="Total suppliers"
+          value={stats.total}
+          icon={<Truck />}
+          loading={suppliers.isLoading}
+        />
+        <StatCard
+          label="Active suppliers"
+          value={stats.active}
+          icon={<UserCheck />}
+          loading={suppliers.isLoading}
+        />
         <StatCard
           label="With contact details"
           value={stats.withContact}
@@ -135,7 +148,16 @@ export function PosSuppliersPage() {
               />
             ) : (
               <Table
-                headers={["Name", "Contact", "Phone", "Email", "Tax PIN", "Added", "Status"]}
+                headers={[
+                  "Name",
+                  "Contact",
+                  "Phone",
+                  "Email",
+                  "Tax PIN",
+                  "Added",
+                  "Status",
+                  "Portal",
+                ]}
               >
                 {filtered.map((supplier) => (
                   <tr key={supplier.id} className="hover:bg-ws-raised/50">
@@ -151,6 +173,20 @@ export function PosSuppliersPage() {
                       <Badge tone={supplier.active ? "green" : "gray"}>
                         {supplier.active ? "active" : "inactive"}
                       </Badge>
+                    </td>
+                    <td className="px-4 py-3">
+                      <button
+                        type="button"
+                        onClick={() => setPortalSupplier(supplier)}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
+                          supplier.portal_access
+                            ? "border-ws-info/30 bg-ws-info-soft text-ws-info hover:border-ws-info/50"
+                            : "border-ws-line-strong bg-ws-raised/60 text-ws-muted hover:border-ws-gold/40 hover:text-ws-text"
+                        }`}
+                      >
+                        <KeyRound className="h-3.5 w-3.5" />
+                        {supplier.portal_access ? "Portal live" : "Invite"}
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -174,6 +210,18 @@ export function PosSuppliersPage() {
           </Card>
         </div>
       </div>
+
+      {portalSupplier && (
+        <PortalAccessDialog
+          kind="supplier"
+          tenantId={tenantId}
+          recordId={portalSupplier.id}
+          recordName={portalSupplier.name}
+          recordEmail={portalSupplier.email}
+          hasAccess={portalSupplier.portal_access === true}
+          onClose={() => setPortalSupplier(null)}
+        />
+      )}
     </div>
   );
 }

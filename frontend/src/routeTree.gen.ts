@@ -19,6 +19,7 @@ import { Route as loginRouteImport } from './routes/login'
 import { Route as notificationsRouteImport } from './routes/notifications'
 import { Route as onboardingRouteImport } from './routes/onboarding'
 import { Route as platformRouteImport } from './routes/platform'
+import { Route as portalRouteImport } from './routes/portal'
 import { Route as posRouteImport } from './routes/pos'
 import { Route as profileRouteImport } from './routes/profile'
 import { Route as pwaInstallRouteImport } from './routes/pwa-install'
@@ -163,6 +164,11 @@ const onboardingRoute = onboardingRouteImport.update({
 const platformRoute = platformRouteImport.update({
   id: '/platform',
   path: '/platform',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const portalRoute = portalRouteImport.update({
+  id: '/portal',
+  path: '/portal',
   getParentRoute: () => rootRouteImport,
 } as any)
 const posRoute = posRouteImport.update({
@@ -678,6 +684,7 @@ export interface FileRoutesByFullPath {
   '/notifications': typeof notificationsRoute
   '/onboarding': typeof onboardingRoute
   '/platform': typeof platformRoute
+  '/portal': typeof portalRoute
   '/pos': typeof posRoute
   '/profile': typeof profileRoute
   '/pwa-install': typeof pwaInstallRoute
@@ -785,6 +792,7 @@ export interface FileRoutesByTo {
   '/notifications': typeof notificationsRoute
   '/onboarding': typeof onboardingRoute
   '/platform': typeof platformRoute
+  '/portal': typeof portalRoute
   '/pos': typeof posRoute
   '/profile': typeof profileRoute
   '/pwa-install': typeof pwaInstallRoute
@@ -893,6 +901,7 @@ export interface FileRoutesById {
   '/notifications': typeof notificationsRoute
   '/onboarding': typeof onboardingRoute
   '/platform': typeof platformRoute
+  '/portal': typeof portalRoute
   '/pos': typeof posRoute
   '/profile': typeof profileRoute
   '/pwa-install': typeof pwaInstallRoute
@@ -1002,6 +1011,7 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/onboarding'
     | '/platform'
+    | '/portal'
     | '/pos'
     | '/profile'
     | '/pwa-install'
@@ -1109,6 +1119,7 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/onboarding'
     | '/platform'
+    | '/portal'
     | '/pos'
     | '/profile'
     | '/pwa-install'
@@ -1216,6 +1227,7 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/onboarding'
     | '/platform'
+    | '/portal'
     | '/pos'
     | '/profile'
     | '/pwa-install'
@@ -1324,6 +1336,7 @@ export interface RootRouteChildren {
   notificationsRoute: typeof notificationsRoute
   onboardingRoute: typeof onboardingRoute
   platformRoute: typeof platformRoute
+  portalRoute: typeof portalRoute
   posRoute: typeof posRoute
   profileRoute: typeof profileRoute
   pwaInstallRoute: typeof pwaInstallRoute
@@ -1491,6 +1504,13 @@ declare module '@tanstack/react-router' {
       path: '/platform'
       fullPath: '/platform'
       preLoaderRoute: typeof platformRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/portal': {
+      id: '/portal'
+      path: '/portal'
+      fullPath: '/portal'
+      preLoaderRoute: typeof portalRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pos': {
@@ -2172,6 +2192,7 @@ const rootRouteChildren: RootRouteChildren = {
   notificationsRoute: notificationsRoute,
   onboardingRoute: onboardingRoute,
   platformRoute: platformRoute,
+  portalRoute: portalRoute,
   posRoute: posRoute,
   profileRoute: profileRoute,
   pwaInstallRoute: pwaInstallRoute,

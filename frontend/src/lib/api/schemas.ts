@@ -31,6 +31,7 @@ export const userSchema = z.object({
   email: z.string().email(),
   email_verified_at: z.string().nullable(),
   must_change_password: z.boolean().default(false),
+  portal_type: z.enum(["customer", "supplier"]).nullable().default(null),
   created_at: z.string(),
   roles: z.array(roleSchema).default([]),
   permissions: z.array(z.string()).default([]),
