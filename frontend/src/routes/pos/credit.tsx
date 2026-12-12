@@ -1,18 +1,11 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { requireAuth } from "@/app/routeGuards";
-import { AppShell } from "@/components/AppShell";
-import { RequireTenant } from "@/components/Guards";
-import { PosCreditSalesPage } from "@/features/pos/PosCreditSalesPage";
 
-// Client-only: guards and pages read the stored session from the browser.
+// Credit sales merged into the sales history page — keep the old URL working.
 export const Route = createFileRoute("/pos/credit")({
   ssr: false,
-  beforeLoad: requireAuth,
-  component: () => (
-    <AppShell>
-      <RequireTenant>
-        <PosCreditSalesPage />
-      </RequireTenant>
-    </AppShell>
-  ),
+  beforeLoad: () => {
+    requireAuth();
+    throw redirect({ to: "/pos/sales", replace: true });
+  },
 });

@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { Ban } from "lucide-react";
+import { Ban, HandCoins, Plus, UserPlus } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 import {
   Alert,
   Badge,
@@ -10,6 +11,7 @@ import {
   PageHeader,
   PageLoader,
   Select,
+  StatCard,
   Table,
 } from "../../components/ui";
 import {
@@ -35,13 +37,18 @@ import { ProductImage } from "../../components/ProductImage";
 import { formatDateTime, formatMoney } from "../../lib/formatting";
 import type { PosSale } from "../../lib/api/pos";
 import {
+  usePosCustomers,
   usePosReturns,
   usePosSale,
   usePosSales,
   usePosTerminals,
   useVoidPosSale,
 } from "../../lib/pos/hooks";
-import { CollectPaymentDialog } from "./PosCreditSalesPage";
+import {
+  CollectPaymentDialog,
+  NewCreditSaleDialog,
+  RecordCustomerPaymentDialog,
+} from "./PosCreditDialogs";
 import { SaleReceiptActions } from "./PosCustomerProfilePage";
 
 const PAGE_SIZE = 15;
@@ -89,6 +96,13 @@ function paymentLabel(method: string | null | undefined): string {
   return method === "mpesa" ? "M-Pesa" : method.charAt(0).toUpperCase() + method.slice(1);
 }
 
+function paymentStatusTone(status: string | null | undefined): "green" | "amber" | "red" | "gray" {
+  if (status === "paid") return "green";
+  if (status === "partial") return "amber";
+  if (status === "unpaid") return "red";
+  return "gray";
+}
+
 export function PosSalesHistoryPage() {
   const { data: user, isLoading } = useCurrentUser();
   const tenantId = user?.current_tenant?.id;
@@ -105,11 +119,17 @@ export function PosSalesHistoryPage() {
   const [page, setPage] = useState(1);
   const [selectedSaleId, setSelectedSaleId] = useState<string | null>(null);
   const [collectingSale, setCollectingSale] = useState<PosSale | null>(null);
+  const [creditSaleOpen, setCreditSaleOpen] = useState(false);
+  const [recordPaymentOpen, setRecordPaymentOpen] = useState(false);
   const [confirmingVoid, setConfirmingVoid] = useState(false);
   const [voidReason, setVoidReason] = useState("");
   const [voidError, setVoidError] = useState<string | null>(null);
 
   const canVoid = user?.permissions.includes("pos.manage") ?? false;
+  const canSell =
+    user?.permissions.includes("pos.sales.create") ||
+    user?.permissions.includes("pos.manage") ||
+    false;
   const canCollect = user?.permissions.includes("pos.sales.create") ?? false;
   const canSellPayments = (sale: PosSale | null) =>
     canCollect &&
@@ -128,6 +148,7 @@ export function PosSalesHistoryPage() {
   });
   const terminalsQuery = usePosTerminals(tenantId);
   const returnsQuery = usePosReturns(tenantId);
+  const customersQuery = usePosCustomers(canSell ? tenantId : undefined);
   const detailQuery = usePosSale(tenantId, selectedSaleId);
 
   const sales = useMemo(() => salesQuery.data ?? [], [salesQuery.data]);
@@ -180,6 +201,40 @@ export function PosSalesHistoryPage() {
     setPage(1);
   }
 
+  const openCreditSales = useMemo(() => {
+    return sales.filter(
+      (sale) =>
+        (sale.balance_due ?? 0) > 0.004 &&
+        (sale.status === "completed" || sale.status === "partially_returned"),
+    );
+  }, [sales]);
+
+  const customersWithBalance = useMemo(() => {
+    return (customersQuery.data ?? [])
+      .filter((customer) => (customer.credit_balance ?? 0) > 0.004)
+      .sort((a, b) => (b.credit_balance ?? 0) - (a.credit_balance ?? 0));
+  }, [customersQuery.data]);
+
+  const creditStats = useMemo(() => {
+    const customers = customersQuery.data ?? [];
+    return {
+      outstanding: customers.reduce((sum, c) => sum + (c.credit_balance ?? 0), 0),
+      customersOnCredit: customers.filter((c) => (c.credit_balance ?? 0) > 0.004).length,
+    };
+  }, [customersQuery.data]);
+
+  const salesStats = useMemo(() => {
+    const billable = sales.filter((sale) => sale.status !== "voided");
+    return {
+      total: billable.reduce((sum, sale) => sum + (sale.total_amount ?? 0), 0),
+      count: billable.length,
+      creditTotal: billable
+        .filter((sale) => sale.payment_method === "credit" || sale.payment_method === "mixed")
+        .reduce((sum, sale) => sum + (sale.total_amount ?? 0), 0),
+      returned: sales.filter((sale) => sale.status === "returned").length,
+    };
+  }, [sales]);
+
   const detail = detailQuery.data ?? null;
   const money = (value: number | null | undefined) =>
     value === null || value === undefined ? "—" : formatMoney(value, detail?.currency ?? "KES");
@@ -199,8 +254,58 @@ export function PosSalesHistoryPage() {
     <div className="space-y-6">
       <PageHeader
         title="Sales history"
-        description="Every transaction recorded at your POS terminals — search, filter and inspect receipts."
+        description="Every transaction recorded at your POS terminals and other sales channels — search, filter, collect credit and inspect receipts."
+        actions={
+          canSell ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="secondary" onClick={() => setRecordPaymentOpen(true)}>
+                <HandCoins className="h-4 w-4" /> Record payment
+              </Button>
+              <Button onClick={() => setCreditSaleOpen(true)}>
+                <Plus className="h-4 w-4" /> New credit sale
+              </Button>
+            </div>
+          ) : undefined
+        }
       />
+
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-6">
+        <StatCard
+          label="Sales value"
+          value={formatMoney(salesStats.total)}
+          hint={`${salesStats.count} transactions`}
+          loading={salesQuery.isLoading}
+        />
+        <StatCard
+          label="On credit / part-paid"
+          value={formatMoney(salesStats.creditTotal)}
+          hint="Credit & mixed sales"
+          loading={salesQuery.isLoading}
+        />
+        <StatCard
+          label="Outstanding credit"
+          value={formatMoney(creditStats.outstanding)}
+          icon={<HandCoins />}
+          loading={customersQuery.isLoading}
+        />
+        <StatCard
+          label="Customers on credit"
+          value={creditStats.customersOnCredit}
+          icon={<UserPlus />}
+          loading={customersQuery.isLoading}
+        />
+        <StatCard
+          label="Open credit sales"
+          value={openCreditSales.length}
+          icon={<HandCoins />}
+          loading={salesQuery.isLoading}
+        />
+        <StatCard
+          label="Returned sales"
+          value={salesStats.returned}
+          loading={salesQuery.isLoading}
+        />
+      </div>
 
       <Card
         title={`Transactions (${filtered.length})`}
@@ -424,6 +529,129 @@ export function PosSalesHistoryPage() {
           </>
         )}
       </Card>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="lg:col-span-8">
+          <Card
+            title="Outstanding credit sales"
+            description="Sales with an unpaid or partially paid balance — collect payments here."
+          >
+            {salesQuery.isLoading ? (
+              <PageLoader label="Loading sales…" />
+            ) : openCreditSales.length === 0 ? (
+              <EmptyState
+                title="No outstanding balances"
+                description="Credit and part-paid sales will appear here until fully collected."
+              />
+            ) : (
+              <Table headers={["Reference", "Date", "Customer", "Channel", "Total", "Balance", ""]}>
+                {openCreditSales.map((sale) => (
+                  <tr
+                    key={sale.id}
+                    onClick={() => setSelectedSaleId(sale.id)}
+                    className="cursor-pointer hover:bg-ws-raised/50"
+                  >
+                    <td className="px-4 py-3">
+                      <div className="font-medium">{sale.reference}</div>
+                      {sale.external_reference && (
+                        <div className="text-xs text-ws-faint">Ref {sale.external_reference}</div>
+                      )}
+                      {sale.receipt_number && (
+                        <div className="text-xs text-ws-faint">Receipt {sale.receipt_number}</div>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-ws-muted">
+                      {sale.created_at ? formatDateTime(sale.created_at) : "—"}
+                    </td>
+                    <td className="px-4 py-3">{sale.customer ?? "—"}</td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-1.5">
+                        <span>
+                          {sale.channel ?? (sale.source === "external" ? "External" : "POS")}
+                        </span>
+                        {sale.source === "external" && <Badge tone="gray">external</Badge>}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">{formatMoney(sale.total_amount, sale.currency)}</td>
+                    <td className="px-4 py-3">
+                      <Badge tone={paymentStatusTone(sale.payment_status)}>
+                        {formatMoney(sale.balance_due ?? 0, sale.currency)} due
+                      </Badge>
+                      <div className="mt-1 text-xs">
+                        {sale.is_overdue ? (
+                          <span className="font-medium text-ws-danger">
+                            {sale.overdue_days ?? 0}d overdue
+                          </span>
+                        ) : sale.due_date ? (
+                          <span className="text-ws-faint">due {sale.due_date}</span>
+                        ) : null}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <Button
+                        variant="secondary"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setCollectingSale(sale);
+                        }}
+                      >
+                        Collect
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </Table>
+            )}
+          </Card>
+        </div>
+
+        <div className="lg:col-span-4">
+          <Card title="Customer balances" description="Who owes what, against their credit limit.">
+            {customersQuery.isLoading ? (
+              <PageLoader label="Loading customers…" />
+            ) : customersWithBalance.length === 0 ? (
+              <EmptyState
+                title="No credit outstanding"
+                description="Customers with unpaid balances will appear here."
+              />
+            ) : (
+              <ul className="divide-y divide-ws-line">
+                {customersWithBalance.map((customer) => {
+                  const balance = customer.credit_balance ?? 0;
+                  const limit = customer.credit_limit;
+                  const overLimit = limit !== null && limit !== undefined && balance > limit;
+                  return (
+                    <li key={customer.id} className="flex items-center justify-between gap-3 py-3">
+                      <div className="min-w-0">
+                        <Link
+                          to="/pos/customers/$customerId"
+                          params={{ customerId: customer.id }}
+                          className="block truncate text-sm font-medium text-ws-text hover:text-ws-info hover:underline"
+                        >
+                          {customer.name}
+                        </Link>
+                        <p className="truncate text-xs text-ws-faint">
+                          {customer.phone ?? customer.email ?? "—"}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-sm font-semibold text-ws-danger">
+                          {formatMoney(balance)}
+                        </p>
+                        <p className="text-xs text-ws-faint">
+                          {limit !== null && limit !== undefined
+                            ? `limit ${formatMoney(limit)}${overLimit ? " · over" : ""}`
+                            : "no limit"}
+                        </p>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Card>
+        </div>
+      </div>
 
       <Dialog
         open={selectedSaleId !== null}
@@ -697,6 +925,21 @@ export function PosSalesHistoryPage() {
         sale={collectingSale}
         onClose={() => setCollectingSale(null)}
       />
+      {canSell && (
+        <NewCreditSaleDialog
+          tenantId={tenantId}
+          open={creditSaleOpen}
+          onOpenChange={setCreditSaleOpen}
+        />
+      )}
+      {canSell && recordPaymentOpen && (
+        <RecordCustomerPaymentDialog
+          tenantId={tenantId}
+          customers={customersQuery.data ?? []}
+          currency="KES"
+          onClose={() => setRecordPaymentOpen(false)}
+        />
+      )}
     </div>
   );
 }

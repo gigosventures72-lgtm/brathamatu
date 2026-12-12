@@ -63,7 +63,9 @@ export function PosTradingOverview({
           label="Sales today"
           value={isLoading || !today ? "—" : money(today.sales_total)}
           hint={
-            today ? `${today.transaction_count} transaction${today.transaction_count === 1 ? "" : "s"}` : undefined
+            today
+              ? `${today.transaction_count} transaction${today.transaction_count === 1 ? "" : "s"}`
+              : undefined
           }
           icon={<Receipt />}
           accent
@@ -79,11 +81,7 @@ export function PosTradingOverview({
         <StatCard
           label="Customers with debts"
           value={isLoading || !receivables ? "—" : receivables.debtor_count.toLocaleString("en-KE")}
-          hint={
-            receivables
-              ? `${money(receivables.total_outstanding)} outstanding`
-              : undefined
-          }
+          hint={receivables ? `${money(receivables.total_outstanding)} outstanding` : undefined}
           icon={<HandCoins />}
           loading={isLoading}
         />
@@ -147,7 +145,7 @@ export function PosTradingOverview({
               ? `${receivables.debtor_count} owing · ${money(receivables.total_outstanding)} total`
               : "Outstanding credit balances"
           }
-          actions={<PanelLink to="/pos/credit">Credit sales</PanelLink>}
+          actions={<PanelLink to="/pos/sales">Sales history</PanelLink>}
         >
           {isLoading || !receivables ? (
             <div className="space-y-3">

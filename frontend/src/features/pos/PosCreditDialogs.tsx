@@ -1,19 +1,6 @@
 import { useMemo, useState } from "react";
-import { Link } from "@tanstack/react-router";
-import { HandCoins, Plus, Search, Trash2, UserPlus } from "lucide-react";
-import {
-  Alert,
-  Badge,
-  Button,
-  Card,
-  EmptyState,
-  Field,
-  PageHeader,
-  PageLoader,
-  Select,
-  StatCard,
-  Table,
-} from "../../components/ui";
+import { Search, Trash2 } from "lucide-react";
+import { Alert, Button, Field, Select, Table } from "../../components/ui";
 import {
   Dialog,
   DialogContent,
@@ -22,27 +9,18 @@ import {
   DialogTitle,
 } from "../../components/ui/dialog";
 import { ApiError } from "../../lib/api/client";
-import { useCurrentUser } from "../../lib/auth/hooks";
-import { formatDateTime, formatMoney } from "../../lib/formatting";
+import { formatMoney } from "../../lib/formatting";
 import type { PosCustomer, PosProduct, PosSale } from "../../lib/api/pos";
 import {
   useCreatePosExternalSale,
   usePosCustomers,
   usePosProducts,
-  usePosSales,
   useRecordPosCustomerPayment,
   useRecordPosSalePayment,
 } from "../../lib/pos/hooks";
 
 function errorText(error: unknown, fallback: string): string {
   return error instanceof ApiError ? error.message : fallback;
-}
-
-function paymentStatusTone(status: string | null | undefined): "green" | "amber" | "red" | "gray" {
-  if (status === "paid") return "green";
-  if (status === "partial") return "amber";
-  if (status === "unpaid") return "red";
-  return "gray";
 }
 
 interface CartLine {
@@ -58,236 +36,6 @@ interface CartLine {
 type PaymentMode = "credit" | "part" | "paid";
 
 const CHANNEL_SUGGESTIONS = ["WhatsApp", "Phone call", "Online store", "Market / field", "Other"];
-
-export function PosCreditSalesPage() {
-  const { data: user, isLoading } = useCurrentUser();
-  const tenantId = user?.current_tenant?.id;
-  const permissions = user?.permissions ?? [];
-  const canSell = permissions.includes("pos.sales.create") || permissions.includes("pos.manage");
-
-  const [saleDialogOpen, setSaleDialogOpen] = useState(false);
-  const [collectSale, setCollectSale] = useState<PosSale | null>(null);
-  const [paymentOpen, setPaymentOpen] = useState(false);
-
-  const salesQuery = usePosSales(canSell ? tenantId : undefined);
-  const customersQuery = usePosCustomers(canSell ? tenantId : undefined);
-
-  const openCreditSales = useMemo(() => {
-    return (salesQuery.data ?? []).filter(
-      (sale) =>
-        (sale.balance_due ?? 0) > 0.004 &&
-        (sale.status === "completed" || sale.status === "partially_returned"),
-    );
-  }, [salesQuery.data]);
-
-  const customersWithBalance = useMemo(() => {
-    return (customersQuery.data ?? [])
-      .filter((customer) => (customer.credit_balance ?? 0) > 0.004)
-      .sort((a, b) => (b.credit_balance ?? 0) - (a.credit_balance ?? 0));
-  }, [customersQuery.data]);
-
-  const stats = useMemo(() => {
-    const customers = customersQuery.data ?? [];
-    return {
-      outstanding: customers.reduce((sum, c) => sum + (c.credit_balance ?? 0), 0),
-      customersOnCredit: customers.filter((c) => (c.credit_balance ?? 0) > 0.004).length,
-      openSales: openCreditSales.length,
-    };
-  }, [customersQuery.data, openCreditSales.length]);
-
-  if (isLoading) return <PageLoader label="Loading…" />;
-
-  if (!canSell) {
-    return (
-      <div className="space-y-6">
-        <PageHeader
-          title="Credit sales"
-          description="Sell on credit and collect outstanding balances."
-        />
-        <EmptyState
-          title="No access"
-          description="You do not have permission to manage credit sales. Ask a manager for access."
-        />
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-6">
-      <PageHeader
-        eyebrow="Point of sale"
-        title="Credit sales"
-        description="Record sales on credit or from other sales channels, then collect outstanding balances."
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="secondary" onClick={() => setPaymentOpen(true)}>
-              <HandCoins className="h-4 w-4" /> Record payment
-            </Button>
-            <Button onClick={() => setSaleDialogOpen(true)}>
-              <Plus className="h-4 w-4" /> New credit sale
-            </Button>
-          </div>
-        }
-      />
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <StatCard
-          label="Outstanding credit"
-          value={formatMoney(stats.outstanding)}
-          icon={<HandCoins />}
-          loading={customersQuery.isLoading}
-        />
-        <StatCard
-          label="Customers on credit"
-          value={stats.customersOnCredit}
-          icon={<UserPlus />}
-          loading={customersQuery.isLoading}
-        />
-        <StatCard
-          label="Open credit sales"
-          value={stats.openSales}
-          icon={<HandCoins />}
-          loading={salesQuery.isLoading}
-        />
-      </div>
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="space-y-6 lg:col-span-8">
-          <Card
-            title="Outstanding credit sales"
-            description="Sales with an unpaid or partially paid balance."
-          >
-            {salesQuery.isLoading ? (
-              <PageLoader label="Loading sales…" />
-            ) : salesQuery.isError ? (
-              <Alert kind="error">
-                {salesQuery.error instanceof ApiError
-                  ? salesQuery.error.message
-                  : "Could not load sales."}
-              </Alert>
-            ) : openCreditSales.length === 0 ? (
-              <EmptyState
-                title="No outstanding balances"
-                description="Credit sales and part-paid sales will appear here until fully collected."
-              />
-            ) : (
-              <Table headers={["Reference", "Date", "Customer", "Channel", "Total", "Balance", ""]}>
-                {openCreditSales.map((sale) => (
-                  <tr key={sale.id} className="hover:bg-ws-raised/50">
-                    <td className="px-4 py-3">
-                      <div className="font-medium">{sale.reference}</div>
-                      {sale.external_reference && (
-                        <div className="text-xs text-ws-faint">Ref {sale.external_reference}</div>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-ws-muted">
-                      {sale.created_at ? formatDateTime(sale.created_at) : "—"}
-                    </td>
-                    <td className="px-4 py-3">{sale.customer ?? "—"}</td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-1.5">
-                        <span>
-                          {sale.channel ?? (sale.source === "external" ? "External" : "POS")}
-                        </span>
-                        {sale.source === "external" && <Badge tone="gray">external</Badge>}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3">{formatMoney(sale.total_amount, sale.currency)}</td>
-                    <td className="px-4 py-3">
-                      <Badge tone={paymentStatusTone(sale.payment_status)}>
-                        {formatMoney(sale.balance_due ?? 0, sale.currency)} due
-                      </Badge>
-                      <div className="mt-1 text-xs">
-                        {sale.is_overdue ? (
-                          <span className="font-medium text-ws-danger">
-                            {sale.overdue_days ?? 0}d overdue
-                          </span>
-                        ) : sale.due_date ? (
-                          <span className="text-ws-faint">due {sale.due_date}</span>
-                        ) : null}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <Button variant="secondary" onClick={() => setCollectSale(sale)}>
-                        Collect
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
-              </Table>
-            )}
-          </Card>
-        </div>
-
-        <div className="lg:col-span-4">
-          <Card title="Customer balances" description="Who owes what, against their credit limit.">
-            {customersQuery.isLoading ? (
-              <PageLoader label="Loading customers…" />
-            ) : customersWithBalance.length === 0 ? (
-              <EmptyState
-                title="No credit outstanding"
-                description="Customers with unpaid balances will appear here."
-              />
-            ) : (
-              <ul className="divide-y divide-ws-line">
-                {customersWithBalance.map((customer) => {
-                  const balance = customer.credit_balance ?? 0;
-                  const limit = customer.credit_limit;
-                  const overLimit = limit !== null && limit !== undefined && balance > limit;
-                  return (
-                    <li key={customer.id} className="flex items-center justify-between gap-3 py-3">
-                      <div className="min-w-0">
-                        <Link
-                          to="/pos/customers/$customerId"
-                          params={{ customerId: customer.id }}
-                          className="block truncate text-sm font-medium text-ws-text hover:text-ws-info hover:underline"
-                        >
-                          {customer.name}
-                        </Link>
-                        <p className="truncate text-xs text-ws-faint">
-                          {customer.phone ?? customer.email ?? "—"}
-                        </p>
-                      </div>
-                      <div className="text-right">
-                        <p className="text-sm font-semibold text-ws-danger">
-                          {formatMoney(balance)}
-                        </p>
-                        <p className="text-xs text-ws-faint">
-                          {limit !== null && limit !== undefined
-                            ? `limit ${formatMoney(limit)}${overLimit ? " · over" : ""}`
-                            : "no limit"}
-                        </p>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </Card>
-        </div>
-      </div>
-
-      <NewCreditSaleDialog
-        tenantId={tenantId}
-        open={saleDialogOpen}
-        onOpenChange={setSaleDialogOpen}
-      />
-      <CollectPaymentDialog
-        tenantId={tenantId}
-        sale={collectSale}
-        onClose={() => setCollectSale(null)}
-      />
-      {paymentOpen && (
-        <RecordCustomerPaymentDialog
-          tenantId={tenantId}
-          customers={customersQuery.data ?? []}
-          currency="KES"
-          onClose={() => setPaymentOpen(false)}
-        />
-      )}
-    </div>
-  );
-}
 
 export function NewCreditSaleDialog({
   tenantId,

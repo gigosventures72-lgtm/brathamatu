@@ -62,7 +62,7 @@ import {
   CollectPaymentDialog,
   NewCreditSaleDialog,
   RecordCustomerPaymentDialog,
-} from "./PosCreditSalesPage";
+} from "./PosCreditDialogs";
 import { PortalAccessDialog } from "./PortalAccessDialog";
 
 function errorText(error: unknown, fallback: string): string {
