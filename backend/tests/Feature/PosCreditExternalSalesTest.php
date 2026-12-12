@@ -690,4 +690,58 @@ class PosCreditExternalSalesTest extends TestCase
         $this->assertEquals(360.0, $statement['totals']['billed']);
         $this->assertEquals(200.0, $statement['totals']['paid']);
     }
+
+    public function test_pos_summary_reports_today_sales_receivables_and_pending(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variantId, 'customer' => $customerId] = $this->tenantWithProductAndCustomer();
+        $terminal = $this->openTill($tenant, $owner);
+
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                'terminal_id' => $terminal['id'],
+                'payment_method' => 'cash',
+                'items' => [['variant_id' => $variantId, 'quantity' => 1]],
+            ])
+            ->assertCreated();
+
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/external-sales", [
+                'channel' => 'WhatsApp',
+                'customer_id' => $customerId,
+                'payment_method' => 'credit',
+                'items' => [['variant_id' => $variantId, 'quantity' => 2]],
+            ])
+            ->assertCreated();
+
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/customers/{$customerId}/payments", [
+                'method' => 'mpesa',
+                'amount' => 100,
+            ])
+            ->assertCreated();
+
+        $summary = $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/summary")
+            ->assertOk()
+            ->json('data');
+
+        $this->assertSame(now()->toDateString(), $summary['today']['date']);
+        $this->assertEquals(360.0, $summary['today']['sales_total']);
+        $this->assertEquals(2, $summary['today']['transaction_count']);
+        $this->assertEquals(120.0, $summary['today']['cash_sales']);
+        $this->assertEquals(240.0, $summary['today']['credit_sales']);
+        $this->assertEquals(100.0, $summary['today']['mpesa_collections']);
+        $this->assertEquals(0.0, $summary['today']['mpesa_sales']);
+
+        $this->assertSame(1, $summary['receivables']['debtor_count']);
+        $this->assertEquals(140.0, $summary['receivables']['total_outstanding']);
+        $this->assertCount(1, $summary['receivables']['top_debtors']);
+        $this->assertSame('Wanjiru Customer', $summary['receivables']['top_debtors'][0]['name']);
+        $this->assertEquals(140.0, $summary['receivables']['top_debtors'][0]['balance']);
+
+        $this->assertArrayHasKey('purchase_orders', $summary['pending']);
+        $this->assertArrayHasKey('discount_requests', $summary['pending']);
+        $this->assertArrayHasKey('cash_differences', $summary['pending']);
+        $this->assertSame(1, $summary['pending']['open_shifts']);
+    }
 }

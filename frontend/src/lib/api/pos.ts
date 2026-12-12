@@ -417,6 +417,45 @@ export const posCashierPerformanceSchema = z.object({
 });
 export type PosCashierPerformance = z.infer<typeof posCashierPerformanceSchema>;
 
+export const posSummarySchema = z.object({
+  today: z.object({
+    date: z.string(),
+    sales_total: z.number(),
+    transaction_count: z.number(),
+    cash_sales: z.number(),
+    mpesa_sales: z.number(),
+    card_sales: z.number(),
+    credit_sales: z.number(),
+    cash_collections: z.number(),
+    mpesa_collections: z.number(),
+    card_collections: z.number(),
+    returns_total: z.number(),
+    cash_refunds: z.number(),
+  }),
+  receivables: z.object({
+    debtor_count: z.number(),
+    total_outstanding: z.number(),
+    customers_in_credit: z.number(),
+    top_debtors: z.array(
+      z.object({
+        id: nullableString,
+        name: z.string(),
+        phone: nullableString,
+        email: nullableString,
+        balance: z.number(),
+      }),
+    ),
+  }),
+  pending: z.object({
+    purchase_orders: z.number(),
+    purchase_orders_total: z.number(),
+    discount_requests: z.number(),
+    cash_differences: z.number(),
+    open_shifts: z.number(),
+  }),
+});
+export type PosSummary = z.infer<typeof posSummarySchema>;
+
 // ---- input schemas ----
 
 export const createTerminalInputSchema = z.object({
@@ -1147,6 +1186,10 @@ export async function updatePosSupplier(
   return posSupplierSchema.parse(
     await api.patch<unknown>(`/tenants/${tenantId}/pos/suppliers/${supplierId}`, input),
   );
+}
+
+export async function fetchPosSummary(tenantId: string): Promise<PosSummary> {
+  return posSummarySchema.parse(await api.get<unknown>(`/tenants/${tenantId}/pos/summary`));
 }
 
 export async function fetchPosDailySummary(

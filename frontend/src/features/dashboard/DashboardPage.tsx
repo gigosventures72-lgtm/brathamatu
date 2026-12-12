@@ -32,12 +32,13 @@ import {
 import { TENANT_STOCKTAKE_VIEW_PERMISSIONS } from "../../lib/auth/permissions";
 import { useAnalytics } from "../../lib/reporting/hooks";
 import { useTenantStocktakeJobs } from "../../lib/stocktake/hooks";
-import { usePosSales, usePosShifts } from "../../lib/pos/hooks";
+import { usePosSales, usePosShifts, usePosSummary } from "../../lib/pos/hooks";
 import { useWorkforceAssignments } from "../../lib/workforce/hooks";
 import { formatDate, formatOperatingMode, formatStatusLabel } from "../../lib/formatting";
 import type { ReactNode } from "react";
 import { StatusBadge } from "../stocktake/shared";
 import { PlatformDashboard } from "./PlatformDashboard";
+import { PosTradingOverview } from "./PosTradingOverview";
 import {
   AnalyticsSection,
   JobStatusPanel,
@@ -114,6 +115,7 @@ export function DashboardPage() {
     to: today,
   });
   const posShifts = usePosShifts(canViewPos ? tenant?.id : null);
+  const posSummary = usePosSummary(canViewPos ? tenant?.id : null);
   const jobCount = stocktakeJobs.data?.pagination.total ?? 0;
   const setupSteps = setup.data
     ? guidedSetupSteps.flatMap((id) => setup.data.steps.filter((item) => item.id === id))
@@ -588,6 +590,14 @@ export function DashboardPage() {
         <>
           {tenantStats.length > 0 && (
             <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">{tenantStats}</div>
+          )}
+
+          {canViewPos && (
+            <PosTradingOverview
+              data={posSummary.data}
+              isLoading={posSummary.isLoading}
+              isError={posSummary.isError}
+            />
           )}
 
           {canViewStocktake && (

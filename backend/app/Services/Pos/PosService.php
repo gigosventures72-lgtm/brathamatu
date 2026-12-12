@@ -11,6 +11,7 @@ use App\Models\InventoryMovement;
 use App\Models\InventoryMovementLine;
 use App\Models\PosCashDifference;
 use App\Models\PosCustomer;
+use App\Models\PosDiscountRequest;
 use App\Models\PosPurchase;
 use App\Models\PosPurchaseItem;
 use App\Models\PosReceipt;
@@ -2279,6 +2280,129 @@ final class PosService
             'return_count' => $returns->count(),
             'status' => $shift->status,
             'reconciled_at' => $shift->reconciled_at?->toIso8601String(),
+        ];
+    }
+
+    public function posSummary(Tenant $tenant): array
+    {
+        $startOfDay = Carbon::today()->startOfDay();
+        $endOfDay = Carbon::today()->endOfDay();
+
+        // Money received today. Payment rows are authoritative; legacy sales
+        // without payment rows fall back to their payment_method.
+        $payments = PosSalePayment::query()
+            ->where('tenant_id', $tenant->id)
+            ->whereBetween('created_at', [$startOfDay, $endOfDay])
+            ->get(['method', 'amount', 'collection_type']);
+
+        $legacySales = PosSale::query()
+            ->where('tenant_id', $tenant->id)
+            ->whereBetween('created_at', [$startOfDay, $endOfDay])
+            ->whereIn('status', ['completed', 'partially_returned', 'returned'])
+            ->whereDoesntHave('payments')
+            ->get(['payment_method', 'total_amount']);
+
+        $tenders = $payments
+            ->where('collection_type', '!=', 'credit_collection')
+            ->map(fn (PosSalePayment $payment): array => [
+                'method' => $payment->method,
+                'amount' => (float) $payment->amount,
+            ])
+            ->concat($legacySales->map(fn (PosSale $sale): array => [
+                'method' => in_array($sale->payment_method, ['cash', 'mpesa', 'card'], true)
+                    ? $sale->payment_method
+                    : 'credit',
+                'amount' => (float) $sale->total_amount,
+            ]));
+
+        $collections = $payments
+            ->where('collection_type', 'credit_collection')
+            ->map(fn (PosSalePayment $payment): array => [
+                'method' => $payment->method,
+                'amount' => (float) $payment->amount,
+            ]);
+
+        $sumByMethod = function ($rows, string $method): float {
+            return round((float) $rows->where('method', $method)->sum('amount'), 2);
+        };
+
+        $todaySales = PosSale::query()
+            ->where('tenant_id', $tenant->id)
+            ->whereBetween('created_at', [$startOfDay, $endOfDay])
+            ->whereIn('status', ['completed', 'partially_returned', 'returned']);
+
+        $todayReturns = PosReturn::query()
+            ->where('tenant_id', $tenant->id)
+            ->where('status', 'completed')
+            ->whereBetween('created_at', [$startOfDay, $endOfDay])
+            ->get(['total_amount', 'refund_method']);
+
+        // Receivables: every customer's outstanding balance.
+        $customers = PosCustomer::query()
+            ->where('tenant_id', $tenant->id)
+            ->get(['id', 'uuid', 'name', 'phone', 'email']);
+        $balances = $this->customerCreditBalances($tenant, $customers);
+
+        $debtorRows = collect($balances)
+            ->filter(fn (float $balance): bool => $balance > 0.005)
+            ->sortDesc();
+
+        $customerById = $customers->keyBy('id');
+        $topDebtors = $debtorRows->take(5)->map(function (float $balance, int|string $customerId) use ($customerById): array {
+            $customer = $customerById->get((int) $customerId);
+
+            return [
+                'id' => $customer?->uuid,
+                'name' => $customer?->name ?? 'Unknown',
+                'phone' => $customer?->phone,
+                'email' => $customer?->email,
+                'balance' => round($balance, 2),
+            ];
+        })->values()->all();
+
+        $pendingPurchases = PosPurchase::query()
+            ->where('tenant_id', $tenant->id)
+            ->where('status', 'ordered')
+            ->selectRaw('COUNT(*) AS aggregate, COALESCE(SUM(total_amount), 0) AS total')
+            ->first();
+
+        return [
+            'today' => [
+                'date' => Carbon::today()->toDateString(),
+                'sales_total' => round((float) (clone $todaySales)->sum('total_amount'), 2),
+                'transaction_count' => (clone $todaySales)->count(),
+                'cash_sales' => $sumByMethod($tenders, 'cash'),
+                'mpesa_sales' => $sumByMethod($tenders, 'mpesa'),
+                'card_sales' => $sumByMethod($tenders, 'card'),
+                'credit_sales' => $sumByMethod($tenders, 'credit'),
+                'cash_collections' => $sumByMethod($collections, 'cash'),
+                'mpesa_collections' => $sumByMethod($collections, 'mpesa'),
+                'card_collections' => $sumByMethod($collections, 'card'),
+                'returns_total' => round((float) $todayReturns->sum('total_amount'), 2),
+                'cash_refunds' => round((float) $todayReturns->where('refund_method', 'cash')->sum('total_amount'), 2),
+            ],
+            'receivables' => [
+                'debtor_count' => $debtorRows->count(),
+                'total_outstanding' => round((float) $debtorRows->sum(), 2),
+                'customers_in_credit' => collect($balances)->filter(fn (float $balance): bool => $balance < -0.005)->count(),
+                'top_debtors' => $topDebtors,
+            ],
+            'pending' => [
+                'purchase_orders' => (int) ($pendingPurchases->aggregate ?? 0),
+                'purchase_orders_total' => round((float) ($pendingPurchases->total ?? 0), 2),
+                'discount_requests' => PosDiscountRequest::query()
+                    ->where('tenant_id', $tenant->id)
+                    ->where('status', 'pending')
+                    ->count(),
+                'cash_differences' => PosCashDifference::query()
+                    ->where('tenant_id', $tenant->id)
+                    ->where('status', 'pending')
+                    ->count(),
+                'open_shifts' => PosShift::query()
+                    ->where('tenant_id', $tenant->id)
+                    ->where('status', 'open')
+                    ->count(),
+            ],
         ];
     }
 

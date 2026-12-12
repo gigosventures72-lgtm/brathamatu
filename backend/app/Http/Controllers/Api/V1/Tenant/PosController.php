@@ -268,6 +268,13 @@ final class PosController extends Controller
         return ApiResponse::success($pos->listSuppliers($tenant));
     }
 
+    public function posSummary(Request $request, Tenant $tenant, PosService $pos): JsonResponse
+    {
+        $this->assertAnyCan($request, $tenant, ['pos.sales.create', 'pos.manage', 'pos.reports.view']);
+
+        return ApiResponse::success($pos->posSummary($tenant));
+    }
+
     public function dailySummary(Request $request, Tenant $tenant, PosService $pos): JsonResponse
     {
         $this->assertAnyCan($request, $tenant, ['pos.manage', 'pos.reports.view']);

@@ -36,6 +36,7 @@ import {
   fetchPosProducts,
   fetchPosShiftReconciliation,
   fetchPosShifts,
+  fetchPosSummary,
   fetchPosSupplierProfile,
   fetchPosSuppliers,
   fetchPosTerminals,
@@ -412,6 +413,16 @@ export function useUpdatePosSupplier(
         queryKey: ["tenants", tenantId, "pos", "suppliers", supplierId],
       });
     },
+  });
+}
+
+export function usePosSummary(tenantId: string | null | undefined) {
+  return useQuery({
+    queryKey: ["tenants", tenantId, "pos", "summary"],
+    queryFn: () => fetchPosSummary(tenantId as string),
+    enabled: Boolean(tenantId),
+    retry: false,
+    refetchInterval: 60_000,
   });
 }
 

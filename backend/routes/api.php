@@ -456,6 +456,7 @@ Route::prefix('v1')->group(function (): void {
             Route::post('/tenants/{tenant:uuid}/pos/suppliers', [PosController::class, 'storeSupplier']);
             Route::get('/tenants/{tenant:uuid}/pos/suppliers/{supplier:uuid}', [PosController::class, 'supplierProfile']);
             Route::patch('/tenants/{tenant:uuid}/pos/suppliers/{supplier:uuid}', [PosController::class, 'updateSupplier']);
+            Route::get('/tenants/{tenant:uuid}/pos/summary', [PosController::class, 'posSummary']);
             Route::get('/tenants/{tenant:uuid}/pos/daily-summary', [PosController::class, 'dailySummary']);
             Route::get('/tenants/{tenant:uuid}/pos/cash-differences', [PosController::class, 'cashDifferences']);
             Route::post('/tenants/{tenant:uuid}/pos/cash-differences/{cashDifference:uuid}/approve', [PosController::class, 'approveCashDifference']);
