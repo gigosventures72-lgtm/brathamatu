@@ -572,7 +572,7 @@ final class ReportService
         $collectedStatuses = ['recorded', 'confirmed', 'succeeded', 'paid', 'completed'];
 
         $rows = DB::table('pos_sale_payments as pay')
-            ->join('pos_sales as s', 's.id', '=', 'pay.sale_id')
+            ->leftJoin('pos_sales as s', 's.id', '=', 'pay.sale_id')
             ->where('pay.tenant_id', $tenant->id)
             ->whereBetween('pay.created_at', [$from, $to])
             ->orderByDesc('pay.created_at')
@@ -582,15 +582,17 @@ final class ReportService
                 's.reference',
                 's.receipt_number',
                 'pay.method',
+                'pay.collection_type',
                 'pay.provider',
                 'pay.status',
                 'pay.amount',
             ])
             ->map(fn ($row) => [
                 'date' => Carbon::parse($row->created_at)->toDateString(),
-                'sale' => $row->reference,
-                'receipt' => $row->receipt_number,
+                'sale' => $row->reference ?? 'Account payment',
+                'receipt' => $row->receipt_number ?? '',
                 'method' => $row->method,
+                'kind' => $row->collection_type === 'credit_collection' ? 'Credit collection' : 'Sale payment',
                 'provider' => $row->provider ?? '',
                 'status' => $row->status,
                 'amount' => round((float) $row->amount, 2),
@@ -598,13 +600,19 @@ final class ReportService
             ->all();
 
         $byMethod = [];
+        $collectionsByMethod = [];
         foreach ($rows as $row) {
             if (! in_array($row['status'], $collectedStatuses, true)) {
                 continue;
             }
-            $byMethod[$row['method']] = ($byMethod[$row['method']] ?? 0) + $row['amount'];
+            if ($row['kind'] === 'Credit collection') {
+                $collectionsByMethod[$row['method']] = ($collectionsByMethod[$row['method']] ?? 0) + $row['amount'];
+            } else {
+                $byMethod[$row['method']] = ($byMethod[$row['method']] ?? 0) + $row['amount'];
+            }
         }
         arsort($byMethod);
+        arsort($collectionsByMethod);
 
         $summary = [
             ['key' => 'payments', 'label' => 'Payments', 'value' => count($rows), 'format' => 'number'],
@@ -614,7 +622,10 @@ final class ReportService
             )), 2), 'format' => 'money'],
         ];
         foreach ($byMethod as $method => $total) {
-            $summary[] = ['key' => 'method_'.str_replace(' ', '_', strtolower($method)), 'label' => ucfirst($method), 'value' => round($total, 2), 'format' => 'money'];
+            $summary[] = ['key' => 'method_'.str_replace(' ', '_', strtolower($method)), 'label' => ucfirst($method).' sales', 'value' => round($total, 2), 'format' => 'money'];
+        }
+        foreach ($collectionsByMethod as $method => $total) {
+            $summary[] = ['key' => 'collection_'.str_replace(' ', '_', strtolower($method)), 'label' => ucfirst($method).' credit collections', 'value' => round($total, 2), 'format' => 'money'];
         }
 
         return [
@@ -623,6 +634,7 @@ final class ReportService
                 ['key' => 'sale', 'label' => 'Sale', 'type' => 'string'],
                 ['key' => 'receipt', 'label' => 'Receipt', 'type' => 'string'],
                 ['key' => 'method', 'label' => 'Method', 'type' => 'string'],
+                ['key' => 'kind', 'label' => 'Kind', 'type' => 'string'],
                 ['key' => 'provider', 'label' => 'Provider', 'type' => 'string'],
                 ['key' => 'status', 'label' => 'Status', 'type' => 'string'],
                 ['key' => 'amount', 'label' => 'Amount', 'type' => 'money'],

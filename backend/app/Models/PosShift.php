@@ -79,8 +79,15 @@ class PosShift extends Model
             ->where('payment_method', 'cash')
             ->whereDoesntHave('payments')
             ->sum('total_amount');
+        $attributedCash = (float) PosSalePayment::query()
+            ->where('shift_id', $this->id)
+            ->where('method', 'cash')
+            ->where(fn ($query) => $query
+                ->whereNull('sale_id')
+                ->orWhereNotIn('sale_id', $saleIdsWithPayments))
+            ->sum('amount');
 
-        return $splitCash + $legacyCash;
+        return $splitCash + $legacyCash + $attributedCash;
     }
 
     public function totalCashRefunds(): float

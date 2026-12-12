@@ -2019,20 +2019,27 @@ final class PosService
                             ->where('shift_id', $shift->id)
                             ->whereIn('status', ['completed', 'partially_returned', 'returned'])));
             })
-            ->get(['method', 'amount']);
-        $salesByMethod = fn (string $method): float => (float) $tendered->where('method', $method)->sum('amount');
+            ->get(['method', 'amount', 'collection_type']);
+        $tenderedSales = $tendered->where('collection_type', '!=', 'credit_collection');
+        $tenderedCollections = $tendered->where('collection_type', 'credit_collection');
+        $salesByMethod = fn (string $method): float => (float) $tenderedSales->where('method', $method)->sum('amount');
+        $collectionsByMethod = fn (string $method): float => (float) $tenderedCollections->where('method', $method)->sum('amount');
         $cashSales = $salesByMethod('cash');
+        $cashCollections = $collectionsByMethod('cash');
         $cashRefunds = (float) $returns->where('refund_method', 'cash')->sum('total_amount');
 
         return [
             'shift_id' => $shift->uuid,
             'opening_float' => (float) $shift->opening_float,
-            'expected_cash' => (float) $shift->opening_float + $cashSales - $cashRefunds,
+            'expected_cash' => (float) $shift->opening_float + $cashSales + $cashCollections - $cashRefunds,
             'actual_cash' => $shift->actual_cash !== null ? (float) $shift->actual_cash : null,
             'cash_variance' => $shift->cash_variance !== null ? (float) $shift->cash_variance : null,
             'cash_sales' => $cashSales,
+            'cash_collections' => $cashCollections,
             'card_sales' => $salesByMethod('card'),
+            'card_collections' => $collectionsByMethod('card'),
             'mpesa_sales' => $salesByMethod('mpesa'),
+            'mpesa_collections' => $collectionsByMethod('mpesa'),
             'cash_refunds' => $cashRefunds,
             'total_sales' => $shift->totalSales(),
             'transaction_count' => $sales->count(),

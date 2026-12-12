@@ -206,6 +206,33 @@ export function PosShiftsPanel({ tenantId }: { tenantId: string | undefined }) {
                           <span className="text-gray-500">M-Pesa sales</span>
                           <span>{money(reconciliationQuery.data.mpesa_sales)}</span>
                         </div>
+                        {(reconciliationQuery.data.cash_collections ?? 0) > 0 ||
+                        (reconciliationQuery.data.card_collections ?? 0) > 0 ||
+                        (reconciliationQuery.data.mpesa_collections ?? 0) > 0 ? (
+                          <div className="space-y-2 border-t border-gray-100 pt-2">
+                            <p className="text-xs font-medium uppercase tracking-wide text-gray-400">
+                              Credit collections
+                            </p>
+                            <div className="flex justify-between">
+                              <span className="text-gray-500">Cash collections</span>
+                              <span>
+                                {money(reconciliationQuery.data.cash_collections ?? 0)}
+                              </span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span className="text-gray-500">Card collections</span>
+                              <span>
+                                {money(reconciliationQuery.data.card_collections ?? 0)}
+                              </span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span className="text-gray-500">M-Pesa collections</span>
+                              <span>
+                                {money(reconciliationQuery.data.mpesa_collections ?? 0)}
+                              </span>
+                            </div>
+                          </div>
+                        ) : null}
                         <div className="flex justify-between font-medium">
                           <span>Total sales</span>
                           <span>{money(reconciliationQuery.data.total_sales)}</span>

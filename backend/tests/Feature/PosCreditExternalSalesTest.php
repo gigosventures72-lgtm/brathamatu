@@ -267,13 +267,16 @@ class PosCreditExternalSalesTest extends TestCase
             ->assertJsonPath('data.payment_status', 'paid')
             ->assertJsonPath('data.payments.2.collection_type', 'credit_collection');
 
-        // The cash collection must appear in the open shift's expected cash.
+        // The cash collection must appear in the open shift's expected cash,
+        // reported separately from cash sales.
         $shift = PosShift::where('tenant_id', $tenant->id)->where('status', 'open')->firstOrFail();
         $recon = $this->as($owner, $tenant)
             ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/shifts/{$shift->uuid}/reconciliation")
             ->assertOk()
             ->json('data');
-        $this->assertSame(100.0, (float) $recon['cash_sales']);
+        $this->assertSame(0.0, (float) $recon['cash_sales']);
+        $this->assertSame(100.0, (float) $recon['cash_collections']);
+        $this->assertSame(100.0, (float) $recon['expected_cash']);
     }
 
     public function test_external_sale_deducts_stock_only_when_branch_is_set(): void
