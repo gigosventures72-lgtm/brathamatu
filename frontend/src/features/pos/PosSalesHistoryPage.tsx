@@ -279,7 +279,7 @@ export function PosSalesHistoryPage() {
             ))}
           </Select>
           <Select
-            label="Payment"
+            label="Sale mode"
             value={paymentMethod}
             onChange={(e) => {
               setPaymentMethod(e.target.value);
@@ -347,7 +347,7 @@ export function PosSalesHistoryPage() {
                 "Terminal / channel",
                 "Cashier",
                 "Customer",
-                "Payment",
+                "Sale mode",
                 "Balance",
                 "Status",
                 "Total",
