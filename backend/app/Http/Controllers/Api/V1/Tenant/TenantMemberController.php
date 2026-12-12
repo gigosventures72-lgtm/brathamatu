@@ -6,16 +6,20 @@ use App\Http\Controllers\Api\V1\Tenant\Concerns\ChecksTenantAccess;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\Department;
+use App\Models\Permission;
 use App\Models\Role;
 use App\Models\Tenant;
 use App\Models\TenantActivity;
 use App\Models\User;
+use App\Models\UserPermissionOverride;
 use App\Services\Audit\AuditLogger;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\Rule;
 
 final class TenantMemberController extends Controller
 {
@@ -46,8 +50,12 @@ final class TenantMemberController extends Controller
             )->unique()->all())->pluck('name', 'slug')
             : collect();
 
+        $grantedPermissions = $view === 'active'
+            ? $this->grantedPermissionsFor($tenant, $memberships->pluck('user_id')->all())
+            : collect();
+
         $members = $memberships
-            ->map(function ($membership) use ($tenant, $branches, $activities, $departments, $view, $archivedByUsers, $archivedRoleNames): array {
+            ->map(function ($membership) use ($tenant, $branches, $activities, $departments, $view, $archivedByUsers, $archivedRoleNames, $grantedPermissions): array {
                 $user = $membership->user;
 
                 return [
@@ -69,6 +77,9 @@ final class TenantMemberController extends Controller
                         ? ($archivedByUsers->get($membership->archived_by)?->name)
                         : null,
                     'previous_scopes' => $view === 'archived' ? ($membership->archive_snapshot['scopes'] ?? null) : null,
+                    'permissions' => $view === 'active'
+                        ? ($grantedPermissions->get($user->id, collect())->values()->all())
+                        : [],
                     'branch_scopes' => $user->branchScopes()
                         ->where('tenant_id', $tenant->id)
                         ->get()
@@ -120,6 +131,8 @@ final class TenantMemberController extends Controller
             'activity_ids.*' => ['string'],
             'department_ids' => ['sometimes', 'nullable', 'array'],
             'department_ids.*' => ['string'],
+            'permissions' => ['sometimes', 'array', 'max:20'],
+            'permissions.*' => ['string', Rule::in(UserPermissionOverride::GRANTABLE_PERMISSIONS)],
         ]);
 
         abort_if(
@@ -182,7 +195,7 @@ final class TenantMemberController extends Controller
             abort_if(count($departmentScopeIds) !== count($uuids), 422, 'One or more departments do not belong to this organisation.');
         }
 
-        DB::transaction(function () use ($tenant, $user, $roles, $branchIds, $activityScopeIds, $departmentScopeIds): void {
+        DB::transaction(function () use ($tenant, $user, $roles, $branchIds, $activityScopeIds, $departmentScopeIds, $data): void {
             if ($roles !== null) {
                 DB::table('user_roles')->where('user_id', $user->id)->where('tenant_id', $tenant->id)->delete();
                 foreach ($roles as $role) {
@@ -234,7 +247,21 @@ final class TenantMemberController extends Controller
                     ]);
                 }
             }
+
+            if (array_key_exists('permissions', $data)) {
+                UserPermissionOverride::syncGrantableOverrides(
+                    $user,
+                    $tenant,
+                    array_values($data['permissions'] ?? []),
+                );
+            }
         });
+
+        if (array_key_exists('permissions', $data)) {
+            $audit->log('member.permissions_updated', $user, null, null, [
+                'permissions' => array_values($data['permissions'] ?? []),
+            ], $tenant->id);
+        }
 
         if ($roles !== null) {
             $audit->log('member.roles_updated', $user, null, null, ['roles' => $roles->pluck('slug')->all()], $tenant->id);
@@ -394,6 +421,24 @@ final class TenantMemberController extends Controller
         );
     }
 
+    /**
+     * Grantable permission slugs per user, keyed by user id.
+     *
+     * @param  array<int, int>  $userIds
+     * @return Collection<int, Collection<int, string>>
+     */
+    private function grantedPermissionsFor(Tenant $tenant, array $userIds): Collection
+    {
+        return UserPermissionOverride::whereIn('user_id', $userIds)
+            ->where('tenant_id', $tenant->id)
+            ->where('effect', 'grant')
+            ->whereIn('permission_id', Permission::whereIn('slug', UserPermissionOverride::GRANTABLE_PERMISSIONS)->select('id'))
+            ->with('permission')
+            ->get()
+            ->groupBy('user_id')
+            ->map(fn ($overrides) => $overrides->map(fn ($override): string => $override->permission->slug)->unique()->values());
+    }
+
     private function memberPayload(Tenant $tenant, User $user): array
     {
         return [
@@ -402,6 +447,7 @@ final class TenantMemberController extends Controller
             'email' => $user->email,
             'status' => 'active',
             'roles' => $user->roles()->wherePivot('tenant_id', $tenant->id)->get()->map(fn ($role) => ['slug' => $role->slug, 'name' => $role->name])->values(),
+            'permissions' => UserPermissionOverride::grantedSlugs($user, $tenant),
             'branch_scopes' => $user->branchScopes()->where('tenant_id', $tenant->id)->get()->map(function ($scope): ?array {
                 $branch = Branch::find($scope->branch_id);
 

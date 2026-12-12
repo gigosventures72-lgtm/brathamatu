@@ -34,7 +34,12 @@ import { useAnalytics } from "../../lib/reporting/hooks";
 import { useTenantStocktakeJobs } from "../../lib/stocktake/hooks";
 import { usePosSales, usePosShifts, usePosSummary } from "../../lib/pos/hooks";
 import { useWorkforceAssignments } from "../../lib/workforce/hooks";
-import { formatDate, formatOperatingMode, formatStatusLabel } from "../../lib/formatting";
+import {
+  formatDate,
+  formatMoney,
+  formatOperatingMode,
+  formatStatusLabel,
+} from "../../lib/formatting";
 import type { ReactNode } from "react";
 import { StatusBadge } from "../stocktake/shared";
 import { PlatformDashboard } from "./PlatformDashboard";
@@ -378,6 +383,17 @@ export function DashboardPage() {
   const tenantStats: ReactNode[] = posModuleFirst
     ? [...posStats, ...(stocktakeStat ? [stocktakeStat] : [])]
     : [...(stocktakeStat ? [stocktakeStat] : []), ...posStats];
+  tenantStats.push(
+    <StatCard
+      key="discounts-today"
+      label="Discounts given today"
+      value={formatMoney(dashboard?.stats.discounts_given_today ?? 0, "KES")}
+      hint={`${dashboard?.stats.discounted_sales_today ?? 0} discounted sale${
+        (dashboard?.stats.discounted_sales_today ?? 0) === 1 ? "" : "s"
+      } today`}
+      icon={<Coins />}
+    />,
+  );
   if (canViewCatalogue) {
     tenantStats.push(
       <StatCard

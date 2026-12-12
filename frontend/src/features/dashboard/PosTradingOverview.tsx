@@ -149,6 +149,13 @@ export function PosTradingOverview({
                 value={money(today.returns_total)}
                 hint={today.cash_refunds > 0 ? `${money(today.cash_refunds)} cash back` : undefined}
               />
+              <BreakdownRow
+                label="Discounts given"
+                value={money(today.discounts_total ?? 0)}
+                hint={`${today.discounted_sales ?? 0} discounted sale${
+                  (today.discounted_sales ?? 0) === 1 ? "" : "s"
+                }`}
+              />
               <div className="flex items-center justify-between gap-3 py-2 text-sm font-semibold">
                 <span className="text-ws-text">Net takings</span>
                 <span className="font-mono tabular-nums text-ws-text">{money(takingsTotal)}</span>

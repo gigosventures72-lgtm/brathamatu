@@ -111,6 +111,8 @@ function permissionLabel(permission: string): string {
     "pos.shift.open": "Open POS shifts",
     "pos.shift.close": "Close POS shifts",
     "pos.manage": "Manage POS terminals and settings",
+    "pos.discount.approve": "Approve discount requests",
+    "pos.discount.create": "Give discounts at POS (optional grant)",
     "integration.manage": "Manage integrations",
     "settings.manage": "Manage platform settings",
     "pricing.manage": "Manage pricing",
@@ -126,8 +128,8 @@ function RoleChecklist({ roles }: { roles: TenantRole[] }) {
     <Card title="Role and permissions checklist">
       <p className="mb-4 text-sm text-gray-600">
         Each role is a preset permission bundle. Select the least-privileged role that fits the
-        person’s work. You can assign multiple roles to an accepted member; individual permissions
-        are not granted outside these audited role bundles.
+        person’s work. You can assign multiple roles to an accepted member; a small set of extra
+        permissions (like giving POS discounts) can also be granted individually.
       </p>
       <div className="grid gap-3 lg:grid-cols-2">
         {roles
@@ -248,6 +250,7 @@ function MemberEditor({
   const [selectedDepartments, setSelectedDepartments] = useState<string[]>(
     member.department_scopes.map((scope) => scope.id),
   );
+  const [selectedPermissions, setSelectedPermissions] = useState<string[]>(member.permissions);
 
   function toggle(list: string[], value: string): string[] {
     return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
@@ -329,6 +332,26 @@ function MemberEditor({
         />
       </div>
 
+      <div>
+        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
+          Extra permissions
+        </p>
+        <label className="flex items-center gap-2 text-sm text-gray-700">
+          <input
+            type="checkbox"
+            className="h-4 w-4 rounded border-gray-300"
+            checked={selectedPermissions.includes("pos.discount.create")}
+            onChange={() =>
+              setSelectedPermissions((current) => toggle(current, "pos.discount.create"))
+            }
+          />
+          Allow giving discounts at POS
+        </label>
+        <p className="mt-1 text-xs text-gray-500">
+          Optional — grant this only to cashiers who may apply discounts without a manager.
+        </p>
+      </div>
+
       <div className="flex flex-wrap gap-2">
         <Button
           loading={update.isPending}
@@ -340,6 +363,7 @@ function MemberEditor({
                 branch_ids: selectedBranches,
                 activity_ids: selectedActivities,
                 department_ids: selectedDepartments,
+                permissions: selectedPermissions,
               },
               {
                 onSuccess: onDone,
@@ -423,6 +447,7 @@ function InvitationsSection({
     branch_ids: [] as string[],
     activity_ids: [] as string[],
     department_ids: [] as string[],
+    allow_discount: false,
   });
   const [editingInvitationId, setEditingInvitationId] = useState<string | null>(null);
   const [editValues, setEditValues] = useState({
@@ -430,6 +455,7 @@ function InvitationsSection({
     branch_ids: [] as string[],
     activity_ids: [] as string[],
     department_ids: [] as string[],
+    allow_discount: false,
   });
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -458,6 +484,7 @@ function InvitationsSection({
         branch_ids: values.branch_ids,
         activity_ids: values.activity_ids,
         department_ids: values.department_ids,
+        permissions: values.allow_discount ? ["pos.discount.create"] : [],
       },
       {
         onSuccess: (invitation) => {
@@ -467,6 +494,7 @@ function InvitationsSection({
             branch_ids: [],
             activity_ids: [],
             department_ids: [],
+            allow_discount: false,
           });
           setNotice(invitationEmailNotice(invitation.email, invitation.email_status));
         },
@@ -487,6 +515,7 @@ function InvitationsSection({
         branch_ids: editValues.branch_ids,
         activity_ids: editValues.activity_ids,
         department_ids: editValues.department_ids,
+        permissions: editValues.allow_discount ? ["pos.discount.create"] : [],
       },
       {
         onSuccess: () => {
@@ -562,6 +591,21 @@ function InvitationsSection({
                   hint="Leave all unchecked for every department."
                 />
               </div>
+              <label className="mt-4 flex items-center gap-2 text-sm text-gray-700">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 rounded border-gray-300"
+                  checked={values.allow_discount}
+                  onChange={(event) =>
+                    setValues((v) => ({ ...v, allow_discount: event.target.checked }))
+                  }
+                />
+                Allow giving discounts at POS
+              </label>
+              <p className="mt-1 text-xs text-gray-500">
+                Optional — the member can request discounts at the till; larger discounts may still
+                need approval.
+              </p>
             </div>
             <div>
               <Button type="submit" loading={create.isPending}>
@@ -646,6 +690,8 @@ function InvitationsSection({
                               branch_ids: invitation.branch_ids,
                               activity_ids: invitation.activity_ids,
                               department_ids: invitation.department_ids,
+                              allow_discount:
+                                invitation.permissions.includes("pos.discount.create"),
                             });
                           }}
                         >
@@ -737,6 +783,20 @@ function InvitationsSection({
                                 hint="Leave all unchecked for every department."
                               />
                             </div>
+                            <label className="flex items-center gap-2 text-sm text-gray-700">
+                              <input
+                                type="checkbox"
+                                className="h-4 w-4 rounded border-gray-300"
+                                checked={editValues.allow_discount}
+                                onChange={(event) =>
+                                  setEditValues((current) => ({
+                                    ...current,
+                                    allow_discount: event.target.checked,
+                                  }))
+                                }
+                              />
+                              Allow giving discounts at POS
+                            </label>
                           </div>
                           {roles.find((role) => role.slug === editValues.role) && (
                             <div className="rounded-lg border border-brand-200 bg-brand-50 p-3">
@@ -949,6 +1009,11 @@ export function TeamPage() {
                           {role.name}
                         </span>
                       ))}
+                      {member.permissions.includes("pos.discount.create") && (
+                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800">
+                          Can give discounts
+                        </span>
+                      )}
                     </div>
                   </td>
                   <td className="px-4 py-3 text-gray-600">

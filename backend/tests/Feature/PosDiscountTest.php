@@ -10,6 +10,7 @@ use App\Models\PosTerminal;
 use App\Models\Tenant;
 use App\Models\TenantEntitlement;
 use App\Models\User;
+use App\Models\UserPermissionOverride;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -51,10 +52,13 @@ class PosDiscountTest extends TestCase
      */
     private function posTenant(): array
     {
-        $tenant = Tenant::create(['name' => 'Discount Retail', 'status' => 'active']);
+        $tenant = Tenant::create(['name' => 'Discount Retail', 'status' => 'active', 'requested_modules' => ['pos', 'stocktaking']]);
         $owner = $this->memberOf($tenant);
         $cashier = $this->memberOf($tenant, 'pos-cashier');
         $manager = $this->memberOf($tenant, 'pos-manager');
+
+        // Cashiers only give discounts when the tenant grants the permission.
+        UserPermissionOverride::syncGrantableOverrides($cashier, $tenant, ['pos.discount.create']);
 
         // Grant POS sales capability for testing
         $capability = BusinessCapability::query()->where('slug', 'pos.sales')->first();
@@ -732,6 +736,7 @@ class PosDiscountTest extends TestCase
         ['tenant' => $tenant, 'cashier' => $cashier, 'manager' => $manager] = $context;
 
         $secondCashier = $this->memberOf($tenant, 'pos-cashier');
+        UserPermissionOverride::syncGrantableOverrides($secondCashier, $tenant, ['pos.discount.create']);
 
         $request = $this->as($cashier, $tenant)
             ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/discount-requests", $this->requestPayload($context['terminal'], $context['variant']))
@@ -808,5 +813,93 @@ class PosDiscountTest extends TestCase
             ))
             ->assertUnprocessable()
             ->assertJsonPath('error.details.discount_request_id.0', 'This discount was authorised during a previous shift. Request a new discount.');
+    }
+
+    public function test_cashier_without_the_discount_permission_cannot_request_discounts(): void
+    {
+        $context = $this->posTenant();
+        ['tenant' => $tenant] = $context;
+
+        $cashier = $this->memberOf($tenant, 'pos-cashier');
+
+        $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/discount-requests", $this->requestPayload($context['terminal'], $context['variant']))
+            ->assertForbidden();
+
+        // Direct line discounts on a sale are blocked the same way.
+        $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                'terminal_id' => $context['terminal']->uuid,
+                'payment_method' => 'cash',
+                'cash_tendered' => 1000,
+                'items' => [['variant_id' => $context['variant'], 'quantity' => 1, 'discount_amount' => 10]],
+            ])
+            ->assertUnprocessable()
+            ->assertJsonPath('error.details.items.0', 'You need permission to give discounts. Ask a manager or request approval.');
+    }
+
+    public function test_admin_can_grant_and_revoke_the_discount_permission_on_a_member(): void
+    {
+        $context = $this->posTenant();
+        ['tenant' => $tenant, 'owner' => $owner] = $context;
+
+        $cashier = $this->memberOf($tenant, 'pos-cashier');
+
+        $this->as($owner, $tenant)
+            ->patchJson("/api/v1/tenants/{$tenant->uuid}/members/{$cashier->uuid}", [
+                'permissions' => ['pos.manage'],
+            ])
+            ->assertUnprocessable();
+
+        $this->as($owner, $tenant)
+            ->patchJson("/api/v1/tenants/{$tenant->uuid}/members/{$cashier->uuid}", [
+                'permissions' => ['pos.discount.create'],
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.permissions.0', 'pos.discount.create');
+
+        $this->assertTrue($cashier->fresh()->hasPermission('pos.discount.create', $tenant->id));
+
+        $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/discount-requests", $this->requestPayload($context['terminal'], $context['variant']))
+            ->assertCreated();
+
+        $this->as($owner, $tenant)
+            ->patchJson("/api/v1/tenants/{$tenant->uuid}/members/{$cashier->uuid}", [
+                'permissions' => [],
+            ])
+            ->assertOk()
+            ->assertJsonCount(0, 'data.permissions');
+
+        $this->assertFalse($cashier->fresh()->hasPermission('pos.discount.create', $tenant->id));
+    }
+
+    public function test_dashboard_reports_discounts_given_today(): void
+    {
+        $context = $this->posTenant();
+        ['tenant' => $tenant, 'cashier' => $cashier, 'manager' => $manager] = $context;
+
+        $request = $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/discount-requests", $this->requestPayload($context['terminal'], $context['variant']))
+            ->assertCreated()
+            ->json('data');
+        $this->as($manager, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/discount-requests/{$request['id']}/approve")
+            ->assertOk();
+        $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", $this->salePayload(
+                $context['terminal'],
+                $context['variant'],
+                ['discount_request_id' => $request['id']],
+            ))
+            ->assertCreated();
+
+        $stats = $this->as($context['owner'], $tenant)
+            ->getJson('/api/v1/dashboard')
+            ->assertOk()
+            ->json('data.stats');
+
+        $this->assertEquals(30.0, $stats['discounts_given_today']);
+        $this->assertSame(1, $stats['discounted_sales_today']);
     }
 }

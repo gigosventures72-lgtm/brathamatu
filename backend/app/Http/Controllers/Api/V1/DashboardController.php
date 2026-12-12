@@ -4,11 +4,13 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\Catalogue;
+use App\Models\PosSale;
 use App\Models\Tenant;
 use App\Services\Tenancy\TenantContext;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 
 final class DashboardController extends Controller
 {
@@ -45,6 +47,16 @@ final class DashboardController extends Controller
             && $catalogue->currentVersion !== null
             && $catalogue->currentVersion->product_count > 0;
 
+        $discountedSalesToday = $tenant !== null && $tenant->hasRequestedModule('pos')
+            ? PosSale::query()
+                ->where('tenant_id', $tenant->id)
+                ->whereDate('created_at', Carbon::today())
+                ->whereIn('status', ['completed', 'partially_returned', 'returned'])
+                ->where('discount_amount', '>', 0)
+                ->selectRaw('COUNT(*) AS sales_count, COALESCE(SUM(discount_amount), 0) AS discount_total')
+                ->first()
+            : null;
+
         return ApiResponse::success([
             'workspace' => match (true) {
                 $platformRoles->isNotEmpty() => 'platform',
@@ -71,6 +83,8 @@ final class DashboardController extends Controller
                 'unread_notifications' => 0,
                 'branches' => $canViewBranches ? $tenant->branches()->where('status', 'active')->count() : 0,
                 'catalogue_products' => $catalogue?->currentVersion?->product_count ?? 0,
+                'discounts_given_today' => round((float) ($discountedSalesToday->discount_total ?? 0), 2),
+                'discounted_sales_today' => (int) ($discountedSalesToday->sales_count ?? 0),
             ],
             'onboarding' => [
                 'has_tenant' => $user->memberships()->where('status', 'active')->exists(),

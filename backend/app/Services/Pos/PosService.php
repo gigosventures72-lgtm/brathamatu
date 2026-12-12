@@ -861,6 +861,11 @@ final class PosService
         $taxAmount = round($taxAmount, 2);
         $discountAmount = round($discountAmount, 2);
 
+        // Client-supplied line discounts bypass the approval workflow, so they
+        // require the discount permission. Approved discount requests are
+        // authorised upstream and handled below.
+        $this->assertCanApplyDirectDiscounts($tenant, $user, $discountAmount);
+
         $discountRequest = null;
         $discountReason = null;
         if (! empty($data['discount_request_id'])) {
@@ -1055,6 +1060,23 @@ final class PosService
     /**
      * @return array{0: string, 1: ?float, 2: float, 3: list<array{method: string, amount: float, reference: ?string}>}
      */
+    private function assertCanApplyDirectDiscounts(Tenant $tenant, User $user, float $discountAmount): void
+    {
+        if ($discountAmount <= 0.005) {
+            return;
+        }
+
+        $allowed = $user->hasPermission('pos.discount.create', $tenant->id)
+            || $user->hasPermission('pos.discount.approve', $tenant->id)
+            || $user->hasPermission('pos.manage', $tenant->id);
+
+        if (! $allowed) {
+            throw ValidationException::withMessages([
+                'items' => ['You need permission to give discounts. Ask a manager or request approval.'],
+            ]);
+        }
+    }
+
     private function resolveSalePayments(array $data, float $totalAmount): array
     {
         $method = $data['payment_method'] ?? 'cash';
@@ -1305,6 +1327,7 @@ final class PosService
 
         $subtotal = round($subtotal, 2);
         $discountAmount = round($discountAmount, 2);
+        $this->assertCanApplyDirectDiscounts($tenant, $user, $discountAmount);
         $totalAmount = round($subtotal + $taxAmount - $discountAmount, 2);
 
         [$paymentMethod, $cashTendered, $cashChange, $payments] = $this->resolveSalePayments($data, $totalAmount);
@@ -2425,6 +2448,8 @@ final class PosService
                 'card_collections' => $sumByMethod($collections, 'card'),
                 'returns_total' => round((float) $todayReturns->sum('total_amount'), 2),
                 'cash_refunds' => round((float) $todayReturns->where('refund_method', 'cash')->sum('total_amount'), 2),
+                'discounts_total' => round((float) (clone $todaySales)->where('discount_amount', '>', 0)->sum('discount_amount'), 2),
+                'discounted_sales' => (clone $todaySales)->where('discount_amount', '>', 0)->count(),
             ],
             'receivables' => [
                 'debtor_count' => $debtorRows->count(),

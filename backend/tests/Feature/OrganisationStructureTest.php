@@ -87,6 +87,36 @@ class OrganisationStructureTest extends TestCase
         $this->assertSame('accepted', $invitation->fresh()->status);
     }
 
+    public function test_invitation_permission_grants_are_stored_and_applied_on_acceptance(): void
+    {
+        Mail::fake();
+        $tenant = Tenant::create(['name' => 'Acme Retail', 'status' => 'active']);
+        $owner = $this->memberOf($tenant);
+
+        $this->as($owner, $tenant)->postJson("/api/v1/tenants/{$tenant->uuid}/invitations", [
+            'email' => 'discount.cashier@example.test',
+            'role' => 'pos-cashier',
+            'permissions' => ['pos.discount.create'],
+        ])->assertCreated()
+            ->assertJsonPath('data.permissions.0', 'pos.discount.create');
+
+        $this->as($owner, $tenant)->postJson("/api/v1/tenants/{$tenant->uuid}/invitations", [
+            'email' => 'over.privileged@example.test',
+            'role' => 'pos-cashier',
+            'permissions' => ['pos.manage'],
+        ])->assertUnprocessable();
+
+        $token = $this->queuedInvitationToken('discount.cashier@example.test');
+        $invitee = User::factory()->create(['email' => 'discount.cashier@example.test']);
+        $this->app->make('auth')->forgetGuards();
+        $this->withToken($invitee->createToken('test')->plainTextToken)
+            ->postJson("/api/v1/invitations/{$token}/accept")
+            ->assertOk();
+
+        $this->assertTrue($invitee->fresh()->hasPermission('pos.discount.create', $tenant->id));
+        $this->assertFalse($invitee->fresh()->hasPermission('pos.manage', $tenant->id));
+    }
+
     public function test_member_activity_and_department_scopes_are_replaced_and_tenant_scoped(): void
     {
         $tenant = Tenant::create(['name' => 'Acme Retail', 'status' => 'active']);

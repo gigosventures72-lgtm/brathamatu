@@ -13,6 +13,7 @@ use App\Models\Role;
 use App\Models\Tenant;
 use App\Models\TenantActivity;
 use App\Models\User;
+use App\Models\UserPermissionOverride;
 use App\Services\Audit\AuditLogger;
 use App\Services\Email\TransactionalEmailService;
 use App\Support\ApiResponse;
@@ -60,6 +61,8 @@ final class InvitationController extends Controller
             'activity_ids.*' => ['required', 'string', 'distinct'],
             'department_ids' => ['sometimes', 'array', 'max:100'],
             'department_ids.*' => ['required', 'string', 'distinct'],
+            'permissions' => ['sometimes', 'array', 'max:20'],
+            'permissions.*' => ['string', Rule::in(UserPermissionOverride::GRANTABLE_PERMISSIONS)],
         ]);
 
         $email = Str::lower($data['email']);
@@ -90,10 +93,11 @@ final class InvitationController extends Controller
             ? null
             : Str::password(24);
 
-        $invitation = DB::transaction(function () use ($tenant, $email, $role, $branchIds, $activityIds, $departmentIds, $token, $temporaryPassword, $request): Invitation {
+        $invitation = DB::transaction(function () use ($tenant, $email, $role, $branchIds, $activityIds, $departmentIds, $token, $temporaryPassword, $request, $data): Invitation {
             $invitation = $tenant->invitations()->create([
                 'email' => $email,
                 'role_id' => $role->id,
+                'permissions' => array_values($data['permissions'] ?? []),
                 'branch_id' => count($branchIds) === 1 ? $branchIds[0] : null,
                 'token_hash' => hash('sha256', $token),
                 'initial_password_hash' => $temporaryPassword === null ? null : Hash::make($temporaryPassword),
@@ -167,6 +171,8 @@ final class InvitationController extends Controller
             'activity_ids.*' => ['required', 'string', 'distinct'],
             'department_ids' => ['sometimes', 'array', 'max:100'],
             'department_ids.*' => ['required', 'string', 'distinct'],
+            'permissions' => ['sometimes', 'array', 'max:20'],
+            'permissions.*' => ['string', Rule::in(UserPermissionOverride::GRANTABLE_PERMISSIONS)],
         ]);
 
         abort_unless($invitation->isPending(), 422, 'Only active pending invitations can be edited.');
@@ -193,10 +199,11 @@ final class InvitationController extends Controller
             'department_ids' => $invitation->departmentScopes->pluck('uuid')->values()->all(),
         ];
 
-        DB::transaction(function () use ($invitation, $role, $branchIds, $activityIds, $departmentIds): void {
+        DB::transaction(function () use ($invitation, $role, $branchIds, $activityIds, $departmentIds, $data): void {
             $invitation->forceFill([
                 'role_id' => $role->id,
                 ...($branchIds !== null ? ['branch_id' => count($branchIds) === 1 ? $branchIds[0] : null] : []),
+                ...(array_key_exists('permissions', $data) ? ['permissions' => array_values($data['permissions'] ?? [])] : []),
             ])->save();
 
             $this->syncScopes($invitation, $branchIds, $activityIds, $departmentIds);
@@ -277,6 +284,7 @@ final class InvitationController extends Controller
             }
 
             $this->applyScopesToUser($invitation, $tenant, $user);
+            UserPermissionOverride::syncGrantableOverrides($user, $tenant, $invitation->permissions ?? []);
 
             $invitation->update([
                 'status' => 'accepted',
@@ -344,6 +352,7 @@ final class InvitationController extends Controller
                 $user->roles()->syncWithoutDetaching([$invitation->role_id => ['tenant_id' => $tenant->id]]);
             }
             $this->applyScopesToUser($invitation, $tenant, $user);
+            UserPermissionOverride::syncGrantableOverrides($user, $tenant, $invitation->permissions ?? []);
 
             $invitation->forceFill([
                 'status' => 'accepted',
@@ -482,6 +491,7 @@ final class InvitationController extends Controller
                 'id' => $department->uuid,
                 'name' => $department->name,
             ])->values(),
+            'permissions' => $invitation->permissions ?? [],
             'status' => $invitation->isPending() ? 'pending' : ($invitation->expires_at?->isPast() && $invitation->status === 'pending' ? 'expired' : $invitation->status),
             'expires_at' => $invitation->expires_at?->toIso8601String(),
             'accepted_at' => $invitation->accepted_at?->toIso8601String(),

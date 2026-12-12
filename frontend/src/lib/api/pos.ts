@@ -439,6 +439,8 @@ export const posSummarySchema = z.object({
     card_collections: z.number(),
     returns_total: z.number(),
     cash_refunds: z.number(),
+    discounts_total: z.number().default(0),
+    discounted_sales: z.number().default(0),
   }),
   receivables: z.object({
     debtor_count: z.number(),

@@ -52,7 +52,7 @@ final class PosDiscountController extends Controller
 
     public function allowance(Request $request, Tenant $tenant, DiscountService $discounts): JsonResponse
     {
-        $this->assertAnyCan($request, $tenant, ['pos.sales.create', 'pos.manage']);
+        $this->assertAnyCan($request, $tenant, ['pos.sales.create', 'pos.manage', 'pos.discount.create', 'pos.discount.approve']);
         $data = $request->validate([
             'terminal_id' => ['required', 'string', 'max:64'],
         ]);
@@ -74,7 +74,7 @@ final class PosDiscountController extends Controller
 
     public function requests(Request $request, Tenant $tenant, DiscountService $discounts): JsonResponse
     {
-        $this->assertAnyCan($request, $tenant, ['pos.sales.create', 'pos.manage', 'pos.discount.approve']);
+        $this->assertAnyCan($request, $tenant, ['pos.sales.create', 'pos.manage', 'pos.discount.approve', 'pos.discount.create']);
         $filters = $request->validate([
             'status' => ['nullable', 'string', 'in:pending,approved,rejected,cancelled,expired,consumed'],
             'scope' => ['nullable', 'string', 'in:sale,line'],
@@ -86,7 +86,7 @@ final class PosDiscountController extends Controller
 
     public function store(Request $request, Tenant $tenant, DiscountService $discounts): JsonResponse
     {
-        $this->assertAnyCan($request, $tenant, ['pos.sales.create', 'pos.manage']);
+        $this->assertAnyCan($request, $tenant, ['pos.discount.create', 'pos.discount.approve', 'pos.manage']);
         $data = $request->validate([
             'terminal_id' => ['required', 'string', 'max:64'],
             'activity_id' => ['nullable', 'string', 'max:64'],

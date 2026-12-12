@@ -850,6 +850,7 @@ export function useCreateInvitation(tenantId: string | undefined) {
       branch_ids?: string[];
       activity_ids?: string[];
       department_ids?: string[];
+      permissions?: string[];
     }) => invitationSchema.parse(await api.post(`/tenants/${tenantId}/invitations`, input)),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["tenants", tenantId, "invitations"] });
@@ -867,12 +868,14 @@ export function useUpdateInvitation(tenantId: string | undefined) {
       branch_ids,
       activity_ids,
       department_ids,
+      permissions,
     }: {
       invitationId: string;
       role: string;
       branch_ids?: string[];
       activity_ids?: string[];
       department_ids?: string[];
+      permissions?: string[];
     }) =>
       invitationSchema.parse(
         await api.patch(`/tenants/${tenantId}/invitations/${invitationId}`, {
@@ -880,6 +883,7 @@ export function useUpdateInvitation(tenantId: string | undefined) {
           ...(branch_ids !== undefined ? { branch_ids } : {}),
           ...(activity_ids !== undefined ? { activity_ids } : {}),
           ...(department_ids !== undefined ? { department_ids } : {}),
+          ...(permissions !== undefined ? { permissions } : {}),
         }),
       ),
     onSuccess: () => {
@@ -991,12 +995,14 @@ export function useUpdateMember(tenantId: string | undefined) {
       branch_ids,
       activity_ids,
       department_ids,
+      permissions,
     }: {
       userId: string;
       roles?: string[];
       branch_ids?: string[];
       activity_ids?: string[];
       department_ids?: string[];
+      permissions?: string[];
     }) =>
       memberSchema.parse(
         await api.patch(`/tenants/${tenantId}/members/${userId}`, {
@@ -1004,6 +1010,7 @@ export function useUpdateMember(tenantId: string | undefined) {
           ...(branch_ids !== undefined ? { branch_ids } : {}),
           ...(activity_ids !== undefined ? { activity_ids } : {}),
           ...(department_ids !== undefined ? { department_ids } : {}),
+          ...(permissions !== undefined ? { permissions } : {}),
         }),
       ),
     onSuccess: () => {

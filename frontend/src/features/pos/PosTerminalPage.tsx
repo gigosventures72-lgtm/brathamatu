@@ -143,6 +143,10 @@ export function PosTerminalPage() {
   const canManagePos = user?.permissions.includes("pos.manage") ?? false;
   const canApproveDiscount =
     canManagePos || (user?.permissions.includes("pos.discount.approve") ?? false);
+  const canGiveDiscount =
+    canManagePos ||
+    canApproveDiscount ||
+    (user?.permissions.includes("pos.discount.create") ?? false);
   const canSell = user?.permissions.includes("pos.sales.create") ?? false;
   const hasPosModule =
     tenantRegistration?.operating_mode === "brathamatu_pos" ||
@@ -572,7 +576,9 @@ export function PosTerminalPage() {
     discountAllowance?.used && discountAllowance.request_id !== freshAppliedDiscount?.id,
   );
   const canOpenDiscountDialog =
-    cart.length > 0 && (!discountAllowanceBlocked || appliedDiscount !== null);
+    cart.length > 0 &&
+    (canGiveDiscount || appliedDiscount !== null) &&
+    (!discountAllowanceBlocked || appliedDiscount !== null);
   const total = subtotal + taxTotal - discountTotal - approvedDiscountTotal;
   const cashAllocation =
     paymentMethod === "mixed"
