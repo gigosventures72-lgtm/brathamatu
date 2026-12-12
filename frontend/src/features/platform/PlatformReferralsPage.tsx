@@ -80,9 +80,7 @@ export function PlatformReferralsPage() {
 
       {query.data && (
         <>
-          <Table
-            headers={["Code", "Referrer", "Referred business", "Status", "Joined", "Actions"]}
-          >
+          <Table headers={["Code", "Referrer", "Referred business", "Status", "Joined", "Actions"]}>
             {query.data.referrals.map((referral) => (
               <ReferralRow
                 key={referral.uuid}
@@ -167,7 +165,9 @@ function ReferralRow({
         )}
       </td>
       <td className="px-4 py-3">
-        <Badge tone={STATUS_TONES[referral.status] ?? "gray"}>{referral.status.replace(/_/g, " ")}</Badge>
+        <Badge tone={STATUS_TONES[referral.status] ?? "gray"}>
+          {referral.status.replace(/_/g, " ")}
+        </Badge>
       </td>
       <td className="px-4 py-3 text-gray-500">
         {referral.created_at ? formatDate(referral.created_at) : "—"}

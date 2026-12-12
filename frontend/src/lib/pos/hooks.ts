@@ -32,6 +32,7 @@ import {
   fetchPosProducts,
   fetchPosShiftReconciliation,
   fetchPosShifts,
+  fetchPosSupplierProfile,
   fetchPosSuppliers,
   fetchPosTerminals,
   fetchPosTransfers,
@@ -46,6 +47,7 @@ import {
   updatePosCustomer,
   updatePosDiscountPolicy,
   updatePosPurchase,
+  updatePosSupplier,
   updatePosTerminal,
   voidPosSale,
   type CloseShiftInput,
@@ -372,6 +374,37 @@ export function useCreatePosSupplier(tenantId: string | undefined) {
     onSuccess: () => {
       void queryClient.invalidateQueries({
         queryKey: ["tenants", tenantId, "pos", "suppliers"],
+      });
+    },
+  });
+}
+
+export function usePosSupplierProfile(
+  tenantId: string | null | undefined,
+  supplierId: string | null | undefined,
+) {
+  return useQuery({
+    queryKey: ["tenants", tenantId, "pos", "suppliers", supplierId],
+    queryFn: () => fetchPosSupplierProfile(tenantId as string, supplierId as string),
+    enabled: Boolean(tenantId && supplierId),
+    retry: false,
+  });
+}
+
+export function useUpdatePosSupplier(
+  tenantId: string | null | undefined,
+  supplierId: string | null | undefined,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: Partial<CreateSupplierInput>) =>
+      updatePosSupplier(tenantId as string, supplierId as string, input),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: ["tenants", tenantId, "pos", "suppliers"],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["tenants", tenantId, "pos", "suppliers", supplierId],
       });
     },
   });

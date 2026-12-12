@@ -510,7 +510,7 @@ export function DashboardPage() {
                     type="button"
                     disabled={updateSetup.isPending}
                     onClick={() => openSetupStep(step)}
-                    className="flex h-full w-full items-start gap-3 rounded-xl border border-ws-line bg-ws-sunken/50 p-3 text-left transition-all hover:-translate-y-0.5 hover:border-ws-gold/30 hover:bg-ws-raised disabled:opacity-60"
+                    className="flex h-full w-full items-start gap-3 rounded-xl border border-ws-line bg-ws-sunken/50 p-3 text-left transition-all hover:-translate-y-0.5 hover:border-ws-info/30 hover:bg-ws-raised disabled:opacity-60"
                   >
                     <span
                       className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${

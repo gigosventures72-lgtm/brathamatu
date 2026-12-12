@@ -1,39 +1,49 @@
-import { Link } from '@tanstack/react-router'
-import { useMemo, useState } from 'react'
-import { Alert, Badge, Card, EmptyState, Field, PageHeader, PageLoader, StatCard, Table } from '../../components/ui'
-import { formatDateTime } from '../../lib/formatting'
-import { usePlatformOperationsDashboard } from '../../lib/operations/hooks'
-import { describeError, ProgressBar, StageBadge } from './shared'
+import { Link } from "@tanstack/react-router";
+import { useMemo, useState } from "react";
+import {
+  Alert,
+  Badge,
+  Card,
+  EmptyState,
+  Field,
+  PageHeader,
+  PageLoader,
+  StatCard,
+  Table,
+} from "../../components/ui";
+import { formatDateTime } from "../../lib/formatting";
+import { usePlatformOperationsDashboard } from "../../lib/operations/hooks";
+import { describeError, ProgressBar, StageBadge } from "./shared";
 
 export function PlatformOperationsPage() {
-  const dashboard = usePlatformOperationsDashboard()
-  const [search, setSearch] = useState('')
+  const dashboard = usePlatformOperationsDashboard();
+  const [search, setSearch] = useState("");
 
   const rows = useMemo(() => {
-    const jobs = dashboard.data?.jobs ?? []
-    const term = search.trim().toLowerCase()
-    if (!term) return jobs
+    const jobs = dashboard.data?.jobs ?? [];
+    const term = search.trim().toLowerCase();
+    if (!term) return jobs;
     return jobs.filter((row) =>
-      [row.job.reference, row.job.title, row.job.tenant ?? '', row.progress.stage]
-        .join(' ')
+      [row.job.reference, row.job.title, row.job.tenant ?? "", row.progress.stage]
+        .join(" ")
         .toLowerCase()
         .includes(term),
-    )
-  }, [dashboard.data?.jobs, search])
+    );
+  }, [dashboard.data?.jobs, search]);
 
-  if (dashboard.isLoading) return <PageLoader label="Loading live operations…" />
+  if (dashboard.isLoading) return <PageLoader label="Loading live operations…" />;
   if (dashboard.isError || !dashboard.data) {
     return (
       <div className="mx-auto max-w-3xl space-y-4">
         <PageHeader title="Field operations" />
         <Alert kind="error">
-          {dashboard.error ? describeError(dashboard.error) : 'Live operations are unavailable.'}
+          {dashboard.error ? describeError(dashboard.error) : "Live operations are unavailable."}
         </Alert>
       </div>
-    )
+    );
   }
 
-  const data = dashboard.data
+  const data = dashboard.data;
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
@@ -48,7 +58,11 @@ export function PlatformOperationsPage() {
         <StatCard label="Counting" value={data.summary.in_progress} hint="Jobs in progress" />
         <StatCard label="Awaiting check-in" value={data.summary.awaiting_check_in} />
         <StatCard label="Unassigned" value={data.summary.unassigned} />
-        <StatCard label="SOP pending" value={data.summary.sop_pending} hint="No acknowledgement yet" />
+        <StatCard
+          label="SOP pending"
+          value={data.summary.sop_pending}
+          hint="No acknowledgement yet"
+        />
         <StatCard label="Overdue" value={data.summary.overdue} />
       </div>
 
@@ -75,13 +89,13 @@ export function PlatformOperationsPage() {
           <div className="overflow-x-auto">
             <Table
               headers={[
-                'Job',
-                'Stage',
-                'Team',
-                'Checklist',
-                'Progress',
-                'Next action',
-                'Last activity',
+                "Job",
+                "Stage",
+                "Team",
+                "Checklist",
+                "Progress",
+                "Next action",
+                "Last activity",
               ]}
             >
               {rows.map((row) => (
@@ -95,7 +109,7 @@ export function PlatformOperationsPage() {
                       {row.job.reference}
                     </Link>
                     <p className="text-xs text-gray-500">
-                      {row.job.title} · {row.job.tenant ?? 'Tenant'}
+                      {row.job.title} · {row.job.tenant ?? "Tenant"}
                     </p>
                   </td>
                   <td className="px-4 py-3">
@@ -109,20 +123,25 @@ export function PlatformOperationsPage() {
                     <p className="text-xs text-gray-500">{row.team.checked_in} checked in</p>
                   </td>
                   <td className="px-4 py-3 text-sm text-gray-600">
-                    {row.checklists.required === 0 ? '—' : `${row.checklists.answered}/${row.checklists.required}`}
+                    {row.checklists.required === 0
+                      ? "—"
+                      : `${row.checklists.answered}/${row.checklists.required}`}
                     {row.checklists.complete && row.checklists.required > 0 && (
                       <p className="text-xs text-green-700">Complete</p>
                     )}
                   </td>
                   <td className="px-4 py-3">
                     <div className="w-32">
-                      <ProgressBar percent={row.progress.percent} label={`${row.job.reference} readiness`} />
+                      <ProgressBar
+                        percent={row.progress.percent}
+                        label={`${row.job.reference} readiness`}
+                      />
                     </div>
                     <p className="mt-1 text-xs text-gray-500">{row.progress.percent}%</p>
                   </td>
-                  <td className="px-4 py-3 text-sm text-gray-600">{row.next_action ?? 'Ready'}</td>
+                  <td className="px-4 py-3 text-sm text-gray-600">{row.next_action ?? "Ready"}</td>
                   <td className="px-4 py-3 text-xs text-gray-500">
-                    {row.last_activity_at ? formatDateTime(row.last_activity_at) : '—'}
+                    {row.last_activity_at ? formatDateTime(row.last_activity_at) : "—"}
                   </td>
                 </tr>
               ))}
@@ -131,5 +150,5 @@ export function PlatformOperationsPage() {
         )}
       </Card>
     </div>
-  )
+  );
 }

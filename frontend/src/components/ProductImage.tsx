@@ -1,18 +1,18 @@
-import { useState } from 'react'
+import { useState } from "react";
 
-const placeholder = '/images/product-placeholder.svg'
+const placeholder = "/images/product-placeholder.svg";
 
 export function ProductImage({
   imageUrl,
   name,
   className,
 }: {
-  imageUrl: string | null | undefined
-  name: string
-  className?: string
+  imageUrl: string | null | undefined;
+  name: string;
+  className?: string;
 }) {
-  const [failedUrl, setFailedUrl] = useState<string | null>(null)
-  const uploadedImageUrl = imageUrl && imageUrl !== failedUrl ? imageUrl : null
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const uploadedImageUrl = imageUrl && imageUrl !== failedUrl ? imageUrl : null;
 
   return (
     <img
@@ -22,8 +22,8 @@ export function ProductImage({
       loading="lazy"
       decoding="async"
       onError={() => {
-        if (imageUrl) setFailedUrl(imageUrl)
+        if (imageUrl) setFailedUrl(imageUrl);
       }}
     />
-  )
+  );
 }

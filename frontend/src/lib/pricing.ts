@@ -8,9 +8,7 @@ export function atOrBelowCostPrice(
   costPrice: number | null | undefined,
 ): boolean {
   return (
-    typeof sellingPrice === "number" &&
-    typeof costPrice === "number" &&
-    sellingPrice <= costPrice
+    typeof sellingPrice === "number" && typeof costPrice === "number" && sellingPrice <= costPrice
   );
 }
 
@@ -30,5 +28,8 @@ export function variantCostPrice(
   attributes: Record<string, unknown> | null | undefined,
   productCostPrice: number | null | undefined,
 ): number | null {
-  return attributeCostPrice(attributes) ?? (typeof productCostPrice === "number" ? productCostPrice : null);
+  return (
+    attributeCostPrice(attributes) ??
+    (typeof productCostPrice === "number" ? productCostPrice : null)
+  );
 }

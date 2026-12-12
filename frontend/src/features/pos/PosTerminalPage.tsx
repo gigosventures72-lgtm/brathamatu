@@ -1510,7 +1510,11 @@ export function PosTerminalPage() {
             ) : (
               <WifiOff className="h-3.5 w-3.5 text-red-500" aria-hidden="true" />
             )}
-            <span className={online ? "hidden text-emerald-700 sm:inline" : "hidden text-red-600 sm:inline"}>
+            <span
+              className={
+                online ? "hidden text-emerald-700 sm:inline" : "hidden text-red-600 sm:inline"
+              }
+            >
               {online ? "Online" : "Offline"}
             </span>
           </div>
@@ -1548,63 +1552,63 @@ export function PosTerminalPage() {
         brandingQuery.isError ||
         taxonomyQuery.isError) && (
         <div className="shrink-0 space-y-2 bg-white px-3 py-2 sm:px-4 lg:pr-[408px]">
-        {notice && (
-          <div
-            className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800"
-            role="status"
-          >
-            <span className="inline-flex items-center gap-2">
-              <BadgeCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
-              {notice}
-            </span>
-            <button
-              type="button"
-              aria-label="Dismiss notice"
-              title="Dismiss"
-              onClick={() => setNotice(null)}
-              className="text-emerald-500 hover:text-emerald-800"
+          {notice && (
+            <div
+              className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800"
+              role="status"
             >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
-        )}
-        {error && <Alert kind="error">{error}</Alert>}
-        {posClosed && posHours && (
-          <Alert kind="warning">
-            POS is closed — {posHours.message}. You can browse products, but sales, shifts and
-            returns are disabled until opening time. An administrator has been notified if this
-            keeps happening.
-          </Alert>
-        )}
-        {unknownBarcode && (
-          <Alert kind="warning">
-            <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span>
-                Barcode <strong>{unknownBarcode}</strong> is not in your catalogue. Set it up so it
-                can be sold.
+              <span className="inline-flex items-center gap-2">
+                <BadgeCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+                {notice}
               </span>
-              <Link
-                to="/business/catalogue"
-                search={{ search: unknownBarcode }}
-                className="font-semibold underline underline-offset-2"
+              <button
+                type="button"
+                aria-label="Dismiss notice"
+                title="Dismiss"
+                onClick={() => setNotice(null)}
+                className="text-emerald-500 hover:text-emerald-800"
               >
-                Open catalogue
-              </Link>
-            </span>
-          </Alert>
-        )}
-        {brandingQuery.isError && (
-          <Alert kind="error">
-            Receipt branding could not be loaded. Printed receipts may not include your saved
-            customization.
-          </Alert>
-        )}
-        {taxonomyQuery.isError && (
-          <Alert kind="error">
-            Could not load the business category directory. Refresh and retry before choosing a
-            category.
-          </Alert>
-        )}
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+          {error && <Alert kind="error">{error}</Alert>}
+          {posClosed && posHours && (
+            <Alert kind="warning">
+              POS is closed — {posHours.message}. You can browse products, but sales, shifts and
+              returns are disabled until opening time. An administrator has been notified if this
+              keeps happening.
+            </Alert>
+          )}
+          {unknownBarcode && (
+            <Alert kind="warning">
+              <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span>
+                  Barcode <strong>{unknownBarcode}</strong> is not in your catalogue. Set it up so
+                  it can be sold.
+                </span>
+                <Link
+                  to="/business/catalogue"
+                  search={{ search: unknownBarcode }}
+                  className="font-semibold underline underline-offset-2"
+                >
+                  Open catalogue
+                </Link>
+              </span>
+            </Alert>
+          )}
+          {brandingQuery.isError && (
+            <Alert kind="error">
+              Receipt branding could not be loaded. Printed receipts may not include your saved
+              customization.
+            </Alert>
+          )}
+          {taxonomyQuery.isError && (
+            <Alert kind="error">
+              Could not load the business category directory. Refresh and retry before choosing a
+              category.
+            </Alert>
+          )}
         </div>
       )}
 
@@ -1613,59 +1617,59 @@ export function PosTerminalPage() {
           <div className="flex flex-wrap items-end gap-x-3 gap-y-2 border-b border-slate-200 bg-white px-3 py-2 sm:px-4 lg:border-b-2 lg:border-blue-300">
             {terminals.length === 0 &&
               (canManagePos ? (
-              <div className="flex flex-wrap items-end gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2">
-                <div className="w-36 sm:w-44">
-                  <Field
-                    label="New terminal"
-                    name="terminal_name"
-                    value={newTerminalName}
-                    onChange={(event) => setNewTerminalName(event.target.value)}
-                    placeholder="Till 1"
-                  />
-                </div>
-                <div className="w-44 sm:w-52">
-                  <Select
-                    label="Business category"
-                    name="new_terminal_category"
-                    value={newTerminalCategory}
+                <div className="flex flex-wrap items-end gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2">
+                  <div className="w-36 sm:w-44">
+                    <Field
+                      label="New terminal"
+                      name="terminal_name"
+                      value={newTerminalName}
+                      onChange={(event) => setNewTerminalName(event.target.value)}
+                      placeholder="Till 1"
+                    />
+                  </div>
+                  <div className="w-44 sm:w-52">
+                    <Select
+                      label="Business category"
+                      name="new_terminal_category"
+                      value={newTerminalCategory}
+                      disabled={
+                        activitiesQuery.isLoading ||
+                        activitiesQuery.isError ||
+                        taxonomyQuery.isLoading ||
+                        taxonomyQuery.isError
+                      }
+                      onChange={(event) => setNewTerminalCategory(event.target.value)}
+                    >
+                      <option value="">General POS</option>
+                      {registeredIndustryCategories.map((category) => {
+                        const parent = industryCategories.find(
+                          (candidate) => candidate.slug === category.parent_slug,
+                        );
+                        return (
+                          <option key={category.slug} value={category.slug}>
+                            {parent ? `${parent.name} / ${category.name}` : category.name}
+                          </option>
+                        );
+                      })}
+                    </Select>
+                  </div>
+                  <Button
+                    onClick={handleCreateTerminal}
+                    loading={createTerminal.isPending}
                     disabled={
+                      newTerminalName.trim() === "" ||
                       activitiesQuery.isLoading ||
-                      activitiesQuery.isError ||
-                      taxonomyQuery.isLoading ||
-                      taxonomyQuery.isError
+                      activitiesQuery.isError
                     }
-                    onChange={(event) => setNewTerminalCategory(event.target.value)}
                   >
-                    <option value="">General POS</option>
-                    {registeredIndustryCategories.map((category) => {
-                      const parent = industryCategories.find(
-                        (candidate) => candidate.slug === category.parent_slug,
-                      );
-                      return (
-                        <option key={category.slug} value={category.slug}>
-                          {parent ? `${parent.name} / ${category.name}` : category.name}
-                        </option>
-                      );
-                    })}
-                  </Select>
+                    Create till
+                  </Button>
                 </div>
-                <Button
-                  onClick={handleCreateTerminal}
-                  loading={createTerminal.isPending}
-                  disabled={
-                    newTerminalName.trim() === "" ||
-                    activitiesQuery.isLoading ||
-                    activitiesQuery.isError
-                  }
-                >
-                  Create till
-                </Button>
-              </div>
-            ) : (
-              <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-500">
-                No terminal is set up yet. Ask a POS manager to create one.
-              </p>
-            ))}
+              ) : (
+                <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-500">
+                  No terminal is set up yet. Ask a POS manager to create one.
+                </p>
+              ))}
 
             <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:flex-1 sm:max-w-lg">
               <div className="min-w-0 flex-1">
@@ -2150,563 +2154,563 @@ export function PosTerminalPage() {
             className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3"
           >
             <div className={checkoutStep === 2 ? "max-lg:hidden space-y-3" : "space-y-3"}>
-            {customer && (
-              <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2">
-                <div className="flex min-w-0 items-center gap-2">
-                  <User className="h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-semibold text-slate-800">{customer.name}</p>
-                    <p className="truncate text-[10px] text-slate-500">
-                      {customer.phone ?? customer.email ?? "POS customer"}
-                    </p>
+              {customer && (
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <User className="h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold text-slate-800">
+                        {customer.name}
+                      </p>
+                      <p className="truncate text-[10px] text-slate-500">
+                        {customer.phone ?? customer.email ?? "POS customer"}
+                      </p>
+                    </div>
                   </div>
+                  <button
+                    type="button"
+                    aria-label={`Remove customer ${customer.name}`}
+                    onClick={() => setCustomer(null)}
+                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-slate-400 hover:bg-amber-100 hover:text-slate-700"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  aria-label={`Remove customer ${customer.name}`}
-                  onClick={() => setCustomer(null)}
-                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-slate-400 hover:bg-amber-100 hover:text-slate-700"
+              )}
+
+              {activeTerminal?.profile_key === "restaurant" && selectedOrderType === "Dine in" && (
+                <Field
+                  label="Select table"
+                  name="pos_table_reference"
+                  value={profileContext.table_reference ?? ""}
+                  onChange={(event) =>
+                    setProfileContext((current) => ({
+                      ...current,
+                      table_reference: event.target.value,
+                    }))
+                  }
+                  placeholder="Table 12"
+                />
+              )}
+              {activeTerminal?.profile_key === "wholesale" && (
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <Field
+                    label="Customer reference"
+                    name="pos_wholesale_customer_reference"
+                    value={profileContext.customer_reference ?? ""}
+                    onChange={(event) =>
+                      setProfileContext((current) => ({
+                        ...current,
+                        customer_reference: event.target.value,
+                      }))
+                    }
+                  />
+                  <Field
+                    label="Delivery mode"
+                    name="pos_delivery_mode"
+                    value={profileContext.delivery_mode ?? ""}
+                    onChange={(event) =>
+                      setProfileContext((current) => ({
+                        ...current,
+                        delivery_mode: event.target.value,
+                      }))
+                    }
+                    placeholder="delivery / collection"
+                  />
+                </div>
+              )}
+              {activeTerminal?.profile_key === "salon" && (
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <Field
+                    label="Customer reference"
+                    name="pos_salon_customer_reference"
+                    value={profileContext.customer_reference ?? ""}
+                    onChange={(event) =>
+                      setProfileContext((current) => ({
+                        ...current,
+                        customer_reference: event.target.value,
+                      }))
+                    }
+                  />
+                  <Field
+                    label="Service type"
+                    name="pos_service_type"
+                    value={profileContext.service_type ?? ""}
+                    onChange={(event) =>
+                      setProfileContext((current) => ({
+                        ...current,
+                        service_type: event.target.value,
+                      }))
+                    }
+                  />
+                </div>
+              )}
+              {activeTerminal?.profile_key === "hardware" && (
+                <Field
+                  label="Measurement unit"
+                  name="pos_measurement_unit"
+                  value={profileContext.measurement_unit ?? ""}
+                  onChange={(event) =>
+                    setProfileContext((current) => ({
+                      ...current,
+                      measurement_unit: event.target.value,
+                    }))
+                  }
+                  placeholder="metres"
+                />
+              )}
+              {activeTerminal?.profile_key === "pharmacy" && (
+                <Field
+                  label="Dispensing reference"
+                  name="pos_dispensing_reference"
+                  value={profileContext.dispensing_reference ?? ""}
+                  onChange={(event) =>
+                    setProfileContext((current) => ({
+                      ...current,
+                      dispensing_reference: event.target.value,
+                    }))
+                  }
+                />
+              )}
+              {activeTerminal?.profile_key === "hotel" && (
+                <Field
+                  label="Room or booking reference"
+                  name="pos_room_or_booking_reference"
+                  value={profileContext.room_or_booking_reference ?? ""}
+                  onChange={(event) =>
+                    setProfileContext((current) => ({
+                      ...current,
+                      room_or_booking_reference: event.target.value,
+                    }))
+                  }
+                />
+              )}
+              {activeTerminal?.profile_key === "fuel" && (
+                <Field
+                  label="Pump or meter reference"
+                  name="pos_pump_or_meter_reference"
+                  value={profileContext.pump_or_meter_reference ?? ""}
+                  onChange={(event) =>
+                    setProfileContext((current) => ({
+                      ...current,
+                      pump_or_meter_reference: event.target.value,
+                    }))
+                  }
+                />
+              )}
+
+              {cart.length === 0 ? (
+                <div className="flex min-h-28 flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-3 py-6 text-center">
+                  <ShoppingCart className="mb-2 h-6 w-6 text-slate-300" aria-hidden="true" />
+                  <p className="text-sm font-semibold text-slate-500">Cart is empty</p>
+                  <p className="mt-1 text-xs text-slate-400">
+                    Tap a product to add it to the order.
+                  </p>
+                </div>
+              ) : (
+                <ul
+                  ref={cartListRef}
+                  tabIndex={-1}
+                  aria-label="Current order lines"
+                  className="space-y-2 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                  onFocus={() => setCartNavActive(true)}
                 >
-                  <X className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              </div>
-            )}
-
-            {activeTerminal?.profile_key === "restaurant" && selectedOrderType === "Dine in" && (
-              <Field
-                label="Select table"
-                name="pos_table_reference"
-                value={profileContext.table_reference ?? ""}
-                onChange={(event) =>
-                  setProfileContext((current) => ({
-                    ...current,
-                    table_reference: event.target.value,
-                  }))
-                }
-                placeholder="Table 12"
-              />
-            )}
-            {activeTerminal?.profile_key === "wholesale" && (
-              <div className="grid gap-2 sm:grid-cols-2">
-                <Field
-                  label="Customer reference"
-                  name="pos_wholesale_customer_reference"
-                  value={profileContext.customer_reference ?? ""}
-                  onChange={(event) =>
-                    setProfileContext((current) => ({
-                      ...current,
-                      customer_reference: event.target.value,
-                    }))
-                  }
-                />
-                <Field
-                  label="Delivery mode"
-                  name="pos_delivery_mode"
-                  value={profileContext.delivery_mode ?? ""}
-                  onChange={(event) =>
-                    setProfileContext((current) => ({
-                      ...current,
-                      delivery_mode: event.target.value,
-                    }))
-                  }
-                  placeholder="delivery / collection"
-                />
-              </div>
-            )}
-            {activeTerminal?.profile_key === "salon" && (
-              <div className="grid gap-2 sm:grid-cols-2">
-                <Field
-                  label="Customer reference"
-                  name="pos_salon_customer_reference"
-                  value={profileContext.customer_reference ?? ""}
-                  onChange={(event) =>
-                    setProfileContext((current) => ({
-                      ...current,
-                      customer_reference: event.target.value,
-                    }))
-                  }
-                />
-                <Field
-                  label="Service type"
-                  name="pos_service_type"
-                  value={profileContext.service_type ?? ""}
-                  onChange={(event) =>
-                    setProfileContext((current) => ({
-                      ...current,
-                      service_type: event.target.value,
-                    }))
-                  }
-                />
-              </div>
-            )}
-            {activeTerminal?.profile_key === "hardware" && (
-              <Field
-                label="Measurement unit"
-                name="pos_measurement_unit"
-                value={profileContext.measurement_unit ?? ""}
-                onChange={(event) =>
-                  setProfileContext((current) => ({
-                    ...current,
-                    measurement_unit: event.target.value,
-                  }))
-                }
-                placeholder="metres"
-              />
-            )}
-            {activeTerminal?.profile_key === "pharmacy" && (
-              <Field
-                label="Dispensing reference"
-                name="pos_dispensing_reference"
-                value={profileContext.dispensing_reference ?? ""}
-                onChange={(event) =>
-                  setProfileContext((current) => ({
-                    ...current,
-                    dispensing_reference: event.target.value,
-                  }))
-                }
-              />
-            )}
-            {activeTerminal?.profile_key === "hotel" && (
-              <Field
-                label="Room or booking reference"
-                name="pos_room_or_booking_reference"
-                value={profileContext.room_or_booking_reference ?? ""}
-                onChange={(event) =>
-                  setProfileContext((current) => ({
-                    ...current,
-                    room_or_booking_reference: event.target.value,
-                  }))
-                }
-              />
-            )}
-            {activeTerminal?.profile_key === "fuel" && (
-              <Field
-                label="Pump or meter reference"
-                name="pos_pump_or_meter_reference"
-                value={profileContext.pump_or_meter_reference ?? ""}
-                onChange={(event) =>
-                  setProfileContext((current) => ({
-                    ...current,
-                    pump_or_meter_reference: event.target.value,
-                  }))
-                }
-              />
-            )}
-
-            {cart.length === 0 ? (
-              <div className="flex min-h-28 flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-3 py-6 text-center">
-                <ShoppingCart className="mb-2 h-6 w-6 text-slate-300" aria-hidden="true" />
-                <p className="text-sm font-semibold text-slate-500">Cart is empty</p>
-                <p className="mt-1 text-xs text-slate-400">Tap a product to add it to the order.</p>
-              </div>
-            ) : (
-              <ul
-                ref={cartListRef}
-                tabIndex={-1}
-                aria-label="Current order lines"
-                className="space-y-2 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
-                onFocus={() => setCartNavActive(true)}
-              >
-                {cart.map((line, index) => {
-                  const unitTotal =
-                    line.unit_price + line.options.reduce((sum, option) => sum + option.price, 0);
-                  const isPadTarget = index === padLineIndex;
-                  const isKeyTarget = cartNavActive && index === activeCartIndex;
-                  return (
-                    <li
-                      key={`${line.variant_id}:${line.options
-                        .map((option) => option.id)
-                        .sort()
-                        .join("|")}`}
-                      id={`pos-cart-line-${index}`}
-                      className={`rounded-xl border p-2.5 transition ${
-                        isKeyTarget
-                          ? "border-amber-500 bg-amber-50 ring-2 ring-amber-300"
-                          : isPadTarget
-                            ? "border-amber-400 bg-amber-50/60"
-                            : "border-slate-200 bg-white"
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex min-w-0 items-center gap-2">
-                          <ProductImage
-                            imageUrl={line.image_url}
-                            name={line.product_name}
-                            className="h-9 w-9 shrink-0 rounded-lg object-cover"
-                          />
-                          <div className="min-w-0">
-                            <p className="truncate text-xs font-bold text-slate-800">
-                              {line.product_name}
-                              {resolveLineKind(line) === "service" && (
-                                <span className="ml-1.5 rounded-full bg-violet-100 px-1.5 py-0.5 align-middle text-[9px] font-bold uppercase tracking-wide text-violet-700">
-                                  Service
-                                </span>
-                              )}
+                  {cart.map((line, index) => {
+                    const unitTotal =
+                      line.unit_price + line.options.reduce((sum, option) => sum + option.price, 0);
+                    const isPadTarget = index === padLineIndex;
+                    const isKeyTarget = cartNavActive && index === activeCartIndex;
+                    return (
+                      <li
+                        key={`${line.variant_id}:${line.options
+                          .map((option) => option.id)
+                          .sort()
+                          .join("|")}`}
+                        id={`pos-cart-line-${index}`}
+                        className={`rounded-xl border p-2.5 transition ${
+                          isKeyTarget
+                            ? "border-amber-500 bg-amber-50 ring-2 ring-amber-300"
+                            : isPadTarget
+                              ? "border-amber-400 bg-amber-50/60"
+                              : "border-slate-200 bg-white"
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <ProductImage
+                              imageUrl={line.image_url}
+                              name={line.product_name}
+                              className="h-9 w-9 shrink-0 rounded-lg object-cover"
+                            />
+                            <div className="min-w-0">
+                              <p className="truncate text-xs font-bold text-slate-800">
+                                {line.product_name}
+                                {resolveLineKind(line) === "service" && (
+                                  <span className="ml-1.5 rounded-full bg-violet-100 px-1.5 py-0.5 align-middle text-[9px] font-bold uppercase tracking-wide text-violet-700">
+                                    Service
+                                  </span>
+                                )}
+                              </p>
+                              <p className="mt-0.5 truncate text-[10px] font-medium text-slate-500">
+                                {[line.sku, line.unit].filter(Boolean).join(" · ")}
+                                {line.options.length > 0
+                                  ? ` · ${line.options.map((option) => option.label).join(", ")}`
+                                  : ""}
+                              </p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            aria-label={`Remove ${line.product_name} from order`}
+                            title="Remove item"
+                            onClick={() => removeLine(index)}
+                            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-slate-400 hover:bg-red-50 hover:text-red-500"
+                          >
+                            <X className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                        <div className="mt-2 flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              aria-label={`Decrease quantity of ${line.product_name}`}
+                              title="Decrease quantity"
+                              onClick={() => {
+                                setActiveCartIndex(index);
+                                const step = quantityStep(resolveLineKind(line), line.unit);
+                                if (line.quantity - step <= 0) removeLine(index);
+                                else
+                                  updateLine(
+                                    index,
+                                    Math.round((line.quantity - step) * 1000) / 1000,
+                                  );
+                              }}
+                              className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-slate-600 transition hover:bg-slate-100"
+                            >
+                              <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Set quantity for ${line.product_name}`}
+                              title="Set quantity"
+                              onClick={() => openQuantityPad(index)}
+                              className="h-8 min-w-12 rounded-lg border border-slate-200 bg-white px-2 text-center text-xs font-bold text-slate-800 transition hover:border-amber-400 focus-visible:outline-2 focus-visible:outline-amber-500"
+                            >
+                              {formatQuantityPick(line.quantity)}
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Increase quantity of ${line.product_name}`}
+                              title="Increase quantity"
+                              onClick={() => {
+                                setActiveCartIndex(index);
+                                const step = quantityStep(resolveLineKind(line), line.unit);
+                                updateLine(index, Math.round((line.quantity + step) * 1000) / 1000);
+                              }}
+                              className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-slate-600 transition hover:bg-slate-100"
+                            >
+                              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                          </div>
+                          <div className="text-right">
+                            <p className="text-[10px] font-medium text-slate-500">
+                              {money(unitTotal, currency)} each
                             </p>
-                            <p className="mt-0.5 truncate text-[10px] font-medium text-slate-500">
-                              {[line.sku, line.unit].filter(Boolean).join(" · ")}
-                              {line.options.length > 0
-                                ? ` · ${line.options.map((option) => option.label).join(", ")}`
-                                : ""}
+                            <p className="text-xs font-bold text-slate-800">
+                              {money(line.quantity * unitTotal, currency)}
                             </p>
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          aria-label={`Remove ${line.product_name} from order`}
-                          title="Remove item"
-                          onClick={() => removeLine(index)}
-                          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-slate-400 hover:bg-red-50 hover:text-red-500"
-                        >
-                          <X className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                      </div>
-                      <div className="mt-2 flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            aria-label={`Decrease quantity of ${line.product_name}`}
-                            title="Decrease quantity"
-                            onClick={() => {
-                              setActiveCartIndex(index);
-                              const step = quantityStep(resolveLineKind(line), line.unit);
-                              if (line.quantity - step <= 0) removeLine(index);
-                              else
-                                updateLine(
-                                  index,
-                                  Math.round((line.quantity - step) * 1000) / 1000,
-                                );
-                            }}
-                            className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-slate-600 transition hover:bg-slate-100"
-                          >
-                            <Minus className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            aria-label={`Set quantity for ${line.product_name}`}
-                            title="Set quantity"
-                            onClick={() => openQuantityPad(index)}
-                            className="h-8 min-w-12 rounded-lg border border-slate-200 bg-white px-2 text-center text-xs font-bold text-slate-800 transition hover:border-amber-400 focus-visible:outline-2 focus-visible:outline-amber-500"
-                          >
-                            {formatQuantityPick(line.quantity)}
-                          </button>
-                          <button
-                            type="button"
-                            aria-label={`Increase quantity of ${line.product_name}`}
-                            title="Increase quantity"
-                            onClick={() => {
-                              setActiveCartIndex(index);
-                              const step = quantityStep(resolveLineKind(line), line.unit);
-                              updateLine(
-                                index,
-                                Math.round((line.quantity + step) * 1000) / 1000,
-                              );
-                            }}
-                            className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-slate-600 transition hover:bg-slate-100"
-                          >
-                            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
-                        </div>
-                        <div className="text-right">
-                          <p className="text-[10px] font-medium text-slate-500">
-                            {money(unitTotal, currency)} each
-                          </p>
-                          <p className="text-xs font-bold text-slate-800">
-                            {money(line.quantity * unitTotal, currency)}
-                          </p>
-                        </div>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
 
-            <button
-              type="button"
-              aria-expanded={showOrderNote}
-              onClick={() => setShowOrderNote((show) => !show)}
-              className="inline-flex min-h-8 items-center rounded-full border border-slate-200 bg-slate-50 px-3 text-[10px] font-bold text-slate-600 transition hover:bg-slate-100"
-            >
-              {activeTerminal?.profile_key === "restaurant" ? "Cooking request" : "Order note"}
-            </button>
-            {showOrderNote && (
-              <label className="block space-y-1">
-                <span className="text-xs font-semibold text-slate-700">
-                  {activeTerminal?.profile_key === "restaurant"
-                    ? "Kitchen or delivery instructions"
-                    : "Order note"}
-                </span>
-                <textarea
-                  value={orderNote}
-                  maxLength={1000}
-                  rows={2}
-                  onChange={(event) => setOrderNote(event.target.value)}
-                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 focus:outline-2 focus:outline-amber-400"
-                />
-              </label>
-            )}
-
+              <button
+                type="button"
+                aria-expanded={showOrderNote}
+                onClick={() => setShowOrderNote((show) => !show)}
+                className="inline-flex min-h-8 items-center rounded-full border border-slate-200 bg-slate-50 px-3 text-[10px] font-bold text-slate-600 transition hover:bg-slate-100"
+              >
+                {activeTerminal?.profile_key === "restaurant" ? "Cooking request" : "Order note"}
+              </button>
+              {showOrderNote && (
+                <label className="block space-y-1">
+                  <span className="text-xs font-semibold text-slate-700">
+                    {activeTerminal?.profile_key === "restaurant"
+                      ? "Kitchen or delivery instructions"
+                      : "Order note"}
+                  </span>
+                  <textarea
+                    value={orderNote}
+                    maxLength={1000}
+                    rows={2}
+                    onChange={(event) => setOrderNote(event.target.value)}
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 focus:outline-2 focus:outline-amber-400"
+                  />
+                </label>
+              )}
             </div>
             <div className={checkoutStep === 1 ? "max-lg:hidden space-y-3" : "space-y-3"}>
-            {(cartInsights.length > 0 || deliverySuggestion) && (
-              <div className="space-y-1.5 rounded-xl border border-sky-200 bg-sky-50 p-3">
-                {cartInsights.map((insight) => (
-                  <p key={insight} className="text-xs font-semibold text-sky-900">
-                    {insight}
+              {(cartInsights.length > 0 || deliverySuggestion) && (
+                <div className="space-y-1.5 rounded-xl border border-sky-200 bg-sky-50 p-3">
+                  {cartInsights.map((insight) => (
+                    <p key={insight} className="text-xs font-semibold text-sky-900">
+                      {insight}
+                    </p>
+                  ))}
+                  {deliverySuggestion && (
+                    <button
+                      type="button"
+                      onClick={() => setShowOrderTypeDialog(true)}
+                      className="text-xs font-bold text-sky-800 underline underline-offset-2 hover:text-sky-950"
+                    >
+                      Heavy order? Switch order type to {deliverySuggestion} →
+                    </button>
+                  )}
+                </div>
+              )}
+
+              <div className="space-y-1.5 rounded-xl bg-slate-50 p-3">
+                <div className="flex justify-between text-sm font-bold text-slate-700">
+                  <span>Subtotal</span>
+                  <span>{money(subtotal, currency)}</span>
+                </div>
+                <div className="flex justify-between text-sm font-bold text-slate-700">
+                  <span>Tax</span>
+                  <span>{money(taxTotal, currency)}</span>
+                </div>
+                <div className="flex justify-between text-sm font-bold text-slate-700">
+                  <span>Discount</span>
+                  <span>-{money(discountTotal + approvedDiscountTotal, currency)}</span>
+                </div>
+                {effectiveAppliedDiscount && (
+                  <p className="text-xs font-semibold text-emerald-600">
+                    Approved discount: {effectiveAppliedDiscount.label} −
+                    {money(effectiveAppliedDiscount.amount, currency)}
                   </p>
-                ))}
-                {deliverySuggestion && (
-                  <button
-                    type="button"
-                    onClick={() => setShowOrderTypeDialog(true)}
-                    className="text-xs font-bold text-sky-800 underline underline-offset-2 hover:text-sky-950"
+                )}
+                {discountStale && (
+                  <div
+                    className="flex items-center justify-between gap-2 text-xs font-semibold text-amber-600"
+                    role="alert"
                   >
-                    Heavy order? Switch order type to {deliverySuggestion} →
-                  </button>
+                    <span>
+                      The discounted product left the cart — remove or re-request the discount.
+                    </span>
+                    <button
+                      type="button"
+                      className="shrink-0 rounded-full border border-amber-300 px-2 py-0.5"
+                      onClick={() => setAppliedDiscount(null)}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                )}
+                <div className="flex justify-between border-t border-slate-200 pt-2 text-base font-bold text-slate-900 lg:border-t-2 lg:border-blue-300">
+                  <span>Total</span>
+                  <span>{money(total, currency)}</span>
+                </div>
+                {discountAllowanceBlocked && (
+                  <p className="text-xs font-semibold text-amber-600">{DISCOUNT_LIMIT_MESSAGE}</p>
                 )}
               </div>
-            )}
 
-            <div className="space-y-1.5 rounded-xl bg-slate-50 p-3">
-              <div className="flex justify-between text-sm font-bold text-slate-700">
-                <span>Subtotal</span>
-                <span>{money(subtotal, currency)}</span>
-              </div>
-              <div className="flex justify-between text-sm font-bold text-slate-700">
-                <span>Tax</span>
-                <span>{money(taxTotal, currency)}</span>
-              </div>
-              <div className="flex justify-between text-sm font-bold text-slate-700">
-                <span>Discount</span>
-                <span>-{money(discountTotal + approvedDiscountTotal, currency)}</span>
-              </div>
-              {effectiveAppliedDiscount && (
-                <p className="text-xs font-semibold text-emerald-600">
-                  Approved discount: {effectiveAppliedDiscount.label} −
-                  {money(effectiveAppliedDiscount.amount, currency)}
-                </p>
-              )}
-              {discountStale && (
-                <div
-                  className="flex items-center justify-between gap-2 text-xs font-semibold text-amber-600"
-                  role="alert"
+              <div className="space-y-3 border-t border-slate-100 pt-3 lg:border-t-2 lg:border-blue-300">
+                <Select
+                  label="Payment method"
+                  name="payment_method"
+                  value={paymentMethod}
+                  onChange={(event) => {
+                    setPaymentMethod(event.target.value as "cash" | "mpesa" | "card" | "mixed");
+                    setError(null);
+                  }}
                 >
-                  <span>
-                    The discounted product left the cart — remove or re-request the discount.
-                  </span>
-                  <button
-                    type="button"
-                    className="shrink-0 rounded-full border border-amber-300 px-2 py-0.5"
-                    onClick={() => setAppliedDiscount(null)}
-                  >
-                    Remove
-                  </button>
-                </div>
-              )}
-              <div className="flex justify-between border-t border-slate-200 pt-2 text-base font-bold text-slate-900 lg:border-t-2 lg:border-blue-300">
-                <span>Total</span>
-                <span>{money(total, currency)}</span>
-              </div>
-              {discountAllowanceBlocked && (
-                <p className="text-xs font-semibold text-amber-600">{DISCOUNT_LIMIT_MESSAGE}</p>
-              )}
-            </div>
-
-            <div className="space-y-3 border-t border-slate-100 pt-3 lg:border-t-2 lg:border-blue-300">
-              <Select
-                label="Payment method"
-                name="payment_method"
-                value={paymentMethod}
-                onChange={(event) => {
-                  setPaymentMethod(event.target.value as "cash" | "mpesa" | "card" | "mixed");
-                  setError(null);
-                }}
-              >
-                <option value="cash">Cash</option>
-                <option value="mpesa">M-Pesa</option>
-                <option value="card">Card</option>
-                <option value="mixed">Mixed / split</option>
-              </Select>
-              {(paymentMethod === "mpesa" ||
-                (paymentMethod === "mixed" &&
-                  mixedPayments.some((payment) => payment.method === "mpesa"))) && (
-                <Field
-                  label="M-Pesa phone number"
-                  name="mpesa_phone"
-                  type="tel"
-                  inputMode="tel"
-                  value={mpesaPhone}
-                  onChange={(event) => setMpesaPhone(event.target.value)}
-                  placeholder="0712 345 678"
-                  hint="An STK push prompt will be sent to this number to approve the payment."
-                />
-              )}
-              {paymentMethod === "cash" && (
-                <div className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
+                  <option value="cash">Cash</option>
+                  <option value="mpesa">M-Pesa</option>
+                  <option value="card">Card</option>
+                  <option value="mixed">Mixed / split</option>
+                </Select>
+                {(paymentMethod === "mpesa" ||
+                  (paymentMethod === "mixed" &&
+                    mixedPayments.some((payment) => payment.method === "mpesa"))) && (
                   <Field
-                    label="Cash tendered"
-                    name="cash_tendered"
-                    type="number"
-                    min={0}
-                    step="0.01"
-                    value={cashTendered}
-                    onChange={(event) => setCashTendered(event.target.value)}
-                    placeholder={total.toFixed(2)}
-                    hint={
-                      cashReceived < total
-                        ? "Below the sale total."
-                        : `Change: ${money(change, currency)}`
-                    }
+                    label="M-Pesa phone number"
+                    name="mpesa_phone"
+                    type="tel"
+                    inputMode="tel"
+                    value={mpesaPhone}
+                    onChange={(event) => setMpesaPhone(event.target.value)}
+                    placeholder="0712 345 678"
+                    hint="An STK push prompt will be sent to this number to approve the payment."
                   />
-                  <Button variant="secondary" onClick={openCashPad} disabled={cart.length === 0}>
-                    Keypad
-                  </Button>
-                </div>
-              )}
-              {paymentMethod === "mixed" && (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <p className="text-sm font-bold text-slate-800">Split tender</p>
-                    <Button
-                      variant="secondary"
-                      disabled={mixedPayments.length >= 3}
-                      onClick={() =>
-                        setMixedPayments((current) => [
-                          ...current,
-                          { method: "card", amount: "", reference: "" },
-                        ])
-                      }
-                    >
-                      Add method
-                    </Button>
-                  </div>
-                  {mixedPayments.map((line, index) => (
-                    <div
-                      key={index}
-                      className="grid grid-cols-1 items-end gap-2 rounded-xl border border-slate-200 p-3 sm:grid-cols-2"
-                    >
-                      <Select
-                        label={`Method ${index + 1}`}
-                        name={`mixed_payment_method_${index}`}
-                        value={line.method}
-                        onChange={(event) =>
-                          setMixedPayments((current) =>
-                            current.map((item, row) =>
-                              row === index
-                                ? {
-                                    ...item,
-                                    method: event.target.value as MixedPaymentLine["method"],
-                                  }
-                                : item,
-                            ),
-                          )
-                        }
-                      >
-                        <option value="cash">Cash</option>
-                        <option value="mpesa">M-Pesa</option>
-                        <option value="card">Card</option>
-                      </Select>
-                      <Field
-                        label={`Amount ${index + 1}`}
-                        name={`mixed_payment_amount_${index}`}
-                        type="number"
-                        min={0.01}
-                        step="0.01"
-                        value={line.amount}
-                        onChange={(event) =>
-                          setMixedPayments((current) =>
-                            current.map((item, row) =>
-                              row === index ? { ...item, amount: event.target.value } : item,
-                            ),
-                          )
-                        }
-                      />
-                      <Field
-                        label={`Reference ${index + 1}`}
-                        name={`mixed_payment_reference_${index}`}
-                        value={line.reference}
-                        onChange={(event) =>
-                          setMixedPayments((current) =>
-                            current.map((item, row) =>
-                              row === index ? { ...item, reference: event.target.value } : item,
-                            ),
-                          )
-                        }
-                      />
-                      <Button
-                        variant="danger"
-                        disabled={mixedPayments.length <= 2}
-                        onClick={() =>
-                          setMixedPayments((current) => current.filter((_, row) => row !== index))
-                        }
-                      >
-                        Remove
-                      </Button>
-                    </div>
-                  ))}
-                  <p className="text-xs text-slate-400">
-                    Split total: {money(mixedTotalCents / 100, currency)} of{" "}
-                    {money(total, currency)}.
-                    {!mixedPaymentValid &&
-                      " Amounts must match the total and use different methods."}
-                  </p>
-                  {cashAllocation > 0 && (
+                )}
+                {paymentMethod === "cash" && (
+                  <div className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
                     <Field
-                      label="Cash received for split"
-                      name="mixed_cash_tendered"
+                      label="Cash tendered"
+                      name="cash_tendered"
                       type="number"
-                      min={cashAllocation}
+                      min={0}
                       step="0.01"
                       value={cashTendered}
                       onChange={(event) => setCashTendered(event.target.value)}
-                      placeholder={cashAllocation.toFixed(2)}
-                      hint={`Cash change: ${money(change, currency)}`}
-                    />
-                  )}
-                </div>
-              )}
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
-                <div className="min-w-0">
-                  {effectiveAppliedDiscount ? (
-                    <>
-                      <p className="truncate text-xs font-semibold text-emerald-700">
-                        {effectiveAppliedDiscount.label}
-                      </p>
-                      <p className="text-[11px] text-slate-500">
-                        Discount −{money(effectiveAppliedDiscount.amount, currency)}
-                      </p>
-                    </>
-                  ) : (
-                    <p className="text-xs font-semibold text-slate-600">No discount applied</p>
-                  )}
-                  {discountStale && (
-                    <p className="text-[11px] text-amber-600">
-                      The discounted item left the cart — remove or re-request the discount.
-                    </p>
-                  )}
-                </div>
-                {effectiveAppliedDiscount ? (
-                  <Button variant="secondary" onClick={() => setAppliedDiscount(null)}>
-                    Remove
-                  </Button>
-                ) : (
-                  <Button
-                    variant="secondary"
-                    disabled={!canOpenDiscountDialog}
-                    onClick={() => {
-                      if (discountAllowanceBlocked && appliedDiscount === null) {
-                        setError(DISCOUNT_LIMIT_MESSAGE);
-                      } else {
-                        setShowDiscountDialog(true);
+                      placeholder={total.toFixed(2)}
+                      hint={
+                        cashReceived < total
+                          ? "Below the sale total."
+                          : `Change: ${money(change, currency)}`
                       }
-                    }}
-                  >
-                    Discount
-                  </Button>
+                    />
+                    <Button variant="secondary" onClick={openCashPad} disabled={cart.length === 0}>
+                      Keypad
+                    </Button>
+                  </div>
                 )}
+                {paymentMethod === "mixed" && (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="text-sm font-bold text-slate-800">Split tender</p>
+                      <Button
+                        variant="secondary"
+                        disabled={mixedPayments.length >= 3}
+                        onClick={() =>
+                          setMixedPayments((current) => [
+                            ...current,
+                            { method: "card", amount: "", reference: "" },
+                          ])
+                        }
+                      >
+                        Add method
+                      </Button>
+                    </div>
+                    {mixedPayments.map((line, index) => (
+                      <div
+                        key={index}
+                        className="grid grid-cols-1 items-end gap-2 rounded-xl border border-slate-200 p-3 sm:grid-cols-2"
+                      >
+                        <Select
+                          label={`Method ${index + 1}`}
+                          name={`mixed_payment_method_${index}`}
+                          value={line.method}
+                          onChange={(event) =>
+                            setMixedPayments((current) =>
+                              current.map((item, row) =>
+                                row === index
+                                  ? {
+                                      ...item,
+                                      method: event.target.value as MixedPaymentLine["method"],
+                                    }
+                                  : item,
+                              ),
+                            )
+                          }
+                        >
+                          <option value="cash">Cash</option>
+                          <option value="mpesa">M-Pesa</option>
+                          <option value="card">Card</option>
+                        </Select>
+                        <Field
+                          label={`Amount ${index + 1}`}
+                          name={`mixed_payment_amount_${index}`}
+                          type="number"
+                          min={0.01}
+                          step="0.01"
+                          value={line.amount}
+                          onChange={(event) =>
+                            setMixedPayments((current) =>
+                              current.map((item, row) =>
+                                row === index ? { ...item, amount: event.target.value } : item,
+                              ),
+                            )
+                          }
+                        />
+                        <Field
+                          label={`Reference ${index + 1}`}
+                          name={`mixed_payment_reference_${index}`}
+                          value={line.reference}
+                          onChange={(event) =>
+                            setMixedPayments((current) =>
+                              current.map((item, row) =>
+                                row === index ? { ...item, reference: event.target.value } : item,
+                              ),
+                            )
+                          }
+                        />
+                        <Button
+                          variant="danger"
+                          disabled={mixedPayments.length <= 2}
+                          onClick={() =>
+                            setMixedPayments((current) => current.filter((_, row) => row !== index))
+                          }
+                        >
+                          Remove
+                        </Button>
+                      </div>
+                    ))}
+                    <p className="text-xs text-slate-400">
+                      Split total: {money(mixedTotalCents / 100, currency)} of{" "}
+                      {money(total, currency)}.
+                      {!mixedPaymentValid &&
+                        " Amounts must match the total and use different methods."}
+                    </p>
+                    {cashAllocation > 0 && (
+                      <Field
+                        label="Cash received for split"
+                        name="mixed_cash_tendered"
+                        type="number"
+                        min={cashAllocation}
+                        step="0.01"
+                        value={cashTendered}
+                        onChange={(event) => setCashTendered(event.target.value)}
+                        placeholder={cashAllocation.toFixed(2)}
+                        hint={`Cash change: ${money(change, currency)}`}
+                      />
+                    )}
+                  </div>
+                )}
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+                  <div className="min-w-0">
+                    {effectiveAppliedDiscount ? (
+                      <>
+                        <p className="truncate text-xs font-semibold text-emerald-700">
+                          {effectiveAppliedDiscount.label}
+                        </p>
+                        <p className="text-[11px] text-slate-500">
+                          Discount −{money(effectiveAppliedDiscount.amount, currency)}
+                        </p>
+                      </>
+                    ) : (
+                      <p className="text-xs font-semibold text-slate-600">No discount applied</p>
+                    )}
+                    {discountStale && (
+                      <p className="text-[11px] text-amber-600">
+                        The discounted item left the cart — remove or re-request the discount.
+                      </p>
+                    )}
+                  </div>
+                  {effectiveAppliedDiscount ? (
+                    <Button variant="secondary" onClick={() => setAppliedDiscount(null)}>
+                      Remove
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="secondary"
+                      disabled={!canOpenDiscountDialog}
+                      onClick={() => {
+                        if (discountAllowanceBlocked && appliedDiscount === null) {
+                          setError(DISCOUNT_LIMIT_MESSAGE);
+                        } else {
+                          setShowDiscountDialog(true);
+                        }
+                      }}
+                    >
+                      Discount
+                    </Button>
+                  )}
+                </div>
               </div>
-            </div>
             </div>
           </div>
 
@@ -2733,24 +2737,22 @@ export function PosTerminalPage() {
                     ? quantityQuickPicks(numPad.itemKind, padLine.unit)
                     : undefined
                 }
-                onPick={(picked) => setNumPad((current) => (current ? { ...current, draft: picked } : current))}
+                onPick={(picked) =>
+                  setNumPad((current) => (current ? { ...current, draft: picked } : current))
+                }
               />
             ) : (
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2 px-1 lg:hidden">
                   <span className="text-[11px] font-bold uppercase tracking-wide text-slate-400">
-                    {checkoutStep === 1
-                      ? "Step 1 of 2 · Review order"
-                      : "Step 2 of 2 · Payment"}
+                    {checkoutStep === 1 ? "Step 1 of 2 · Review order" : "Step 2 of 2 · Payment"}
                   </span>
                   {checkoutStep === 2 && (
                     <button
                       type="button"
                       onClick={() => {
                         setCheckoutStep(1);
-                        document
-                          .getElementById("pos-checkout-scroll")
-                          ?.scrollTo({ top: 0 });
+                        document.getElementById("pos-checkout-scroll")?.scrollTo({ top: 0 });
                       }}
                       className="text-xs font-semibold text-sky-700"
                     >
@@ -2816,9 +2818,7 @@ export function PosTerminalPage() {
                       onClick={() => {
                         if (checkoutStep === 1) {
                           setCheckoutStep(2);
-                          document
-                            .getElementById("pos-checkout-scroll")
-                            ?.scrollTo({ top: 0 });
+                          document.getElementById("pos-checkout-scroll")?.scrollTo({ top: 0 });
                         } else {
                           handleCheckout();
                         }
@@ -2834,13 +2834,9 @@ export function PosTerminalPage() {
                         !online ||
                         (checkoutStep === 2 && !paymentValid)
                       }
-                      aria-label={
-                        checkoutStep === 1 ? "Continue to payment" : "Complete sale"
-                      }
+                      aria-label={checkoutStep === 1 ? "Continue to payment" : "Complete sale"}
                     >
-                      {checkoutStep === 1
-                        ? "Continue to payment"
-                        : `Pay ${money(total, currency)}`}
+                      {checkoutStep === 1 ? "Continue to payment" : `Pay ${money(total, currency)}`}
                     </Button>
                   </div>
                 </div>
@@ -3263,8 +3259,8 @@ export function PosTerminalPage() {
             <DialogTitle>End shift</DialogTitle>
             <DialogDescription>
               Count the cash in the drawer, then close the shift on{" "}
-              {activeTerminal?.name ?? "this terminal"}. No more sales can be completed until a
-              new shift is opened.
+              {activeTerminal?.name ?? "this terminal"}. No more sales can be completed until a new
+              shift is opened.
             </DialogDescription>
           </DialogHeader>
           {openShift && (
@@ -3279,9 +3275,7 @@ export function PosTerminalPage() {
               </div>
               <div className="flex justify-between border-t border-slate-200 pt-1.5 font-semibold text-slate-800">
                 <span>Expected in drawer</span>
-                <span>
-                  {money(openShift.opening_float + openShift.total_cash_sales, currency)}
-                </span>
+                <span>{money(openShift.opening_float + openShift.total_cash_sales, currency)}</span>
               </div>
               <p className="pt-1 text-[10px] text-slate-400">
                 Estimated — any refunds are deducted when the shift closes.

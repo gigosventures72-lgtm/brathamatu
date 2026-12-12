@@ -1,58 +1,58 @@
-import { useState, type FormEvent } from 'react'
-import { Alert, Badge, Button, Card, Field, PageHeader, PageLoader } from '../../components/ui'
-import { ApiError } from '../../lib/api/client'
-import { useCurrentUser } from '../../lib/auth/hooks'
+import { useState, type FormEvent } from "react";
+import { Alert, Badge, Button, Card, Field, PageHeader, PageLoader } from "../../components/ui";
+import { ApiError } from "../../lib/api/client";
+import { useCurrentUser } from "../../lib/auth/hooks";
 import {
   useDesktopDevices,
   useRevokeDesktopDevice,
   type DesktopDevice,
-} from '../../lib/devices/hooks'
+} from "../../lib/devices/hooks";
 
 function errorText(error: unknown): string {
-  if (error instanceof ApiError) return error.message
-  if (error instanceof Error) return error.message
-  return 'The device request could not be completed.'
+  if (error instanceof ApiError) return error.message;
+  if (error instanceof Error) return error.message;
+  return "The device request could not be completed.";
 }
 
 function timestamp(value: string | null): string {
-  return value ? new Date(value).toLocaleString() : 'Not recorded'
+  return value ? new Date(value).toLocaleString() : "Not recorded";
 }
 
 export function DesktopDeviceManagementPage() {
-  const [page, setPage] = useState(1)
-  const user = useCurrentUser()
-  const devices = useDesktopDevices(page)
-  const revokeDevice = useRevokeDesktopDevice()
-  const [reasons, setReasons] = useState<Record<string, string>>({})
-  const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
-  const canManage = user.data?.permissions.includes('devices.manage') ?? false
+  const [page, setPage] = useState(1);
+  const user = useCurrentUser();
+  const devices = useDesktopDevices(page);
+  const revokeDevice = useRevokeDesktopDevice();
+  const [reasons, setReasons] = useState<Record<string, string>>({});
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const canManage = user.data?.permissions.includes("devices.manage") ?? false;
 
-  if (user.isLoading || devices.isLoading) return <PageLoader label="Loading desktop devices…" />
+  if (user.isLoading || devices.isLoading) return <PageLoader label="Loading desktop devices…" />;
 
   function revoke(event: FormEvent<HTMLFormElement>, device: DesktopDevice) {
-    event.preventDefault()
-    const reason = reasons[device.id]?.trim() ?? ''
+    event.preventDefault();
+    const reason = reasons[device.id]?.trim() ?? "";
     if (reason.length < 3) {
-      setError('Enter an audit reason of at least three characters before revoking a device.')
-      return
+      setError("Enter an audit reason of at least three characters before revoking a device.");
+      return;
     }
 
-    setError('')
-    setNotice('')
+    setError("");
+    setNotice("");
     revokeDevice.mutate(
       { id: device.id, reason },
       {
         onSuccess: () => {
-          setReasons((current) => ({ ...current, [device.id]: '' }))
-          setNotice(`Access revoked for ${device.user.name}'s ${device.platform} installation.`)
+          setReasons((current) => ({ ...current, [device.id]: "" }));
+          setNotice(`Access revoked for ${device.user.name}'s ${device.platform} installation.`);
         },
         onError: (caught) => setError(errorText(caught)),
       },
-    )
+    );
   }
 
-  const collection = devices.data
+  const collection = devices.data;
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
@@ -142,17 +142,19 @@ export function DesktopDeviceManagementPage() {
                       <div>
                         <h3 className="font-semibold">{device.user.name}</h3>
                         <p className="text-sm text-ws-muted">
-                          {device.user.email} · {device.tenant?.name ?? 'No tenant selected'}
+                          {device.user.email} · {device.tenant?.name ?? "No tenant selected"}
                         </p>
                       </div>
-                      <Badge tone={device.revoked_at ? 'gray' : 'green'}>
-                        {device.revoked_at ? 'Revoked' : 'Active'}
+                      <Badge tone={device.revoked_at ? "gray" : "green"}>
+                        {device.revoked_at ? "Revoked" : "Active"}
                       </Badge>
                     </div>
                     <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
                       <div>
                         <dt className="text-ws-muted">Platform</dt>
-                        <dd>{device.platform} · {device.architecture}</dd>
+                        <dd>
+                          {device.platform} · {device.architecture}
+                        </dd>
                       </div>
                       <div>
                         <dt className="text-ws-muted">App version</dt>
@@ -172,7 +174,7 @@ export function DesktopDeviceManagementPage() {
                           {device.update_failure_count}
                           {device.last_update_failure_code
                             ? ` · ${device.last_update_failure_code}`
-                            : ''}
+                            : ""}
                         </dd>
                       </div>
                       <div>
@@ -190,7 +192,7 @@ export function DesktopDeviceManagementPage() {
                           label={`Audit reason for revoking ${device.user.name}'s device`}
                           id={`device-revoke-${device.id}`}
                           name={`device-revoke-${device.id}`}
-                          value={reasons[device.id] ?? ''}
+                          value={reasons[device.id] ?? ""}
                           onChange={(event) =>
                             setReasons((current) => ({
                               ...current,
@@ -232,7 +234,9 @@ export function DesktopDeviceManagementPage() {
                   type="button"
                   variant="secondary"
                   disabled={page >= collection.pagination.last_page}
-                  onClick={() => setPage((current) => Math.min(collection.pagination.last_page, current + 1))}
+                  onClick={() =>
+                    setPage((current) => Math.min(collection.pagination.last_page, current + 1))
+                  }
                 >
                   Next
                 </Button>
@@ -242,5 +246,5 @@ export function DesktopDeviceManagementPage() {
         </>
       )}
     </div>
-  )
+  );
 }

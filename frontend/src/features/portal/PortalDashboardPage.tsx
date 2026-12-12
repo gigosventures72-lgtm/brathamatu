@@ -67,13 +67,13 @@ function CustomerDashboard({ data }: { data: Extract<PortalOverview, { type: "cu
         <div className="flex gap-2">
           <Link
             to="/portal/shop"
-            className="inline-flex items-center gap-2 rounded-full border border-ws-line-strong bg-ws-raised/60 px-4 py-2 text-sm font-medium text-ws-text transition-colors hover:border-ws-gold/40 hover:bg-ws-raised"
+            className="inline-flex items-center gap-2 rounded-full border border-ws-line-strong bg-ws-raised/60 px-4 py-2 text-sm font-medium text-ws-text transition-colors hover:border-ws-info/40 hover:bg-ws-info-soft hover:text-ws-info"
           >
             <PackageSearch className="h-4 w-4" /> Shop products
           </Link>
           <Link
             to="/portal/statement"
-            className="inline-flex items-center gap-2 rounded-full border border-ws-line-strong bg-ws-raised/60 px-4 py-2 text-sm font-medium text-ws-text transition-colors hover:border-ws-gold/40 hover:bg-ws-raised"
+            className="inline-flex items-center gap-2 rounded-full border border-ws-line-strong bg-ws-raised/60 px-4 py-2 text-sm font-medium text-ws-text transition-colors hover:border-ws-info/40 hover:bg-ws-info-soft hover:text-ws-info"
           >
             <FileText className="h-4 w-4" /> Statement
           </Link>
@@ -195,7 +195,7 @@ function SupplierDashboard({ data }: { data: Extract<PortalOverview, { type: "su
         </div>
         <Link
           to="/portal/orders"
-          className="inline-flex items-center gap-2 rounded-full border border-ws-line-strong bg-ws-raised/60 px-4 py-2 text-sm font-medium text-ws-text transition-colors hover:border-ws-gold/40 hover:bg-ws-raised"
+          className="inline-flex items-center gap-2 rounded-full border border-ws-line-strong bg-ws-raised/60 px-4 py-2 text-sm font-medium text-ws-text transition-colors hover:border-ws-info/40 hover:bg-ws-info-soft hover:text-ws-info"
         >
           <Truck className="h-4 w-4" /> View all orders <ArrowRight className="h-3.5 w-3.5" />
         </Link>

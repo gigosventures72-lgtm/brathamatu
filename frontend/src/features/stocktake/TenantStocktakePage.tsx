@@ -1,5 +1,5 @@
-import { Link } from '@tanstack/react-router'
-import { useState } from 'react'
+import { Link } from "@tanstack/react-router";
+import { useState } from "react";
 import {
   Alert,
   Badge,
@@ -10,50 +10,51 @@ import {
   Select,
   StatCard,
   Table,
-} from '../../components/ui'
-import { RequireAnyPermission } from '../../components/Guards'
-import { useCurrentUser } from '../../lib/auth/hooks'
-import { TENANT_STOCKTAKE_VIEW_PERMISSIONS } from '../../lib/auth/permissions'
-import { formatDate, formatMoney } from '../../lib/formatting'
-import { useTenantStocktakeJobs } from '../../lib/stocktake/hooks'
-import { Pager, PriorityBadge, StatusBadge } from './shared'
+} from "../../components/ui";
+import { RequireAnyPermission } from "../../components/Guards";
+import { useCurrentUser } from "../../lib/auth/hooks";
+import { TENANT_STOCKTAKE_VIEW_PERMISSIONS } from "../../lib/auth/permissions";
+import { formatDate, formatMoney } from "../../lib/formatting";
+import { useTenantStocktakeJobs } from "../../lib/stocktake/hooks";
+import { Pager, PriorityBadge, StatusBadge } from "./shared";
 
 const STATUS_OPTIONS = [
-  ['', 'All statuses'],
-  ['draft', 'Draft'],
-  ['awaiting_deposit', 'Awaiting deposit'],
-  ['deposit_pending_verification', 'Deposit pending verification'],
-  ['submitted', 'Submitted'],
-  ['under_review', 'Under review'],
-  ['needs_tenant_information', 'Needs tenant information'],
-  ['awaiting_quote_acceptance', 'Awaiting quote acceptance'],
-  ['awaiting_balance_payment', 'Awaiting balance payment'],
-  ['approved_for_execution', 'Approved for execution'],
-  ['cancelled', 'Cancelled'],
-]
+  ["", "All statuses"],
+  ["draft", "Draft"],
+  ["awaiting_deposit", "Awaiting deposit"],
+  ["deposit_pending_verification", "Deposit pending verification"],
+  ["submitted", "Submitted"],
+  ["under_review", "Under review"],
+  ["needs_tenant_information", "Needs tenant information"],
+  ["awaiting_quote_acceptance", "Awaiting quote acceptance"],
+  ["awaiting_balance_payment", "Awaiting balance payment"],
+  ["approved_for_execution", "Approved for execution"],
+  ["cancelled", "Cancelled"],
+];
 
 export function TenantStocktakePage() {
   return (
     <RequireAnyPermission permissions={TENANT_STOCKTAKE_VIEW_PERMISSIONS}>
       <TenantStocktakeRequests />
     </RequireAnyPermission>
-  )
+  );
 }
 
 function TenantStocktakeRequests() {
-  const { data: user, isLoading } = useCurrentUser()
-  const tenantId = user?.current_tenant?.id
-  const [status, setStatus] = useState('')
-  const [priority, setPriority] = useState('')
-  const [search, setSearch] = useState('')
-  const [page, setPage] = useState(1)
+  const { data: user, isLoading } = useCurrentUser();
+  const tenantId = user?.current_tenant?.id;
+  const [status, setStatus] = useState("");
+  const [priority, setPriority] = useState("");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
 
-  const query = useTenantStocktakeJobs(tenantId, { status, priority, search, page })
+  const query = useTenantStocktakeJobs(tenantId, { status, priority, search, page });
 
-  if (isLoading) return <PageLoader label="Loading stock-taking…" />
-  if (!tenantId) return <Alert kind="error">Select a business before managing stock-taking requests.</Alert>
+  if (isLoading) return <PageLoader label="Loading stock-taking…" />;
+  if (!tenantId)
+    return <Alert kind="error">Select a business before managing stock-taking requests.</Alert>;
 
-  const buckets = query.data?.buckets
+  const buckets = query.data?.buckets;
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
@@ -72,8 +73,16 @@ function TenantStocktakeRequests() {
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <StatCard label="Drafts" value={buckets?.drafts ?? 0} hint="Not yet submitted" />
-        <StatCard label="Awaiting deposit" value={buckets?.awaiting_deposit ?? 0} hint="Payment or verification" />
-        <StatCard label="With BrathaMatu" value={buckets?.with_platform ?? 0} hint="Review and quoting" />
+        <StatCard
+          label="Awaiting deposit"
+          value={buckets?.awaiting_deposit ?? 0}
+          hint="Payment or verification"
+        />
+        <StatCard
+          label="With BrathaMatu"
+          value={buckets?.with_platform ?? 0}
+          hint="Review and quoting"
+        />
         <StatCard label="Active jobs" value={buckets?.active ?? 0} hint="Scheduled or counting" />
         <StatCard label="Closed" value={buckets?.closed ?? 0} hint="Completed or cancelled" />
       </div>
@@ -87,8 +96,8 @@ function TenantStocktakeRequests() {
             id="job-search"
             value={search}
             onChange={(event) => {
-              setSearch(event.target.value)
-              setPage(1)
+              setSearch(event.target.value);
+              setPage(1);
             }}
             placeholder="Reference, title or description"
             className="mt-1 rounded-lg border border-gray-300 px-3 py-2 text-sm"
@@ -99,8 +108,8 @@ function TenantStocktakeRequests() {
           name="job-status"
           value={status}
           onChange={(event) => {
-            setStatus(event.target.value)
-            setPage(1)
+            setStatus(event.target.value);
+            setPage(1);
           }}
         >
           {STATUS_OPTIONS.map(([value, label]) => (
@@ -114,8 +123,8 @@ function TenantStocktakeRequests() {
           name="job-priority"
           value={priority}
           onChange={(event) => {
-            setPriority(event.target.value)
-            setPage(1)
+            setPriority(event.target.value);
+            setPage(1);
           }}
         >
           <option value="">All priorities</option>
@@ -127,10 +136,10 @@ function TenantStocktakeRequests() {
         <Button
           variant="secondary"
           onClick={() => {
-            setSearch('')
-            setStatus('')
-            setPriority('')
-            setPage(1)
+            setSearch("");
+            setStatus("");
+            setPriority("");
+            setPage(1);
           }}
         >
           Reset
@@ -149,7 +158,16 @@ function TenantStocktakeRequests() {
             />
           ) : (
             <Table
-              headers={['Request', 'Scope', 'Status', 'Priority', 'Value', 'Deposit', 'Submitted', '']}
+              headers={[
+                "Request",
+                "Scope",
+                "Status",
+                "Priority",
+                "Value",
+                "Deposit",
+                "Submitted",
+                "",
+              ]}
             >
               {query.data.jobs.map((job) => (
                 <tr key={job.id} className="hover:bg-gray-50">
@@ -166,19 +184,25 @@ function TenantStocktakeRequests() {
                   </td>
                   <td className="px-4 py-3 text-gray-700">
                     {formatMoney(job.quote_total ?? job.provisional_total, job.currency)}
-                    <span className="block text-xs text-gray-500">{job.quote_total ? 'Quoted' : 'Provisional'}</span>
+                    <span className="block text-xs text-gray-500">
+                      {job.quote_total ? "Quoted" : "Provisional"}
+                    </span>
                   </td>
                   <td className="px-4 py-3 text-gray-700">
                     {job.deposit_required ? (
                       <>
                         {formatMoney(job.deposit_paid, job.currency)}
-                        <span className="block text-xs text-gray-500">of {formatMoney(job.deposit_amount, job.currency)}</span>
+                        <span className="block text-xs text-gray-500">
+                          of {formatMoney(job.deposit_amount, job.currency)}
+                        </span>
                       </>
                     ) : (
                       <Badge tone="gray">Not required</Badge>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-gray-600">{job.submitted_at ? formatDate(job.submitted_at) : '—'}</td>
+                  <td className="px-4 py-3 text-gray-600">
+                    {job.submitted_at ? formatDate(job.submitted_at) : "—"}
+                  </td>
                   <td className="px-4 py-3 text-right">
                     <Link
                       to="/business/stocktaking/$jobId"
@@ -196,5 +220,5 @@ function TenantStocktakeRequests() {
         </>
       )}
     </div>
-  )
+  );
 }

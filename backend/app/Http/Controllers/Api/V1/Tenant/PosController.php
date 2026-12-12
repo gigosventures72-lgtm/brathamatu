@@ -8,6 +8,7 @@ use App\Models\PosCustomer;
 use App\Models\PosPurchase;
 use App\Models\PosSale;
 use App\Models\PosShift;
+use App\Models\PosSupplier;
 use App\Models\PosTerminal;
 use App\Models\PosTransfer;
 use App\Models\Tenant;
@@ -262,6 +263,30 @@ final class PosController extends Controller
         $this->assertAnyCan($request, $tenant, ['pos.manage']);
 
         return ApiResponse::success($pos->listSuppliers($tenant));
+    }
+
+    public function supplierProfile(Request $request, Tenant $tenant, PosSupplier $supplier, PosService $pos): JsonResponse
+    {
+        $this->assertAnyCan($request, $tenant, ['pos.manage']);
+
+        return ApiResponse::success($pos->supplierProfile($tenant, $supplier));
+    }
+
+    public function updateSupplier(Request $request, Tenant $tenant, PosSupplier $supplier, PosService $pos): JsonResponse
+    {
+        $this->assertAnyCan($request, $tenant, ['pos.manage']);
+        $data = $request->validate([
+            'name' => ['nullable', 'string', 'max:200'],
+            'contact_person' => ['nullable', 'string', 'max:200'],
+            'phone' => ['nullable', 'string', 'max:50'],
+            'email' => ['nullable', 'email'],
+            'address' => ['nullable', 'string', 'max:500'],
+            'tax_pin' => ['nullable', 'string', 'max:50'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+            'active' => ['nullable', 'boolean'],
+        ]);
+
+        return ApiResponse::success($pos->updateSupplier($tenant, $supplier, $data));
     }
 
     public function storeSupplier(Request $request, Tenant $tenant, PosService $pos): JsonResponse

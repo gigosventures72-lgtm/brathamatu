@@ -2,7 +2,14 @@
  * Hardware service for managing scanners and printers.
  */
 
-import { ScannerFactory, PrinterFactory, type ScannerConfig, type PrinterConfig, type ScanResult, type PrintJob } from './scanner';
+import {
+  ScannerFactory,
+  PrinterFactory,
+  type ScannerConfig,
+  type PrinterConfig,
+  type ScanResult,
+  type PrintJob,
+} from "./scanner";
 
 export class HardwareService {
   private scanner: any = null;
@@ -34,7 +41,7 @@ export class HardwareService {
 
   async print(job: PrintJob): Promise<void> {
     if (!this.printer) {
-      throw new Error('Printer not initialized');
+      throw new Error("Printer not initialized");
     }
     await this.printer.print(job);
   }

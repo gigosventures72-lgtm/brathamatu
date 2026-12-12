@@ -1,13 +1,13 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { z } from 'zod'
-import { api, getStoredToken } from '../api/client'
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { z } from "zod";
+import { api, getStoredToken } from "../api/client";
 
 const desktopDeviceSchema = z.object({
   id: z.string(),
   tenant: z.object({ id: z.string(), name: z.string() }).nullable(),
   user: z.object({ id: z.string(), name: z.string(), email: z.string() }),
-  platform: z.enum(['windows', 'macos', 'linux']),
-  architecture: z.enum(['x64', 'arm64']),
+  platform: z.enum(["windows", "macos", "linux"]),
+  architecture: z.enum(["x64", "arm64"]),
   app_version: z.string(),
   last_seen_at: z.string().nullable(),
   last_sync_at: z.string().nullable(),
@@ -16,7 +16,7 @@ const desktopDeviceSchema = z.object({
   last_update_failed_at: z.string().nullable(),
   reauth_required: z.boolean(),
   revoked_at: z.string().nullable(),
-})
+});
 
 const deviceCollectionSchema = z.object({
   summary: z.object({
@@ -34,12 +34,12 @@ const deviceCollectionSchema = z.object({
     per_page: z.number(),
     total: z.number(),
   }),
-})
+});
 
-export type DesktopDevice = z.infer<typeof desktopDeviceSchema>
-export type DesktopDeviceCollection = z.infer<typeof deviceCollectionSchema>
+export type DesktopDevice = z.infer<typeof desktopDeviceSchema>;
+export type DesktopDeviceCollection = z.infer<typeof deviceCollectionSchema>;
 
-const devicesKey = ['platform', 'desktop-devices'] as const
+const devicesKey = ["platform", "desktop-devices"] as const;
 
 export function useDesktopDevices(page = 1) {
   return useQuery({
@@ -50,14 +50,14 @@ export function useDesktopDevices(page = 1) {
       ),
     enabled: getStoredToken() !== null,
     retry: false,
-  })
+  });
 }
 
 export function useRevokeDesktopDevice() {
-  const queryClient = useQueryClient()
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id, reason }: { id: string; reason: string }) =>
       api.post<{ device: DesktopDevice }>(`/platform/desktop-devices/${id}/revoke`, { reason }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: devicesKey }),
-  })
+  });
 }

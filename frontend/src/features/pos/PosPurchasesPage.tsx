@@ -15,11 +15,7 @@ import {
 import { ApiError } from "../../lib/api/client";
 import { useCurrentUser } from "../../lib/auth/hooks";
 import { formatDateTime, formatMoney } from "../../lib/formatting";
-import {
-  useDeletePosPurchase,
-  usePosPurchases,
-  useReceivePosPurchase,
-} from "../../lib/pos/hooks";
+import { useDeletePosPurchase, usePosPurchases, useReceivePosPurchase } from "../../lib/pos/hooks";
 import type { PosPurchase } from "../../lib/api/pos";
 import {
   AlertDialog,
@@ -127,7 +123,7 @@ export function PosPurchasesPage() {
         actions={
           <Link
             to="/pos/back-office"
-            className="inline-flex items-center gap-2 rounded-full border border-ws-line-strong bg-ws-raised/60 px-4 py-2 text-sm font-medium text-ws-text transition-colors hover:border-ws-gold/40 hover:bg-ws-raised"
+            className="inline-flex items-center gap-2 rounded-full border border-ws-line-strong bg-ws-raised/60 px-4 py-2 text-sm font-medium text-ws-text transition-colors hover:border-ws-info/40 hover:bg-ws-info-soft hover:text-ws-info"
           >
             <ArrowLeft className="h-4 w-4" /> Back office
           </Link>
@@ -167,7 +163,7 @@ export function PosPurchasesPage() {
                   value={statusFilter}
                   onChange={(event) => setStatusFilter(event.target.value)}
                   aria-label="Filter by status"
-                  className="rounded-xl border border-ws-line bg-ws-sunken px-3 py-2 text-sm text-ws-text focus:border-ws-gold/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25"
+                  className="rounded-xl border border-ws-line bg-ws-sunken px-3 py-2 text-sm text-ws-text focus:border-ws-info/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25"
                 >
                   <option value="">All statuses</option>
                   <option value="ordered">Ordered</option>
@@ -182,7 +178,7 @@ export function PosPurchasesPage() {
                     onChange={(event) => setSearch(event.target.value)}
                     placeholder="Search purchases…"
                     aria-label="Search purchases"
-                    className="w-full rounded-xl border border-ws-line bg-ws-sunken py-2 pl-9 pr-3 text-sm text-ws-text placeholder:text-ws-faint focus:border-ws-gold/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25"
+                    className="w-full rounded-xl border border-ws-line bg-ws-sunken py-2 pl-9 pr-3 text-sm text-ws-text placeholder:text-ws-faint focus:border-ws-info/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25"
                   />
                 </div>
               </div>
@@ -203,7 +199,9 @@ export function PosPurchasesPage() {
               </Alert>
             ) : filtered.length === 0 ? (
               <EmptyState
-                title={debouncedSearch || statusFilter ? "No matching purchases" : "No purchases yet"}
+                title={
+                  debouncedSearch || statusFilter ? "No matching purchases" : "No purchases yet"
+                }
                 description={
                   debouncedSearch || statusFilter
                     ? "Try a different search term or status filter."
@@ -212,15 +210,7 @@ export function PosPurchasesPage() {
               />
             ) : (
               <Table
-                headers={[
-                  "Reference",
-                  "Supplier",
-                  "Status",
-                  "Total",
-                  "Recorded by",
-                  "Created",
-                  "",
-                ]}
+                headers={["Reference", "Supplier", "Status", "Total", "Recorded by", "Created", ""]}
               >
                 {filtered.map((purchase) => {
                   const expanded = expandedId === purchase.id;
@@ -283,8 +273,7 @@ export function PosPurchasesPage() {
                       {expanded && (
                         <tr className="bg-ws-sunken/40">
                           <td colSpan={7} className="px-4 py-3">
-                            {(purchase.status === "ordered" ||
-                              purchase.status === "cancelled") && (
+                            {(purchase.status === "ordered" || purchase.status === "cancelled") && (
                               <div className="mb-3 flex flex-wrap gap-2">
                                 <Button
                                   variant="secondary"
@@ -369,8 +358,8 @@ export function PosPurchasesPage() {
               Delete purchase order {deletingPurchase?.reference}?
             </AlertDialogTitle>
             <AlertDialogDescription>
-              This permanently removes the order and its {deletingPurchase?.items.length ?? 0}{" "}
-              item{deletingPurchase?.items.length === 1 ? "" : "s"}. This cannot be undone.
+              This permanently removes the order and its {deletingPurchase?.items.length ?? 0} item
+              {deletingPurchase?.items.length === 1 ? "" : "s"}. This cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -420,9 +409,7 @@ function PurchaseDetail({ purchase }: { purchase: PosPurchase }) {
           <span key={part}>{part}</span>
         ))}
       </div>
-      {purchase.notes && (
-        <p className="text-xs italic text-ws-muted">“{purchase.notes}”</p>
-      )}
+      {purchase.notes && <p className="text-xs italic text-ws-muted">“{purchase.notes}”</p>}
       <div className="overflow-x-auto rounded-lg border border-ws-line">
         <table className="w-full text-left text-xs">
           <thead className="bg-ws-surface text-ws-faint">

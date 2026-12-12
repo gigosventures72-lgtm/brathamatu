@@ -215,21 +215,15 @@ export function PosShiftsPanel({ tenantId }: { tenantId: string | undefined }) {
                             </p>
                             <div className="flex justify-between">
                               <span className="text-gray-500">Cash collections</span>
-                              <span>
-                                {money(reconciliationQuery.data.cash_collections ?? 0)}
-                              </span>
+                              <span>{money(reconciliationQuery.data.cash_collections ?? 0)}</span>
                             </div>
                             <div className="flex justify-between">
                               <span className="text-gray-500">Card collections</span>
-                              <span>
-                                {money(reconciliationQuery.data.card_collections ?? 0)}
-                              </span>
+                              <span>{money(reconciliationQuery.data.card_collections ?? 0)}</span>
                             </div>
                             <div className="flex justify-between">
                               <span className="text-gray-500">M-Pesa collections</span>
-                              <span>
-                                {money(reconciliationQuery.data.mpesa_collections ?? 0)}
-                              </span>
+                              <span>{money(reconciliationQuery.data.mpesa_collections ?? 0)}</span>
                             </div>
                           </div>
                         ) : null}

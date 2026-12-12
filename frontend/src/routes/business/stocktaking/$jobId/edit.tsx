@@ -1,11 +1,11 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { requireAuth } from '@/app/routeGuards'
-import { AppShell } from '@/components/AppShell'
-import { RequireTenant } from '@/components/Guards'
-import { StocktakeRequestPage } from '@/features/stocktake/StocktakeRequestPage'
+import { createFileRoute } from "@tanstack/react-router";
+import { requireAuth } from "@/app/routeGuards";
+import { AppShell } from "@/components/AppShell";
+import { RequireTenant } from "@/components/Guards";
+import { StocktakeRequestPage } from "@/features/stocktake/StocktakeRequestPage";
 
 // Client-only: guards and pages read the stored session from the browser.
-export const Route = createFileRoute('/business/stocktaking/$jobId/edit')({
+export const Route = createFileRoute("/business/stocktaking/$jobId/edit")({
   ssr: false,
   beforeLoad: requireAuth,
   component: () => (
@@ -15,4 +15,4 @@ export const Route = createFileRoute('/business/stocktaking/$jobId/edit')({
       </RequireTenant>
     </AppShell>
   ),
-})
+});

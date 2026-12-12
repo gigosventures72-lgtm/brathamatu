@@ -46,7 +46,9 @@ export function ReferralsPage() {
     mutationFn: () => regenerateTenantReferralCode(tenantId as string),
     onSuccess: (result) => {
       setConfirmRegenerate(false);
-      setNotice(`New referral code: ${result.code}. Previous links no longer work for new signups.`);
+      setNotice(
+        `New referral code: ${result.code}. Previous links no longer work for new signups.`,
+      );
       setError(null);
       void queryClient.invalidateQueries({ queryKey: ["tenants", tenantId, "referrals"] });
     },
@@ -105,11 +107,7 @@ export function ReferralsPage() {
           icon={<Users />}
           hint="Businesses that joined via your link"
         />
-        <StatCard
-          label="This month"
-          value={data.stats.this_month}
-          icon={<TrendingUp />}
-        />
+        <StatCard label="This month" value={data.stats.this_month} icon={<TrendingUp />} />
         <StatCard label="Signed up" value={data.stats.signed_up} icon={<Gift />} />
       </div>
 
@@ -154,7 +152,9 @@ export function ReferralsPage() {
         >
           {data.referrals.map((referral) => (
             <tr key={referral.uuid}>
-              <td className="px-4 py-3 font-medium text-ws-text">{referral.business_name ?? "—"}</td>
+              <td className="px-4 py-3 font-medium text-ws-text">
+                {referral.business_name ?? "—"}
+              </td>
               <td className="px-4 py-3 text-ws-muted">{referral.slug ?? "—"}</td>
               <td className="px-4 py-3">
                 <Badge tone="green">{referral.status.replace(/_/g, " ")}</Badge>
@@ -180,7 +180,11 @@ export function ReferralsPage() {
             <Button variant="secondary" onClick={() => setConfirmRegenerate(false)}>
               Cancel
             </Button>
-            <Button variant="danger" disabled={regenerate.isPending} onClick={() => regenerate.mutate()}>
+            <Button
+              variant="danger"
+              disabled={regenerate.isPending}
+              onClick={() => regenerate.mutate()}
+            >
               {regenerate.isPending ? "Regenerating…" : "Regenerate code"}
             </Button>
           </DialogFooter>

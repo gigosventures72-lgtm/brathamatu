@@ -1766,6 +1766,77 @@ final class PosService
             ->all();
     }
 
+    public function supplierProfile(Tenant $tenant, PosSupplier $supplier): array
+    {
+        $this->assertTenant($tenant, $supplier);
+
+        $purchases = PosPurchase::where('tenant_id', $tenant->id)
+            ->where('supplier_id', $supplier->id)
+            ->orderByDesc('created_at')
+            ->take(50)
+            ->with(['items'])
+            ->get()
+            ->map(fn (PosPurchase $purchase) => [
+                'id' => $purchase->uuid,
+                'reference' => $purchase->reference,
+                'status' => $purchase->status,
+                'subtotal' => (float) $purchase->subtotal,
+                'tax_amount' => (float) $purchase->tax_amount,
+                'total_amount' => (float) $purchase->total_amount,
+                'currency' => $purchase->currency,
+                'notes' => $purchase->notes,
+                'created_at' => $purchase->created_at?->toIso8601String(),
+                'items' => $purchase->items->map(fn ($item) => [
+                    'product_name' => $item->product_name,
+                    'sku' => $item->sku,
+                    'quantity' => (float) $item->quantity,
+                    'unit' => $item->unit,
+                    'unit_cost' => (float) $item->unit_cost,
+                    'line_total' => (float) $item->line_total,
+                ])->all(),
+            ])
+            ->all();
+
+        $totalPurchases = PosPurchase::where('tenant_id', $tenant->id)
+            ->where('supplier_id', $supplier->id)
+            ->sum('total_amount');
+
+        $totalOrders = PosPurchase::where('tenant_id', $tenant->id)
+            ->where('supplier_id', $supplier->id)
+            ->count();
+
+        return [
+            'supplier' => $this->supplierPayload($supplier),
+            'purchases' => $purchases,
+            'stats' => [
+                'total_orders' => $totalOrders,
+                'total_purchases' => (float) $totalPurchases,
+                'open_orders' => PosPurchase::where('tenant_id', $tenant->id)
+                    ->where('supplier_id', $supplier->id)
+                    ->where('status', '!=', 'received')
+                    ->count(),
+            ],
+        ];
+    }
+
+    public function updateSupplier(Tenant $tenant, PosSupplier $supplier, array $data): array
+    {
+        $this->assertTenant($tenant, $supplier);
+
+        $supplier->update([
+            'name' => $data['name'] ?? $supplier->name,
+            'contact_person' => $data['contact_person'] ?? $supplier->contact_person,
+            'phone' => $data['phone'] ?? $supplier->phone,
+            'email' => $data['email'] ?? $supplier->email,
+            'address' => $data['address'] ?? $supplier->address,
+            'tax_pin' => $data['tax_pin'] ?? $supplier->tax_pin,
+            'notes' => $data['notes'] ?? $supplier->notes,
+            'active' => $data['active'] ?? $supplier->active,
+        ]);
+
+        return $this->supplierPayload($supplier->fresh());
+    }
+
     public function createPurchase(Tenant $tenant, array $data, User $user): array
     {
         $supplier = null;

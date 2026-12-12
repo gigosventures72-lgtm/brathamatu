@@ -160,7 +160,7 @@ export function PosCustomerProfilePage() {
           <div className="flex flex-wrap items-center gap-2">
             <Link
               to="/pos/customers"
-              className="inline-flex items-center gap-2 rounded-full border border-ws-line-strong bg-ws-raised/60 px-4 py-2 text-sm font-medium text-ws-text transition-colors hover:border-ws-gold/40 hover:bg-ws-raised"
+              className="inline-flex items-center gap-2 rounded-full border border-ws-line-strong bg-ws-raised/60 px-4 py-2 text-sm font-medium text-ws-text transition-colors hover:border-ws-info/40 hover:bg-ws-info-soft hover:text-ws-info"
             >
               <ArrowLeft className="h-4 w-4" /> Customers
             </Link>

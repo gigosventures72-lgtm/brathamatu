@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BrowserMultiFormatReader, type IScannerControls } from "@zxing/browser";
-import { Camera, Flashlight, FlashlightOff, Keyboard, RefreshCcw, ScanLine, Usb } from "lucide-react";
+import {
+  Camera,
+  Flashlight,
+  FlashlightOff,
+  Keyboard,
+  RefreshCcw,
+  ScanLine,
+  Usb,
+} from "lucide-react";
 import { Alert, Button, Field } from "../../components/ui";
 import {
   Dialog,

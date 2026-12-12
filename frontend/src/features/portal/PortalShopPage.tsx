@@ -127,7 +127,7 @@ function ProductCatalogue({
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Search products…"
-              className="h-9 w-44 rounded-lg border border-ws-line-strong bg-ws-sunken px-3 text-sm text-ws-text placeholder:text-ws-faint focus:border-ws-gold/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25 sm:w-56"
+              className="h-9 w-44 rounded-lg border border-ws-line-strong bg-ws-sunken px-3 text-sm text-ws-text placeholder:text-ws-faint focus:border-ws-info/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25 sm:w-56"
             />
             <Button type="submit" variant="secondary">
               Search

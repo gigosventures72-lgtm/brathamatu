@@ -1,4 +1,4 @@
-export function BrandMark({ tone = 'light' }: { tone?: 'light' | 'night' }) {
+export function BrandMark({ tone = "light" }: { tone?: "light" | "night" }) {
   return (
     <span className="flex items-center gap-2.5">
       <span
@@ -11,12 +11,12 @@ export function BrandMark({ tone = 'light' }: { tone?: 'light' | 'night' }) {
       </span>
       <span
         className={
-          'font-display text-[1.05rem] font-semibold tracking-tight ' +
-          (tone === 'night' ? 'text-night-foreground' : 'text-foreground')
+          "font-display text-[1.05rem] font-semibold tracking-tight " +
+          (tone === "night" ? "text-night-foreground" : "text-foreground")
         }
       >
         BrathaMatu
       </span>
     </span>
-  )
+  );
 }

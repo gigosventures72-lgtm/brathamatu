@@ -25,7 +25,7 @@ export function Button({
     primary:
       "bg-ws-gold text-ws-gold-ink shadow-[inset_0_1px_0_oklch(1_0_0/0.35),0_6px_20px_-8px_color-mix(in_oklch,var(--ws-gold)_60%,transparent)] hover:brightness-105",
     secondary:
-      "border border-ws-line-strong bg-ws-raised/60 text-ws-text hover:border-ws-gold/40 hover:bg-ws-raised",
+      "border border-ws-line-strong bg-ws-raised/60 text-ws-text hover:border-ws-info/40 hover:bg-ws-info-soft hover:text-ws-info",
     danger: "bg-ws-danger text-ws-gold-ink hover:brightness-110",
     ghost: "text-ws-muted hover:bg-ws-raised hover:text-ws-text",
   };
@@ -115,7 +115,7 @@ export function Spinner({ className = "h-5 w-5" }: { className?: string }) {
 }
 
 const controlClass =
-  "block w-full rounded-xl border bg-ws-sunken px-3.5 py-2.5 text-sm text-ws-text shadow-[inset_0_1px_2px_oklch(0.2_0.02_168/0.06)] transition-colors placeholder:text-ws-faint hover:border-ws-line-strong focus:border-ws-gold/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25 disabled:opacity-60";
+  "block w-full rounded-xl border bg-ws-sunken px-3.5 py-2.5 text-sm text-ws-text shadow-[inset_0_1px_2px_oklch(0.2_0.02_168/0.06)] transition-colors placeholder:text-ws-faint hover:border-ws-line-strong focus:border-ws-info/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25 disabled:opacity-60";
 
 export function Field({
   label,
@@ -156,7 +156,9 @@ export function Field({
       {hint && !error && (
         <p
           id={`${inputId}-hint`}
-          className={hintTone === "danger" ? "text-xs font-medium text-ws-danger" : "text-xs text-ws-faint"}
+          className={
+            hintTone === "danger" ? "text-xs font-medium text-ws-danger" : "text-xs text-ws-faint"
+          }
         >
           {hint}
         </p>
@@ -208,7 +210,11 @@ export function Select({
         {children}
       </select>
       {hint && !error && (
-        <p className={hintTone === "danger" ? "text-xs font-medium text-ws-danger" : "text-xs text-ws-faint"}>
+        <p
+          className={
+            hintTone === "danger" ? "text-xs font-medium text-ws-danger" : "text-xs text-ws-faint"
+          }
+        >
           {hint}
         </p>
       )}

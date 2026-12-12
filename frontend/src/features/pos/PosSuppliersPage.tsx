@@ -82,7 +82,7 @@ export function PosSuppliersPage() {
         actions={
           <Link
             to="/pos/back-office"
-            className="inline-flex items-center gap-2 rounded-full border border-ws-line-strong bg-ws-raised/60 px-4 py-2 text-sm font-medium text-ws-text transition-colors hover:border-ws-gold/40 hover:bg-ws-raised"
+            className="inline-flex items-center gap-2 rounded-full border border-ws-line-strong bg-ws-raised/60 px-4 py-2 text-sm font-medium text-ws-text transition-colors hover:border-ws-info/40 hover:bg-ws-info-soft hover:text-ws-info"
           >
             <ArrowLeft className="h-4 w-4" /> Back office
           </Link>
@@ -124,7 +124,7 @@ export function PosSuppliersPage() {
                   onChange={(event) => setSearch(event.target.value)}
                   placeholder="Search suppliers…"
                   aria-label="Search suppliers"
-                  className="w-full rounded-xl border border-ws-line bg-ws-sunken py-2 pl-9 pr-3 text-sm text-ws-text placeholder:text-ws-faint focus:border-ws-gold/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25"
+                  className="w-full rounded-xl border border-ws-line bg-ws-sunken py-2 pl-9 pr-3 text-sm text-ws-text placeholder:text-ws-faint focus:border-ws-info/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25"
                 />
               </div>
             }
@@ -161,7 +161,15 @@ export function PosSuppliersPage() {
               >
                 {filtered.map((supplier) => (
                   <tr key={supplier.id} className="hover:bg-ws-raised/50">
-                    <td className="px-4 py-3 font-medium text-ws-text">{supplier.name}</td>
+                    <td className="px-4 py-3 font-medium">
+                      <Link
+                        to="/pos/suppliers/$supplierId"
+                        params={{ supplierId: supplier.id }}
+                        className="text-ws-info hover:text-ws-info transition-colors"
+                      >
+                        {supplier.name}
+                      </Link>
+                    </td>
                     <td className="px-4 py-3 text-ws-muted">{supplier.contact_person ?? "—"}</td>
                     <td className="px-4 py-3 text-ws-muted">{supplier.phone ?? "—"}</td>
                     <td className="px-4 py-3 text-ws-muted">{supplier.email ?? "—"}</td>
@@ -181,7 +189,7 @@ export function PosSuppliersPage() {
                         className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
                           supplier.portal_access
                             ? "border-ws-info/30 bg-ws-info-soft text-ws-info hover:border-ws-info/50"
-                            : "border-ws-line-strong bg-ws-raised/60 text-ws-muted hover:border-ws-gold/40 hover:text-ws-text"
+                            : "border-ws-line-strong bg-ws-raised/60 text-ws-muted hover:border-ws-info/40 hover:text-ws-text"
                         }`}
                       >
                         <KeyRound className="h-3.5 w-3.5" />

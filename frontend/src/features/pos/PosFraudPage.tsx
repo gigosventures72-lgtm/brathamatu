@@ -160,7 +160,7 @@ export function PosFraudPage() {
                 setFilter(setStatusFilter)(event.target.value as PosFraudStatus | "")
               }
               aria-label="Filter by status"
-              className="rounded-xl border border-ws-line bg-ws-sunken px-3 py-2 text-sm text-ws-text focus:border-ws-gold/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25"
+              className="rounded-xl border border-ws-line bg-ws-sunken px-3 py-2 text-sm text-ws-text focus:border-ws-info/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25"
             >
               <option value="">All statuses</option>
               <option value="open">Open</option>
@@ -174,7 +174,7 @@ export function PosFraudPage() {
                 setFilter(setSeverityFilter)(event.target.value as PosFraudSeverity | "")
               }
               aria-label="Filter by severity"
-              className="rounded-xl border border-ws-line bg-ws-sunken px-3 py-2 text-sm text-ws-text focus:border-ws-gold/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25"
+              className="rounded-xl border border-ws-line bg-ws-sunken px-3 py-2 text-sm text-ws-text focus:border-ws-info/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25"
             >
               <option value="">All severities</option>
               <option value="low">Low</option>
@@ -186,7 +186,7 @@ export function PosFraudPage() {
               value={ruleFilter}
               onChange={(event) => setFilter(setRuleFilter)(event.target.value)}
               aria-label="Filter by rule"
-              className="rounded-xl border border-ws-line bg-ws-sunken px-3 py-2 text-sm text-ws-text focus:border-ws-gold/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25"
+              className="rounded-xl border border-ws-line bg-ws-sunken px-3 py-2 text-sm text-ws-text focus:border-ws-info/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25"
             >
               <option value="">All rules</option>
               {Object.entries(rules).map(([key, label]) => (
@@ -201,7 +201,7 @@ export function PosFraudPage() {
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Search title, staff…"
               aria-label="Search incidents"
-              className="w-full rounded-xl border border-ws-line bg-ws-sunken px-3 py-2 text-sm text-ws-text placeholder:text-ws-faint focus:border-ws-gold/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25 sm:w-52"
+              className="w-full rounded-xl border border-ws-line bg-ws-sunken px-3 py-2 text-sm text-ws-text placeholder:text-ws-faint focus:border-ws-info/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25 sm:w-52"
             />
           </div>
         }
@@ -423,7 +423,7 @@ function IncidentDialog({
                 rows={2}
                 maxLength={1000}
                 placeholder="e.g. Verified with the customer; stock count matches."
-                className="w-full rounded-xl border border-ws-line bg-ws-sunken px-3 py-2 text-sm text-ws-text placeholder:text-ws-faint focus:border-ws-gold/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25"
+                className="w-full rounded-xl border border-ws-line bg-ws-sunken px-3 py-2 text-sm text-ws-text placeholder:text-ws-faint focus:border-ws-info/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25"
               />
             </div>
           )}

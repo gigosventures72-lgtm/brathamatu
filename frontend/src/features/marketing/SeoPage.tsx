@@ -1,7 +1,18 @@
-import { useState, type FormEvent } from 'react'
-import { Alert, Badge, Button, Card, EmptyState, Field, PageHeader, PageLoader, Select, StatCard } from '../../components/ui'
-import { ApiError } from '../../lib/api/client'
-import { useCurrentUser } from '../../lib/auth/hooks'
+import { useState, type FormEvent } from "react";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Field,
+  PageHeader,
+  PageLoader,
+  Select,
+  StatCard,
+} from "../../components/ui";
+import { ApiError } from "../../lib/api/client";
+import { useCurrentUser } from "../../lib/auth/hooks";
 import {
   useCreateSeoRedirect,
   useDeleteSeoRedirect,
@@ -11,54 +22,59 @@ import {
   useUpdateSeoRedirect,
   type RedirectInput,
   type SeoDiagnostics,
-} from '../../lib/marketing/seoHooks'
-import { CollapsibleForm } from '../../components/ui'
+} from "../../lib/marketing/seoHooks";
+import { CollapsibleForm } from "../../components/ui";
 
-const issueLabels: { key: keyof SeoDiagnostics['summary']; label: string }[] = [
-  { key: 'missing_metadata', label: 'Missing metadata' },
-  { key: 'duplicate_titles', label: 'Duplicate titles' },
-  { key: 'duplicate_descriptions', label: 'Duplicate descriptions' },
-  { key: 'broken_links', label: 'Broken internal links' },
-  { key: 'canonical_conflicts', label: 'Canonical conflicts' },
-  { key: 'broken_canonicals', label: 'Broken canonicals' },
-  { key: 'redirect_chains', label: 'Redirect chains' },
-  { key: 'orphan_pages', label: 'Orphan pages' },
-]
+const issueLabels: { key: keyof SeoDiagnostics["summary"]; label: string }[] = [
+  { key: "missing_metadata", label: "Missing metadata" },
+  { key: "duplicate_titles", label: "Duplicate titles" },
+  { key: "duplicate_descriptions", label: "Duplicate descriptions" },
+  { key: "broken_links", label: "Broken internal links" },
+  { key: "canonical_conflicts", label: "Canonical conflicts" },
+  { key: "broken_canonicals", label: "Broken canonicals" },
+  { key: "redirect_chains", label: "Redirect chains" },
+  { key: "orphan_pages", label: "Orphan pages" },
+];
 
 function formatMs(value: number | null): string {
-  return value === null ? '—' : `${Math.round(value)} ms`
+  return value === null ? "—" : `${Math.round(value)} ms`;
 }
 
 function formatMetric(value: number | null, digits = 3): string {
-  return value === null ? '—' : value.toFixed(digits)
+  return value === null ? "—" : value.toFixed(digits);
 }
 
 export function SeoPage() {
-  const { data: user } = useCurrentUser()
-  const canManage = user?.permissions.includes('cms.publish') ?? false
-  const diagnostics = useSeoDiagnostics()
-  const redirects = useSeoRedirects()
-  const createRedirect = useCreateSeoRedirect()
-  const updateRedirect = useUpdateSeoRedirect()
-  const deleteRedirect = useDeleteSeoRedirect()
+  const { data: user } = useCurrentUser();
+  const canManage = user?.permissions.includes("cms.publish") ?? false;
+  const diagnostics = useSeoDiagnostics();
+  const redirects = useSeoRedirects();
+  const createRedirect = useCreateSeoRedirect();
+  const updateRedirect = useUpdateSeoRedirect();
+  const deleteRedirect = useDeleteSeoRedirect();
 
-  const [days, setDays] = useState(7)
-  const [pathFilter, setPathFilter] = useState('')
-  const vitals = useSeoVitals(days, pathFilter)
+  const [days, setDays] = useState(7);
+  const [pathFilter, setPathFilter] = useState("");
+  const vitals = useSeoVitals(days, pathFilter);
 
-  const [form, setForm] = useState<RedirectInput>({ from_path: '', to_path: '', status_code: 301, reason: '' })
-  const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
+  const [form, setForm] = useState<RedirectInput>({
+    from_path: "",
+    to_path: "",
+    status_code: 301,
+    reason: "",
+  });
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   function report(err: unknown, fallback: string) {
-    setNotice(null)
-    setError(err instanceof ApiError ? err.message : fallback)
+    setNotice(null);
+    setError(err instanceof ApiError ? err.message : fallback);
   }
 
   function submitRedirect(event: FormEvent) {
-    event.preventDefault()
-    setError(null)
-    setNotice(null)
+    event.preventDefault();
+    setError(null);
+    setNotice(null);
     createRedirect.mutate(
       {
         from_path: form.from_path,
@@ -68,12 +84,12 @@ export function SeoPage() {
       },
       {
         onSuccess: () => {
-          setNotice('Redirect created.')
-          setForm({ from_path: '', to_path: '', status_code: 301, reason: '' })
+          setNotice("Redirect created.");
+          setForm({ from_path: "", to_path: "", status_code: 301, reason: "" });
         },
-        onError: (err) => report(err, 'Could not create the redirect.'),
+        onError: (err) => report(err, "Could not create the redirect."),
       },
-    )
+    );
   }
 
   return (
@@ -104,12 +120,20 @@ export function SeoPage() {
           diagnostics.data && (
             <div className="space-y-5" data-testid="seo-diagnostics">
               <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-                <StatCard label="Published pages" value={diagnostics.data.summary.pages} hint={`${diagnostics.data.summary.indexable_pages} indexable`} />
+                <StatCard
+                  label="Published pages"
+                  value={diagnostics.data.summary.pages}
+                  hint={`${diagnostics.data.summary.indexable_pages} indexable`}
+                />
                 <StatCard label="Active redirects" value={diagnostics.data.summary.redirects} />
                 <StatCard
                   label="Issues found"
                   value={diagnostics.data.summary.issues}
-                  hint={diagnostics.data.summary.issues === 0 ? 'No SEO issues detected' : 'Review the sections below'}
+                  hint={
+                    diagnostics.data.summary.issues === 0
+                      ? "No SEO issues detected"
+                      : "Review the sections below"
+                  }
                 />
                 <StatCard
                   label="Orphan pages"
@@ -120,16 +144,16 @@ export function SeoPage() {
 
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" data-testid="seo-issue-counts">
                 {issueLabels.map(({ key, label }) => {
-                  const count = diagnostics.data?.summary[key] ?? 0
+                  const count = diagnostics.data?.summary[key] ?? 0;
                   return (
                     <div
                       key={key}
                       className="flex items-center justify-between rounded-lg border border-gray-200 px-3 py-2 text-sm"
                     >
                       <span className="text-gray-600">{label}</span>
-                      <Badge tone={count === 0 ? 'green' : 'amber'}>{count}</Badge>
+                      <Badge tone={count === 0 ? "green" : "amber"}>{count}</Badge>
                     </div>
-                  )
+                  );
                 })}
               </div>
 
@@ -166,14 +190,15 @@ export function SeoPage() {
                           {redirect.from_path} → {redirect.to_path}
                         </p>
                         <p className="text-xs text-gray-500">
-                          {redirect.status_code} · {redirect.hits} hit{redirect.hits === 1 ? '' : 's'}
-                          {redirect.reason ? ` · ${redirect.reason}` : ''}
-                          {redirect.page ? ` · ${redirect.page.title}` : ''}
+                          {redirect.status_code} · {redirect.hits} hit
+                          {redirect.hits === 1 ? "" : "s"}
+                          {redirect.reason ? ` · ${redirect.reason}` : ""}
+                          {redirect.page ? ` · ${redirect.page.title}` : ""}
                         </p>
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
-                        <Badge tone={redirect.is_active ? 'green' : 'gray'}>
-                          {redirect.is_active ? 'active' : 'inactive'}
+                        <Badge tone={redirect.is_active ? "green" : "gray"}>
+                          {redirect.is_active ? "active" : "inactive"}
                         </Badge>
                         {canManage && (
                           <>
@@ -181,22 +206,30 @@ export function SeoPage() {
                               variant="secondary"
                               onClick={() =>
                                 updateRedirect.mutate(
-                                  { redirectId: redirect.id, input: { is_active: !redirect.is_active } },
                                   {
-                                    onSuccess: () => setNotice(redirect.is_active ? 'Redirect disabled.' : 'Redirect enabled.'),
-                                    onError: (err) => report(err, 'Could not update the redirect.'),
+                                    redirectId: redirect.id,
+                                    input: { is_active: !redirect.is_active },
+                                  },
+                                  {
+                                    onSuccess: () =>
+                                      setNotice(
+                                        redirect.is_active
+                                          ? "Redirect disabled."
+                                          : "Redirect enabled.",
+                                      ),
+                                    onError: (err) => report(err, "Could not update the redirect."),
                                   },
                                 )
                               }
                             >
-                              {redirect.is_active ? 'Disable' : 'Enable'}
+                              {redirect.is_active ? "Disable" : "Enable"}
                             </Button>
                             <Button
                               variant="danger"
                               onClick={() =>
                                 deleteRedirect.mutate(redirect.id, {
-                                  onSuccess: () => setNotice('Redirect deleted.'),
-                                  onError: (err) => report(err, 'Could not delete the redirect.'),
+                                  onSuccess: () => setNotice("Redirect deleted."),
+                                  onError: (err) => report(err, "Could not delete the redirect."),
                                 })
                               }
                             >
@@ -213,47 +246,57 @@ export function SeoPage() {
 
             {canManage ? (
               <CollapsibleForm label="Add redirect">
-              <form onSubmit={submitRedirect} className="space-y-3 border-t border-gray-100 pt-4" data-testid="redirect-form">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <Field
-                    label="From path"
-                    name="redirect-from"
-                    value={form.from_path}
-                    onChange={(event) => setForm({ ...form, from_path: event.target.value })}
-                    placeholder="/old-page"
-                  />
-                  <Field
-                    label="To path"
-                    name="redirect-to"
-                    value={form.to_path}
-                    onChange={(event) => setForm({ ...form, to_path: event.target.value })}
-                    placeholder="/new-page"
-                  />
-                </div>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <Select
-                    label="Status code"
-                    name="redirect-status"
-                    value={String(form.status_code ?? 301)}
-                    onChange={(event) => setForm({ ...form, status_code: Number(event.target.value) })}
+                <form
+                  onSubmit={submitRedirect}
+                  className="space-y-3 border-t border-gray-100 pt-4"
+                  data-testid="redirect-form"
+                >
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <Field
+                      label="From path"
+                      name="redirect-from"
+                      value={form.from_path}
+                      onChange={(event) => setForm({ ...form, from_path: event.target.value })}
+                      placeholder="/old-page"
+                    />
+                    <Field
+                      label="To path"
+                      name="redirect-to"
+                      value={form.to_path}
+                      onChange={(event) => setForm({ ...form, to_path: event.target.value })}
+                      placeholder="/new-page"
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <Select
+                      label="Status code"
+                      name="redirect-status"
+                      value={String(form.status_code ?? 301)}
+                      onChange={(event) =>
+                        setForm({ ...form, status_code: Number(event.target.value) })
+                      }
+                    >
+                      <option value="301">301 — permanent</option>
+                      <option value="302">302 — temporary</option>
+                      <option value="307">307 — temporary (method preserved)</option>
+                      <option value="308">308 — permanent (method preserved)</option>
+                    </Select>
+                    <Field
+                      label="Reason (optional)"
+                      name="redirect-reason"
+                      value={form.reason ?? ""}
+                      onChange={(event) => setForm({ ...form, reason: event.target.value })}
+                      placeholder="Campaign landing page retired"
+                    />
+                  </div>
+                  <Button
+                    type="submit"
+                    loading={createRedirect.isPending}
+                    disabled={!form.from_path || !form.to_path}
                   >
-                    <option value="301">301 — permanent</option>
-                    <option value="302">302 — temporary</option>
-                    <option value="307">307 — temporary (method preserved)</option>
-                    <option value="308">308 — permanent (method preserved)</option>
-                  </Select>
-                  <Field
-                    label="Reason (optional)"
-                    name="redirect-reason"
-                    value={form.reason ?? ''}
-                    onChange={(event) => setForm({ ...form, reason: event.target.value })}
-                    placeholder="Campaign landing page retired"
-                  />
-                </div>
-                <Button type="submit" loading={createRedirect.isPending} disabled={!form.from_path || !form.to_path}>
-                  Add redirect
-                </Button>
-              </form>
+                    Add redirect
+                  </Button>
+                </form>
               </CollapsibleForm>
             ) : (
               <p className="border-t border-gray-100 pt-4 text-sm text-gray-500">
@@ -302,31 +345,33 @@ export function SeoPage() {
                 <StatCard
                   label="LCP p75"
                   value={formatMs(vitals.data.summary.lcp_p75)}
-                  hint={`${vitals.data.summary.lcp_good_pct ?? '—'}% good`}
+                  hint={`${vitals.data.summary.lcp_good_pct ?? "—"}% good`}
                 />
                 <StatCard label="CLS p75" value={formatMetric(vitals.data.summary.cls_p75)} />
                 <StatCard label="INP p75" value={formatMs(vitals.data.summary.inp_p75)} />
                 <StatCard label="TTFB p75" value={formatMs(vitals.data.summary.ttfb_p75)} />
               </div>
               <p className="text-xs text-gray-500">
-                {vitals.data.summary.samples} samples in the last {vitals.data.window_days} days ·{' '}
+                {vitals.data.summary.samples} samples in the last {vitals.data.window_days} days ·{" "}
                 {Object.entries(vitals.data.summary.devices)
                   .map(([device, count]) => `${device} ${count}`)
-                  .join(' · ')}
+                  .join(" · ")}
               </p>
               <div className="overflow-x-auto">
                 <table className="min-w-full divide-y divide-gray-200 text-sm">
                   <thead className="bg-gray-50">
                     <tr>
-                      {['Path', 'Samples', 'LCP p75', 'CLS p75', 'INP p75', 'Good LCP'].map((header) => (
-                        <th
-                          key={header}
-                          scope="col"
-                          className="whitespace-nowrap px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-gray-500"
-                        >
-                          {header}
-                        </th>
-                      ))}
+                      {["Path", "Samples", "LCP p75", "CLS p75", "INP p75", "Good LCP"].map(
+                        (header) => (
+                          <th
+                            key={header}
+                            scope="col"
+                            className="whitespace-nowrap px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-gray-500"
+                          >
+                            {header}
+                          </th>
+                        ),
+                      )}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
@@ -337,7 +382,7 @@ export function SeoPage() {
                         <td className="px-3 py-2 text-gray-600">{formatMs(row.lcp_p75)}</td>
                         <td className="px-3 py-2 text-gray-600">{formatMetric(row.cls_p75)}</td>
                         <td className="px-3 py-2 text-gray-600">{formatMs(row.inp_p75)}</td>
-                        <td className="px-3 py-2 text-gray-600">{row.lcp_good_pct ?? '—'}%</td>
+                        <td className="px-3 py-2 text-gray-600">{row.lcp_good_pct ?? "—"}%</td>
                       </tr>
                     ))}
                   </tbody>
@@ -348,81 +393,81 @@ export function SeoPage() {
         </Card>
       </div>
     </div>
-  )
+  );
 }
 
 function IssueDetails({ report }: { report: SeoDiagnostics }) {
-  const { issues } = report
+  const { issues } = report;
 
   const groups: { key: string; title: string; rows: { label: string; detail: string }[] }[] = [
     {
-      key: 'missing_metadata',
-      title: 'Missing metadata',
+      key: "missing_metadata",
+      title: "Missing metadata",
       rows: issues.missing_metadata.map((issue) => ({
         label: issue.path,
-        detail: `Missing ${issue.problems.join(' and ')} · ${issue.page}`,
+        detail: `Missing ${issue.problems.join(" and ")} · ${issue.page}`,
       })),
     },
     {
-      key: 'duplicate_titles',
-      title: 'Duplicate titles',
+      key: "duplicate_titles",
+      title: "Duplicate titles",
       rows: issues.duplicate_titles.map((issue) => ({
         label: issue.value,
-        detail: issue.paths.join(', '),
+        detail: issue.paths.join(", "),
       })),
     },
     {
-      key: 'duplicate_descriptions',
-      title: 'Duplicate descriptions',
+      key: "duplicate_descriptions",
+      title: "Duplicate descriptions",
       rows: issues.duplicate_descriptions.map((issue) => ({
         label: issue.value,
-        detail: issue.paths.join(', '),
+        detail: issue.paths.join(", "),
       })),
     },
     {
-      key: 'broken_links',
-      title: 'Broken internal links',
+      key: "broken_links",
+      title: "Broken internal links",
       rows: issues.broken_links.map((issue) => ({
         label: issue.path,
         detail: `Linked from ${issue.from} as ${issue.url}`,
       })),
     },
     {
-      key: 'canonical_conflicts',
-      title: 'Canonical conflicts',
+      key: "canonical_conflicts",
+      title: "Canonical conflicts",
       rows: issues.canonical_conflicts.map((issue) => ({
         label: issue.canonical,
-        detail: issue.paths.join(', '),
+        detail: issue.paths.join(", "),
       })),
     },
     {
-      key: 'broken_canonicals',
-      title: 'Broken canonicals',
+      key: "broken_canonicals",
+      title: "Broken canonicals",
       rows: issues.broken_canonicals.map((issue) => ({
         label: issue.path,
         detail: issue.canonical,
       })),
     },
     {
-      key: 'redirect_chains',
-      title: 'Redirect chains',
+      key: "redirect_chains",
+      title: "Redirect chains",
       rows: issues.redirect_chains.map((issue) => ({
-        label: issue.loop ? 'Loop detected' : 'Chain',
-        detail: issue.chain.join(' → '),
+        label: issue.loop ? "Loop detected" : "Chain",
+        detail: issue.chain.join(" → "),
       })),
     },
     {
-      key: 'orphan_pages',
-      title: 'Orphan pages',
+      key: "orphan_pages",
+      title: "Orphan pages",
       rows: issues.orphan_pages.map((issue) => ({
         label: issue.path,
         detail: issue.page,
       })),
     },
-  ].filter((group) => group.rows.length > 0)
+  ].filter((group) => group.rows.length > 0);
 
   if (groups.length === 0) {
-    return <Alert kind="success">No technical SEO issues detected on published pages.</Alert>
+    return <Alert kind="success">No technical SEO issues detected on published pages.</Alert>;
   }
 
   return (
@@ -441,5 +486,5 @@ function IssueDetails({ report }: { report: SeoDiagnostics }) {
         </div>
       ))}
     </div>
-  )
+  );
 }

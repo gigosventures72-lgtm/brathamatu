@@ -1,10 +1,10 @@
-import { z } from 'zod'
+import { z } from "zod";
 
 export const inventoryLocationSchema = z.object({
   id: z.string(),
   name: z.string(),
-})
-export type InventoryLocation = z.infer<typeof inventoryLocationSchema>
+});
+export type InventoryLocation = z.infer<typeof inventoryLocationSchema>;
 
 export const inventoryMovementLineSchema = z.object({
   variant_id: z.string().nullable().optional(),
@@ -16,8 +16,8 @@ export const inventoryMovementLineSchema = z.object({
   batch_number: z.string().nullable().optional(),
   serial_number: z.string().nullable().optional(),
   unit_cost: z.number().nullable().optional(),
-})
-export type InventoryMovementLine = z.infer<typeof inventoryMovementLineSchema>
+});
+export type InventoryMovementLine = z.infer<typeof inventoryMovementLineSchema>;
 
 export const inventoryMovementSchema = z.object({
   id: z.string(),
@@ -33,8 +33,8 @@ export const inventoryMovementSchema = z.object({
   branch: inventoryLocationSchema.nullable().optional(),
   cutoff_id: z.string().nullable().optional(),
   lines: z.array(inventoryMovementLineSchema).default([]),
-})
-export type InventoryMovement = z.infer<typeof inventoryMovementSchema>
+});
+export type InventoryMovement = z.infer<typeof inventoryMovementSchema>;
 
 export const inventorySnapshotItemSchema = z.object({
   id: z.union([z.string(), z.number()]),
@@ -48,8 +48,8 @@ export const inventorySnapshotItemSchema = z.object({
   unit_cost: z.number().nullable().optional(),
   value: z.number().nullable().optional(),
   attributes: z.preprocess((value) => value ?? {}, z.record(z.string(), z.unknown())),
-})
-export type InventorySnapshotItem = z.infer<typeof inventorySnapshotItemSchema>
+});
+export type InventorySnapshotItem = z.infer<typeof inventorySnapshotItemSchema>;
 
 export const inventorySnapshotSchema = z.object({
   id: z.string(),
@@ -67,8 +67,8 @@ export const inventorySnapshotSchema = z.object({
   cutoff_id: z.string().nullable().optional(),
   created_at: z.string().nullable().optional(),
   items: z.array(inventorySnapshotItemSchema).default([]),
-})
-export type InventorySnapshot = z.infer<typeof inventorySnapshotSchema>
+});
+export type InventorySnapshot = z.infer<typeof inventorySnapshotSchema>;
 
 export const inventoryCutoffSchema = z.object({
   id: z.string(),
@@ -82,8 +82,8 @@ export const inventoryCutoffSchema = z.object({
   created_at: z.string().nullable().optional(),
   movements: z.array(inventoryMovementSchema).default([]),
   snapshots: z.array(inventorySnapshotSchema).default([]),
-})
-export type InventoryCutoff = z.infer<typeof inventoryCutoffSchema>
+});
+export type InventoryCutoff = z.infer<typeof inventoryCutoffSchema>;
 
 export const inventoryBalanceSchema = z.object({
   id: z.string(),
@@ -104,8 +104,8 @@ export const inventoryBalanceSchema = z.object({
   available_quantity: z.number(),
   value: z.number().nullable(),
   last_movement_at: z.string().nullable().optional(),
-})
-export type InventoryBalance = z.infer<typeof inventoryBalanceSchema>
+});
+export type InventoryBalance = z.infer<typeof inventoryBalanceSchema>;
 
 export const inventoryBatchSchema = z.object({
   id: z.string(),
@@ -120,8 +120,8 @@ export const inventoryBatchSchema = z.object({
   product_name: z.string().nullable().optional(),
   variant_name: z.string().nullable().optional(),
   unit: z.string().nullable().optional(),
-})
-export type InventoryBatch = z.infer<typeof inventoryBatchSchema>
+});
+export type InventoryBatch = z.infer<typeof inventoryBatchSchema>;
 
 export const inventorySerialSchema = z.object({
   id: z.string(),
@@ -132,8 +132,8 @@ export const inventorySerialSchema = z.object({
   batch_number: z.string().nullable().optional(),
   stock_location: inventoryLocationSchema.nullable().optional(),
   updated_at: z.string().nullable().optional(),
-})
-export type InventorySerial = z.infer<typeof inventorySerialSchema>
+});
+export type InventorySerial = z.infer<typeof inventorySerialSchema>;
 
 export const inventorySummarySchema = z.object({
   can_view_cost: z.boolean(),
@@ -153,13 +153,13 @@ export const inventorySummarySchema = z.object({
   latest_snapshot: inventorySnapshotSchema.nullable(),
   open_cutoff: inventoryCutoffSchema.nullable(),
   recent_movements: z.array(inventoryMovementSchema).default([]),
-})
-export type InventorySummary = z.infer<typeof inventorySummarySchema>
+});
+export type InventorySummary = z.infer<typeof inventorySummarySchema>;
 
 export const importErrorsSchema = z.object({
   row: z.union([z.string(), z.number()]),
   message: z.string(),
-})
+});
 
 export const movementImportResultSchema = z.object({
   status: z.string(),
@@ -169,48 +169,48 @@ export const movementImportResultSchema = z.object({
   error_rows: z.number(),
   errors: z.array(importErrorsSchema).default([]),
   movements: z.array(inventoryMovementSchema).default([]),
-})
-export type MovementImportResult = z.infer<typeof movementImportResultSchema>
+});
+export type MovementImportResult = z.infer<typeof movementImportResultSchema>;
 
 export const MOVEMENT_TYPES = [
-  'opening',
-  'purchase',
-  'sale',
-  'return',
-  'transfer_in',
-  'transfer_out',
-  'adjustment',
-  'production',
-  'damage',
-  'expiry',
-  'consumption',
-  'other',
-] as const
+  "opening",
+  "purchase",
+  "sale",
+  "return",
+  "transfer_in",
+  "transfer_out",
+  "adjustment",
+  "production",
+  "damage",
+  "expiry",
+  "consumption",
+  "other",
+] as const;
 
-export type MovementType = (typeof MOVEMENT_TYPES)[number]
+export type MovementType = (typeof MOVEMENT_TYPES)[number];
 
 export interface MovementLineInput {
-  sku: string
-  quantity: string
-  batch_number: string
-  serial_number: string
-  expires_on: string
-  unit_cost: string
+  sku: string;
+  quantity: string;
+  batch_number: string;
+  serial_number: string;
+  expires_on: string;
+  unit_cost: string;
 }
 
 export interface MovementInput {
-  stock_location_id: string
-  type: MovementType
-  occurred_at?: string
-  reference?: string
-  notes?: string
-  external_id?: string
+  stock_location_id: string;
+  type: MovementType;
+  occurred_at?: string;
+  reference?: string;
+  notes?: string;
+  external_id?: string;
   lines: {
-    sku: string
-    quantity: number
-    batch_number?: string
-    serial_number?: string
-    expires_on?: string
-    unit_cost?: number
-  }[]
+    sku: string;
+    quantity: number;
+    batch_number?: string;
+    serial_number?: string;
+    expires_on?: string;
+    unit_cost?: number;
+  }[];
 }

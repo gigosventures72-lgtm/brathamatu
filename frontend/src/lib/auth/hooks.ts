@@ -1238,7 +1238,10 @@ export function useCreateProductVariant(tenantId: string | undefined) {
         barcode?: string | null;
         barcode_type?: string | null;
       };
-    }) => productSchema.parse(await api.post(`/tenants/${tenantId}/products/${productId}/variants`, input)),
+    }) =>
+      productSchema.parse(
+        await api.post(`/tenants/${tenantId}/products/${productId}/variants`, input),
+      ),
     onSuccess: invalidate,
   });
 }

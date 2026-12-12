@@ -107,6 +107,7 @@ import { Route as platformStocktakingJobsJobIdRouteImport } from './routes/platf
 import { Route as platformTenantsTenantIdRouteImport } from './routes/platform/tenants/$tenantId'
 import { Route as platformWorkforceProfileIdRouteImport } from './routes/platform/workforce/$profileId'
 import { Route as posCustomersCustomerIdRouteImport } from './routes/pos/customers/$customerId'
+import { Route as posSuppliersSupplierIdRouteImport } from './routes/pos/suppliers/$supplierId'
 import { Route as businessCatalogueProductsProductIdRouteImport } from './routes/business/catalogue/products/$productId'
 import { Route as businessStocktakingJobIdEditRouteImport } from './routes/business/stocktaking/$jobId/edit'
 import { Route as businessStocktakingJobIdReviewRouteImport } from './routes/business/stocktaking/$jobId/review'
@@ -624,6 +625,11 @@ const posCustomersCustomerIdRoute = posCustomersCustomerIdRouteImport.update({
   path: '/pos/customers/$customerId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const posSuppliersSupplierIdRoute = posSuppliersSupplierIdRouteImport.update({
+  id: '/pos/suppliers/$supplierId',
+  path: '/pos/suppliers/$supplierId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const businessCatalogueProductsProductIdRoute =
   businessCatalogueProductsProductIdRouteImport.update({
     id: '/business/catalogue/products/$productId',
@@ -790,6 +796,7 @@ export interface FileRoutesByFullPath {
   '/platform/tenants/$tenantId': typeof platformTenantsTenantIdRoute
   '/platform/workforce/$profileId': typeof platformWorkforceProfileIdRoute
   '/pos/customers/$customerId': typeof posCustomersCustomerIdRoute
+  '/pos/suppliers/$supplierId': typeof posSuppliersSupplierIdRoute
   '/business/catalogue/products/$productId': typeof businessCatalogueProductsProductIdRoute
   '/business/stocktaking/$jobId/edit': typeof businessStocktakingJobIdEditRoute
   '/business/stocktaking/$jobId/review': typeof businessStocktakingJobIdReviewRoute
@@ -901,6 +908,7 @@ export interface FileRoutesByTo {
   '/platform/tenants/$tenantId': typeof platformTenantsTenantIdRoute
   '/platform/workforce/$profileId': typeof platformWorkforceProfileIdRoute
   '/pos/customers/$customerId': typeof posCustomersCustomerIdRoute
+  '/pos/suppliers/$supplierId': typeof posSuppliersSupplierIdRoute
   '/business/catalogue/products/$productId': typeof businessCatalogueProductsProductIdRoute
   '/business/stocktaking/$jobId/edit': typeof businessStocktakingJobIdEditRoute
   '/business/stocktaking/$jobId/review': typeof businessStocktakingJobIdReviewRoute
@@ -1013,6 +1021,7 @@ export interface FileRoutesById {
   '/platform/tenants/$tenantId': typeof platformTenantsTenantIdRoute
   '/platform/workforce/$profileId': typeof platformWorkforceProfileIdRoute
   '/pos/customers/$customerId': typeof posCustomersCustomerIdRoute
+  '/pos/suppliers/$supplierId': typeof posSuppliersSupplierIdRoute
   '/business/catalogue/products/$productId': typeof businessCatalogueProductsProductIdRoute
   '/business/stocktaking/$jobId/edit': typeof businessStocktakingJobIdEditRoute
   '/business/stocktaking/$jobId/review': typeof businessStocktakingJobIdReviewRoute
@@ -1126,6 +1135,7 @@ export interface FileRouteTypes {
     | '/platform/tenants/$tenantId'
     | '/platform/workforce/$profileId'
     | '/pos/customers/$customerId'
+    | '/pos/suppliers/$supplierId'
     | '/business/catalogue/products/$productId'
     | '/business/stocktaking/$jobId/edit'
     | '/business/stocktaking/$jobId/review'
@@ -1237,6 +1247,7 @@ export interface FileRouteTypes {
     | '/platform/tenants/$tenantId'
     | '/platform/workforce/$profileId'
     | '/pos/customers/$customerId'
+    | '/pos/suppliers/$supplierId'
     | '/business/catalogue/products/$productId'
     | '/business/stocktaking/$jobId/edit'
     | '/business/stocktaking/$jobId/review'
@@ -1348,6 +1359,7 @@ export interface FileRouteTypes {
     | '/platform/tenants/$tenantId'
     | '/platform/workforce/$profileId'
     | '/pos/customers/$customerId'
+    | '/pos/suppliers/$supplierId'
     | '/business/catalogue/products/$productId'
     | '/business/stocktaking/$jobId/edit'
     | '/business/stocktaking/$jobId/review'
@@ -1460,6 +1472,7 @@ export interface RootRouteChildren {
   platformTenantsTenantIdRoute: typeof platformTenantsTenantIdRoute
   platformWorkforceProfileIdRoute: typeof platformWorkforceProfileIdRoute
   posCustomersCustomerIdRoute: typeof posCustomersCustomerIdRoute
+  posSuppliersSupplierIdRoute: typeof posSuppliersSupplierIdRoute
   businessCatalogueProductsProductIdRoute: typeof businessCatalogueProductsProductIdRoute
   businessStocktakingJobIdEditRoute: typeof businessStocktakingJobIdEditRoute
   businessStocktakingJobIdReviewRoute: typeof businessStocktakingJobIdReviewRoute
@@ -2161,6 +2174,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof posCustomersCustomerIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/pos/suppliers/$supplierId': {
+      id: '/pos/suppliers/$supplierId'
+      path: '/pos/suppliers/$supplierId'
+      fullPath: '/pos/suppliers/$supplierId'
+      preLoaderRoute: typeof posSuppliersSupplierIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/business/catalogue/products/$productId': {
       id: '/business/catalogue/products/$productId'
       path: '/business/catalogue/products/$productId'
@@ -2341,6 +2361,7 @@ const rootRouteChildren: RootRouteChildren = {
   platformTenantsTenantIdRoute: platformTenantsTenantIdRoute,
   platformWorkforceProfileIdRoute: platformWorkforceProfileIdRoute,
   posCustomersCustomerIdRoute: posCustomersCustomerIdRoute,
+  posSuppliersSupplierIdRoute: posSuppliersSupplierIdRoute,
   businessCatalogueProductsProductIdRoute:
     businessCatalogueProductsProductIdRoute,
   businessStocktakingJobIdEditRoute: businessStocktakingJobIdEditRoute,

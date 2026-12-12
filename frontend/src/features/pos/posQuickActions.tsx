@@ -215,9 +215,7 @@ function variantOptions(products: Product[] | undefined): VariantOption[] {
 }
 
 function variantOptionLabel(option: VariantOption): string {
-  return option.variantName
-    ? `${option.productName} — ${option.variantName}`
-    : option.productName;
+  return option.variantName ? `${option.productName} — ${option.variantName}` : option.productName;
 }
 
 /**
@@ -287,9 +285,7 @@ function CatalogVariantPicker({
       />
       {open && (
         <ul className="absolute z-30 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-ws-line bg-white shadow-lg">
-          {products.isFetching && (
-            <li className="px-3 py-2 text-xs text-ws-muted">Searching…</li>
-          )}
+          {products.isFetching && <li className="px-3 py-2 text-xs text-ws-muted">Searching…</li>}
           {!products.isFetching && options.length === 0 && (
             <li className="px-3 py-2 text-xs text-ws-muted">
               {debouncedTerm ? "No matching products." : "Type to search the catalogue…"}
@@ -367,9 +363,7 @@ export function RecordPurchaseForm({
   const [status, setStatus] = useState<"ordered" | "received" | "cancelled">(
     purchase?.status === "cancelled" ? "cancelled" : purchase ? "ordered" : "received",
   );
-  const [taxAmount, setTaxAmount] = useState(
-    purchase ? String(purchase.tax_amount) : "0",
-  );
+  const [taxAmount, setTaxAmount] = useState(purchase ? String(purchase.tax_amount) : "0");
   const [notes, setNotes] = useState(purchase?.notes ?? "");
   const [lines, setLines] = useState<PurchaseLine[]>(() =>
     purchase ? purchaseToLines(purchase) : [{ key: 1, option: null, quantity: "1", unitCost: "0" }],
@@ -390,9 +384,7 @@ export function RecordPurchaseForm({
   const total = subtotal + (Number(taxAmount) || 0);
 
   function updateLine(key: number, patch: Partial<PurchaseLine>) {
-    setLines((current) =>
-      current.map((line) => (line.key === key ? { ...line, ...patch } : line)),
-    );
+    setLines((current) => current.map((line) => (line.key === key ? { ...line, ...patch } : line)));
   }
 
   function submit() {
@@ -572,9 +564,7 @@ export function RecordPurchaseForm({
                   onChange={(event) => updateLine(line.key, { unitCost: event.target.value })}
                 />
                 <div className="flex items-end pb-2 text-sm font-semibold text-ws-text">
-                  {formatMoney(
-                    (Number(line.quantity) || 0) * (Number(line.unitCost) || 0),
-                  )}
+                  {formatMoney((Number(line.quantity) || 0) * (Number(line.unitCost) || 0))}
                 </div>
               </div>
             )}
@@ -583,7 +573,10 @@ export function RecordPurchaseForm({
         <Button
           variant="secondary"
           onClick={() => {
-            setLines((current) => [...current, { key: nextKey, option: null, quantity: "1", unitCost: "0" }]);
+            setLines((current) => [
+              ...current,
+              { key: nextKey, option: null, quantity: "1", unitCost: "0" },
+            ]);
             setNextKey((key) => key + 1);
           }}
         >

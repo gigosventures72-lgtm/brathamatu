@@ -263,6 +263,41 @@ export const posSupplierSchema = z.object({
 });
 export type PosSupplier = z.infer<typeof posSupplierSchema>;
 
+export const posSupplierProfilePurchaseItemSchema = z.object({
+  product_name: z.string(),
+  sku: z.string().nullable().optional(),
+  quantity: z.number(),
+  unit: z.string().nullable().optional(),
+  unit_cost: z.number(),
+  line_total: z.number(),
+});
+export type PosSupplierProfilePurchaseItem = z.infer<typeof posSupplierProfilePurchaseItemSchema>;
+
+export const posSupplierProfilePurchaseSchema = z.object({
+  id: z.string(),
+  reference: z.string(),
+  status: z.string(),
+  subtotal: z.number(),
+  tax_amount: z.number(),
+  total_amount: z.number(),
+  currency: z.string(),
+  notes: z.string().nullable().optional(),
+  created_at: nullableString,
+  items: z.array(posSupplierProfilePurchaseItemSchema),
+});
+export type PosSupplierProfilePurchase = z.infer<typeof posSupplierProfilePurchaseSchema>;
+
+export const posSupplierProfileSchema = z.object({
+  supplier: posSupplierSchema,
+  purchases: z.array(posSupplierProfilePurchaseSchema),
+  stats: z.object({
+    total_orders: z.number(),
+    total_purchases: z.number(),
+    open_orders: z.number(),
+  }),
+});
+export type PosSupplierProfile = z.infer<typeof posSupplierProfileSchema>;
+
 // ---- input schemas ----
 
 export const createTerminalInputSchema = z.object({
@@ -390,6 +425,7 @@ export const createSupplierInputSchema = z.object({
   address: z.string().max(500).optional(),
   tax_pin: z.string().max(50).optional(),
   notes: z.string().max(1000).optional(),
+  active: z.boolean().optional(),
 });
 export type CreateSupplierInput = z.infer<typeof createSupplierInputSchema>;
 
@@ -970,6 +1006,25 @@ export async function createPosSupplier(
   createSupplierInputSchema.parse(input);
   return posSupplierSchema.parse(
     await api.post<unknown>(`/tenants/${tenantId}/pos/suppliers`, input),
+  );
+}
+
+export async function fetchPosSupplierProfile(
+  tenantId: string,
+  supplierId: string,
+): Promise<PosSupplierProfile> {
+  return posSupplierProfileSchema.parse(
+    await api.get<unknown>(`/tenants/${tenantId}/pos/suppliers/${supplierId}`),
+  );
+}
+
+export async function updatePosSupplier(
+  tenantId: string,
+  supplierId: string,
+  input: Partial<CreateSupplierInput>,
+): Promise<PosSupplier> {
+  return posSupplierSchema.parse(
+    await api.patch<unknown>(`/tenants/${tenantId}/pos/suppliers/${supplierId}`, input),
   );
 }
 

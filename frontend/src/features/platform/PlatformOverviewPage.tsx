@@ -1,5 +1,5 @@
-import { PageHeader } from '../../components/ui'
-import { PlatformDashboard } from '../dashboard/PlatformDashboard'
+import { PageHeader } from "../../components/ui";
+import { PlatformDashboard } from "../dashboard/PlatformDashboard";
 
 export function PlatformOverviewPage() {
   return (
@@ -11,5 +11,5 @@ export function PlatformOverviewPage() {
       />
       <PlatformDashboard />
     </div>
-  )
+  );
 }

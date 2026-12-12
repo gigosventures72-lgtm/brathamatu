@@ -218,7 +218,7 @@ export function SetupAssistant({ tenantId }: { tenantId: string }) {
                 type="button"
                 disabled={update.isPending}
                 onClick={() => openStep(step)}
-                className="shrink-0 rounded-full border border-ws-line-strong px-2.5 py-1 text-[11px] font-medium text-ws-muted hover:border-ws-gold/40 hover:text-ws-text disabled:opacity-60"
+                className="shrink-0 rounded-full border border-ws-line-strong px-2.5 py-1 text-[11px] font-medium text-ws-muted hover:border-ws-info/40 hover:text-ws-text disabled:opacity-60"
               >
                 Go
               </button>

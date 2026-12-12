@@ -1,89 +1,84 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState, type FormEvent } from 'react'
-import { Alert, Button, Card } from '../../components/ui'
-import { ApiError } from '../../lib/api/client'
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState, type FormEvent } from "react";
+import { Alert, Button, Card } from "../../components/ui";
+import { ApiError } from "../../lib/api/client";
 import {
   fetchTenantOperatingHours,
   updateTenantOperatingHours,
   type OperatingHoursDay,
   type TenantOperatingHours,
-} from '../../lib/api/tenant-settings'
+} from "../../lib/api/tenant-settings";
 
 interface TenantOperatingHoursPanelProps {
-  tenantId: string
-  canUpdate: boolean
+  tenantId: string;
+  canUpdate: boolean;
 }
 
-const DAY_ORDER = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const
+const DAY_ORDER = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 const DAY_LABELS: Record<(typeof DAY_ORDER)[number], string> = {
-  mon: 'Monday',
-  tue: 'Tuesday',
-  wed: 'Wednesday',
-  thu: 'Thursday',
-  fri: 'Friday',
-  sat: 'Saturday',
-  sun: 'Sunday',
-}
+  mon: "Monday",
+  tue: "Tuesday",
+  wed: "Wednesday",
+  thu: "Thursday",
+  fri: "Friday",
+  sat: "Saturday",
+  sun: "Sunday",
+};
 
-type DaysState = Record<(typeof DAY_ORDER)[number], OperatingHoursDay>
+type DaysState = Record<(typeof DAY_ORDER)[number], OperatingHoursDay>;
 
 function daysFrom(settings: TenantOperatingHours | undefined): DaysState {
-  const fallback = { open: '08:00', close: '17:00', closed: false }
+  const fallback = { open: "08:00", close: "17:00", closed: false };
   return Object.fromEntries(
     DAY_ORDER.map((key) => [key, settings?.days[key] ?? fallback]),
-  ) as DaysState
+  ) as DaysState;
 }
 
-export function TenantOperatingHoursPanel({
-  tenantId,
-  canUpdate,
-}: TenantOperatingHoursPanelProps) {
-  const queryClient = useQueryClient()
-  const queryKey = ['tenants', tenantId, 'settings', 'operating-hours']
+export function TenantOperatingHoursPanel({ tenantId, canUpdate }: TenantOperatingHoursPanelProps) {
+  const queryClient = useQueryClient();
+  const queryKey = ["tenants", tenantId, "settings", "operating-hours"];
   const settings = useQuery({
     queryKey,
     queryFn: () => fetchTenantOperatingHours(tenantId),
     retry: false,
-  })
-  const [enabled, setEnabled] = useState(false)
-  const [days, setDays] = useState<DaysState>(() => daysFrom(undefined))
-  const [error, setError] = useState<string | null>(null)
-  const [saved, setSaved] = useState(false)
+  });
+  const [enabled, setEnabled] = useState(false);
+  const [days, setDays] = useState<DaysState>(() => daysFrom(undefined));
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
 
   useEffect(() => {
-    if (!settings.data) return
-    setEnabled(settings.data.enabled)
-    setDays(daysFrom(settings.data))
-  }, [settings.data])
+    if (!settings.data) return;
+    setEnabled(settings.data.enabled);
+    setDays(daysFrom(settings.data));
+  }, [settings.data]);
 
   const save = useMutation({
     mutationFn: () => updateTenantOperatingHours(tenantId, { enabled, days }),
     onSuccess: (result) => {
-      queryClient.setQueryData(queryKey, result)
-      setError(null)
-      setSaved(true)
+      queryClient.setQueryData(queryKey, result);
+      setError(null);
+      setSaved(true);
     },
     onError: (cause) => {
-      setSaved(false)
-      setError(
-        cause instanceof ApiError ? cause.message : 'Could not save operating hours.',
-      )
+      setSaved(false);
+      setError(cause instanceof ApiError ? cause.message : "Could not save operating hours.");
     },
-  })
+  });
 
   function submit(event: FormEvent) {
-    event.preventDefault()
-    setError(null)
-    setSaved(false)
-    save.mutate()
+    event.preventDefault();
+    setError(null);
+    setSaved(false);
+    save.mutate();
   }
 
   function updateDay(key: (typeof DAY_ORDER)[number], patch: Partial<OperatingHoursDay>) {
-    setDays((current) => ({ ...current, [key]: { ...current[key], ...patch } }))
+    setDays((current) => ({ ...current, [key]: { ...current[key], ...patch } }));
   }
 
-  const status = settings.data?.status
-  const allClosed = DAY_ORDER.every((key) => days[key].closed)
+  const status = settings.data?.status;
+  const allClosed = DAY_ORDER.every((key) => days[key].closed);
 
   return (
     <Card title="POS operating hours">
@@ -92,16 +87,14 @@ export function TenantOperatingHoursPanel({
           When enabled, the POS terminal, shift opening, sales and returns are blocked outside the
           hours below. Cashiers see a closed notice and owners and managers get a notification when
           someone tries to sell outside hours. Hours follow the organisation timezone (
-          {settings.data?.timezone ?? 'loading…'}).
+          {settings.data?.timezone ?? "loading…"}).
         </Alert>
-        {settings.isError && (
-          <Alert kind="error">Operating hours could not be loaded.</Alert>
-        )}
+        {settings.isError && <Alert kind="error">Operating hours could not be loaded.</Alert>}
         {error && <Alert kind="error">{error}</Alert>}
         {saved && <Alert kind="success">Operating hours saved.</Alert>}
         {status?.enabled && (
           <p className="text-sm font-medium text-gray-800" role="status">
-            {status.open ? 'POS is open now.' : 'POS is closed now.'} {status.message}
+            {status.open ? "POS is open now." : "POS is closed now."} {status.message}
           </p>
         )}
         <form className="space-y-4" onSubmit={submit}>
@@ -127,12 +120,10 @@ export function TenantOperatingHoursPanel({
                 </thead>
                 <tbody>
                   {DAY_ORDER.map((key) => {
-                    const day = days[key]
+                    const day = days[key];
                     return (
                       <tr key={key} className="border-t border-gray-100">
-                        <td className="py-2 pr-3 font-medium text-gray-800">
-                          {DAY_LABELS[key]}
-                        </td>
+                        <td className="py-2 pr-3 font-medium text-gray-800">{DAY_LABELS[key]}</td>
                         <td className="py-2 pr-3">
                           <input
                             type="time"
@@ -140,9 +131,7 @@ export function TenantOperatingHoursPanel({
                             className="rounded-lg border border-gray-300 px-2 py-1.5 text-sm disabled:bg-gray-100"
                             value={day.open}
                             disabled={day.closed}
-                            onChange={(event) =>
-                              updateDay(key, { open: event.target.value })
-                            }
+                            onChange={(event) => updateDay(key, { open: event.target.value })}
                           />
                         </td>
                         <td className="py-2 pr-3">
@@ -152,9 +141,7 @@ export function TenantOperatingHoursPanel({
                             className="rounded-lg border border-gray-300 px-2 py-1.5 text-sm disabled:bg-gray-100"
                             value={day.close}
                             disabled={day.closed}
-                            onChange={(event) =>
-                              updateDay(key, { close: event.target.value })
-                            }
+                            onChange={(event) => updateDay(key, { close: event.target.value })}
                           />
                         </td>
                         <td className="py-2">
@@ -163,24 +150,23 @@ export function TenantOperatingHoursPanel({
                             aria-label={`${DAY_LABELS[key]} closed`}
                             className="h-4 w-4 rounded border-gray-300"
                             checked={day.closed}
-                            onChange={(event) =>
-                              updateDay(key, { closed: event.target.checked })
-                            }
+                            onChange={(event) => updateDay(key, { closed: event.target.checked })}
                           />
                         </td>
                       </tr>
-                    )
+                    );
                   })}
                 </tbody>
               </table>
             </div>
             <p className="text-xs text-gray-500">
-              A closing time earlier than the opening time means the shift runs past midnight
-              (e.g. 18:00–02:00). Closed days block all POS activity.
+              A closing time earlier than the opening time means the shift runs past midnight (e.g.
+              18:00–02:00). Closed days block all POS activity.
             </p>
             {enabled && allClosed && (
               <Alert kind="warning">
-                Every day is marked closed — enable at least one trading day or turn enforcement off.
+                Every day is marked closed — enable at least one trading day or turn enforcement
+                off.
               </Alert>
             )}
             <div className="flex justify-end">
@@ -192,5 +178,5 @@ export function TenantOperatingHoursPanel({
         </form>
       </div>
     </Card>
-  )
+  );
 }

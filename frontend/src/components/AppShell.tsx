@@ -1009,7 +1009,7 @@ function ProfileMenu({
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         aria-haspopup="menu"
-        className="flex items-center gap-2.5 rounded-full border border-ws-line-strong bg-ws-surface py-1 pl-1 pr-3 transition-colors hover:border-ws-gold/40"
+        className="flex items-center gap-2.5 rounded-full border border-ws-line-strong bg-ws-surface py-1 pl-1 pr-3 transition-colors hover:border-ws-info/40"
       >
         <span
           className="flex h-8 w-8 items-center justify-center rounded-full bg-ws-gold text-xs font-semibold text-ws-gold-ink"
@@ -1493,7 +1493,7 @@ export function AppShell({
               <button
                 type="button"
                 onClick={() => setSearchOpen(true)}
-                className="hidden h-10 w-64 items-center gap-2.5 rounded-full border border-ws-line-strong bg-ws-surface px-4 text-sm text-ws-faint transition-colors hover:border-ws-gold/40 hover:text-ws-muted md:flex"
+                className="hidden h-10 w-64 items-center gap-2.5 rounded-full border border-ws-line-strong bg-ws-surface px-4 text-sm text-ws-faint transition-colors hover:border-ws-info/40 hover:text-ws-muted md:flex"
               >
                 <Search className="h-4 w-4" />
                 <span className="flex-1 text-left">Search here…</span>
@@ -1508,7 +1508,7 @@ export function AppShell({
                   <span className="sr-only">Active business</span>
                   <select
                     aria-label="Active business"
-                    className="h-10 max-w-52 truncate rounded-full border border-ws-line-strong !bg-ws-surface px-4 text-sm text-ws-text outline-none hover:border-ws-gold/40 focus:border-ws-gold/60"
+                    className="h-10 max-w-52 truncate rounded-full border border-ws-line-strong !bg-ws-surface px-4 text-sm text-ws-text outline-none hover:border-ws-info/40 focus:border-ws-info/60"
                     value={currentTenant?.id ?? ""}
                     onChange={(event) => {
                       switchTenant.mutate(event.target.value);

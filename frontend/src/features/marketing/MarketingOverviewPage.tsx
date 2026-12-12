@@ -1,73 +1,98 @@
-import { Link } from '@tanstack/react-router'
-import { Alert, Badge, Card, PageHeader, PageLoader, StatCard } from '../../components/ui'
-import { ApiError } from '../../lib/api/client'
-import { useCurrentUser } from '../../lib/auth/hooks'
-import { useMarketingOverview } from '../../lib/marketing/hooks'
+import { Link } from "@tanstack/react-router";
+import { Alert, Badge, Card, PageHeader, PageLoader, StatCard } from "../../components/ui";
+import { ApiError } from "../../lib/api/client";
+import { useCurrentUser } from "../../lib/auth/hooks";
+import { useMarketingOverview } from "../../lib/marketing/hooks";
 
 function formatNumber(value: number): string {
-  return value.toLocaleString()
+  return value.toLocaleString();
 }
 
 const shortcuts = [
-  { to: '/platform/marketing/pages', label: 'Pages & publishing', description: 'Draft, review, schedule and publish public pages.' },
-  { to: '/platform/marketing/media', label: 'Media library', description: 'Upload imagery, manage alt text and track usage.' },
-  { to: '/platform/marketing/navigation', label: 'Navigation', description: 'Header and footer menus, CTAs and page links.' },
-  { to: '/platform/marketing/content', label: 'Content library', description: 'Banners, CTAs, FAQs and approved testimonials.' },
-  { to: '/platform/marketing/seo', label: 'Technical SEO', description: 'Redirects, indexing diagnostics and Core Web Vitals.' },
-  { to: '/platform/marketing/blog', label: 'Blog & resources', description: 'Articles, downloads, categories and the editorial calendar.' },
   {
-    to: '/platform/marketing/social',
-    label: 'Social publishing',
-    description: 'Draft, approve and publish Facebook and Instagram posts.',
-    permission: 'social.publish',
+    to: "/platform/marketing/pages",
+    label: "Pages & publishing",
+    description: "Draft, review, schedule and publish public pages.",
   },
   {
-    to: '/platform/marketing/campaigns',
-    label: 'Campaigns',
-    description: 'Plan budgets, audiences, UTMs and approval-gated activation.',
-    permission: 'campaigns.view',
+    to: "/platform/marketing/media",
+    label: "Media library",
+    description: "Upload imagery, manage alt text and track usage.",
   },
   {
-    to: '/platform/marketing/analytics',
-    label: 'Analytics & reports',
-    description: 'Consent-aware traffic, funnel, campaign and landing-page reporting.',
-    permission: 'analytics.view',
+    to: "/platform/marketing/navigation",
+    label: "Navigation",
+    description: "Header and footer menus, CTAs and page links.",
   },
   {
-    to: '/platform/marketing/automation',
-    label: 'Automation',
-    description: 'Event-driven lead follow-up, execution logs and the kill switch.',
-    permission: 'automation.view',
+    to: "/platform/marketing/content",
+    label: "Content library",
+    description: "Banners, CTAs, FAQs and approved testimonials.",
   },
   {
-    to: '/platform/marketing/integrations/google',
-    label: 'Google integrations',
-    description: 'Search Console, GA4, Business Profile and Tag Manager data.',
-    permission: 'integrations.google.manage',
+    to: "/platform/marketing/seo",
+    label: "Technical SEO",
+    description: "Redirects, indexing diagnostics and Core Web Vitals.",
   },
   {
-    to: '/platform/marketing/integrations/meta',
-    label: 'Meta integrations',
-    description: 'Pages, Instagram, insights and read-only ad reporting.',
-    permission: 'integrations.meta.manage',
+    to: "/platform/marketing/blog",
+    label: "Blog & resources",
+    description: "Articles, downloads, categories and the editorial calendar.",
   },
-]
+  {
+    to: "/platform/marketing/social",
+    label: "Social publishing",
+    description: "Draft, approve and publish Facebook and Instagram posts.",
+    permission: "social.publish",
+  },
+  {
+    to: "/platform/marketing/campaigns",
+    label: "Campaigns",
+    description: "Plan budgets, audiences, UTMs and approval-gated activation.",
+    permission: "campaigns.view",
+  },
+  {
+    to: "/platform/marketing/analytics",
+    label: "Analytics & reports",
+    description: "Consent-aware traffic, funnel, campaign and landing-page reporting.",
+    permission: "analytics.view",
+  },
+  {
+    to: "/platform/marketing/automation",
+    label: "Automation",
+    description: "Event-driven lead follow-up, execution logs and the kill switch.",
+    permission: "automation.view",
+  },
+  {
+    to: "/platform/marketing/integrations/google",
+    label: "Google integrations",
+    description: "Search Console, GA4, Business Profile and Tag Manager data.",
+    permission: "integrations.google.manage",
+  },
+  {
+    to: "/platform/marketing/integrations/meta",
+    label: "Meta integrations",
+    description: "Pages, Instagram, insights and read-only ad reporting.",
+    permission: "integrations.meta.manage",
+  },
+];
 
 export function MarketingOverviewPage() {
-  const overview = useMarketingOverview()
-  const { data: user } = useCurrentUser()
+  const overview = useMarketingOverview();
+  const { data: user } = useCurrentUser();
   const visibleShortcuts = shortcuts.filter(
-    (shortcut) => !shortcut.permission || (user?.permissions.includes(shortcut.permission) ?? false),
-  )
+    (shortcut) =>
+      !shortcut.permission || (user?.permissions.includes(shortcut.permission) ?? false),
+  );
 
-  if (overview.isLoading) return <PageLoader label="Loading marketing workspace…" />
+  if (overview.isLoading) return <PageLoader label="Loading marketing workspace…" />;
 
   if (overview.isError) {
-    return <Alert kind="error">{(overview.error as ApiError).message}</Alert>
+    return <Alert kind="error">{(overview.error as ApiError).message}</Alert>;
   }
 
-  const data = overview.data
-  const statuses = data?.pages.by_status
+  const data = overview.data;
+  const statuses = data?.pages.by_status;
 
   return (
     <div className="space-y-6">
@@ -77,7 +102,11 @@ export function MarketingOverviewPage() {
       />
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Pages" value={formatNumber(data?.pages.total ?? 0)} hint={`${data?.pages.live ?? 0} live`} />
+        <StatCard
+          label="Pages"
+          value={formatNumber(data?.pages.total ?? 0)}
+          hint={`${data?.pages.live ?? 0} live`}
+        />
         <StatCard
           label="Awaiting review"
           value={formatNumber((statuses?.review ?? 0) + (statuses?.approved ?? 0))}
@@ -106,10 +135,10 @@ export function MarketingOverviewPage() {
             ))}
           </dl>
           <p className="mt-4 text-xs text-gray-500">
-            Separation of duties is {data?.workflow.separation_of_duties ? 'enabled' : 'disabled'}:{' '}
+            Separation of duties is {data?.workflow.separation_of_duties ? "enabled" : "disabled"}:{" "}
             {data?.workflow.separation_of_duties
-              ? 'an author cannot approve their own page.'
-              : 'authors may approve their own pages.'}
+              ? "an author cannot approve their own page."
+              : "authors may approve their own pages."}
           </p>
         </Card>
 
@@ -158,5 +187,5 @@ export function MarketingOverviewPage() {
         <Badge tone="gray">Every transition is audited</Badge>
       </div>
     </div>
-  )
+  );
 }

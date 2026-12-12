@@ -1,68 +1,77 @@
-import { useState } from 'react'
-import { Alert, Badge, Button, Card, Field, Select } from '../../components/ui'
-import { ApiError } from '../../lib/api/client'
-import type { AssignmentRecommendation, WorkforceAssignment } from '../../lib/api/workforce'
-import { useCurrentUser } from '../../lib/auth/hooks'
-import { formatDateTime, formatMoney, formatStatusLabel } from '../../lib/formatting'
+import { useState } from "react";
+import { Alert, Badge, Button, Card, Field, Select } from "../../components/ui";
+import { ApiError } from "../../lib/api/client";
+import type { AssignmentRecommendation, WorkforceAssignment } from "../../lib/api/workforce";
+import { useCurrentUser } from "../../lib/auth/hooks";
+import { formatDateTime, formatMoney, formatStatusLabel } from "../../lib/formatting";
 import {
   useAssignmentRecommendations,
   useOfferAssignment,
   useWithdrawAssignment,
-} from '../../lib/workforce/hooks'
+} from "../../lib/workforce/hooks";
 
-const ASSIGNABLE_STATUSES = ['approved_for_execution', 'awaiting_assignment', 'assigned', 'awaiting_worker_acceptance']
+const ASSIGNABLE_STATUSES = [
+  "approved_for_execution",
+  "awaiting_assignment",
+  "assigned",
+  "awaiting_worker_acceptance",
+];
 
 function errorMessage(error: unknown): string {
-  return error instanceof ApiError ? error.message : 'Something went wrong. Try again.'
+  return error instanceof ApiError ? error.message : "Something went wrong. Try again.";
 }
 
-function assignmentTone(status: string): 'green' | 'amber' | 'red' | 'gray' {
-  if (status === 'accepted') return 'green'
-  if (status === 'offered') return 'amber'
-  if (['declined', 'expired', 'withdrawn', 'reassigned'].includes(status)) return 'red'
-  return 'gray'
+function assignmentTone(status: string): "green" | "amber" | "red" | "gray" {
+  if (status === "accepted") return "green";
+  if (status === "offered") return "amber";
+  if (["declined", "expired", "withdrawn", "reassigned"].includes(status)) return "red";
+  return "gray";
 }
 
 export function AssignmentPanel({ jobId, jobStatus }: { jobId: string; jobStatus: string }) {
-  const { data: user } = useCurrentUser()
-  const permissions = new Set(user?.permissions ?? [])
-  const canAssign = permissions.has('stocktake.job.assign')
-  const canView = canAssign || permissions.has('assignment.view')
-  const recommendations = useAssignmentRecommendations(canView ? jobId : null)
+  const { data: user } = useCurrentUser();
+  const permissions = new Set(user?.permissions ?? []);
+  const canAssign = permissions.has("stocktake.job.assign");
+  const canView = canAssign || permissions.has("assignment.view");
+  const recommendations = useAssignmentRecommendations(canView ? jobId : null);
 
-  if (!canView) return null
+  if (!canView) return null;
 
   if (recommendations.isLoading) {
     return (
       <Card title="Workforce assignment">
         <p className="text-sm text-gray-500">Loading recommendations…</p>
       </Card>
-    )
+    );
   }
 
   if (recommendations.isError || !recommendations.data) {
     return (
       <Card title="Workforce assignment">
         <Alert kind="error">
-          {recommendations.error ? errorMessage(recommendations.error) : 'Recommendations could not be loaded.'}
+          {recommendations.error
+            ? errorMessage(recommendations.error)
+            : "Recommendations could not be loaded."}
         </Alert>
       </Card>
-    )
+    );
   }
 
-  const data = recommendations.data
-  const assignable = canAssign && ASSIGNABLE_STATUSES.includes(jobStatus)
-  const activeAssignments = data.assignments.filter((assignment) => ['offered', 'accepted'].includes(assignment.status))
+  const data = recommendations.data;
+  const assignable = canAssign && ASSIGNABLE_STATUSES.includes(jobStatus);
+  const activeAssignments = data.assignments.filter((assignment) =>
+    ["offered", "accepted"].includes(assignment.status),
+  );
 
   return (
     <Card
       title="Workforce assignment"
       actions={
         <div className="flex items-center gap-2 text-xs text-gray-500">
-          <Badge tone={data.filled_slots >= data.required_team_size ? 'green' : 'amber'}>
+          <Badge tone={data.filled_slots >= data.required_team_size ? "green" : "amber"}>
             {data.filled_slots}/{data.required_team_size} slots
           </Badge>
-          <span>Comp per worker {formatMoney(data.proposed_compensation, 'KES')}</span>
+          <span>Comp per worker {formatMoney(data.proposed_compensation, "KES")}</span>
         </div>
       }
     >
@@ -70,8 +79,8 @@ export function AssignmentPanel({ jobId, jobStatus }: { jobId: string; jobStatus
         {!assignable && (
           <Alert kind="info">
             {ASSIGNABLE_STATUSES.includes(jobStatus)
-              ? 'You do not have permission to offer assignments.'
-              : 'Assignments can be offered after execution approval and before the count starts.'}
+              ? "You do not have permission to offer assignments."
+              : "Assignments can be offered after execution approval and before the count starts."}
           </Alert>
         )}
 
@@ -96,7 +105,8 @@ export function AssignmentPanel({ jobId, jobStatus }: { jobId: string; jobStatus
           </h3>
           {data.recommendations.length === 0 ? (
             <p className="mt-2 text-sm text-gray-500">
-              No verified, trained and available stock takers exist yet. Onboard workers in the Workforce console.
+              No verified, trained and available stock takers exist yet. Onboard workers in the
+              Workforce console.
             </p>
           ) : (
             <ul className="mt-2 space-y-2">
@@ -114,35 +124,50 @@ export function AssignmentPanel({ jobId, jobStatus }: { jobId: string; jobStatus
         </div>
       </div>
     </Card>
-  )
+  );
 }
 
-function AssignmentRow({ assignment, canAssign }: { assignment: WorkforceAssignment; canAssign: boolean }) {
-  const withdraw = useWithdrawAssignment()
-  const [confirming, setConfirming] = useState(false)
+function AssignmentRow({
+  assignment,
+  canAssign,
+}: {
+  assignment: WorkforceAssignment;
+  canAssign: boolean;
+}) {
+  const withdraw = useWithdrawAssignment();
+  const [confirming, setConfirming] = useState(false);
 
   return (
     <li className="rounded-lg border border-gray-200 px-3 py-2 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="font-medium text-gray-900">
-            {assignment.profile?.name ?? 'Stock taker'} · <span className="capitalize">{assignment.role}</span>
+            {assignment.profile?.name ?? "Stock taker"} ·{" "}
+            <span className="capitalize">{assignment.role}</span>
           </p>
           <p className="text-xs text-gray-500">
-            {assignment.job?.reference ?? ''} · Offered{' '}
-            {assignment.offered_at ? formatDateTime(assignment.offered_at) : '—'} ·{' '}
+            {assignment.job?.reference ?? ""} · Offered{" "}
+            {assignment.offered_at ? formatDateTime(assignment.offered_at) : "—"} ·{" "}
             {formatMoney(assignment.compensation.amount, assignment.compensation.currency)}
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Badge tone={assignmentTone(assignment.status)}>{formatStatusLabel(assignment.status)}</Badge>
-          {canAssign && ['offered', 'accepted'].includes(assignment.status) && (
-            confirming ? (
+          <Badge tone={assignmentTone(assignment.status)}>
+            {formatStatusLabel(assignment.status)}
+          </Badge>
+          {canAssign &&
+            ["offered", "accepted"].includes(assignment.status) &&
+            (confirming ? (
               <div className="flex gap-2">
                 <Button
                   variant="danger"
                   loading={withdraw.isPending}
-                  onClick={() => withdraw.mutate({ id: assignment.id, reason: 'Withdrawn from assignment console.' })}
+                  onClick={() =>
+                    withdraw.mutate({
+                      id: assignment.id,
+                      reason: "Withdrawn from assignment console.",
+                    })
+                  }
                 >
                   Confirm
                 </Button>
@@ -154,13 +179,14 @@ function AssignmentRow({ assignment, canAssign }: { assignment: WorkforceAssignm
               <Button variant="secondary" onClick={() => setConfirming(true)}>
                 Withdraw
               </Button>
-            )
-          )}
+            ))}
         </div>
       </div>
-      {withdraw.isError && <p className="mt-1 text-xs text-red-600">{errorMessage(withdraw.error)}</p>}
+      {withdraw.isError && (
+        <p className="mt-1 text-xs text-red-600">{errorMessage(withdraw.error)}</p>
+      )}
     </li>
-  )
+  );
 }
 
 function RecommendationRow({
@@ -169,19 +195,19 @@ function RecommendationRow({
   canAssign,
   teamFull,
 }: {
-  jobId: string
-  recommendation: AssignmentRecommendation
-  canAssign: boolean
-  teamFull: boolean
+  jobId: string;
+  recommendation: AssignmentRecommendation;
+  canAssign: boolean;
+  teamFull: boolean;
 }) {
-  const offer = useOfferAssignment(jobId)
-  const [open, setOpen] = useState(false)
-  const [role, setRole] = useState<'counter' | 'lead' | 'supervisor'>('counter')
-  const [compensation, setCompensation] = useState(String(recommendation.proposed_compensation))
-  const [overrideReason, setOverrideReason] = useState('')
-  const [notice, setNotice] = useState<string | null>(null)
+  const offer = useOfferAssignment(jobId);
+  const [open, setOpen] = useState(false);
+  const [role, setRole] = useState<"counter" | "lead" | "supervisor">("counter");
+  const [compensation, setCompensation] = useState(String(recommendation.proposed_compensation));
+  const [overrideReason, setOverrideReason] = useState("");
+  const [notice, setNotice] = useState<string | null>(null);
 
-  const profile = recommendation.profile
+  const profile = recommendation.profile;
 
   const submit = () => {
     offer.mutate(
@@ -193,33 +219,33 @@ function RecommendationRow({
       },
       {
         onSuccess: () => {
-          setOpen(false)
-          setNotice('Offer sent.')
+          setOpen(false);
+          setNotice("Offer sent.");
         },
       },
-    )
-  }
+    );
+  };
 
   return (
     <li className="rounded-lg border border-gray-200 px-3 py-2 text-sm">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="font-medium text-gray-900">
-            {profile.legal_name ?? profile.user?.name ?? 'Stock taker'}{' '}
+            {profile.legal_name ?? profile.user?.name ?? "Stock taker"}{" "}
             <span className="text-xs font-normal text-gray-500">
-              {profile.level_label} · {profile.city ?? '—'}
+              {profile.level_label} · {profile.city ?? "—"}
             </span>
           </p>
           <p className="text-xs text-gray-500">
-            Score {recommendation.score} · {recommendation.reasons.join(' ')}
+            Score {recommendation.score} · {recommendation.reasons.join(" ")}
           </p>
           {recommendation.blockers.length > 0 && (
-            <p className="mt-1 text-xs text-red-600">{recommendation.blockers.join(' ')}</p>
+            <p className="mt-1 text-xs text-red-600">{recommendation.blockers.join(" ")}</p>
           )}
         </div>
         <div className="flex items-center gap-2">
-          <Badge tone={recommendation.eligible ? 'green' : 'red'}>
-            {recommendation.eligible ? 'Eligible' : 'Blocked'}
+          <Badge tone={recommendation.eligible ? "green" : "red"}>
+            {recommendation.eligible ? "Eligible" : "Blocked"}
           </Badge>
           {recommendation.already_assigned ? (
             <Badge tone="amber">Already assigned</Badge>
@@ -227,7 +253,7 @@ function RecommendationRow({
             canAssign &&
             !teamFull && (
               <Button variant="secondary" onClick={() => setOpen(!open)}>
-                {open ? 'Close' : 'Offer'}
+                {open ? "Close" : "Offer"}
               </Button>
             )
           )}
@@ -240,8 +266,13 @@ function RecommendationRow({
       {open && (
         <div className="mt-3 space-y-2 rounded-lg border border-gray-200 bg-gray-50 p-3">
           <div className="grid gap-2 sm:grid-cols-2">
-            <Select label="Role" name={`role-${profile.id}`} value={role} onChange={(event) => setRole(event.target.value as typeof role)}>
-              {['counter', 'lead', 'supervisor'].map((option) => (
+            <Select
+              label="Role"
+              name={`role-${profile.id}`}
+              value={role}
+              onChange={(event) => setRole(event.target.value as typeof role)}
+            >
+              {["counter", "lead", "supervisor"].map((option) => (
                 <option key={option} value={option}>
                   {formatStatusLabel(option)}
                 </option>
@@ -276,5 +307,5 @@ function RecommendationRow({
         </div>
       )}
     </li>
-  )
+  );
 }

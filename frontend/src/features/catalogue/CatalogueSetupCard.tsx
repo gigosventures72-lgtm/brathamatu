@@ -244,7 +244,7 @@ export function CatalogueSetupCard({
                 placeholder="Anything we should know — brands, units, variants…"
                 value={notes}
                 onChange={(event) => setNotes(event.target.value)}
-                className="block w-full rounded-xl border border-ws-line-strong bg-ws-sunken px-3.5 py-2.5 text-sm text-ws-text shadow-[inset_0_1px_2px_oklch(0.2_0.02_168/0.06)] transition-colors placeholder:text-ws-faint hover:border-ws-line-strong focus:border-ws-gold/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25"
+                className="block w-full rounded-xl border border-ws-line-strong bg-ws-sunken px-3.5 py-2.5 text-sm text-ws-text shadow-[inset_0_1px_2px_oklch(0.2_0.02_168/0.06)] transition-colors placeholder:text-ws-faint hover:border-ws-line-strong focus:border-ws-info/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25"
               />
             </Field>
             <Field label="Documents" name="setup_files" hint="Up to 10 files, 20 MB each.">
@@ -475,7 +475,7 @@ function SetupRequestStatus({
                   type="button"
                   disabled={downloading === doc.id}
                   onClick={() => onDownload(doc.id, doc.name)}
-                  className="inline-flex items-center gap-1.5 text-sm text-ws-text underline-offset-2 hover:text-ws-gold hover:underline disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 text-sm text-ws-text underline-offset-2 hover:text-ws-info hover:underline disabled:opacity-60"
                 >
                   <UploadCloud className="h-3.5 w-3.5" aria-hidden="true" />
                   {doc.name}

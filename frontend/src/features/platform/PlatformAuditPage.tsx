@@ -1,12 +1,12 @@
-import { useState } from 'react'
-import { Alert, Button, EmptyState, PageHeader, PageLoader, Table } from '../../components/ui'
-import { useAuditLogs } from '../../lib/auth/hooks'
-import { formatDateTime } from '../../lib/formatting'
+import { useState } from "react";
+import { Alert, Button, EmptyState, PageHeader, PageLoader, Table } from "../../components/ui";
+import { useAuditLogs } from "../../lib/auth/hooks";
+import { formatDateTime } from "../../lib/formatting";
 
 export function PlatformAuditPage() {
-  const [action, setAction] = useState('')
-  const [page, setPage] = useState(1)
-  const query = useAuditLogs({ action, page })
+  const [action, setAction] = useState("");
+  const [page, setPage] = useState(1);
+  const query = useAuditLogs({ action, page });
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -24,8 +24,8 @@ export function PlatformAuditPage() {
             id="audit-action"
             value={action}
             onChange={(event) => {
-              setAction(event.target.value)
-              setPage(1)
+              setAction(event.target.value);
+              setPage(1);
             }}
             placeholder="e.g. tenant or auth.login"
             className="mt-1 w-64 rounded-lg border border-gray-300 px-3 py-2 text-sm"
@@ -39,21 +39,28 @@ export function PlatformAuditPage() {
       {query.data && (
         <>
           {query.data.logs.length === 0 ? (
-            <EmptyState title="No audit events" description="Events appear as users sign in and change tenant data." />
+            <EmptyState
+              title="No audit events"
+              description="Events appear as users sign in and change tenant data."
+            />
           ) : (
-            <Table headers={['When', 'Action', 'Actor', 'Tenant', 'Subject', 'Request']}>
+            <Table headers={["When", "Action", "Actor", "Tenant", "Subject", "Request"]}>
               {query.data.logs.map((log) => (
                 <tr key={log.id} className="hover:bg-gray-50">
                   <td className="whitespace-nowrap px-4 py-3 text-gray-600">
-                    {log.created_at ? formatDateTime(log.created_at) : '—'}
+                    {log.created_at ? formatDateTime(log.created_at) : "—"}
                   </td>
                   <td className="px-4 py-3 font-medium text-gray-900">{log.action}</td>
-                  <td className="px-4 py-3 text-gray-600">{log.actor ?? 'System'}</td>
-                  <td className="px-4 py-3 text-gray-600">{log.tenant ?? 'Platform'}</td>
+                  <td className="px-4 py-3 text-gray-600">{log.actor ?? "System"}</td>
+                  <td className="px-4 py-3 text-gray-600">{log.tenant ?? "Platform"}</td>
                   <td className="px-4 py-3 text-gray-500">
-                    {log.subject_type ? `${log.subject_type.split('\\').pop()} #${log.subject_id}` : '—'}
+                    {log.subject_type
+                      ? `${log.subject_type.split("\\").pop()} #${log.subject_id}`
+                      : "—"}
                   </td>
-                  <td className="px-4 py-3 font-mono text-xs text-gray-500">{log.request_id ?? '—'}</td>
+                  <td className="px-4 py-3 font-mono text-xs text-gray-500">
+                    {log.request_id ?? "—"}
+                  </td>
                 </tr>
               ))}
             </Table>
@@ -61,7 +68,7 @@ export function PlatformAuditPage() {
 
           <div className="flex items-center justify-between text-sm text-gray-600">
             <span>
-              Page {query.data.pagination.current_page} of {query.data.pagination.last_page} ·{' '}
+              Page {query.data.pagination.current_page} of {query.data.pagination.last_page} ·{" "}
               {query.data.pagination.total} events
             </span>
             <div className="flex gap-2">
@@ -84,5 +91,5 @@ export function PlatformAuditPage() {
         </>
       )}
     </div>
-  )
+  );
 }

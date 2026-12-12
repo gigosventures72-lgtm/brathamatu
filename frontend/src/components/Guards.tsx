@@ -1,7 +1,7 @@
-import { Link } from '@tanstack/react-router'
-import type { ReactNode } from 'react'
-import { useCurrentUser } from '../lib/auth/hooks'
-import { Alert, PageLoader } from './ui'
+import { Link } from "@tanstack/react-router";
+import type { ReactNode } from "react";
+import { useCurrentUser } from "../lib/auth/hooks";
+import { Alert, PageLoader } from "./ui";
 
 function GateFailure({ message }: { message: string }) {
   return (
@@ -11,73 +11,77 @@ function GateFailure({ message }: { message: string }) {
         Return to your dashboard
       </Link>
     </div>
-  )
+  );
 }
 
 export function RequirePlatform({ children }: { children: ReactNode }) {
-  const { data: user, isLoading } = useCurrentUser()
+  const { data: user, isLoading } = useCurrentUser();
 
-  if (isLoading) return <PageLoader />
-  if (!user?.roles.some((role) => role.scope === 'platform' && !role.tenant_id)) {
-    return <GateFailure message="Platform administration is only available to BrathaMatu platform roles." />
+  if (isLoading) return <PageLoader />;
+  if (!user?.roles.some((role) => role.scope === "platform" && !role.tenant_id)) {
+    return (
+      <GateFailure message="Platform administration is only available to BrathaMatu platform roles." />
+    );
   }
 
-  return <>{children}</>
+  return <>{children}</>;
 }
 
 export function RequireWorkforce({ children }: { children: ReactNode }) {
-  const { data: user, isLoading } = useCurrentUser()
+  const { data: user, isLoading } = useCurrentUser();
 
-  if (isLoading) return <PageLoader />
-  if (!user?.roles.some((role) => role.scope === 'workforce')) {
-    return <GateFailure message="The workforce workspace is only available to stock-taking worker accounts." />
+  if (isLoading) return <PageLoader />;
+  if (!user?.roles.some((role) => role.scope === "workforce")) {
+    return (
+      <GateFailure message="The workforce workspace is only available to stock-taking worker accounts." />
+    );
   }
 
-  return <>{children}</>
+  return <>{children}</>;
 }
 
 export function RequireTenant({ children }: { children: ReactNode }) {
-  const { data: user, isLoading } = useCurrentUser()
+  const { data: user, isLoading } = useCurrentUser();
 
-  if (isLoading) return <PageLoader />
+  if (isLoading) return <PageLoader />;
   if (!user?.current_tenant) {
     return (
       <GateFailure
         message={
           (user?.tenants.length ?? 0) > 0
-            ? 'This workspace is not available to your account. Use the business switcher above to open one of your businesses.'
-            : 'Select or create a business before opening this page.'
+            ? "This workspace is not available to your account. Use the business switcher above to open one of your businesses."
+            : "Select or create a business before opening this page."
         }
       />
-    )
+    );
   }
 
-  return <>{children}</>
+  return <>{children}</>;
 }
 
 export function RequirePermission({
   permission,
   children,
 }: {
-  permission: string
-  children: ReactNode
+  permission: string;
+  children: ReactNode;
 }) {
-  return <RequireAnyPermission permissions={[permission]}>{children}</RequireAnyPermission>
+  return <RequireAnyPermission permissions={[permission]}>{children}</RequireAnyPermission>;
 }
 
 export function RequireAnyPermission({
   permissions,
   children,
 }: {
-  permissions: string[]
-  children: ReactNode
+  permissions: string[];
+  children: ReactNode;
 }) {
-  const { data: user, isLoading } = useCurrentUser()
+  const { data: user, isLoading } = useCurrentUser();
 
-  if (isLoading) return <PageLoader />
+  if (isLoading) return <PageLoader />;
   if (!permissions.some((permission) => user?.permissions.includes(permission))) {
-    return <GateFailure message="You do not have permission to view this page." />
+    return <GateFailure message="You do not have permission to view this page." />;
   }
 
-  return <>{children}</>
+  return <>{children}</>;
 }

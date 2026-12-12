@@ -651,13 +651,11 @@ export function PosSalesHistoryPage() {
             <AlertDialogTitle>Void sale {detail?.reference}?</AlertDialogTitle>
             <AlertDialogDescription>
               The sale will be marked voided, removed from sales totals and shift reconciliation,
-              and every item's stock will be restored. A void receipt is kept for audit. This
-              cannot be undone.
+              and every item's stock will be restored. A void receipt is kept for audit. This cannot
+              be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          {voidError && (
-            <Alert kind="error">{voidError}</Alert>
-          )}
+          {voidError && <Alert kind="error">{voidError}</Alert>}
           <Field
             label="Reason (optional)"
             name="void_reason"

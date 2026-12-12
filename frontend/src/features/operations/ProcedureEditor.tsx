@@ -1,41 +1,41 @@
-import { Button, Field, Select } from '../../components/ui'
-import type { ProcedureChecklistInput, ProcedureTemplateStepInput } from '../../lib/api/operations'
+import { Button, Field, Select } from "../../components/ui";
+import type { ProcedureChecklistInput, ProcedureTemplateStepInput } from "../../lib/api/operations";
 
 export interface StepDraft {
-  title: string
-  instructions: string
-  evidence_required: boolean
+  title: string;
+  instructions: string;
+  evidence_required: boolean;
 }
 
 export interface ChecklistItemDraft {
-  label: string
-  response_type: 'boolean' | 'text' | 'select'
-  required: boolean
-  options: string
+  label: string;
+  response_type: "boolean" | "text" | "select";
+  required: boolean;
+  options: string;
 }
 
 export interface ChecklistDraft {
-  name: string
-  kind: 'pre_start' | 'site' | 'close_out'
-  required: boolean
-  items: ChecklistItemDraft[]
+  name: string;
+  kind: "pre_start" | "site" | "close_out";
+  required: boolean;
+  items: ChecklistItemDraft[];
 }
 
 export interface ProcedureDraft {
-  steps: StepDraft[]
-  checklists: ChecklistDraft[]
+  steps: StepDraft[];
+  checklists: ChecklistDraft[];
 }
 
 export function emptyProcedureDraft(): ProcedureDraft {
   return {
-    steps: [{ title: '', instructions: '', evidence_required: false }],
+    steps: [{ title: "", instructions: "", evidence_required: false }],
     checklists: [],
-  }
+  };
 }
 
 export function toProcedureInput(draft: ProcedureDraft): {
-  steps: ProcedureTemplateStepInput[]
-  checklists: ProcedureChecklistInput[]
+  steps: ProcedureTemplateStepInput[];
+  checklists: ProcedureChecklistInput[];
 } {
   const steps = draft.steps
     .filter((step) => step.title.trim())
@@ -43,10 +43,12 @@ export function toProcedureInput(draft: ProcedureDraft): {
       title: step.title.trim(),
       instructions: step.instructions.trim() || null,
       evidence_required: step.evidence_required,
-    }))
+    }));
 
   const checklists = draft.checklists
-    .filter((checklist) => checklist.name.trim() && checklist.items.some((item) => item.label.trim()))
+    .filter(
+      (checklist) => checklist.name.trim() && checklist.items.some((item) => item.label.trim()),
+    )
     .map((checklist) => ({
       name: checklist.name.trim(),
       kind: checklist.kind,
@@ -58,38 +60,44 @@ export function toProcedureInput(draft: ProcedureDraft): {
           response_type: item.response_type,
           required: item.required,
           options:
-            item.response_type === 'select'
+            item.response_type === "select"
               ? item.options
-                  .split(',')
+                  .split(",")
                   .map((option) => option.trim())
                   .filter(Boolean)
               : null,
         })),
-    }))
+    }));
 
-  return { steps, checklists }
+  return { steps, checklists };
 }
 
 export function ProcedureEditor({
   draft,
   onChange,
 }: {
-  draft: ProcedureDraft
-  onChange: (next: ProcedureDraft) => void
+  draft: ProcedureDraft;
+  onChange: (next: ProcedureDraft) => void;
 }) {
   const updateStep = (index: number, patch: Partial<StepDraft>) => {
-    const steps = draft.steps.map((step, position) => (position === index ? { ...step, ...patch } : step))
-    onChange({ ...draft, steps })
-  }
+    const steps = draft.steps.map((step, position) =>
+      position === index ? { ...step, ...patch } : step,
+    );
+    onChange({ ...draft, steps });
+  };
 
   const updateChecklist = (index: number, patch: Partial<ChecklistDraft>) => {
     const checklists = draft.checklists.map((checklist, position) =>
       position === index ? { ...checklist, ...patch } : checklist,
-    )
-    onChange({ ...draft, checklists })
-  }
+    );
+    onChange({ ...draft, checklists });
+  };
 
-  const updateItem = (checklistIndex: number, itemIndex: number, patch: Partial<ChecklistItemDraft>) => {
+  const updateItem = (
+    checklistIndex: number,
+    itemIndex: number,
+    patch: Partial<ChecklistItemDraft>,
+  ) => {
     const checklists = draft.checklists.map((checklist, position) =>
       position === checklistIndex
         ? {
@@ -99,9 +107,9 @@ export function ProcedureEditor({
             ),
           }
         : checklist,
-    )
-    onChange({ ...draft, checklists })
-  }
+    );
+    onChange({ ...draft, checklists });
+  };
 
   return (
     <div className="space-y-5">
@@ -112,7 +120,10 @@ export function ProcedureEditor({
             type="button"
             variant="secondary"
             onClick={() =>
-              onChange({ ...draft, steps: [...draft.steps, { title: '', instructions: '', evidence_required: false }] })
+              onChange({
+                ...draft,
+                steps: [...draft.steps, { title: "", instructions: "", evidence_required: false }],
+              })
             }
           >
             Add step
@@ -121,12 +132,19 @@ export function ProcedureEditor({
         {draft.steps.map((step, index) => (
           <div key={index} className="space-y-2 rounded-lg border border-gray-200 p-3">
             <div className="flex items-center justify-between">
-              <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Step {index + 1}</p>
+              <p className="text-xs font-medium uppercase tracking-wide text-gray-500">
+                Step {index + 1}
+              </p>
               {draft.steps.length > 1 && (
                 <Button
                   type="button"
                   variant="secondary"
-                  onClick={() => onChange({ ...draft, steps: draft.steps.filter((_, position) => position !== index) })}
+                  onClick={() =>
+                    onChange({
+                      ...draft,
+                      steps: draft.steps.filter((_, position) => position !== index),
+                    })
+                  }
                 >
                   Remove
                 </Button>
@@ -166,10 +184,10 @@ export function ProcedureEditor({
                 checklists: [
                   ...draft.checklists,
                   {
-                    name: '',
-                    kind: 'pre_start',
+                    name: "",
+                    kind: "pre_start",
                     required: true,
-                    items: [{ label: '', response_type: 'boolean', required: true, options: '' }],
+                    items: [{ label: "", response_type: "boolean", required: true, options: "" }],
                   },
                 ],
               })
@@ -180,7 +198,9 @@ export function ProcedureEditor({
         </div>
 
         {draft.checklists.length === 0 && (
-          <p className="text-sm text-gray-500">No checklists. The SOP can still require acknowledgement.</p>
+          <p className="text-sm text-gray-500">
+            No checklists. The SOP can still require acknowledgement.
+          </p>
         )}
 
         {draft.checklists.map((checklist, checklistIndex) => (
@@ -195,7 +215,9 @@ export function ProcedureEditor({
                 onClick={() =>
                   onChange({
                     ...draft,
-                    checklists: draft.checklists.filter((_, position) => position !== checklistIndex),
+                    checklists: draft.checklists.filter(
+                      (_, position) => position !== checklistIndex,
+                    ),
                   })
                 }
               >
@@ -212,7 +234,9 @@ export function ProcedureEditor({
                 label="Kind"
                 value={checklist.kind}
                 onChange={(event) =>
-                  updateChecklist(checklistIndex, { kind: event.target.value as ChecklistDraft['kind'] })
+                  updateChecklist(checklistIndex, {
+                    kind: event.target.value as ChecklistDraft["kind"],
+                  })
                 }
               >
                 <option value="pre_start">Pre-start</option>
@@ -228,14 +252,16 @@ export function ProcedureEditor({
                     <Field
                       label="Item label"
                       value={item.label}
-                      onChange={(event) => updateItem(checklistIndex, itemIndex, { label: event.target.value })}
+                      onChange={(event) =>
+                        updateItem(checklistIndex, itemIndex, { label: event.target.value })
+                      }
                     />
                     <Select
                       label="Response type"
                       value={item.response_type}
                       onChange={(event) =>
                         updateItem(checklistIndex, itemIndex, {
-                          response_type: event.target.value as ChecklistItemDraft['response_type'],
+                          response_type: event.target.value as ChecklistItemDraft["response_type"],
                         })
                       }
                     >
@@ -244,11 +270,13 @@ export function ProcedureEditor({
                       <option value="select">Select</option>
                     </Select>
                   </div>
-                  {item.response_type === 'select' && (
+                  {item.response_type === "select" && (
                     <Field
                       label="Options (comma separated)"
                       value={item.options}
-                      onChange={(event) => updateItem(checklistIndex, itemIndex, { options: event.target.value })}
+                      onChange={(event) =>
+                        updateItem(checklistIndex, itemIndex, { options: event.target.value })
+                      }
                     />
                   )}
                   <div className="flex items-center justify-between">
@@ -285,7 +313,7 @@ export function ProcedureEditor({
                 updateChecklist(checklistIndex, {
                   items: [
                     ...checklist.items,
-                    { label: '', response_type: 'boolean', required: true, options: '' },
+                    { label: "", response_type: "boolean", required: true, options: "" },
                   ],
                 })
               }
@@ -296,5 +324,5 @@ export function ProcedureEditor({
         ))}
       </section>
     </div>
-  )
+  );
 }

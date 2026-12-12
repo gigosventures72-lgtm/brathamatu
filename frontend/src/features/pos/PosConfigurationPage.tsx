@@ -104,7 +104,7 @@ export function PosConfigurationPage() {
             <Link
               key={link.to}
               to={link.to}
-              className="group flex items-start gap-3 rounded-xl border border-ws-line bg-ws-sunken/40 p-4 transition-all hover:-translate-y-0.5 hover:border-ws-gold/40 hover:bg-ws-raised"
+              className="group flex items-start gap-3 rounded-xl border border-ws-line bg-ws-sunken/40 p-4 transition-all hover:-translate-y-0.5 hover:border-ws-info/40 hover:bg-ws-info-soft hover:text-ws-info"
             >
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-ws-gold/25 bg-ws-gold-soft text-ws-gold">
                 <link.icon className="h-5 w-5" />
@@ -112,7 +112,7 @@ export function PosConfigurationPage() {
               <span className="min-w-0 flex-1">
                 <span className="flex items-center justify-between gap-2">
                   <span className="text-sm font-semibold text-ws-text">{link.label}</span>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-ws-faint transition-transform group-hover:translate-x-0.5 group-hover:text-ws-gold" />
+                  <ChevronRight className="h-4 w-4 shrink-0 text-ws-faint transition-transform group-hover:translate-x-0.5 group-hover:text-ws-info" />
                 </span>
                 <span className="mt-1 block text-xs leading-relaxed text-ws-muted">
                   {link.description}

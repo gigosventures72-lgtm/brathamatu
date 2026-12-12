@@ -1,27 +1,36 @@
-import { useState } from 'react'
-import { Link } from '@tanstack/react-router'
-import { Badge, Card, Field, PageHeader, PageLoader, Select, StatCard, Table } from '../../components/ui'
-import type { StockTakerSummary } from '../../lib/api/workforce'
-import { formatDate, formatStatusLabel } from '../../lib/formatting'
-import { useStockTakers } from '../../lib/workforce/hooks'
+import { useState } from "react";
+import { Link } from "@tanstack/react-router";
+import {
+  Badge,
+  Card,
+  Field,
+  PageHeader,
+  PageLoader,
+  Select,
+  StatCard,
+  Table,
+} from "../../components/ui";
+import type { StockTakerSummary } from "../../lib/api/workforce";
+import { formatDate, formatStatusLabel } from "../../lib/formatting";
+import { useStockTakers } from "../../lib/workforce/hooks";
 
-const LEVELS = ['applicant', 'trainee', 'verified', 'professional', 'expert', 'senior_supervisor']
-const VERIFICATION_STATES = ['unverified', 'pending', 'verified', 'rejected']
+const LEVELS = ["applicant", "trainee", "verified", "professional", "expert", "senior_supervisor"];
+const VERIFICATION_STATES = ["unverified", "pending", "verified", "rejected"];
 
-function verificationTone(status: string): 'green' | 'amber' | 'red' | 'gray' {
-  if (status === 'verified') return 'green'
-  if (status === 'rejected') return 'red'
-  if (status === 'pending') return 'amber'
-  return 'gray'
+function verificationTone(status: string): "green" | "amber" | "red" | "gray" {
+  if (status === "verified") return "green";
+  if (status === "rejected") return "red";
+  if (status === "pending") return "amber";
+  return "gray";
 }
 
 export function PlatformWorkforcePage() {
-  const [filters, setFilters] = useState({ search: '', level: '', verification_status: '' })
+  const [filters, setFilters] = useState({ search: "", level: "", verification_status: "" });
   const stockTakers = useStockTakers({
     search: filters.search || undefined,
     level: filters.level || undefined,
     verification_status: filters.verification_status || undefined,
-  })
+  });
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
@@ -31,9 +40,12 @@ export function PlatformWorkforcePage() {
       />
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <StatCard label="Profiles" value={stockTakers.data?.meta.total ?? '—'} />
-        <StatCard label="Awaiting verification" value={stockTakers.data?.meta.pending_verification ?? '—'} />
-        <StatCard label="Verified" value={stockTakers.data?.meta.counts?.verified ?? '—'} />
+        <StatCard label="Profiles" value={stockTakers.data?.meta.total ?? "—"} />
+        <StatCard
+          label="Awaiting verification"
+          value={stockTakers.data?.meta.pending_verification ?? "—"}
+        />
+        <StatCard label="Verified" value={stockTakers.data?.meta.counts?.verified ?? "—"} />
       </div>
 
       <Card title="Stock takers">
@@ -62,7 +74,9 @@ export function PlatformWorkforcePage() {
             label="Verification"
             name="verification"
             value={filters.verification_status}
-            onChange={(event) => setFilters({ ...filters, verification_status: event.target.value })}
+            onChange={(event) =>
+              setFilters({ ...filters, verification_status: event.target.value })
+            }
           >
             <option value="">All verification states</option>
             {VERIFICATION_STATES.map((state) => (
@@ -76,13 +90,23 @@ export function PlatformWorkforcePage() {
         {stockTakers.isLoading ? (
           <PageLoader label="Loading workforce…" />
         ) : (
-          <Table headers={['Stock taker', 'Level', 'Verification', 'Training', 'Workload', 'Accuracy', '']}>
+          <Table
+            headers={[
+              "Stock taker",
+              "Level",
+              "Verification",
+              "Training",
+              "Workload",
+              "Accuracy",
+              "",
+            ]}
+          >
             {(stockTakers.data?.profiles ?? []).map((profile: StockTakerSummary) => (
               <tr key={profile.id}>
                 <td className="px-4 py-3">
-                  <p className="font-medium text-gray-900">{profile.legal_name ?? '—'}</p>
+                  <p className="font-medium text-gray-900">{profile.legal_name ?? "—"}</p>
                   <p className="text-xs text-gray-500">
-                    {profile.user?.email ?? ''} {profile.city ? `· ${profile.city}` : ''}
+                    {profile.user?.email ?? ""} {profile.city ? `· ${profile.city}` : ""}
                   </p>
                 </td>
                 <td className="px-4 py-3 text-gray-600">{profile.level_label}</td>
@@ -92,15 +116,15 @@ export function PlatformWorkforcePage() {
                   </Badge>
                 </td>
                 <td className="px-4 py-3">
-                  <Badge tone={profile.training_completed ? 'green' : 'amber'}>
-                    {profile.training_completed ? 'Completed' : 'Pending'}
+                  <Badge tone={profile.training_completed ? "green" : "amber"}>
+                    {profile.training_completed ? "Completed" : "Pending"}
                   </Badge>
                 </td>
                 <td className="px-4 py-3 text-gray-600">
                   {profile.availability_windows} window(s) · {profile.service_areas.length} area(s)
                 </td>
                 <td className="px-4 py-3 text-gray-600">
-                  {profile.verified_accuracy != null ? `${profile.verified_accuracy}%` : '—'}
+                  {profile.verified_accuracy != null ? `${profile.verified_accuracy}%` : "—"}
                 </td>
                 <td className="px-4 py-3 text-right">
                   <Link
@@ -110,7 +134,9 @@ export function PlatformWorkforcePage() {
                   >
                     Review →
                   </Link>
-                  <p className="text-xs text-gray-500">Joined {profile.created_at ? formatDate(profile.created_at) : '—'}</p>
+                  <p className="text-xs text-gray-500">
+                    Joined {profile.created_at ? formatDate(profile.created_at) : "—"}
+                  </p>
                 </td>
               </tr>
             ))}
@@ -122,5 +148,5 @@ export function PlatformWorkforcePage() {
         )}
       </Card>
     </div>
-  )
+  );
 }

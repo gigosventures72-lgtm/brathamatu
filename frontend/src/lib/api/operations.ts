@@ -1,7 +1,7 @@
-import { z } from 'zod'
-import { api } from './client'
+import { z } from "zod";
+import { api } from "./client";
 
-const nullableString = z.string().nullable().optional()
+const nullableString = z.string().nullable().optional();
 
 export const readinessSchema = z.object({
   accepted: z.boolean(),
@@ -18,16 +18,16 @@ export const readinessSchema = z.object({
   percent: z.number(),
   stage: z.string(),
   blockers: z.array(z.string()).default([]),
-})
-export type Readiness = z.infer<typeof readinessSchema>
+});
+export type Readiness = z.infer<typeof readinessSchema>;
 
 export const progressEventSchema = z.object({
   stage: z.string(),
   percent: z.number(),
   message: nullableString,
   occurred_at: nullableString,
-})
-export type ProgressEvent = z.infer<typeof progressEventSchema>
+});
+export type ProgressEvent = z.infer<typeof progressEventSchema>;
 
 export const checklistResponseSchema = z
   .object({
@@ -35,18 +35,18 @@ export const checklistResponseSchema = z
     notes: nullableString,
     responded_at: nullableString,
   })
-  .nullable()
+  .nullable();
 
 export const checklistItemSchema = z.object({
   id: z.string(),
   label: z.string(),
   instructions: nullableString,
-  response_type: z.enum(['boolean', 'text', 'select']),
+  response_type: z.enum(["boolean", "text", "select"]),
   required: z.boolean(),
   options: z.array(z.string()).default([]),
   response: checklistResponseSchema,
-})
-export type ChecklistItem = z.infer<typeof checklistItemSchema>
+});
+export type ChecklistItem = z.infer<typeof checklistItemSchema>;
 
 export const checklistSchema = z.object({
   id: z.string(),
@@ -55,8 +55,8 @@ export const checklistSchema = z.object({
   required: z.boolean(),
   status: z.string().optional(),
   items: z.array(checklistItemSchema).default([]),
-})
-export type Checklist = z.infer<typeof checklistSchema>
+});
+export type Checklist = z.infer<typeof checklistSchema>;
 
 const attendanceSchema = z.object({
   id: z.string().optional(),
@@ -65,8 +65,8 @@ const attendanceSchema = z.object({
   checked_in_at: nullableString,
   checked_out_at: nullableString,
   minutes_on_site: z.number().nullable().optional(),
-})
-export type Attendance = z.infer<typeof attendanceSchema>
+});
+export type Attendance = z.infer<typeof attendanceSchema>;
 
 const checkinSchema = z.object({
   id: z.string(),
@@ -75,13 +75,13 @@ const checkinSchema = z.object({
   longitude: z.number().nullable().optional(),
   method: z.string(),
   checked_in_at: nullableString,
-})
+});
 
 const checkoutSchema = z.object({
   id: z.string(),
   notes: nullableString,
   checked_out_at: nullableString,
-})
+});
 
 export const workerProcedureSchema = z.object({
   id: z.string(),
@@ -103,8 +103,8 @@ export const workerProcedureSchema = z.object({
       }),
     )
     .default([]),
-})
-export type WorkerProcedure = z.infer<typeof workerProcedureSchema>
+});
+export type WorkerProcedure = z.infer<typeof workerProcedureSchema>;
 
 export const workerOperationsSchema = z.object({
   assignment: z.object({
@@ -139,17 +139,19 @@ export const workerOperationsSchema = z.object({
     events: z.array(progressEventSchema).default([]),
     latest_percent: z.number().default(0),
   }),
-})
-export type WorkerOperations = z.infer<typeof workerOperationsSchema>
+});
+export type WorkerOperations = z.infer<typeof workerOperationsSchema>;
 
 export async function fetchWorkerOperations(assignmentId: string): Promise<WorkerOperations> {
-  return workerOperationsSchema.parse(await api.get<unknown>(`/workforce/assignments/${assignmentId}/operations`))
+  return workerOperationsSchema.parse(
+    await api.get<unknown>(`/workforce/assignments/${assignmentId}/operations`),
+  );
 }
 
 export async function acknowledgeWorkerProcedure(assignmentId: string): Promise<WorkerOperations> {
   return workerOperationsSchema.parse(
     await api.post<unknown>(`/workforce/assignments/${assignmentId}/procedure/acknowledge`),
-  )
+  );
 }
 
 export async function respondChecklistItem(
@@ -159,28 +161,34 @@ export async function respondChecklistItem(
 ): Promise<WorkerOperations> {
   return workerOperationsSchema.parse(
     await api.put<unknown>(`/workforce/assignments/${assignmentId}/checklists/${itemId}`, input),
-  )
+  );
 }
 
 export interface CheckInInput {
-  site_label?: string | null
-  latitude?: number | null
-  longitude?: number | null
-  distance_m?: number | null
-  method?: 'gps' | 'manual'
-  notes?: string | null
+  site_label?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  distance_m?: number | null;
+  method?: "gps" | "manual";
+  notes?: string | null;
 }
 
-export async function checkInWorker(assignmentId: string, input: CheckInInput): Promise<WorkerOperations> {
+export async function checkInWorker(
+  assignmentId: string,
+  input: CheckInInput,
+): Promise<WorkerOperations> {
   return workerOperationsSchema.parse(
     await api.post<unknown>(`/workforce/assignments/${assignmentId}/check-in`, input),
-  )
+  );
 }
 
-export async function checkOutWorker(assignmentId: string, notes?: string | null): Promise<WorkerOperations> {
+export async function checkOutWorker(
+  assignmentId: string,
+  notes?: string | null,
+): Promise<WorkerOperations> {
   return workerOperationsSchema.parse(
     await api.post<unknown>(`/workforce/assignments/${assignmentId}/check-out`, { notes }),
-  )
+  );
 }
 
 export const procedureTemplateStepSchema = z.object({
@@ -189,23 +197,23 @@ export const procedureTemplateStepSchema = z.object({
   instructions: nullableString,
   required: z.boolean().default(true),
   evidence_required: z.boolean().default(false),
-})
-export type ProcedureTemplateStep = z.infer<typeof procedureTemplateStepSchema>
+});
+export type ProcedureTemplateStep = z.infer<typeof procedureTemplateStepSchema>;
 
 const templateChecklistItemSchema = z.object({
   label: z.string(),
   instructions: nullableString,
-  response_type: z.enum(['boolean', 'text', 'select']).default('boolean'),
+  response_type: z.enum(["boolean", "text", "select"]).default("boolean"),
   required: z.boolean().default(true),
   options: z.array(z.string()).nullable().optional(),
-})
+});
 
 const templateChecklistSchema = z.object({
   name: z.string(),
-  kind: z.enum(['pre_start', 'site', 'close_out']).default('pre_start'),
+  kind: z.enum(["pre_start", "site", "close_out"]).default("pre_start"),
   required: z.boolean().default(true),
   items: z.array(templateChecklistItemSchema).default([]),
-})
+});
 
 export const procedureTemplateVersionSchema = z.object({
   id: z.string(),
@@ -217,8 +225,8 @@ export const procedureTemplateVersionSchema = z.object({
   require_acknowledgement: z.boolean(),
   status: z.string(),
   published_at: nullableString,
-})
-export type ProcedureTemplateVersion = z.infer<typeof procedureTemplateVersionSchema>
+});
+export type ProcedureTemplateVersion = z.infer<typeof procedureTemplateVersionSchema>;
 
 export const procedureTemplateSchema = z.object({
   id: z.string(),
@@ -232,59 +240,64 @@ export const procedureTemplateSchema = z.object({
   versions: z.array(procedureTemplateVersionSchema).default([]),
   created_at: nullableString,
   updated_at: nullableString,
-})
-export type ProcedureTemplate = z.infer<typeof procedureTemplateSchema>
+});
+export type ProcedureTemplate = z.infer<typeof procedureTemplateSchema>;
 
 export async function fetchProcedureTemplates(search?: string): Promise<ProcedureTemplate[]> {
-  const suffix = search ? `?search=${encodeURIComponent(search)}` : ''
-  const payload = await api.get<{ templates: unknown }>(`/platform/procedure-templates${suffix}`)
-  return z.array(procedureTemplateSchema).parse(payload.templates ?? [])
+  const suffix = search ? `?search=${encodeURIComponent(search)}` : "";
+  const payload = await api.get<{ templates: unknown }>(`/platform/procedure-templates${suffix}`);
+  return z.array(procedureTemplateSchema).parse(payload.templates ?? []);
 }
 
 export interface ProcedureTemplateInput {
-  name: string
-  description?: string | null
-  category?: string | null
-  title?: string | null
-  summary?: string | null
-  require_acknowledgement?: boolean
-  steps: ProcedureTemplateStepInput[]
-  checklists: ProcedureChecklistInput[]
+  name: string;
+  description?: string | null;
+  category?: string | null;
+  title?: string | null;
+  summary?: string | null;
+  require_acknowledgement?: boolean;
+  steps: ProcedureTemplateStepInput[];
+  checklists: ProcedureChecklistInput[];
 }
 
 export interface ProcedureTemplateStepInput {
-  title: string
-  instructions?: string | null
-  required?: boolean
-  evidence_required?: boolean
+  title: string;
+  instructions?: string | null;
+  required?: boolean;
+  evidence_required?: boolean;
 }
 
 export interface ProcedureChecklistInput {
-  name: string
-  kind: 'pre_start' | 'site' | 'close_out'
-  required?: boolean
-  items: ProcedureChecklistItemInput[]
+  name: string;
+  kind: "pre_start" | "site" | "close_out";
+  required?: boolean;
+  items: ProcedureChecklistItemInput[];
 }
 
 export interface ProcedureChecklistItemInput {
-  label: string
-  instructions?: string | null
-  response_type?: 'boolean' | 'text' | 'select'
-  required?: boolean
-  options?: string[] | null
+  label: string;
+  instructions?: string | null;
+  response_type?: "boolean" | "text" | "select";
+  required?: boolean;
+  options?: string[] | null;
 }
 
-export async function createProcedureTemplate(input: ProcedureTemplateInput): Promise<ProcedureTemplate> {
-  const payload = await api.post<{ template: unknown }>('/platform/procedure-templates', input)
-  return procedureTemplateSchema.parse(payload.template)
+export async function createProcedureTemplate(
+  input: ProcedureTemplateInput,
+): Promise<ProcedureTemplate> {
+  const payload = await api.post<{ template: unknown }>("/platform/procedure-templates", input);
+  return procedureTemplateSchema.parse(payload.template);
 }
 
 export async function publishProcedureVersion(
   templateId: string,
   input: Partial<ProcedureTemplateInput> & { steps: ProcedureTemplateStepInput[] },
 ): Promise<ProcedureTemplate> {
-  const payload = await api.post<{ template: unknown }>(`/platform/procedure-templates/${templateId}/versions`, input)
-  return procedureTemplateSchema.parse(payload.template)
+  const payload = await api.post<{ template: unknown }>(
+    `/platform/procedure-templates/${templateId}/versions`,
+    input,
+  );
+  return procedureTemplateSchema.parse(payload.template);
 }
 
 export const jobProcedureSchema = z.object({
@@ -322,8 +335,8 @@ export const jobProcedureSchema = z.object({
       }),
     )
     .default([]),
-})
-export type JobProcedure = z.infer<typeof jobProcedureSchema>
+});
+export type JobProcedure = z.infer<typeof jobProcedureSchema>;
 
 const jobSummarySchema = z.object({
   id: z.string(),
@@ -336,7 +349,7 @@ const jobSummarySchema = z.object({
   tenant: nullableString,
   preferred_start_at: nullableString,
   deadline_at: nullableString,
-})
+});
 
 export const platformAssignmentOperationsSchema = z.object({
   id: z.string(),
@@ -354,8 +367,8 @@ export const platformAssignmentOperationsSchema = z.object({
   checkout: checkoutSchema.nullable(),
   attendance: attendanceSchema.nullable(),
   readiness: readinessSchema,
-})
-export type PlatformAssignmentOperations = z.infer<typeof platformAssignmentOperationsSchema>
+});
+export type PlatformAssignmentOperations = z.infer<typeof platformAssignmentOperationsSchema>;
 
 export const platformJobOperationsSchema = z.object({
   job: jobSummarySchema,
@@ -391,32 +404,34 @@ export const platformJobOperationsSchema = z.object({
     events: z.array(progressEventSchema).default([]),
   }),
   attendance: z.array(attendanceSchema).default([]),
-})
-export type PlatformJobOperations = z.infer<typeof platformJobOperationsSchema>
+});
+export type PlatformJobOperations = z.infer<typeof platformJobOperationsSchema>;
 
 export async function fetchPlatformJobOperations(jobId: string): Promise<PlatformJobOperations> {
-  return platformJobOperationsSchema.parse(await api.get<unknown>(`/platform/stocktake-jobs/${jobId}/operations`))
+  return platformJobOperationsSchema.parse(
+    await api.get<unknown>(`/platform/stocktake-jobs/${jobId}/operations`),
+  );
 }
 
 export interface ApplyProcedureInput {
-  template_id?: string
-  version_id?: string
-  title?: string
-  summary?: string | null
-  require_acknowledgement?: boolean
-  steps?: ProcedureTemplateStepInput[]
-  checklists?: ProcedureChecklistInput[]
+  template_id?: string;
+  version_id?: string;
+  title?: string;
+  summary?: string | null;
+  require_acknowledgement?: boolean;
+  steps?: ProcedureTemplateStepInput[];
+  checklists?: ProcedureChecklistInput[];
 }
 
 export async function applyJobProcedure(jobId: string, input: ApplyProcedureInput) {
   const payload = await api.post<{ procedure: unknown; operations: unknown }>(
     `/platform/stocktake-jobs/${jobId}/procedure`,
     input,
-  )
+  );
   return {
     procedure: jobProcedureSchema.nullable().parse(payload.procedure),
     operations: platformJobOperationsSchema.parse(payload.operations),
-  }
+  };
 }
 
 export const operationsDashboardSchema = z.object({
@@ -434,7 +449,12 @@ export const operationsDashboardSchema = z.object({
         job: jobSummarySchema,
         team: z.object({ required: z.number(), accepted: z.number(), checked_in: z.number() }),
         procedure: z
-          .object({ title: z.string(), version: z.number(), acknowledged: z.number(), assigned: z.boolean() })
+          .object({
+            title: z.string(),
+            version: z.number(),
+            acknowledged: z.number(),
+            assigned: z.boolean(),
+          })
           .nullable(),
         checklists: z.object({ required: z.number(), answered: z.number(), complete: z.boolean() }),
         progress: z.object({ percent: z.number(), stage: z.string() }),
@@ -446,11 +466,11 @@ export const operationsDashboardSchema = z.object({
     )
     .default([]),
   generated_at: z.string(),
-})
-export type OperationsDashboard = z.infer<typeof operationsDashboardSchema>
+});
+export type OperationsDashboard = z.infer<typeof operationsDashboardSchema>;
 
 export async function fetchOperationsDashboard(): Promise<OperationsDashboard> {
-  return operationsDashboardSchema.parse(await api.get<unknown>('/platform/operations'))
+  return operationsDashboardSchema.parse(await api.get<unknown>("/platform/operations"));
 }
 
 export const tenantJobOperationsSchema = z.object({
@@ -506,8 +526,8 @@ export const tenantJobOperationsSchema = z.object({
     stage: z.string(),
     events: z.array(progressEventSchema).default([]),
   }),
-})
-export type TenantJobOperations = z.infer<typeof tenantJobOperationsSchema>
+});
+export type TenantJobOperations = z.infer<typeof tenantJobOperationsSchema>;
 
 export async function fetchTenantJobOperations(
   tenantId: string,
@@ -515,5 +535,5 @@ export async function fetchTenantJobOperations(
 ): Promise<TenantJobOperations> {
   return tenantJobOperationsSchema.parse(
     await api.get<unknown>(`/tenants/${tenantId}/stocktake-jobs/${jobId}/operations`),
-  )
+  );
 }

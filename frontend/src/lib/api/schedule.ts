@@ -1,5 +1,5 @@
-import { z } from 'zod'
-import { api } from './client'
+import { z } from "zod";
+import { api } from "./client";
 import {
   type CreateScheduleInput,
   type GenerateOccurrencesInput,
@@ -15,7 +15,7 @@ import {
   scheduleWithOccurrencesSchema,
   skipOccurrenceInputSchema,
   updateScheduleInputSchema,
-} from './schemas'
+} from "./schemas";
 
 export type {
   CreateScheduleInput,
@@ -25,10 +25,10 @@ export type {
   ScheduleWithOccurrences,
   SkipOccurrenceInput,
   UpdateScheduleInput,
-}
+};
 
 export async function fetchTenantSchedules(tenantId: string): Promise<Schedule[]> {
-  return z.array(scheduleSchema).parse(await api.get<unknown>(`/tenants/${tenantId}/schedules`))
+  return z.array(scheduleSchema).parse(await api.get<unknown>(`/tenants/${tenantId}/schedules`));
 }
 
 export async function fetchTenantSchedule(
@@ -37,17 +37,15 @@ export async function fetchTenantSchedule(
 ): Promise<ScheduleWithOccurrences> {
   return scheduleWithOccurrencesSchema.parse(
     await api.get<unknown>(`/tenants/${tenantId}/schedules/${scheduleId}`),
-  )
+  );
 }
 
 export async function createTenantSchedule(
   tenantId: string,
   input: CreateScheduleInput,
 ): Promise<Schedule> {
-  createScheduleInputSchema.parse(input)
-  return scheduleSchema.parse(
-    await api.post<unknown>(`/tenants/${tenantId}/schedules`, input),
-  )
+  createScheduleInputSchema.parse(input);
+  return scheduleSchema.parse(await api.post<unknown>(`/tenants/${tenantId}/schedules`, input));
 }
 
 export async function updateTenantSchedule(
@@ -55,10 +53,10 @@ export async function updateTenantSchedule(
   scheduleId: string,
   input: UpdateScheduleInput,
 ): Promise<Schedule> {
-  updateScheduleInputSchema.parse(input)
+  updateScheduleInputSchema.parse(input);
   return scheduleSchema.parse(
     await api.patch<unknown>(`/tenants/${tenantId}/schedules/${scheduleId}`, input),
-  )
+  );
 }
 
 export async function generateScheduleOccurrences(
@@ -66,7 +64,7 @@ export async function generateScheduleOccurrences(
   scheduleId: string,
   input?: GenerateOccurrencesInput,
 ): Promise<{ generated: number; schedule: Schedule }> {
-  generateOccurrencesInputSchema.parse(input ?? {})
+  generateOccurrencesInputSchema.parse(input ?? {});
   return z
     .object({ generated: z.number(), schedule: scheduleSchema })
     .parse(
@@ -74,7 +72,7 @@ export async function generateScheduleOccurrences(
         `/tenants/${tenantId}/schedules/${scheduleId}/generate`,
         input ?? { count: 3 },
       ),
-    )
+    );
 }
 
 export async function triggerOnDemandSchedule(
@@ -83,7 +81,7 @@ export async function triggerOnDemandSchedule(
 ): Promise<ScheduleOccurrence> {
   return scheduleOccurrenceSchema.parse(
     await api.post<unknown>(`/tenants/${tenantId}/schedules/${scheduleId}/trigger`),
-  )
+  );
 }
 
 export async function skipScheduleOccurrence(
@@ -91,11 +89,11 @@ export async function skipScheduleOccurrence(
   occurrenceId: string,
   input: SkipOccurrenceInput,
 ): Promise<ScheduleOccurrence> {
-  skipOccurrenceInputSchema.parse(input)
+  skipOccurrenceInputSchema.parse(input);
   return scheduleOccurrenceSchema.parse(
     await api.post<unknown>(
       `/tenants/${tenantId}/schedule-occurrences/${occurrenceId}/skip`,
       input,
     ),
-  )
+  );
 }

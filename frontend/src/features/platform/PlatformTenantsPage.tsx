@@ -1,14 +1,14 @@
-import { Link } from '@tanstack/react-router'
-import { useState } from 'react'
-import { Alert, Badge, Button, PageHeader, PageLoader, Table } from '../../components/ui'
-import { usePlatformTenants } from '../../lib/auth/hooks'
-import { formatDate, formatOperatingMode } from '../../lib/formatting'
+import { Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { Alert, Badge, Button, PageHeader, PageLoader, Table } from "../../components/ui";
+import { usePlatformTenants } from "../../lib/auth/hooks";
+import { formatDate, formatOperatingMode } from "../../lib/formatting";
 
 export function PlatformTenantsPage() {
-  const [search, setSearch] = useState('')
-  const [status, setStatus] = useState('')
-  const [page, setPage] = useState(1)
-  const query = usePlatformTenants({ search, status, page })
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("");
+  const [page, setPage] = useState(1);
+  const query = usePlatformTenants({ search, status, page });
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -26,8 +26,8 @@ export function PlatformTenantsPage() {
             id="tenant-search"
             value={search}
             onChange={(event) => {
-              setSearch(event.target.value)
-              setPage(1)
+              setSearch(event.target.value);
+              setPage(1);
             }}
             placeholder="Name or email"
             className="mt-1 rounded-lg border border-gray-300 px-3 py-2 text-sm"
@@ -41,8 +41,8 @@ export function PlatformTenantsPage() {
             id="tenant-status"
             value={status}
             onChange={(event) => {
-              setStatus(event.target.value)
-              setPage(1)
+              setStatus(event.target.value);
+              setPage(1);
             }}
             className="mt-1 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
           >
@@ -59,7 +59,17 @@ export function PlatformTenantsPage() {
 
       {query.data && (
         <>
-          <Table headers={['Organisation', 'Industry', 'Status', 'Operating mode', 'Members', 'Branches', 'Created']}>
+          <Table
+            headers={[
+              "Organisation",
+              "Industry",
+              "Status",
+              "Operating mode",
+              "Members",
+              "Branches",
+              "Created",
+            ]}
+          >
             {query.data.tenants.map((tenant) => (
               <tr key={tenant.id} className="hover:bg-gray-50">
                 <td className="px-4 py-3">
@@ -70,18 +80,30 @@ export function PlatformTenantsPage() {
                   >
                     {tenant.name}
                   </Link>
-                  <p className="text-xs text-gray-500">{tenant.email ?? 'No contact email'}</p>
+                  <p className="text-xs text-gray-500">{tenant.email ?? "No contact email"}</p>
                 </td>
-                <td className="px-4 py-3 text-gray-600">{tenant.industry ?? '—'}</td>
+                <td className="px-4 py-3 text-gray-600">{tenant.industry ?? "—"}</td>
                 <td className="px-4 py-3">
-                  <Badge tone={tenant.status === 'active' ? 'green' : tenant.status === 'pending' ? 'amber' : 'red'}>
+                  <Badge
+                    tone={
+                      tenant.status === "active"
+                        ? "green"
+                        : tenant.status === "pending"
+                          ? "amber"
+                          : "red"
+                    }
+                  >
                     {tenant.status}
                   </Badge>
                 </td>
-                <td className="px-4 py-3 text-gray-600">{formatOperatingMode(tenant.operating_mode)}</td>
-                <td className="px-4 py-3 text-gray-600">{tenant.members_count ?? '—'}</td>
-                <td className="px-4 py-3 text-gray-600">{tenant.branches_count ?? '—'}</td>
-                <td className="px-4 py-3 text-gray-500">{tenant.created_at ? formatDate(tenant.created_at) : '—'}</td>
+                <td className="px-4 py-3 text-gray-600">
+                  {formatOperatingMode(tenant.operating_mode)}
+                </td>
+                <td className="px-4 py-3 text-gray-600">{tenant.members_count ?? "—"}</td>
+                <td className="px-4 py-3 text-gray-600">{tenant.branches_count ?? "—"}</td>
+                <td className="px-4 py-3 text-gray-500">
+                  {tenant.created_at ? formatDate(tenant.created_at) : "—"}
+                </td>
               </tr>
             ))}
           </Table>
@@ -92,7 +114,7 @@ export function PlatformTenantsPage() {
 
           <div className="flex items-center justify-between text-sm text-gray-600">
             <span>
-              Page {query.data.pagination.current_page} of {query.data.pagination.last_page} ·{' '}
+              Page {query.data.pagination.current_page} of {query.data.pagination.last_page} ·{" "}
               {query.data.pagination.total} tenants
             </span>
             <div className="flex gap-2">
@@ -115,5 +137,5 @@ export function PlatformTenantsPage() {
         </>
       )}
     </div>
-  )
+  );
 }

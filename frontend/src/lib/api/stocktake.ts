@@ -1,8 +1,8 @@
-import { z } from 'zod'
-import { api } from './client'
+import { z } from "zod";
+import { api } from "./client";
 
-const nullableString = z.string().nullable().optional()
-const nullableNumber = z.number().nullable().optional()
+const nullableString = z.string().nullable().optional();
+const nullableNumber = z.number().nullable().optional();
 
 export const stocktakeJobSummarySchema = z.object({
   id: z.string(),
@@ -30,8 +30,8 @@ export const stocktakeJobSummarySchema = z.object({
   updated_at: nullableString,
   requester: z.object({ name: nullableString, email: nullableString }).nullable().optional(),
   tenant: z.object({ id: nullableString, name: nullableString }).nullable().optional(),
-})
-export type StocktakeJobSummary = z.infer<typeof stocktakeJobSummarySchema>
+});
+export type StocktakeJobSummary = z.infer<typeof stocktakeJobSummarySchema>;
 
 export const stocktakeQuoteSchema = z.object({
   id: z.string(),
@@ -55,14 +55,14 @@ export const stocktakeQuoteSchema = z.object({
   issued_at: nullableString,
   accepted_at: nullableString,
   decline_reason: nullableString,
-})
-export type StocktakeQuote = z.infer<typeof stocktakeQuoteSchema>
+});
+export type StocktakeQuote = z.infer<typeof stocktakeQuoteSchema>;
 
 export const workerCompensationLineSchema = z.object({
   label: z.string(),
   amount: z.number(),
-})
-export type WorkerCompensationLine = z.infer<typeof workerCompensationLineSchema>
+});
+export type WorkerCompensationLine = z.infer<typeof workerCompensationLineSchema>;
 
 export const platformStocktakeQuoteSchema = stocktakeQuoteSchema.extend({
   job_status: nullableString,
@@ -73,8 +73,8 @@ export const platformStocktakeQuoteSchema = stocktakeQuoteSchema.extend({
   internal_notes: nullableString,
   issued_by: nullableString,
   superseded_at: nullableString,
-})
-export type PlatformStocktakeQuote = z.infer<typeof platformStocktakeQuoteSchema>
+});
+export type PlatformStocktakeQuote = z.infer<typeof platformStocktakeQuoteSchema>;
 
 export const stocktakePaymentSchema = z.object({
   id: z.string(),
@@ -98,8 +98,8 @@ export const stocktakePaymentSchema = z.object({
   succeeded_at: nullableString,
   failed_at: nullableString,
   initiated_by: nullableString,
-})
-export type StocktakePayment = z.infer<typeof stocktakePaymentSchema>
+});
+export type StocktakePayment = z.infer<typeof stocktakePaymentSchema>;
 
 export const stocktakeDepositSchema = z.object({
   id: z.string(),
@@ -113,8 +113,8 @@ export const stocktakeDepositSchema = z.object({
   paid_at: nullableString,
   policy: z.record(z.string(), z.unknown()).nullable().optional(),
   payments: z.array(stocktakePaymentSchema).default([]),
-})
-export type StocktakeDeposit = z.infer<typeof stocktakeDepositSchema>
+});
+export type StocktakeDeposit = z.infer<typeof stocktakeDepositSchema>;
 
 export const stocktakeBalanceSchema = z.object({
   quote_number: z.string(),
@@ -124,8 +124,8 @@ export const stocktakeBalanceSchema = z.object({
   paid: z.number(),
   currency: z.string(),
   due_at: nullableString,
-})
-export type StocktakeBalance = z.infer<typeof stocktakeBalanceSchema>
+});
+export type StocktakeBalance = z.infer<typeof stocktakeBalanceSchema>;
 
 export const stocktakeAmendmentSchema = z.object({
   id: z.string(),
@@ -138,8 +138,8 @@ export const stocktakeAmendmentSchema = z.object({
   decided_at: nullableString,
   decision_reason: nullableString,
   applied_at: nullableString,
-})
-export type StocktakeAmendment = z.infer<typeof stocktakeAmendmentSchema>
+});
+export type StocktakeAmendment = z.infer<typeof stocktakeAmendmentSchema>;
 
 export const stocktakeTimelineEntrySchema = z.object({
   id: z.number(),
@@ -150,12 +150,14 @@ export const stocktakeTimelineEntrySchema = z.object({
   actor: nullableString,
   reason: nullableString,
   created_at: nullableString,
-})
-export type StocktakeTimelineEntry = z.infer<typeof stocktakeTimelineEntrySchema>
+});
+export type StocktakeTimelineEntry = z.infer<typeof stocktakeTimelineEntrySchema>;
 
 export const stocktakeScopeSchema = z.object({
   label: z.string().optional(),
-  branches: z.array(z.object({ id: z.string(), name: z.string(), code: nullableString })).default([]),
+  branches: z
+    .array(z.object({ id: z.string(), name: z.string(), code: nullableString }))
+    .default([]),
   locations: z
     .array(
       z.object({
@@ -167,12 +169,21 @@ export const stocktakeScopeSchema = z.object({
       }),
     )
     .default([]),
-  departments: z.array(z.object({ id: z.string(), name: z.string(), code: nullableString })).default([]),
-  zones: z
-    .array(z.object({ id: z.string(), name: z.string(), code: nullableString, location: nullableString }))
+  departments: z
+    .array(z.object({ id: z.string(), name: z.string(), code: nullableString }))
     .default([]),
-})
-export type StocktakeScope = z.infer<typeof stocktakeScopeSchema>
+  zones: z
+    .array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        code: nullableString,
+        location: nullableString,
+      }),
+    )
+    .default([]),
+});
+export type StocktakeScope = z.infer<typeof stocktakeScopeSchema>;
 
 export const stocktakeRequirementSchema = z.object({
   industry: nullableString,
@@ -184,13 +195,13 @@ export const stocktakeRequirementSchema = z.object({
   qualifications: nullableString,
   evidence: z.array(z.string()).nullable().optional(),
   signoffs: nullableString,
-})
+});
 
 export const stocktakeCatalogueRefSchema = z.object({
   version_id: nullableString,
   version_number: nullableNumber,
   product_count: z.number().nullable().optional(),
-})
+});
 
 export const stocktakeRequestDeclarationSchema = z.object({
   id: z.string(),
@@ -200,12 +211,12 @@ export const stocktakeRequestDeclarationSchema = z.object({
   accepted_at: nullableString,
   declared_by: nullableString,
   catalogue_version_number: nullableNumber,
-})
+});
 
 export const stocktakeEstimateLineSchema = z.object({
   label: z.string(),
   amount: z.number(),
-})
+});
 
 export const stocktakeDepositPolicySchema = z.object({
   required: z.boolean(),
@@ -218,8 +229,8 @@ export const stocktakeDepositPolicySchema = z.object({
   due_days: z.number(),
   source: z.string(),
   summary: z.string(),
-})
-export type StocktakeDepositPolicy = z.infer<typeof stocktakeDepositPolicySchema>
+});
+export type StocktakeDepositPolicy = z.infer<typeof stocktakeDepositPolicySchema>;
 
 export const stocktakeBaseJobSchema = z.object({
   id: z.string(),
@@ -276,8 +287,8 @@ export const stocktakeBaseJobSchema = z.object({
   updated_at: nullableString,
   timeline: z.array(stocktakeTimelineEntrySchema).default([]),
   allowed_transitions: z.array(z.string()).default([]),
-})
-export type StocktakeBaseJob = z.infer<typeof stocktakeBaseJobSchema>
+});
+export type StocktakeBaseJob = z.infer<typeof stocktakeBaseJobSchema>;
 
 export const tenantStocktakePermissionsSchema = z.object({
   can_edit: z.boolean(),
@@ -289,8 +300,8 @@ export const tenantStocktakePermissionsSchema = z.object({
   can_pay_balance: z.boolean(),
   can_amend: z.boolean(),
   can_view_quote: z.boolean(),
-})
-export type TenantStocktakePermissions = z.infer<typeof tenantStocktakePermissionsSchema>
+});
+export type TenantStocktakePermissions = z.infer<typeof tenantStocktakePermissionsSchema>;
 
 export const tenantStocktakeJobSchema = stocktakeBaseJobSchema.extend({
   quote: stocktakeQuoteSchema.nullable(),
@@ -300,8 +311,8 @@ export const tenantStocktakeJobSchema = stocktakeBaseJobSchema.extend({
   amendments: z.array(stocktakeAmendmentSchema).default([]),
   permissions: tenantStocktakePermissionsSchema,
   internal: z.null().optional(),
-})
-export type TenantStocktakeJob = z.infer<typeof tenantStocktakeJobSchema>
+});
+export type TenantStocktakeJob = z.infer<typeof tenantStocktakeJobSchema>;
 
 export const platformStocktakePermissionsSchema = z.object({
   can_start_review: z.boolean(),
@@ -311,8 +322,8 @@ export const platformStocktakePermissionsSchema = z.object({
   can_decide_amendment: z.boolean(),
   can_approve_execution: z.boolean(),
   can_send_information_request: z.boolean(),
-})
-export type PlatformStocktakePermissions = z.infer<typeof platformStocktakePermissionsSchema>
+});
+export type PlatformStocktakePermissions = z.infer<typeof platformStocktakePermissionsSchema>;
 
 export const platformStocktakeInternalSchema = z.object({
   worker_compensation_budget: nullableNumber,
@@ -321,7 +332,7 @@ export const platformStocktakeInternalSchema = z.object({
   margin_amount: nullableNumber,
   internal_notes: nullableString,
   deposit_policy: z.record(z.string(), z.unknown()).nullable().optional(),
-})
+});
 
 export const platformStocktakeJobSchema = stocktakeBaseJobSchema.extend({
   tenant: z.object({ id: nullableString, name: nullableString, industry: nullableString }),
@@ -334,8 +345,8 @@ export const platformStocktakeJobSchema = stocktakeBaseJobSchema.extend({
   amendments: z.array(stocktakeAmendmentSchema).default([]),
   permissions: platformStocktakePermissionsSchema,
   internal: platformStocktakeInternalSchema,
-})
-export type PlatformStocktakeJob = z.infer<typeof platformStocktakeJobSchema>
+});
+export type PlatformStocktakeJob = z.infer<typeof platformStocktakeJobSchema>;
 
 const stocktakeBucketSchema = z.object({
   drafts: z.number().optional(),
@@ -348,8 +359,8 @@ const stocktakeBucketSchema = z.object({
   quotes_pending: z.number().optional(),
   ready_to_execute: z.number().optional(),
   active_jobs: z.number().optional(),
-})
-export type StocktakeBuckets = z.infer<typeof stocktakeBucketSchema>
+});
+export type StocktakeBuckets = z.infer<typeof stocktakeBucketSchema>;
 
 export const stocktakeEstimateScopeSchema = stocktakeScopeSchema.extend({
   summary: z.object({
@@ -359,7 +370,7 @@ export const stocktakeEstimateScopeSchema = stocktakeScopeSchema.extend({
     zone_count: z.number(),
     label: z.string(),
   }),
-})
+});
 
 export const stocktakeEstimateSchema = z.object({
   catalogue: z.object({
@@ -387,8 +398,8 @@ export const stocktakeEstimateSchema = z.object({
     lines: z.array(stocktakeEstimateLineSchema).default([]),
   }),
   deposit: stocktakeDepositPolicySchema,
-})
-export type StocktakeEstimate = z.infer<typeof stocktakeEstimateSchema>
+});
+export type StocktakeEstimate = z.infer<typeof stocktakeEstimateSchema>;
 
 export const stocktakePolicySchema = z.object({
   id: z.string(),
@@ -406,136 +417,146 @@ export const stocktakePolicySchema = z.object({
   deposit_due_days: z.number(),
   balance_due_days: z.number(),
   cancellation_fee_percent: z.number(),
-  deposit_policy_overrides: z.union([z.record(z.string(), z.unknown()), z.array(z.unknown())]).default({}),
+  deposit_policy_overrides: z
+    .union([z.record(z.string(), z.unknown()), z.array(z.unknown())])
+    .default({}),
   updated_at: nullableString,
-})
-export type StocktakePolicy = z.infer<typeof stocktakePolicySchema>
+});
+export type StocktakePolicy = z.infer<typeof stocktakePolicySchema>;
 
 export interface TenantJobFilters {
-  status?: string
-  search?: string
-  priority?: string
-  page?: number
+  status?: string;
+  search?: string;
+  priority?: string;
+  page?: number;
 }
 
 export interface PlatformJobFilters {
-  status?: string
-  search?: string
-  priority?: string
-  page?: number
+  status?: string;
+  search?: string;
+  priority?: string;
+  page?: number;
 }
 
 export interface StocktakeScopeInput {
-  job_type?: string
-  priority?: string
-  count_method?: string
-  required_team_size?: number
-  product_scope?: string
-  product_scope_payload?: string[]
-  branch_ids?: string[]
-  stock_location_ids?: string[]
-  department_ids?: string[]
-  zone_ids?: string[]
+  job_type?: string;
+  priority?: string;
+  count_method?: string;
+  required_team_size?: number;
+  product_scope?: string;
+  product_scope_payload?: string[];
+  branch_ids?: string[];
+  stock_location_ids?: string[];
+  department_ids?: string[];
+  zone_ids?: string[];
 }
 
 export interface StocktakeJobInput extends StocktakeScopeInput {
-  title: string
-  description?: string | null
-  business_criticality?: string | null
-  expected_duration_minutes?: number | null
-  preferred_start_at?: string | null
-  deadline_at?: string | null
-  industry_requirements?: string | null
-  safety_requirements?: string | null
-  access_requirements?: string | null
-  stock_movement_cutoff?: string | null
-  required_skills?: string[]
-  required_qualifications?: string | null
-  required_evidence?: string[]
-  signoff_requirements?: string | null
-  custom_instructions?: string | null
-  inventory_snapshot_id?: string | null
+  title: string;
+  description?: string | null;
+  business_criticality?: string | null;
+  expected_duration_minutes?: number | null;
+  preferred_start_at?: string | null;
+  deadline_at?: string | null;
+  industry_requirements?: string | null;
+  safety_requirements?: string | null;
+  access_requirements?: string | null;
+  stock_movement_cutoff?: string | null;
+  required_skills?: string[];
+  required_qualifications?: string | null;
+  required_evidence?: string[];
+  signoff_requirements?: string | null;
+  custom_instructions?: string | null;
+  inventory_snapshot_id?: string | null;
 }
 
 export interface PaymentInput {
-  purpose: 'deposit' | 'balance'
-  amount?: number
-  method: 'mpesa' | 'card' | 'bank' | 'manual'
-  phone?: string | null
-  notes?: string | null
+  purpose: "deposit" | "balance";
+  amount?: number;
+  method: "mpesa" | "card" | "bank" | "manual";
+  phone?: string | null;
+  notes?: string | null;
 }
 
 export interface QuoteInput {
-  base_service_charge: number
-  scope_complexity_charge?: number
-  travel_expenses?: number
-  other_expenses?: number
-  discount?: number
-  tax_rate?: number
-  deposit_type?: 'none' | 'fixed' | 'percentage'
-  deposit_value?: number
-  deposit_amount?: number
-  worker_compensation_budget?: number
-  worker_compensation_breakdown?: WorkerCompensationLine[]
-  platform_fee?: number
-  notes?: string | null
-  internal_notes?: string | null
-  valid_until?: string | null
+  base_service_charge: number;
+  scope_complexity_charge?: number;
+  travel_expenses?: number;
+  other_expenses?: number;
+  discount?: number;
+  tax_rate?: number;
+  deposit_type?: "none" | "fixed" | "percentage";
+  deposit_value?: number;
+  deposit_amount?: number;
+  worker_compensation_budget?: number;
+  worker_compensation_breakdown?: WorkerCompensationLine[];
+  platform_fee?: number;
+  notes?: string | null;
+  internal_notes?: string | null;
+  valid_until?: string | null;
 }
 
 function queryString(filters: object): string {
-  const query = new URLSearchParams()
+  const query = new URLSearchParams();
   for (const [key, value] of Object.entries(filters)) {
-    if (value === undefined || value === '') continue
-    query.set(key, String(value))
+    if (value === undefined || value === "") continue;
+    query.set(key, String(value));
   }
-  const result = query.toString()
-  return result ? `?${result}` : ''
+  const result = query.toString();
+  return result ? `?${result}` : "";
 }
 
-function pagination(meta: { current_page?: number; per_page?: number; total?: number; last_page?: number } | undefined, size: number) {
+function pagination(
+  meta:
+    { current_page?: number; per_page?: number; total?: number; last_page?: number } | undefined,
+  size: number,
+) {
   return {
     current_page: meta?.current_page ?? 1,
     per_page: meta?.per_page ?? size,
     total: meta?.total ?? size,
     last_page: meta?.last_page ?? 1,
-  }
+  };
 }
 
 export async function fetchTenantJobs(tenantId: string, filters: TenantJobFilters = {}) {
   const { data, meta } = await api.getWithMeta<unknown[]>(
     `/tenants/${tenantId}/stocktake-jobs${queryString(filters)}`,
-  )
+  );
   return {
     jobs: data.map((job) => stocktakeJobSummarySchema.parse(job)),
     pagination: pagination(meta, 20),
     buckets: stocktakeBucketSchema.parse(meta?.buckets ?? {}),
     statusCounts: (meta?.status_counts ?? {}) as Record<string, number>,
-  }
+  };
 }
 
 export async function estimateTenantJob(tenantId: string, input: StocktakeScopeInput) {
   return stocktakeEstimateSchema.parse(
     await api.post<unknown>(`/tenants/${tenantId}/stocktake-jobs/estimate`, input),
-  )
+  );
 }
 
 export async function createTenantJob(tenantId: string, input: StocktakeJobInput) {
   return tenantStocktakeJobSchema.parse(
     await api.post<unknown>(`/tenants/${tenantId}/stocktake-jobs`, input),
-  )
+  );
 }
 
 export async function fetchTenantJob(tenantId: string, jobId: string) {
   return tenantStocktakeJobSchema.parse(
     await api.get<unknown>(`/tenants/${tenantId}/stocktake-jobs/${jobId}`),
-  )
+  );
 }
 
-export async function updateTenantJob(tenantId: string, jobId: string, input: Partial<StocktakeJobInput>) {
+export async function updateTenantJob(
+  tenantId: string,
+  jobId: string,
+  input: Partial<StocktakeJobInput>,
+) {
   return tenantStocktakeJobSchema.parse(
     await api.patch<unknown>(`/tenants/${tenantId}/stocktake-jobs/${jobId}`, input),
-  )
+  );
 }
 
 export async function submitTenantJob(
@@ -547,26 +568,29 @@ export async function submitTenantJob(
     await api.post<unknown>(`/tenants/${tenantId}/stocktake-jobs/${jobId}/submit`, {
       request_declaration: requestDeclaration,
     }),
-  )
+  );
 }
 
-export async function payTenantJob(tenantId: string, jobId: string, input: PaymentInput, idempotencyKey: string) {
+export async function payTenantJob(
+  tenantId: string,
+  jobId: string,
+  input: PaymentInput,
+  idempotencyKey: string,
+) {
   return z
     .object({ payment: stocktakePaymentSchema, job: tenantStocktakeJobSchema })
     .parse(
-      await api.postWithHeaders(
-        `/tenants/${tenantId}/stocktake-jobs/${jobId}/payments`,
-        input,
-        { 'Idempotency-Key': idempotencyKey },
-      ),
-    )
+      await api.postWithHeaders(`/tenants/${tenantId}/stocktake-jobs/${jobId}/payments`, input, {
+        "Idempotency-Key": idempotencyKey,
+      }),
+    );
 }
 
 export async function simulateTenantPayment(
   tenantId: string,
   jobId: string,
   paymentId: string,
-  outcome: 'success' | 'failure',
+  outcome: "success" | "failure",
 ) {
   return z
     .object({
@@ -584,25 +608,27 @@ export async function simulateTenantPayment(
         `/tenants/${tenantId}/stocktake-jobs/${jobId}/payments/${paymentId}/simulate`,
         { outcome },
       ),
-    )
+    );
 }
 
 export async function acceptTenantQuote(tenantId: string, jobId: string) {
   return tenantStocktakeJobSchema.parse(
     await api.post<unknown>(`/tenants/${tenantId}/stocktake-jobs/${jobId}/quote/accept`),
-  )
+  );
 }
 
 export async function declineTenantQuote(tenantId: string, jobId: string, reason: string) {
   return tenantStocktakeJobSchema.parse(
-    await api.post<unknown>(`/tenants/${tenantId}/stocktake-jobs/${jobId}/quote/decline`, { reason }),
-  )
+    await api.post<unknown>(`/tenants/${tenantId}/stocktake-jobs/${jobId}/quote/decline`, {
+      reason,
+    }),
+  );
 }
 
 export async function cancelTenantJob(tenantId: string, jobId: string, reason: string) {
   return tenantStocktakeJobSchema.parse(
     await api.post<unknown>(`/tenants/${tenantId}/stocktake-jobs/${jobId}/cancel`, { reason }),
-  )
+  );
 }
 
 export async function amendTenantJob(
@@ -615,49 +641,51 @@ export async function amendTenantJob(
       amendment: stocktakeAmendmentSchema,
       job: tenantStocktakeJobSchema,
     })
-    .parse(await api.post<unknown>(`/tenants/${tenantId}/stocktake-jobs/${jobId}/amendments`, input))
+    .parse(
+      await api.post<unknown>(`/tenants/${tenantId}/stocktake-jobs/${jobId}/amendments`, input),
+    );
 }
 
 export async function fetchPlatformJobs(filters: PlatformJobFilters = {}) {
   const { data, meta } = await api.getWithMeta<unknown[]>(
     `/platform/stocktake-jobs${queryString(filters)}`,
-  )
+  );
   return {
     jobs: data.map((job) => stocktakeJobSummarySchema.parse(job)),
     pagination: pagination(meta, 25),
     buckets: stocktakeBucketSchema.parse(meta?.buckets ?? {}),
     statusCounts: (meta?.status_counts ?? {}) as Record<string, number>,
-  }
+  };
 }
 
 export async function fetchPlatformJob(jobId: string) {
   return platformStocktakeJobSchema.parse(
     await api.get<unknown>(`/platform/stocktake-jobs/${jobId}`),
-  )
+  );
 }
 
 export async function startPlatformReview(jobId: string) {
   return platformStocktakeJobSchema.parse(
     await api.post<unknown>(`/platform/stocktake-jobs/${jobId}/review`),
-  )
+  );
 }
 
 export async function requestPlatformInformation(jobId: string, reason: string) {
   return platformStocktakeJobSchema.parse(
     await api.post<unknown>(`/platform/stocktake-jobs/${jobId}/request-information`, { reason }),
-  )
+  );
 }
 
 export async function issuePlatformQuote(jobId: string, input: QuoteInput) {
   return platformStocktakeJobSchema.parse(
     await api.post<unknown>(`/platform/stocktake-jobs/${jobId}/quotes`, input),
-  )
+  );
 }
 
 export async function verifyPlatformDeposit(
   jobId: string,
   paymentId: string,
-  decision: 'confirm' | 'fail',
+  decision: "confirm" | "fail",
   reason?: string,
 ) {
   return platformStocktakeJobSchema.parse(
@@ -665,29 +693,34 @@ export async function verifyPlatformDeposit(
       decision,
       ...(reason ? { reason } : {}),
     }),
-  )
+  );
 }
 
 export async function waivePlatformDeposit(jobId: string, reason: string) {
   return platformStocktakeJobSchema.parse(
     await api.post<unknown>(`/platform/stocktake-jobs/${jobId}/deposit/waive`, { reason }),
-  )
+  );
 }
 
 export async function decidePlatformAmendment(
   jobId: string,
   amendmentId: string,
-  input: { decision: 'approve' | 'reject'; reason?: string; financial_impact?: number },
+  input: { decision: "approve" | "reject"; reason?: string; financial_impact?: number },
 ) {
   return platformStocktakeJobSchema.parse(
-    await api.post<unknown>(`/platform/stocktake-jobs/${jobId}/amendments/${amendmentId}/decision`, input),
-  )
+    await api.post<unknown>(
+      `/platform/stocktake-jobs/${jobId}/amendments/${amendmentId}/decision`,
+      input,
+    ),
+  );
 }
 
 export async function fetchStocktakePolicy() {
-  return stocktakePolicySchema.parse(await api.get<unknown>('/platform/stocktake-policy'))
+  return stocktakePolicySchema.parse(await api.get<unknown>("/platform/stocktake-policy"));
 }
 
-export async function updateStocktakePolicy(input: Partial<Omit<StocktakePolicy, 'id' | 'updated_at'>>) {
-  return stocktakePolicySchema.parse(await api.patch<unknown>('/platform/stocktake-policy', input))
+export async function updateStocktakePolicy(
+  input: Partial<Omit<StocktakePolicy, "id" | "updated_at">>,
+) {
+  return stocktakePolicySchema.parse(await api.patch<unknown>("/platform/stocktake-policy", input));
 }

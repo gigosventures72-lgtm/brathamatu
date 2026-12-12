@@ -1,11 +1,11 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { requireAuth } from '@/app/routeGuards'
-import { AppShell } from '@/components/AppShell'
-import { RequireWorkforce } from '@/components/Guards'
-import { WorkforceProfilePage } from '@/features/workforce/WorkforceProfilePage'
+import { createFileRoute } from "@tanstack/react-router";
+import { requireAuth } from "@/app/routeGuards";
+import { AppShell } from "@/components/AppShell";
+import { RequireWorkforce } from "@/components/Guards";
+import { WorkforceProfilePage } from "@/features/workforce/WorkforceProfilePage";
 
 // Client-only: guards and pages read the stored session from the browser.
-export const Route = createFileRoute('/workforce/profile')({
+export const Route = createFileRoute("/workforce/profile")({
   ssr: false,
   beforeLoad: requireAuth,
   component: () => (
@@ -15,4 +15,4 @@ export const Route = createFileRoute('/workforce/profile')({
       </RequireWorkforce>
     </AppShell>
   ),
-})
+});

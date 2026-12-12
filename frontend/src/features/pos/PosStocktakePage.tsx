@@ -1,61 +1,70 @@
-import { useState } from 'react'
-import { Alert, Badge, Button, Card, Field, PageHeader, Select, StatCard } from '../../components/ui'
-import { useCurrentUser } from '../../lib/auth/hooks'
-import { ApiError } from '../../lib/api/client'
+import { useState } from "react";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Field,
+  PageHeader,
+  Select,
+  StatCard,
+} from "../../components/ui";
+import { useCurrentUser } from "../../lib/auth/hooks";
+import { ApiError } from "../../lib/api/client";
 import {
   useAuthorizeStocktakeJob,
   useCommissionStocktake,
   useDeclineStocktakeJob,
   useFetchPosStocktakeEligibility,
   usePosStocktakeJobs,
-} from '../../lib/posStocktake/hooks'
+} from "../../lib/posStocktake/hooks";
 
 const FREQUENCIES = [
-  'on_demand',
-  'weekly',
-  'fortnightly',
-  'monthly',
-  'quarterly',
-  'half_yearly',
-  'annual',
-  'custom',
-] as const
+  "on_demand",
+  "weekly",
+  "fortnightly",
+  "monthly",
+  "quarterly",
+  "half_yearly",
+  "annual",
+  "custom",
+] as const;
 
-function toneForStatus(status: string): 'green' | 'amber' | 'red' | 'gray' {
-  if (status === 'commissioned_authorised' || status === 'completed') return 'green'
-  if (status === 'commissioned_pending_authorisation') return 'amber'
-  if (status === 'cancelled') return 'red'
-  return 'gray'
+function toneForStatus(status: string): "green" | "amber" | "red" | "gray" {
+  if (status === "commissioned_authorised" || status === "completed") return "green";
+  if (status === "commissioned_pending_authorisation") return "amber";
+  if (status === "cancelled") return "red";
+  return "gray";
 }
 
 export function PosStocktakePage() {
-  const { data: user } = useCurrentUser()
-  const tenantId = user?.current_tenant?.id
+  const { data: user } = useCurrentUser();
+  const tenantId = user?.current_tenant?.id;
 
-  const eligibilityQuery = useFetchPosStocktakeEligibility(tenantId)
-  const jobsQuery = usePosStocktakeJobs(tenantId)
-  const commission = useCommissionStocktake(tenantId)
-  const authorize = useAuthorizeStocktakeJob(tenantId)
-  const decline = useDeclineStocktakeJob(tenantId)
+  const eligibilityQuery = useFetchPosStocktakeEligibility(tenantId);
+  const jobsQuery = usePosStocktakeJobs(tenantId);
+  const commission = useCommissionStocktake(tenantId);
+  const authorize = useAuthorizeStocktakeJob(tenantId);
+  const decline = useDeclineStocktakeJob(tenantId);
 
-  const [title, setTitle] = useState('')
-  const [mode, setMode] = useState<'proposed' | 'reminder'>('proposed')
-  const [frequency, setFrequency] = useState<(typeof FREQUENCIES)[number]>('on_demand')
-  const [teamSize, setTeamSize] = useState('1')
-  const [durationHours, setDurationHours] = useState('4')
-  const [posReference, setPosReference] = useState('')
-  const [notes, setNotes] = useState('')
-  const [declineReasons, setDeclineReasons] = useState<Record<string, string>>({})
-  const [error, setError] = useState<string | null>(null)
+  const [title, setTitle] = useState("");
+  const [mode, setMode] = useState<"proposed" | "reminder">("proposed");
+  const [frequency, setFrequency] = useState<(typeof FREQUENCIES)[number]>("on_demand");
+  const [teamSize, setTeamSize] = useState("1");
+  const [durationHours, setDurationHours] = useState("4");
+  const [posReference, setPosReference] = useState("");
+  const [notes, setNotes] = useState("");
+  const [declineReasons, setDeclineReasons] = useState<Record<string, string>>({});
+  const [error, setError] = useState<string | null>(null);
 
-  const eligibility = eligibilityQuery.data
-  const jobs = jobsQuery.data ?? []
-  const existingOpen = eligibility?.existing_commissioned_jobs ?? 0
-  const canCommission = Boolean(eligibility?.can_commission) && existingOpen === 0
+  const eligibility = eligibilityQuery.data;
+  const jobs = jobsQuery.data ?? [];
+  const existingOpen = eligibility?.existing_commissioned_jobs ?? 0;
+  const canCommission = Boolean(eligibility?.can_commission) && existingOpen === 0;
 
   function handleCommission() {
-    if (title.trim() === '') return
-    setError(null)
+    if (title.trim() === "") return;
+    setError(null);
     commission.mutate(
       {
         title: title.trim(),
@@ -68,48 +77,50 @@ export function PosStocktakePage() {
       },
       {
         onSuccess: () => {
-          setTitle('')
-          setPosReference('')
-          setNotes('')
+          setTitle("");
+          setPosReference("");
+          setNotes("");
         },
         onError: (err) =>
-          setError(err instanceof ApiError ? err.message : 'Could not commission the stock-take.'),
+          setError(err instanceof ApiError ? err.message : "Could not commission the stock-take."),
       },
-    )
+    );
   }
 
   function handleAuthorize(jobId: string) {
-    setError(null)
+    setError(null);
     authorize.mutate(jobId, {
       onError: (err) =>
-        setError(err instanceof ApiError ? err.message : 'Could not authorise the job.'),
-    })
+        setError(err instanceof ApiError ? err.message : "Could not authorise the job."),
+    });
   }
 
   function handleDecline(jobId: string) {
-    const reason = (declineReasons[jobId] ?? '').trim()
+    const reason = (declineReasons[jobId] ?? "").trim();
     if (reason.length < 3) {
-      setError('Enter a decline reason of at least 3 characters.')
-      return
+      setError("Enter a decline reason of at least 3 characters.");
+      return;
     }
-    setError(null)
+    setError(null);
     decline.mutate(
       { jobId, reason },
       {
         onSuccess: () =>
           setDeclineReasons((current) => {
-            const next = { ...current }
-            delete next[jobId]
-            return next
+            const next = { ...current };
+            delete next[jobId];
+            return next;
           }),
         onError: (err) =>
-          setError(err instanceof ApiError ? err.message : 'Could not decline the job.'),
+          setError(err instanceof ApiError ? err.message : "Could not decline the job."),
       },
-    )
+    );
   }
 
   if (eligibilityQuery.isLoading) {
-    return <div className="py-16 text-center text-gray-500">Loading POS stock-take eligibility…</div>
+    return (
+      <div className="py-16 text-center text-gray-500">Loading POS stock-take eligibility…</div>
+    );
   }
 
   return (
@@ -118,8 +129,8 @@ export function PosStocktakePage() {
         title="Commission a stock-take from POS"
         description="Raise a stock-taking job from the POS side, then authorise or decline it before work starts."
         actions={
-          <Badge tone={canCommission ? 'green' : 'red'}>
-            {canCommission ? 'Eligible to commission' : 'Not eligible'}
+          <Badge tone={canCommission ? "green" : "red"}>
+            {canCommission ? "Eligible to commission" : "Not eligible"}
           </Badge>
         }
       />
@@ -134,25 +145,29 @@ export function PosStocktakePage() {
         />
         <StatCard
           label="Catalogue ready"
-          value={eligibility?.catalogue_readiness ? 'Yes' : 'No'}
-          hint={eligibility?.catalogue_readiness ? 'Threshold met' : 'Add more products'}
+          value={eligibility?.catalogue_readiness ? "Yes" : "No"}
+          hint={eligibility?.catalogue_readiness ? "Threshold met" : "Add more products"}
         />
         <StatCard
           label="Open commissions"
           value={existingOpen}
-          hint={existingOpen > 0 ? 'Authorise or decline first' : 'No blocking jobs'}
+          hint={existingOpen > 0 ? "Authorise or decline first" : "No blocking jobs"}
         />
         <StatCard
           label="Prepaid agreement"
-          value={eligibility?.prepaid_eligible ? 'Active' : 'None'}
-          hint={eligibility?.prepaid_eligible ? 'Can commission below threshold' : 'Standard commissioning'}
+          value={eligibility?.prepaid_eligible ? "Active" : "None"}
+          hint={
+            eligibility?.prepaid_eligible
+              ? "Can commission below threshold"
+              : "Standard commissioning"
+          }
         />
       </div>
 
       {eligibility && eligibility.blocks.length > 0 && (
         <Alert kind="info">
-          Blocking conditions: {eligibility.blocks.join(', ')}.
-          {eligibility.has_active_shift ? '' : ' No active cashier shift is open.'}
+          Blocking conditions: {eligibility.blocks.join(", ")}.
+          {eligibility.has_active_shift ? "" : " No active cashier shift is open."}
         </Alert>
       )}
 
@@ -169,7 +184,7 @@ export function PosStocktakePage() {
               <Select
                 label="Mode"
                 value={mode}
-                onChange={(event) => setMode(event.target.value as 'proposed' | 'reminder')}
+                onChange={(event) => setMode(event.target.value as "proposed" | "reminder")}
               >
                 <option value="proposed">Proposed</option>
                 <option value="reminder">Reminder</option>
@@ -183,7 +198,7 @@ export function PosStocktakePage() {
               >
                 {FREQUENCIES.map((value) => (
                   <option key={value} value={value}>
-                    {value.replaceAll('_', ' ')}
+                    {value.replaceAll("_", " ")}
                   </option>
                 ))}
               </Select>
@@ -218,14 +233,14 @@ export function PosStocktakePage() {
               <Button
                 onClick={handleCommission}
                 loading={commission.isPending}
-                disabled={!canCommission || title.trim() === ''}
+                disabled={!canCommission || title.trim() === ""}
               >
                 Commission stock-take
               </Button>
               {!canCommission && (
                 <p className="text-xs text-gray-500">
-                  Commissioning unlocks when the catalogue threshold is met and no open commission is
-                  pending authorisation.
+                  Commissioning unlocks when the catalogue threshold is met and no open commission
+                  is pending authorisation.
                 </p>
               )}
             </div>
@@ -246,14 +261,12 @@ export function PosStocktakePage() {
                       <div>
                         <p className="text-sm font-semibold text-gray-900">{job.title}</p>
                         <p className="text-xs text-gray-500">
-                          {job.reference} · {job.mode.replaceAll('_', ' ')} ·{' '}
-                          {job.frequency.replaceAll('_', ' ')}
-                          {job.pos_vendor_reference ? ` · ${job.pos_vendor_reference}` : ''}
+                          {job.reference} · {job.mode.replaceAll("_", " ")} ·{" "}
+                          {job.frequency.replaceAll("_", " ")}
+                          {job.pos_vendor_reference ? ` · ${job.pos_vendor_reference}` : ""}
                         </p>
                         {job.authorised_by && (
-                          <p className="text-xs text-gray-500">
-                            Authorised by {job.authorised_by}
-                          </p>
+                          <p className="text-xs text-gray-500">Authorised by {job.authorised_by}</p>
                         )}
                         {job.cancellation_reason && (
                           <p className="text-xs text-red-600">
@@ -262,11 +275,11 @@ export function PosStocktakePage() {
                         )}
                       </div>
                       <Badge tone={toneForStatus(job.status)}>
-                        {job.status.replaceAll('_', ' ')}
+                        {job.status.replaceAll("_", " ")}
                       </Badge>
                     </div>
 
-                    {job.status === 'commissioned_pending_authorisation' && (
+                    {job.status === "commissioned_pending_authorisation" && (
                       <div className="mt-3 flex flex-wrap items-end gap-3 border-t border-gray-100 pt-3">
                         <Button
                           onClick={() => handleAuthorize(job.job_id)}
@@ -277,7 +290,7 @@ export function PosStocktakePage() {
                         <div className="min-w-[220px] flex-1">
                           <Field
                             label="Decline reason"
-                            value={declineReasons[job.job_id] ?? ''}
+                            value={declineReasons[job.job_id] ?? ""}
                             onChange={(event) =>
                               setDeclineReasons((current) => ({
                                 ...current,
@@ -297,12 +310,12 @@ export function PosStocktakePage() {
                       </div>
                     )}
 
-                    {job.status === 'commissioned_authorised' && (
+                    {job.status === "commissioned_authorised" && (
                       <div className="mt-3 flex flex-wrap items-end gap-3 border-t border-gray-100 pt-3">
                         <div className="min-w-[220px] flex-1">
                           <Field
                             label="Decline reason"
-                            value={declineReasons[job.job_id] ?? ''}
+                            value={declineReasons[job.job_id] ?? ""}
                             onChange={(event) =>
                               setDeclineReasons((current) => ({
                                 ...current,
@@ -329,5 +342,5 @@ export function PosStocktakePage() {
         </div>
       </div>
     </div>
-  )
+  );
 }

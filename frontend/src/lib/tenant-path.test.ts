@@ -78,9 +78,7 @@ describe("workspaceInnerPath", () => {
 
   it("preserves deep links inside the workspace", () => {
     expect(workspaceInnerPath("/greenvalley/pos/terminal")).toBe("/pos/terminal");
-    expect(workspaceInnerPath("/greenvalley/business/catalogue")).toBe(
-      "/business/catalogue",
-    );
+    expect(workspaceInnerPath("/greenvalley/business/catalogue")).toBe("/business/catalogue");
   });
 });
 

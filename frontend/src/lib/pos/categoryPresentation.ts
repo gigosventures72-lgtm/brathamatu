@@ -26,7 +26,7 @@ import {
   Utensils,
   Wrench,
   type LucideIcon,
-} from 'lucide-react'
+} from "lucide-react";
 
 const categoryIconRules: ReadonlyArray<readonly [RegExp, LucideIcon]> = [
   [/\b(beef|meat|butcher|steak|pork|lamb)\b/i, Beef],
@@ -54,19 +54,19 @@ const categoryIconRules: ReadonlyArray<readonly [RegExp, LucideIcon]> = [
   [/\b(wholesale|warehouse|stock|inventory)\b/i, ShoppingBasket],
   [/\b(service|professional|consulting)\b/i, HeartPulse],
   [/\b(repair|maintenance)\b/i, Wrench],
-]
+];
 
 const orderTypesByProfile: Record<string, string[]> = {
-  restaurant: ['Dine in', 'Takeaway', 'Delivery', 'Pickup', 'Counter'],
-  salon: ['Walk-in', 'Appointment', 'Home visit'],
-  hotel: ['Room service', 'Takeaway', 'Delivery', 'Pickup'],
-  wholesale: ['Pickup', 'Delivery', 'Sales order'],
-}
+  restaurant: ["Dine in", "Takeaway", "Delivery", "Pickup", "Counter"],
+  salon: ["Walk-in", "Appointment", "Home visit"],
+  hotel: ["Room service", "Takeaway", "Delivery", "Pickup"],
+  wholesale: ["Pickup", "Delivery", "Sales order"],
+};
 
 export function getCategoryIcon(name: string): LucideIcon {
-  return categoryIconRules.find(([pattern]) => pattern.test(name))?.[1] ?? Tags
+  return categoryIconRules.find(([pattern]) => pattern.test(name))?.[1] ?? Tags;
 }
 
 export function getPosOrderTypes(profileKey: string | undefined): string[] {
-  return orderTypesByProfile[profileKey ?? ''] ?? ['In-store', 'Pickup', 'Delivery']
+  return orderTypesByProfile[profileKey ?? ""] ?? ["In-store", "Pickup", "Delivery"];
 }

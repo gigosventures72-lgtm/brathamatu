@@ -67,9 +67,7 @@ describe("cartItemInsights", () => {
       { item_kind: "measured", unit: "kg" },
     ]);
     expect(insights).toContain("Mixed sale: products reduce stock; services do not.");
-    expect(insights).toContain(
-      "Weighed or measured items — confirm quantities before tendering.",
-    );
+    expect(insights).toContain("Weighed or measured items — confirm quantities before tendering.");
   });
 
   it("falls back to unit classification for persisted lines", () => {
@@ -87,7 +85,12 @@ describe("orderTypeSuggestion", () => {
 
   it("suggests delivery for bulky categories", () => {
     expect(
-      orderTypeSuggestion({ ...base, categorySlug: "building-materials", categoryParentSlug: "hardware-construction", currentOrderType: "Pickup" }),
+      orderTypeSuggestion({
+        ...base,
+        categorySlug: "building-materials",
+        categoryParentSlug: "hardware-construction",
+        currentOrderType: "Pickup",
+      }),
     ).toBe("Delivery");
   });
 

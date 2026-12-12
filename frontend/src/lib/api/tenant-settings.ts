@@ -1,5 +1,5 @@
-import { z } from 'zod'
-import { api } from './client'
+import { z } from "zod";
+import { api } from "./client";
 
 export const tenantBrandingSchema = z.object({
   receipt_title: z.string(),
@@ -18,93 +18,85 @@ export const tenantBrandingSchema = z.object({
       link_url: z.string().nullable(),
     })
     .nullable(),
-})
+});
 
-export type TenantBranding = z.infer<typeof tenantBrandingSchema>
+export type TenantBranding = z.infer<typeof tenantBrandingSchema>;
 export type TenantBrandingInput = Omit<
   TenantBranding,
-  'logo_url' | 'business_phone' | 'business_email' | 'business_address' | 'advertisement'
->
+  "logo_url" | "business_phone" | "business_email" | "business_address" | "advertisement"
+>;
 
 export const tenantMpesaSettingsSchema = z.object({
   configured: z.boolean(),
-  environment: z.enum(['sandbox', 'production']),
+  environment: z.enum(["sandbox", "production"]),
   shortcode: z.string(),
-  transaction_type: z.enum(['CustomerPayBillOnline', 'CustomerBuyGoodsOnline']),
+  transaction_type: z.enum(["CustomerPayBillOnline", "CustomerBuyGoodsOnline"]),
   credentials_configured: z.object({
     consumer_key: z.boolean(),
     consumer_secret: z.boolean(),
     passkey: z.boolean(),
   }),
-  checkout_mode: z.literal('sandbox'),
-})
+  checkout_mode: z.literal("sandbox"),
+});
 
-export type TenantMpesaSettings = z.infer<typeof tenantMpesaSettingsSchema>
+export type TenantMpesaSettings = z.infer<typeof tenantMpesaSettingsSchema>;
 
 export async function fetchTenantBranding(tenantId: string): Promise<TenantBranding> {
-  return tenantBrandingSchema.parse(
-    await api.get(`/tenants/${tenantId}/settings/branding`),
-  )
+  return tenantBrandingSchema.parse(await api.get(`/tenants/${tenantId}/settings/branding`));
 }
 
 export async function updateTenantBranding(
   tenantId: string,
   input: TenantBrandingInput,
 ): Promise<TenantBranding> {
-  return tenantBrandingSchema.parse(
-    await api.put(`/tenants/${tenantId}/settings/branding`, input),
-  )
+  return tenantBrandingSchema.parse(await api.put(`/tenants/${tenantId}/settings/branding`, input));
 }
 
 export async function uploadTenantLogo(tenantId: string, file: File): Promise<TenantBranding> {
-  const form = new FormData()
-  form.append('logo', file)
+  const form = new FormData();
+  form.append("logo", file);
 
   return tenantBrandingSchema.parse(
     await api.upload(`/tenants/${tenantId}/settings/branding/logo`, form),
-  )
+  );
 }
 
 export async function removeTenantLogo(tenantId: string): Promise<TenantBranding> {
   return tenantBrandingSchema.parse(
     await api.delete(`/tenants/${tenantId}/settings/branding/logo`),
-  )
+  );
 }
 
 export async function fetchTenantMpesaSettings(tenantId: string): Promise<TenantMpesaSettings> {
-  return tenantMpesaSettingsSchema.parse(
-    await api.get(`/tenants/${tenantId}/settings/mpesa`),
-  )
+  return tenantMpesaSettingsSchema.parse(await api.get(`/tenants/${tenantId}/settings/mpesa`));
 }
 
 export async function updateTenantMpesaSettings(
   tenantId: string,
   input: {
-    environment: 'sandbox' | 'production'
-    shortcode: string
-    transaction_type: 'CustomerPayBillOnline' | 'CustomerBuyGoodsOnline'
-    consumer_key: string
-    consumer_secret: string
-    passkey: string
+    environment: "sandbox" | "production";
+    shortcode: string;
+    transaction_type: "CustomerPayBillOnline" | "CustomerBuyGoodsOnline";
+    consumer_key: string;
+    consumer_secret: string;
+    passkey: string;
   },
 ): Promise<TenantMpesaSettings> {
   return tenantMpesaSettingsSchema.parse(
     await api.put(`/tenants/${tenantId}/settings/mpesa`, input),
-  )
+  );
 }
 
 export async function removeTenantMpesaSettings(tenantId: string): Promise<TenantMpesaSettings> {
-  return tenantMpesaSettingsSchema.parse(
-    await api.delete(`/tenants/${tenantId}/settings/mpesa`),
-  )
+  return tenantMpesaSettingsSchema.parse(await api.delete(`/tenants/${tenantId}/settings/mpesa`));
 }
 
 export const operatingHoursDaySchema = z.object({
   open: z.string(),
   close: z.string(),
   closed: z.boolean(),
-})
-export type OperatingHoursDay = z.infer<typeof operatingHoursDaySchema>
+});
+export type OperatingHoursDay = z.infer<typeof operatingHoursDaySchema>;
 
 export const tenantOperatingHoursSchema = z.object({
   enabled: z.boolean(),
@@ -127,16 +119,14 @@ export const tenantOperatingHoursSchema = z.object({
     closes_at: z.string().nullable(),
     message: z.string(),
   }),
-})
-export type TenantOperatingHours = z.infer<typeof tenantOperatingHoursSchema>
-export type TenantOperatingHoursInput = Pick<TenantOperatingHours, 'enabled' | 'days'>
+});
+export type TenantOperatingHours = z.infer<typeof tenantOperatingHoursSchema>;
+export type TenantOperatingHoursInput = Pick<TenantOperatingHours, "enabled" | "days">;
 
-export async function fetchTenantOperatingHours(
-  tenantId: string,
-): Promise<TenantOperatingHours> {
+export async function fetchTenantOperatingHours(tenantId: string): Promise<TenantOperatingHours> {
   return tenantOperatingHoursSchema.parse(
     await api.get(`/tenants/${tenantId}/settings/operating-hours`),
-  )
+  );
 }
 
 export async function updateTenantOperatingHours(
@@ -145,5 +135,5 @@ export async function updateTenantOperatingHours(
 ): Promise<TenantOperatingHours> {
   return tenantOperatingHoursSchema.parse(
     await api.put(`/tenants/${tenantId}/settings/operating-hours`, input),
-  )
+  );
 }

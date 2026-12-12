@@ -1,8 +1,8 @@
-import { z } from 'zod'
-import { api } from './client'
-import { stocktakePaymentSchema } from './stocktake'
+import { z } from "zod";
+import { api } from "./client";
+import { stocktakePaymentSchema } from "./stocktake";
 
-const nullableString = z.string().nullable().optional()
+const nullableString = z.string().nullable().optional();
 
 export const financePaymentSchema = stocktakePaymentSchema.extend({
   job: z
@@ -15,8 +15,8 @@ export const financePaymentSchema = stocktakePaymentSchema.extend({
     .nullable()
     .optional(),
   tenant: z.object({ id: z.string(), name: z.string() }).nullable().optional(),
-})
-export type FinancePayment = z.infer<typeof financePaymentSchema>
+});
+export type FinancePayment = z.infer<typeof financePaymentSchema>;
 
 export const trialBalanceSchema = z.object({
   accounts: z
@@ -34,13 +34,15 @@ export const trialBalanceSchema = z.object({
     .default([]),
   totals: z.object({ debit: z.number(), credit: z.number() }),
   balanced: z.boolean(),
-})
-export type TrialBalance = z.infer<typeof trialBalanceSchema>
+});
+export type TrialBalance = z.infer<typeof trialBalanceSchema>;
 
 export const financeOverviewSchema = z.object({
   collected_today: z.number(),
   collected_this_month: z.number(),
-  by_method: z.array(z.object({ method: z.string(), payments: z.number(), total: z.number() })).default([]),
+  by_method: z
+    .array(z.object({ method: z.string(), payments: z.number(), total: z.number() }))
+    .default([]),
   awaiting_verification: z.number(),
   processing: z.number(),
   failed_payments: z.number(),
@@ -62,8 +64,8 @@ export const financeOverviewSchema = z.object({
       }),
     )
     .default([]),
-})
-export type FinanceOverview = z.infer<typeof financeOverviewSchema>
+});
+export type FinanceOverview = z.infer<typeof financeOverviewSchema>;
 
 export const financeLedgerLineSchema = z.object({
   account: nullableString,
@@ -71,7 +73,7 @@ export const financeLedgerLineSchema = z.object({
   debit: z.number(),
   credit: z.number(),
   memo: nullableString,
-})
+});
 
 export const financeJournalSchema = z.object({
   id: z.string(),
@@ -86,8 +88,8 @@ export const financeJournalSchema = z.object({
   source_type: z.string(),
   reversal_of: z.boolean(),
   lines: z.array(financeLedgerLineSchema).default([]),
-})
-export type FinanceJournal = z.infer<typeof financeJournalSchema>
+});
+export type FinanceJournal = z.infer<typeof financeJournalSchema>;
 
 export const financeReconciliationItemSchema = z.object({
   provider_reference: z.string(),
@@ -95,8 +97,8 @@ export const financeReconciliationItemSchema = z.object({
   status: z.string(),
   payment_id: nullableString,
   note: nullableString,
-})
-export type FinanceReconciliationItem = z.infer<typeof financeReconciliationItemSchema>
+});
+export type FinanceReconciliationItem = z.infer<typeof financeReconciliationItemSchema>;
 
 export const financeReconciliationSchema = z.object({
   id: z.string(),
@@ -116,8 +118,8 @@ export const financeReconciliationSchema = z.object({
   completed_at: nullableString,
   created_at: nullableString,
   items: z.array(financeReconciliationItemSchema).nullable().optional(),
-})
-export type FinanceReconciliation = z.infer<typeof financeReconciliationSchema>
+});
+export type FinanceReconciliation = z.infer<typeof financeReconciliationSchema>;
 
 export const financeRefundSchema = z.object({
   id: z.string(),
@@ -137,22 +139,22 @@ export const financeRefundSchema = z.object({
   processed_at: nullableString,
   failure_reason: nullableString,
   created_at: nullableString,
-})
-export type FinanceRefund = z.infer<typeof financeRefundSchema>
+});
+export type FinanceRefund = z.infer<typeof financeRefundSchema>;
 
 export const paymentOptionSchema = z.object({
   method: z.string(),
   provider: z.string(),
   label: z.string(),
   mode: z.string(),
-})
-export type PaymentOption = z.infer<typeof paymentOptionSchema>
+});
+export type PaymentOption = z.infer<typeof paymentOptionSchema>;
 
 export const financeOptionsSchema = z.object({
   providers: z.array(paymentOptionSchema).default([]),
   sandbox: z.boolean(),
-})
-export type FinanceOptions = z.infer<typeof financeOptionsSchema>
+});
+export type FinanceOptions = z.infer<typeof financeOptionsSchema>;
 
 const envelopeMetaSchema = z
   .object({
@@ -163,58 +165,58 @@ const envelopeMetaSchema = z
     counts: z.union([z.record(z.string(), z.number()), z.array(z.unknown())]).optional(),
     trial_balance: trialBalanceSchema.optional(),
   })
-  .optional()
+  .optional();
 
 export interface FinancePaymentFilters {
-  status?: string
-  method?: string
-  purpose?: string
-  search?: string
-  page?: number
+  status?: string;
+  method?: string;
+  purpose?: string;
+  search?: string;
+  page?: number;
 }
 
 export interface FinanceLedgerFilters {
-  from?: string
-  to?: string
-  tenant_id?: string
-  job_id?: string
-  page?: number
+  from?: string;
+  to?: string;
+  tenant_id?: string;
+  job_id?: string;
+  page?: number;
 }
 
 export interface ReconciliationInput {
-  provider: 'mpesa' | 'card' | 'bank' | 'manual'
-  period_start: string
-  period_end: string
-  currency?: string
-  notes?: string
-  statement_lines: { provider_reference: string; amount: number }[]
+  provider: "mpesa" | "card" | "bank" | "manual";
+  period_start: string;
+  period_end: string;
+  currency?: string;
+  notes?: string;
+  statement_lines: { provider_reference: string; amount: number }[];
 }
 
 export interface RefundInput {
-  payment_id: string
-  amount: number
-  reason: string
+  payment_id: string;
+  amount: number;
+  reason: string;
 }
 
 function toQuery(params: Record<string, string | number | undefined>): string {
-  const search = new URLSearchParams()
+  const search = new URLSearchParams();
   Object.entries(params).forEach(([key, value]) => {
-    if (value !== undefined && value !== '') search.set(key, String(value))
-  })
-  const query = search.toString()
-  return query ? `?${query}` : ''
+    if (value !== undefined && value !== "") search.set(key, String(value));
+  });
+  const query = search.toString();
+  return query ? `?${query}` : "";
 }
 
 export async function fetchFinanceOverview(): Promise<FinanceOverview> {
-  const data = await api.get<unknown>('/platform/finance/overview')
-  return financeOverviewSchema.parse(data)
+  const data = await api.get<unknown>("/platform/finance/overview");
+  return financeOverviewSchema.parse(data);
 }
 
 export async function fetchFinancePayments(filters: FinancePaymentFilters = {}) {
   const { data, meta } = await api.getWithMeta<unknown[]>(
     `/platform/finance/payments${toQuery({ ...filters })}`,
-  )
-  const parsedMeta = envelopeMetaSchema.parse(meta)
+  );
+  const parsedMeta = envelopeMetaSchema.parse(meta);
   return {
     payments: z.array(financePaymentSchema).parse(data),
     pagination: {
@@ -224,13 +226,13 @@ export async function fetchFinancePayments(filters: FinancePaymentFilters = {}) 
       last_page: parsedMeta?.last_page ?? 1,
     },
     counts: parsedMeta?.counts && !Array.isArray(parsedMeta.counts) ? parsedMeta.counts : {},
-  }
+  };
 }
-export type FinancePaymentsResult = Awaited<ReturnType<typeof fetchFinancePayments>>
+export type FinancePaymentsResult = Awaited<ReturnType<typeof fetchFinancePayments>>;
 
 export async function verifyFinancePayment(
   paymentId: string,
-  decision: 'confirm' | 'fail',
+  decision: "confirm" | "fail",
   reference?: string,
   reason?: string,
 ): Promise<FinancePayment> {
@@ -238,15 +240,15 @@ export async function verifyFinancePayment(
     decision,
     reference: reference ?? null,
     reason: reason ?? null,
-  })
-  return financePaymentSchema.parse(data)
+  });
+  return financePaymentSchema.parse(data);
 }
 
 export async function fetchFinanceLedger(filters: FinanceLedgerFilters = {}) {
   const { data, meta } = await api.getWithMeta<unknown[]>(
     `/platform/finance/ledger${toQuery({ ...filters })}`,
-  )
-  const parsedMeta = envelopeMetaSchema.parse(meta)
+  );
+  const parsedMeta = envelopeMetaSchema.parse(meta);
   return {
     journals: z.array(financeJournalSchema).parse(data),
     pagination: {
@@ -256,13 +258,13 @@ export async function fetchFinanceLedger(filters: FinanceLedgerFilters = {}) {
       last_page: parsedMeta?.last_page ?? 1,
     },
     trialBalance: parsedMeta?.trial_balance ?? null,
-  }
+  };
 }
-export type FinanceLedgerResult = Awaited<ReturnType<typeof fetchFinanceLedger>>
+export type FinanceLedgerResult = Awaited<ReturnType<typeof fetchFinanceLedger>>;
 
 export async function fetchFinanceReconciliations() {
-  const { data, meta } = await api.getWithMeta<unknown[]>('/platform/finance/reconciliations')
-  const parsedMeta = envelopeMetaSchema.parse(meta)
+  const { data, meta } = await api.getWithMeta<unknown[]>("/platform/finance/reconciliations");
+  const parsedMeta = envelopeMetaSchema.parse(meta);
   return {
     reconciliations: z.array(financeReconciliationSchema).parse(data),
     pagination: {
@@ -271,24 +273,26 @@ export async function fetchFinanceReconciliations() {
       total: parsedMeta?.total ?? data.length,
       last_page: parsedMeta?.last_page ?? 1,
     },
-  }
+  };
 }
 
-export async function createFinanceReconciliation(input: ReconciliationInput): Promise<FinanceReconciliation> {
-  const data = await api.post<unknown>('/platform/finance/reconciliations', input)
-  return financeReconciliationSchema.parse(data)
+export async function createFinanceReconciliation(
+  input: ReconciliationInput,
+): Promise<FinanceReconciliation> {
+  const data = await api.post<unknown>("/platform/finance/reconciliations", input);
+  return financeReconciliationSchema.parse(data);
 }
 
 export async function fetchFinanceReconciliation(id: string): Promise<FinanceReconciliation> {
-  const data = await api.get<unknown>(`/platform/finance/reconciliations/${id}`)
-  return financeReconciliationSchema.parse(data)
+  const data = await api.get<unknown>(`/platform/finance/reconciliations/${id}`);
+  return financeReconciliationSchema.parse(data);
 }
 
 export async function fetchFinanceRefunds(filters: { status?: string; page?: number } = {}) {
   const { data, meta } = await api.getWithMeta<unknown[]>(
     `/platform/finance/refunds${toQuery({ ...filters })}`,
-  )
-  const parsedMeta = envelopeMetaSchema.parse(meta)
+  );
+  const parsedMeta = envelopeMetaSchema.parse(meta);
   return {
     refunds: z.array(financeRefundSchema).parse(data),
     pagination: {
@@ -298,18 +302,18 @@ export async function fetchFinanceRefunds(filters: { status?: string; page?: num
       last_page: parsedMeta?.last_page ?? 1,
     },
     counts: parsedMeta?.counts && !Array.isArray(parsedMeta.counts) ? parsedMeta.counts : {},
-  }
+  };
 }
-export type FinanceRefundsResult = Awaited<ReturnType<typeof fetchFinanceRefunds>>
+export type FinanceRefundsResult = Awaited<ReturnType<typeof fetchFinanceRefunds>>;
 
 export async function createFinanceRefund(input: RefundInput): Promise<FinanceRefund> {
-  const data = await api.post<unknown>('/platform/finance/refunds', input)
-  return financeRefundSchema.parse(data)
+  const data = await api.post<unknown>("/platform/finance/refunds", input);
+  return financeRefundSchema.parse(data);
 }
 
 export async function decideFinanceRefund(
   refundId: string,
-  decision: 'approve' | 'process' | 'fail' | 'cancel',
+  decision: "approve" | "process" | "fail" | "cancel",
   reference?: string,
   reason?: string,
 ): Promise<FinanceRefund> {
@@ -317,11 +321,11 @@ export async function decideFinanceRefund(
     decision,
     reference: reference ?? null,
     reason: reason ?? null,
-  })
-  return financeRefundSchema.parse(data)
+  });
+  return financeRefundSchema.parse(data);
 }
 
 export async function fetchFinanceOptions(): Promise<FinanceOptions> {
-  const data = await api.get<unknown>('/platform/finance/options')
-  return financeOptionsSchema.parse(data)
+  const data = await api.get<unknown>("/platform/finance/options");
+  return financeOptionsSchema.parse(data);
 }

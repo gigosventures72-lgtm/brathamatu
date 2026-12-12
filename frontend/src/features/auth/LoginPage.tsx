@@ -229,7 +229,7 @@ export function LoginPage() {
               aria-invalid={errors.password ? true : undefined}
               aria-describedby={errors.password ? "password-error" : undefined}
               onChange={(e) => setValues((v) => ({ ...v, password: e.target.value }))}
-              className={`block w-full rounded-xl border bg-ws-sunken py-2.5 pl-3.5 pr-11 text-sm text-ws-text shadow-[inset_0_1px_2px_oklch(0.2_0.02_168/0.06)] placeholder:text-ws-faint hover:border-ws-line-strong focus:border-ws-gold/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25 ${
+              className={`block w-full rounded-xl border bg-ws-sunken py-2.5 pl-3.5 pr-11 text-sm text-ws-text shadow-[inset_0_1px_2px_oklch(0.2_0.02_168/0.06)] placeholder:text-ws-faint hover:border-ws-line-strong focus:border-ws-info/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25 ${
                 errors.password ? "border-ws-danger/70" : "border-ws-line-strong"
               }`}
             />

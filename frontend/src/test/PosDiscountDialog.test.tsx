@@ -1,10 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import {
-  PosDiscountDialog,
-  type DiscountCartLine,
-} from "../features/pos/PosDiscountDialog";
+import { PosDiscountDialog, type DiscountCartLine } from "../features/pos/PosDiscountDialog";
 
 vi.mock("../lib/pos/hooks", () => ({
   usePosDiscountRequests: () => ({ data: [], isLoading: false, refetch: vi.fn() }),

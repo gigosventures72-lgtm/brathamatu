@@ -1,13 +1,13 @@
-import { Link } from '@tanstack/react-router'
-import { Badge, Card, PageHeader, PageLoader } from '../../components/ui'
-import { useCurrentUser } from '../../lib/auth/hooks'
-import { formatDateTime } from '../../lib/formatting'
+import { Link } from "@tanstack/react-router";
+import { Badge, Card, PageHeader, PageLoader } from "../../components/ui";
+import { useCurrentUser } from "../../lib/auth/hooks";
+import { formatDateTime } from "../../lib/formatting";
 
 export function ProfilePage() {
-  const { data: user, isLoading } = useCurrentUser()
+  const { data: user, isLoading } = useCurrentUser();
 
-  if (isLoading) return <PageLoader />
-  if (!user) return null
+  if (isLoading) return <PageLoader />;
+  if (!user) return null;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -48,9 +48,12 @@ export function ProfilePage() {
         ) : (
           <div className="flex flex-wrap gap-2">
             {user.roles.map((role) => (
-              <Badge key={`${role.slug}-${role.tenant_id ?? 'platform'}`} tone={role.scope === 'platform' ? 'amber' : 'green'}>
+              <Badge
+                key={`${role.slug}-${role.tenant_id ?? "platform"}`}
+                tone={role.scope === "platform" ? "amber" : "green"}
+              >
                 {role.name}
-                {role.tenant_id ? ' · business' : ` · ${role.scope}`}
+                {role.tenant_id ? " · business" : ` · ${role.scope}`}
               </Badge>
             ))}
           </div>
@@ -60,7 +63,7 @@ export function ProfilePage() {
       <Card title="Business access">
         {user.tenants.length === 0 ? (
           <p className="text-sm text-gray-500">
-            You are not a member of a business yet.{' '}
+            You are not a member of a business yet.{" "}
             <Link to="/onboarding" className="font-medium text-brand-700 hover:underline">
               Create one
             </Link>
@@ -73,13 +76,16 @@ export function ProfilePage() {
                 <div>
                   <p className="font-medium text-gray-900">{tenant.name}</p>
                   <p className="text-xs capitalize text-gray-500">
-                    {tenant.operating_mode.replace('_', ' ')} · {tenant.status}
+                    {tenant.operating_mode.replace("_", " ")} · {tenant.status}
                   </p>
                 </div>
                 <div className="flex flex-wrap justify-end gap-1">
                   {tenant.roles.map((role) => (
-                    <span key={role} className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-700">
-                      {role.replaceAll('-', ' ')}
+                    <span
+                      key={role}
+                      className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-700"
+                    >
+                      {role.replaceAll("-", " ")}
                     </span>
                   ))}
                 </div>
@@ -89,5 +95,5 @@ export function ProfilePage() {
         )}
       </Card>
     </div>
-  )
+  );
 }

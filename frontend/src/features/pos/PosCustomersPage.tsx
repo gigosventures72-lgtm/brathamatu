@@ -133,7 +133,7 @@ export function PosCustomersPage() {
         actions={
           <Link
             to="/pos/back-office"
-            className="inline-flex items-center gap-2 rounded-full border border-ws-line-strong bg-ws-raised/60 px-4 py-2 text-sm font-medium text-ws-text transition-colors hover:border-ws-gold/40 hover:bg-ws-raised"
+            className="inline-flex items-center gap-2 rounded-full border border-ws-line-strong bg-ws-raised/60 px-4 py-2 text-sm font-medium text-ws-text transition-colors hover:border-ws-info/40 hover:bg-ws-info-soft hover:text-ws-info"
           >
             <ArrowLeft className="h-4 w-4" /> Back office
           </Link>
@@ -175,7 +175,7 @@ export function PosCustomersPage() {
                   onChange={(event) => setSearch(event.target.value)}
                   placeholder="Search customers…"
                   aria-label="Search customers"
-                  className="w-full rounded-xl border border-ws-line bg-ws-sunken py-2 pl-9 pr-3 text-sm text-ws-text placeholder:text-ws-faint focus:border-ws-gold/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25"
+                  className="w-full rounded-xl border border-ws-line bg-ws-sunken py-2 pl-9 pr-3 text-sm text-ws-text placeholder:text-ws-faint focus:border-ws-info/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25"
                 />
               </div>
             }
@@ -208,7 +208,7 @@ export function PosCustomersPage() {
                         <Link
                           to="/pos/customers/$customerId"
                           params={{ customerId: customer.id }}
-                          className="hover:text-ws-gold hover:underline"
+                          className="hover:text-ws-info hover:underline"
                         >
                           {customer.name}
                         </Link>

@@ -240,7 +240,7 @@ export function PosCreditSalesPage() {
                         <Link
                           to="/pos/customers/$customerId"
                           params={{ customerId: customer.id }}
-                          className="block truncate text-sm font-medium text-ws-text hover:text-ws-gold hover:underline"
+                          className="block truncate text-sm font-medium text-ws-text hover:text-ws-info hover:underline"
                         >
                           {customer.name}
                         </Link>
@@ -566,7 +566,7 @@ export function NewCreditSaleDialog({
               }}
               placeholder="Search products to add…"
               aria-label="Search products"
-              className="w-full rounded-xl border border-ws-line-strong bg-ws-sunken py-2 pl-9 pr-3 text-sm text-ws-text placeholder:text-ws-faint focus:border-ws-gold/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25"
+              className="w-full rounded-xl border border-ws-line-strong bg-ws-sunken py-2 pl-9 pr-3 text-sm text-ws-text placeholder:text-ws-faint focus:border-ws-info/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25"
             />
           </div>
           {debouncedSearch.trim().length > 0 && (

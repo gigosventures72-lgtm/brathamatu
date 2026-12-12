@@ -1,66 +1,78 @@
-import { useState } from 'react'
-import { useRouter } from '@tanstack/react-router'
-import { Alert, Badge, Button, Card, PageHeader, PageLoader } from '../../components/ui'
-import { ApiError } from '../../lib/api/client'
-import { useCurrentUser, useTenantOnboarding, useUpdateTenantOnboarding } from '../../lib/auth/hooks'
+import { useState } from "react";
+import { useRouter } from "@tanstack/react-router";
+import { Alert, Badge, Button, Card, PageHeader, PageLoader } from "../../components/ui";
+import { ApiError } from "../../lib/api/client";
+import {
+  useCurrentUser,
+  useTenantOnboarding,
+  useUpdateTenantOnboarding,
+} from "../../lib/auth/hooks";
 
 export function TenantOnboardingPage() {
-  const router = useRouter()
-  const { data: user, isLoading: userLoading } = useCurrentUser()
-  const tenantId = user?.current_tenant?.id
-  const progress = useTenantOnboarding(tenantId)
-  const update = useUpdateTenantOnboarding(tenantId ?? undefined)
-  const [error, setError] = useState<string | null>(null)
+  const router = useRouter();
+  const { data: user, isLoading: userLoading } = useCurrentUser();
+  const tenantId = user?.current_tenant?.id;
+  const progress = useTenantOnboarding(tenantId);
+  const update = useUpdateTenantOnboarding(tenantId ?? undefined);
+  const [error, setError] = useState<string | null>(null);
 
-  if (userLoading || (tenantId && progress.isLoading)) return <PageLoader label="Loading setup checklist…" />
+  if (userLoading || (tenantId && progress.isLoading))
+    return <PageLoader label="Loading setup checklist…" />;
   if (!tenantId) {
     return (
       <Alert kind="info">
-        Create or select a business before configuring its setup. <a className="font-medium underline" href="/onboarding">Create an organisation</a>
+        Create or select a business before configuring its setup.{" "}
+        <a className="font-medium underline" href="/onboarding">
+          Create an organisation
+        </a>
       </Alert>
-    )
+    );
   }
   if (progress.isError || !progress.data) {
-    return <Alert kind="error">Your setup progress could not be loaded. Please try again.</Alert>
+    return <Alert kind="error">Your setup progress could not be loaded. Please try again.</Alert>;
   }
 
   const requiredStepsComplete = progress.data.steps
     .filter((step) => step.required)
-    .every((step) => step.status === 'completed')
+    .every((step) => step.status === "completed");
 
-  function changeStep(step: string, action: 'skip' | 'resume') {
-    setError(null)
+  function changeStep(step: string, action: "skip" | "resume") {
+    setError(null);
     update.mutate(
       { step, action },
       {
         onError: (cause) =>
-          setError(cause instanceof ApiError ? cause.message : 'Setup progress could not be saved.'),
+          setError(
+            cause instanceof ApiError ? cause.message : "Setup progress could not be saved.",
+          ),
       },
-    )
+    );
   }
 
   function finishSetup() {
-    setError(null)
+    setError(null);
     update.mutate(
-      { step: 'final-review', action: 'finish' },
+      { step: "final-review", action: "finish" },
       {
-        onSuccess: () => router.navigate({ to: '/app' }),
+        onSuccess: () => router.navigate({ to: "/app" }),
         onError: (cause) =>
-          setError(cause instanceof ApiError ? cause.message : 'Setup could not be completed.'),
+          setError(cause instanceof ApiError ? cause.message : "Setup could not be completed."),
       },
-    )
+    );
   }
 
   function configureStep(step: string, href: string) {
-    setError(null)
+    setError(null);
     update.mutate(
-      { step, action: 'continue' },
+      { step, action: "continue" },
       {
         onSuccess: () => window.location.assign(href),
         onError: (cause) =>
-          setError(cause instanceof ApiError ? cause.message : 'Setup progress could not be saved.'),
+          setError(
+            cause instanceof ApiError ? cause.message : "Setup progress could not be saved.",
+          ),
       },
-    )
+    );
   }
 
   return (
@@ -73,7 +85,10 @@ export function TenantOnboardingPage() {
             <Button
               loading={update.isPending}
               onClick={() =>
-                configureStep(progress.data.recommended_step!.id, progress.data.recommended_step!.href)
+                configureStep(
+                  progress.data.recommended_step!.id,
+                  progress.data.recommended_step!.href,
+                )
               }
             >
               Continue setup
@@ -91,11 +106,16 @@ export function TenantOnboardingPage() {
         <div className="space-y-3">
           <div className="flex items-center justify-between text-sm">
             <span>
-              {progress.data.completion_percent}% complete · Readiness: {progress.data.readiness_status.replace('_', ' ')}
+              {progress.data.completion_percent}% complete · Readiness:{" "}
+              {progress.data.readiness_status.replace("_", " ")}
             </span>
             <span className="text-gray-500">
-              {progress.data.steps.filter((step) => step.status === 'completed' || step.status === 'skipped').length}
-              {' of '}
+              {
+                progress.data.steps.filter(
+                  (step) => step.status === "completed" || step.status === "skipped",
+                ).length
+              }
+              {" of "}
               {progress.data.steps.length} steps addressed
             </span>
           </div>
@@ -117,7 +137,8 @@ export function TenantOnboardingPage() {
           </p>
           {progress.data.readiness_blockers.length > 0 && (
             <p className="text-xs text-gray-600">
-              Required before ready: {progress.data.readiness_blockers.join(', ').replaceAll('-', ' ')}.
+              Required before ready:{" "}
+              {progress.data.readiness_blockers.join(", ").replaceAll("-", " ")}.
             </p>
           )}
         </div>
@@ -134,40 +155,55 @@ export function TenantOnboardingPage() {
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <h2 className="font-medium text-gray-900">{step.title}</h2>
-                    <Badge tone={step.status === 'completed' ? 'green' : step.status === 'skipped' ? 'gray' : 'amber'}>
-                      {step.status === 'pending' ? 'Not started' : step.status}
+                    <Badge
+                      tone={
+                        step.status === "completed"
+                          ? "green"
+                          : step.status === "skipped"
+                            ? "gray"
+                            : "amber"
+                      }
+                    >
+                      {step.status === "pending" ? "Not started" : step.status}
                     </Badge>
-                    <span className="text-xs text-gray-500">{step.required ? 'Required' : 'Optional'}</span>
+                    <span className="text-xs text-gray-500">
+                      {step.required ? "Required" : "Optional"}
+                    </span>
                   </div>
-                  {step.id === 'stocktake-readiness' && (
+                  {step.id === "stocktake-readiness" && (
                     <p className="mt-1 text-sm text-gray-600">
-                      Prepare your catalogue and locations here. Stock declarations are completed separately for each stocktaking request.
+                      Prepare your catalogue and locations here. Stock declarations are completed
+                      separately for each stocktaking request.
                     </p>
                   )}
-                  {step.id === 'branches' && (
+                  {step.id === "branches" && (
                     <p className="mt-1 text-sm text-gray-600">
-                      Review the provisioned Head Office or add the branches where your teams hold stock.
+                      Review the provisioned Head Office or add the branches where your teams hold
+                      stock.
                     </p>
                   )}
-                  {step.id === 'locations' && (
+                  {step.id === "locations" && (
                     <p className="mt-1 text-sm text-gray-600">
-                      Review the provisioned Main Store or add the stock locations you want to count.
+                      Review the provisioned Main Store or add the stock locations you want to
+                      count.
                     </p>
                   )}
-                  {step.id === 'operations' && progress.data.pos_enabled && (
+                  {step.id === "operations" && progress.data.pos_enabled && (
                     <p className="mt-1 text-sm text-gray-600">
-                      Create a POS terminal for each till or branch so sellers can open the terminal and start trading.
+                      Create a POS terminal for each till or branch so sellers can open the terminal
+                      and start trading.
                     </p>
                   )}
-                  {step.id === 'pos-first-sale' && (
+                  {step.id === "pos-first-sale" && (
                     <p className="mt-1 text-sm text-gray-600">
-                      Once your terminal is ready, ring up a first sale to see payments, receipts and stock updates working together.
+                      Once your terminal is ready, ring up a first sale to see payments, receipts
+                      and stock updates working together.
                     </p>
                   )}
                 </div>
               </div>
               <div className="flex shrink-0 gap-2">
-                {step.status === 'pending' ? (
+                {step.status === "pending" ? (
                   <>
                     <Button
                       variant="secondary"
@@ -180,13 +216,13 @@ export function TenantOnboardingPage() {
                       <Button
                         variant="secondary"
                         disabled={update.isPending}
-                        onClick={() => changeStep(step.id, 'skip')}
+                        onClick={() => changeStep(step.id, "skip")}
                       >
                         Skip for now
                       </Button>
                     )}
                   </>
-                ) : step.status === 'skipped' ? (
+                ) : step.status === "skipped" ? (
                   <>
                     <Button
                       variant="secondary"
@@ -199,15 +235,19 @@ export function TenantOnboardingPage() {
                       variant="secondary"
                       disabled={update.isPending}
                       onClick={() => {
-                        setError(null)
+                        setError(null);
                         update.mutate(
-                          { step: step.id, action: 'resume' },
+                          { step: step.id, action: "resume" },
                           {
                             onSuccess: () => window.location.assign(step.href),
                             onError: (cause) =>
-                              setError(cause instanceof ApiError ? cause.message : 'Setup progress could not be saved.'),
+                              setError(
+                                cause instanceof ApiError
+                                  ? cause.message
+                                  : "Setup progress could not be saved.",
+                              ),
                           },
-                        )
+                        );
                       }}
                     >
                       Resume step
@@ -224,10 +264,13 @@ export function TenantOnboardingPage() {
 
       <Card title="Final review">
         <p className="text-sm text-gray-600">
-          You can use BrathaMatu while completing optional setup. Finish when your required business profile, location, and catalogue steps are ready.
+          You can use BrathaMatu while completing optional setup. Finish when your required business
+          profile, location, and catalogue steps are ready.
         </p>
         {progress.data.finished_at ? (
-          <p className="mt-3 text-sm font-medium text-green-700">Setup finished. You can return to this checklist at any time.</p>
+          <p className="mt-3 text-sm font-medium text-green-700">
+            Setup finished. You can return to this checklist at any time.
+          </p>
         ) : (
           <Button
             className="mt-4"
@@ -240,5 +283,5 @@ export function TenantOnboardingPage() {
         )}
       </Card>
     </div>
-  )
+  );
 }

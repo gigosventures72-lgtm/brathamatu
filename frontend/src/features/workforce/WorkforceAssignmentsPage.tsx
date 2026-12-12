@@ -1,36 +1,45 @@
-import { useState } from 'react'
-import { Link } from '@tanstack/react-router'
-import { Alert, Badge, Button, Card, EmptyState, PageHeader, PageLoader, Table } from '../../components/ui'
-import { ApiError } from '../../lib/api/client'
-import type { WorkforceAssignment } from '../../lib/api/workforce'
-import { formatDateTime, formatMoney, formatStatusLabel } from '../../lib/formatting'
+import { useState } from "react";
+import { Link } from "@tanstack/react-router";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  PageHeader,
+  PageLoader,
+  Table,
+} from "../../components/ui";
+import { ApiError } from "../../lib/api/client";
+import type { WorkforceAssignment } from "../../lib/api/workforce";
+import { formatDateTime, formatMoney, formatStatusLabel } from "../../lib/formatting";
 import {
   useAcceptWorkforceAssignment,
   useDeclineWorkforceAssignment,
   useWorkforceAssignments,
   useWorkforceProfile,
-} from '../../lib/workforce/hooks'
-import { useCurrentUser } from '../../lib/auth/hooks'
+} from "../../lib/workforce/hooks";
+import { useCurrentUser } from "../../lib/auth/hooks";
 
 function errorMessage(error: unknown): string {
-  return error instanceof ApiError ? error.message : 'Something went wrong. Try again.'
+  return error instanceof ApiError ? error.message : "Something went wrong. Try again.";
 }
 
-function statusTone(status: string): 'green' | 'amber' | 'red' | 'gray' {
-  if (status === 'accepted' || status === 'completed') return 'green'
-  if (status === 'offered') return 'amber'
-  if (status === 'declined' || status === 'expired' || status === 'withdrawn') return 'red'
-  return 'gray'
+function statusTone(status: string): "green" | "amber" | "red" | "gray" {
+  if (status === "accepted" || status === "completed") return "green";
+  if (status === "offered") return "amber";
+  if (status === "declined" || status === "expired" || status === "withdrawn") return "red";
+  return "gray";
 }
 
 export function WorkforceAssignmentsPage() {
-  const user = useCurrentUser()
-  const profile = useWorkforceProfile()
-  const canViewAssignments = user.data?.permissions.includes('assignment.view') ?? false
-  const assignments = useWorkforceAssignments(canViewAssignments)
+  const user = useCurrentUser();
+  const profile = useWorkforceProfile();
+  const canViewAssignments = user.data?.permissions.includes("assignment.view") ?? false;
+  const assignments = useWorkforceAssignments(canViewAssignments);
 
   if (user.isLoading || profile.isLoading || (canViewAssignments && assignments.isLoading)) {
-    return <PageLoader label="Loading your assignments…" />
+    return <PageLoader label="Loading your assignments…" />;
   }
 
   if (!canViewAssignments) {
@@ -38,13 +47,17 @@ export function WorkforceAssignmentsPage() {
       <div className="mx-auto max-w-3xl space-y-4">
         <PageHeader title="Assignments" description="Jobs offered to you by BrathaMatu." />
         <Alert kind="info">
-          Assignment offers become available after your workforce profile is verified and required training is complete.
+          Assignment offers become available after your workforce profile is verified and required
+          training is complete.
         </Alert>
-        <Link to="/workforce/profile" className="text-sm font-medium text-brand-700 hover:underline">
+        <Link
+          to="/workforce/profile"
+          className="text-sm font-medium text-brand-700 hover:underline"
+        >
           Review my workforce profile →
         </Link>
       </div>
-    )
+    );
   }
 
   if (!profile.data) {
@@ -54,17 +67,20 @@ export function WorkforceAssignmentsPage() {
         <Alert kind="info">
           Complete your workforce profile and verification before assignment offers can reach you.
         </Alert>
-        <Link to="/workforce/profile" className="text-sm font-medium text-brand-700 hover:underline">
+        <Link
+          to="/workforce/profile"
+          className="text-sm font-medium text-brand-700 hover:underline"
+        >
           Set up my workforce profile →
         </Link>
       </div>
-    )
+    );
   }
 
-  const rows = assignments.data ?? []
-  const offers = rows.filter((assignment) => assignment.status === 'offered')
-  const active = rows.filter((assignment) => assignment.status === 'accepted')
-  const history = rows.filter((assignment) => !['offered', 'accepted'].includes(assignment.status))
+  const rows = assignments.data ?? [];
+  const offers = rows.filter((assignment) => assignment.status === "offered");
+  const active = rows.filter((assignment) => assignment.status === "accepted");
+  const history = rows.filter((assignment) => !["offered", "accepted"].includes(assignment.status));
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -72,7 +88,10 @@ export function WorkforceAssignmentsPage() {
         title="Assignments"
         description="Accept or decline job offers. You only see your own compensation — never the tenant charge or platform margin."
         actions={
-          <Link to="/workforce/profile" className="text-sm font-medium text-brand-700 hover:underline">
+          <Link
+            to="/workforce/profile"
+            className="text-sm font-medium text-brand-700 hover:underline"
+          >
             My profile →
           </Link>
         }
@@ -83,14 +102,19 @@ export function WorkforceAssignmentsPage() {
       <section className="space-y-3">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">Open offers</h2>
         {offers.length === 0 ? (
-          <EmptyState title="No open offers" description="BrathaMatu will offer you eligible jobs as they are approved." />
+          <EmptyState
+            title="No open offers"
+            description="BrathaMatu will offer you eligible jobs as they are approved."
+          />
         ) : (
           offers.map((assignment) => <OfferCard key={assignment.id} assignment={assignment} />)
         )}
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">Accepted / scheduled</h2>
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">
+          Accepted / scheduled
+        </h2>
         {active.length === 0 ? (
           <EmptyState title="No accepted assignments" />
         ) : (
@@ -100,20 +124,24 @@ export function WorkforceAssignmentsPage() {
 
       <Card title="Assignment history">
         {history.length === 0 ? (
-          <p className="text-sm text-gray-500">Declined, withdrawn and expired offers will appear here.</p>
+          <p className="text-sm text-gray-500">
+            Declined, withdrawn and expired offers will appear here.
+          </p>
         ) : (
-          <Table headers={['Job', 'Responded', 'Status', 'Compensation']}>
+          <Table headers={["Job", "Responded", "Status", "Compensation"]}>
             {history.map((assignment) => (
               <tr key={assignment.id}>
                 <td className="px-4 py-3">
-                  <p className="font-medium text-gray-900">{assignment.job?.reference ?? '—'}</p>
-                  <p className="text-xs text-gray-500">{assignment.job?.tenant ?? ''}</p>
+                  <p className="font-medium text-gray-900">{assignment.job?.reference ?? "—"}</p>
+                  <p className="text-xs text-gray-500">{assignment.job?.tenant ?? ""}</p>
                 </td>
                 <td className="px-4 py-3 text-gray-600">
-                  {assignment.responded_at ? formatDateTime(assignment.responded_at) : '—'}
+                  {assignment.responded_at ? formatDateTime(assignment.responded_at) : "—"}
                 </td>
                 <td className="px-4 py-3">
-                  <Badge tone={statusTone(assignment.status)}>{formatStatusLabel(assignment.status)}</Badge>
+                  <Badge tone={statusTone(assignment.status)}>
+                    {formatStatusLabel(assignment.status)}
+                  </Badge>
                 </td>
                 <td className="px-4 py-3 text-gray-600">
                   {formatMoney(assignment.compensation.amount, assignment.compensation.currency)}
@@ -124,25 +152,27 @@ export function WorkforceAssignmentsPage() {
         )}
       </Card>
     </div>
-  )
+  );
 }
 
 function JobFacts({ assignment }: { assignment: WorkforceAssignment }) {
-  const job = assignment.job
+  const job = assignment.job;
 
   return (
     <dl className="grid gap-2 text-sm sm:grid-cols-2">
       <div className="flex justify-between gap-3">
         <dt className="text-gray-500">Reference</dt>
-        <dd className="font-medium text-gray-900">{job?.reference ?? '—'}</dd>
+        <dd className="font-medium text-gray-900">{job?.reference ?? "—"}</dd>
       </div>
       <div className="flex justify-between gap-3">
         <dt className="text-gray-500">Business</dt>
-        <dd className="text-gray-800">{job?.tenant ?? '—'}</dd>
+        <dd className="text-gray-800">{job?.tenant ?? "—"}</dd>
       </div>
       <div className="flex justify-between gap-3">
         <dt className="text-gray-500">Start</dt>
-        <dd className="text-gray-800">{job?.preferred_start_at ? formatDateTime(job.preferred_start_at) : 'To be confirmed'}</dd>
+        <dd className="text-gray-800">
+          {job?.preferred_start_at ? formatDateTime(job.preferred_start_at) : "To be confirmed"}
+        </dd>
       </div>
       <div className="flex justify-between gap-3">
         <dt className="text-gray-500">Your role</dt>
@@ -150,37 +180,47 @@ function JobFacts({ assignment }: { assignment: WorkforceAssignment }) {
       </div>
       <div className="flex justify-between gap-3">
         <dt className="text-gray-500">Scope</dt>
-        <dd className="text-gray-800">{job?.scope_label ?? `${job?.location_count ?? 0} location(s)`}</dd>
+        <dd className="text-gray-800">
+          {job?.scope_label ?? `${job?.location_count ?? 0} location(s)`}
+        </dd>
       </div>
       <div className="flex justify-between gap-3">
         <dt className="text-gray-500">Team size</dt>
-        <dd className="text-gray-800">{job?.required_team_size ?? '—'}</dd>
+        <dd className="text-gray-800">{job?.required_team_size ?? "—"}</dd>
       </div>
     </dl>
-  )
+  );
 }
 
 function OfferCard({ assignment }: { assignment: WorkforceAssignment }) {
-  const accept = useAcceptWorkforceAssignment()
-  const decline = useDeclineWorkforceAssignment()
-  const [declining, setDeclining] = useState(false)
-  const [reason, setReason] = useState('')
+  const accept = useAcceptWorkforceAssignment();
+  const decline = useDeclineWorkforceAssignment();
+  const [declining, setDeclining] = useState(false);
+  const [reason, setReason] = useState("");
 
   return (
     <Card
-      title={assignment.job?.title ?? 'Assignment offer'}
-      actions={<Badge tone="amber">Offer · expires {assignment.offer_expires_at ? formatDateTime(assignment.offer_expires_at) : '—'}</Badge>}
+      title={assignment.job?.title ?? "Assignment offer"}
+      actions={
+        <Badge tone="amber">
+          Offer · expires{" "}
+          {assignment.offer_expires_at ? formatDateTime(assignment.offer_expires_at) : "—"}
+        </Badge>
+      }
     >
       <div className="space-y-4">
         <JobFacts assignment={assignment} />
 
         <div className="rounded-lg border border-brand-200 bg-brand-50 px-4 py-3">
-          <p className="text-xs font-medium uppercase tracking-wide text-brand-800">Your compensation</p>
+          <p className="text-xs font-medium uppercase tracking-wide text-brand-800">
+            Your compensation
+          </p>
           <p className="mt-1 text-2xl font-semibold text-brand-900">
             {formatMoney(assignment.compensation.amount, assignment.compensation.currency)}
           </p>
           <p className="mt-1 text-xs text-brand-800">
-            This is your disclosed fee for the assignment. Tenant charges and platform margins are never shown here.
+            This is your disclosed fee for the assignment. Tenant charges and platform margins are
+            never shown here.
           </p>
         </div>
 
@@ -190,7 +230,10 @@ function OfferCard({ assignment }: { assignment: WorkforceAssignment }) {
 
         {declining ? (
           <div className="space-y-2">
-            <label htmlFor={`reason-${assignment.id}`} className="block text-sm font-medium text-gray-700">
+            <label
+              htmlFor={`reason-${assignment.id}`}
+              className="block text-sm font-medium text-gray-700"
+            >
               Reason for declining
             </label>
             <textarea
@@ -226,24 +269,30 @@ function OfferCard({ assignment }: { assignment: WorkforceAssignment }) {
         )}
       </div>
     </Card>
-  )
+  );
 }
 
 function AcceptedCard({ assignment }: { assignment: WorkforceAssignment }) {
   return (
     <Card
-      title={assignment.job?.title ?? 'Accepted assignment'}
+      title={assignment.job?.title ?? "Accepted assignment"}
       actions={<Badge tone="green">{formatStatusLabel(assignment.status)}</Badge>}
     >
       <div className="space-y-4">
         <JobFacts assignment={assignment} />
         <div className="rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm">
           <p className="text-gray-600">
-            Compensation: <strong className="text-gray-900">{formatMoney(assignment.compensation.amount, assignment.compensation.currency)}</strong>
+            Compensation:{" "}
+            <strong className="text-gray-900">
+              {formatMoney(assignment.compensation.amount, assignment.compensation.currency)}
+            </strong>
           </p>
           {assignment.earning && (
             <p className="mt-1 text-gray-600">
-              Earning {assignment.earning.reference}: <strong className="text-gray-900">{formatStatusLabel(assignment.earning.status)}</strong>
+              Earning {assignment.earning.reference}:{" "}
+              <strong className="text-gray-900">
+                {formatStatusLabel(assignment.earning.status)}
+              </strong>
             </p>
           )}
         </div>
@@ -254,7 +303,7 @@ function AcceptedCard({ assignment }: { assignment: WorkforceAssignment }) {
         >
           Open field operations →
         </Link>
-        {assignment.job?.status === 'in_progress' && (
+        {assignment.job?.status === "in_progress" && (
           <Link
             to="/workforce/assignments/$assignmentId/count"
             params={{ assignmentId: assignment.id }}
@@ -265,5 +314,5 @@ function AcceptedCard({ assignment }: { assignment: WorkforceAssignment }) {
         )}
       </div>
     </Card>
-  )
+  );
 }

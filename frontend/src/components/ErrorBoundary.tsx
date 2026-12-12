@@ -1,14 +1,11 @@
-import { Component, type ReactNode } from 'react'
-import { Alert, Button } from './ui'
+import { Component, type ReactNode } from "react";
+import { Alert, Button } from "./ui";
 
-export class ErrorBoundary extends Component<
-  { children: ReactNode },
-  { error: Error | null }
-> {
-  state = { error: null as Error | null }
+export class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
+  state = { error: null as Error | null };
 
   static getDerivedStateFromError(error: Error) {
-    return { error }
+    return { error };
   }
 
   render() {
@@ -25,8 +22,8 @@ export class ErrorBoundary extends Component<
             </Button>
           </div>
         </div>
-      )
+      );
     }
-    return this.props.children
+    return this.props.children;
   }
 }

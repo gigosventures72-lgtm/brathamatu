@@ -1,7 +1,7 @@
 // PWA installation tracking
 // Registers installations with the backend for analytics
 
-const INSTALLATION_ID_KEY = 'bm_pwa_installation_id';
+const INSTALLATION_ID_KEY = "bm_pwa_installation_id";
 
 export function getInstallationId(): string {
   let id = localStorage.getItem(INSTALLATION_ID_KEY);
@@ -14,9 +14,9 @@ export function getInstallationId(): string {
 
 export async function registerInstallation(): Promise<void> {
   try {
-    const response = await fetch('/api/v1/public/pwa/installations', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+    const response = await fetch("/api/v1/public/pwa/installations", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         installation_id: getInstallationId(),
         user_agent: navigator.userAgent,
@@ -24,10 +24,10 @@ export async function registerInstallation(): Promise<void> {
       }),
     });
     if (!response.ok) {
-      console.warn('PWA installation registration failed:', response.status);
+      console.warn("PWA installation registration failed:", response.status);
     }
   } catch (error) {
-    console.warn('PWA installation registration error:', error);
+    console.warn("PWA installation registration error:", error);
   }
 }
 
@@ -35,16 +35,16 @@ export async function sendHeartbeat(): Promise<void> {
   try {
     const installationId = getInstallationId();
     await fetch(`/api/v1/public/pwa/installations/${installationId}/heartbeat`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
     });
   } catch (error) {
-    console.warn('PWA heartbeat error:', error);
+    console.warn("PWA heartbeat error:", error);
   }
 }
 
 // Auto-register on page load
-if (typeof window !== 'undefined') {
+if (typeof window !== "undefined") {
   registerInstallation();
   // Send heartbeat every 5 minutes
   setInterval(sendHeartbeat, 5 * 60 * 1000);

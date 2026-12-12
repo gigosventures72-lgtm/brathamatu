@@ -1,26 +1,36 @@
-import { useEffect, useState } from 'react'
-import { Alert, Badge, Button, Card, EmptyState, Field, PageHeader, Select, Table } from '../../components/ui'
-import { ApiError } from '../../lib/api/client'
-import { useCurrentUser } from '../../lib/auth/hooks'
-import { formatDateTime } from '../../lib/formatting'
-import type { SupportTicket } from '../../lib/api/reporting'
+import { useEffect, useState } from "react";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Field,
+  PageHeader,
+  Select,
+  Table,
+} from "../../components/ui";
+import { ApiError } from "../../lib/api/client";
+import { useCurrentUser } from "../../lib/auth/hooks";
+import { formatDateTime } from "../../lib/formatting";
+import type { SupportTicket } from "../../lib/api/reporting";
 import {
   useCreateSupportTicket,
   useReplySupportTicket,
   useSupportTicket,
   useSupportTickets,
   useUpdateSupportTicket,
-} from '../../lib/reporting/hooks'
+} from "../../lib/reporting/hooks";
 
 function errorText(error: unknown, fallback: string): string {
-  return error instanceof ApiError ? error.message : fallback
+  return error instanceof ApiError ? error.message : fallback;
 }
 
-export function statusTone(status: string): 'gray' | 'green' | 'red' | 'amber' {
-  if (status === 'resolved') return 'green'
-  if (status === 'closed') return 'gray'
-  if (status === 'pending') return 'amber'
-  return 'amber'
+export function statusTone(status: string): "gray" | "green" | "red" | "amber" {
+  if (status === "resolved") return "green";
+  if (status === "closed") return "gray";
+  if (status === "pending") return "amber";
+  return "amber";
 }
 
 export function TicketThread({ ticket }: { ticket: SupportTicket }) {
@@ -30,23 +40,21 @@ export function TicketThread({ ticket }: { ticket: SupportTicket }) {
         <li
           key={message.id}
           className={`rounded-lg border px-4 py-3 text-sm ${
-            message.is_internal
-              ? 'border-amber-200 bg-amber-50'
-              : 'border-gray-200 bg-white'
+            message.is_internal ? "border-amber-200 bg-amber-50" : "border-gray-200 bg-white"
           }`}
         >
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500">
             <span className="font-medium text-gray-700">
-              {message.author ?? 'System'}
-              {message.is_internal && ' · internal note'}
+              {message.author ?? "System"}
+              {message.is_internal && " · internal note"}
             </span>
-            <span>{message.created_at ? formatDateTime(message.created_at) : ''}</span>
+            <span>{message.created_at ? formatDateTime(message.created_at) : ""}</span>
           </div>
           <p className="mt-2 whitespace-pre-wrap text-gray-800">{message.body}</p>
         </li>
       ))}
     </ol>
-  )
+  );
 }
 
 function ContactCard() {
@@ -63,94 +71,97 @@ function ContactCard() {
         </div>
       </dl>
     </Card>
-  )
+  );
 }
 
 export function SupportPage() {
-  const { data: user } = useCurrentUser()
-  const tenantId = user?.current_tenant?.id
-  const canSupport = Boolean(user?.permissions.includes('support.request'))
-  const [status, setStatus] = useState('')
-  const [selected, setSelected] = useState<string | undefined>()
-  const [subject, setSubject] = useState('')
-  const [description, setDescription] = useState('')
-  const [category, setCategory] = useState('general')
-  const [priority, setPriority] = useState('normal')
-  const [reply, setReply] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
+  const { data: user } = useCurrentUser();
+  const tenantId = user?.current_tenant?.id;
+  const canSupport = Boolean(user?.permissions.includes("support.request"));
+  const [status, setStatus] = useState("");
+  const [selected, setSelected] = useState<string | undefined>();
+  const [subject, setSubject] = useState("");
+  const [description, setDescription] = useState("");
+  const [category, setCategory] = useState("general");
+  const [priority, setPriority] = useState("normal");
+  const [reply, setReply] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
-  const tickets = useSupportTickets(tenantId, { status })
-  const detail = useSupportTicket(tenantId, selected)
-  const createTicket = useCreateSupportTicket(tenantId)
-  const replyTicket = useReplySupportTicket(tenantId)
-  const updateTicket = useUpdateSupportTicket(tenantId)
+  const tickets = useSupportTickets(tenantId, { status });
+  const detail = useSupportTicket(tenantId, selected);
+  const createTicket = useCreateSupportTicket(tenantId);
+  const replyTicket = useReplySupportTicket(tenantId);
+  const updateTicket = useUpdateSupportTicket(tenantId);
 
   useEffect(() => {
-    if (!selected && tickets.data?.length) setSelected(tickets.data[0].id)
-  }, [tickets.data, selected])
+    if (!selected && tickets.data?.length) setSelected(tickets.data[0].id);
+  }, [tickets.data, selected]);
 
   if (!tenantId || !canSupport) {
     return (
       <div className="mx-auto max-w-3xl space-y-6">
-        <PageHeader title="Support" description="Reach the BrathaMatu team for help with your workspace." />
+        <PageHeader
+          title="Support"
+          description="Reach the BrathaMatu team for help with your workspace."
+        />
         <ContactCard />
         <Alert kind="info">
-          Ticket creation is available to business team members. Ask your business owner for the support
-          permission if you need to open a ticket here.
+          Ticket creation is available to business team members. Ask your business owner for the
+          support permission if you need to open a ticket here.
         </Alert>
       </div>
-    )
+    );
   }
 
   function submitTicket() {
-    setError(null)
-    setNotice(null)
+    setError(null);
+    setNotice(null);
     createTicket.mutate(
       { subject: subject.trim(), description: description.trim(), category, priority },
       {
         onSuccess: (ticket) => {
-          setSubject('')
-          setDescription('')
-          setPriority('normal')
-          setSelected(ticket.id)
-          setNotice(`Ticket ${ticket.reference.slice(-8)} created. Our team has been notified.`)
+          setSubject("");
+          setDescription("");
+          setPriority("normal");
+          setSelected(ticket.id);
+          setNotice(`Ticket ${ticket.reference.slice(-8)} created. Our team has been notified.`);
         },
-        onError: (err) => setError(errorText(err, 'Could not create the ticket.')),
+        onError: (err) => setError(errorText(err, "Could not create the ticket.")),
       },
-    )
+    );
   }
 
   function submitReply() {
-    if (!selected) return
-    setError(null)
-    setNotice(null)
+    if (!selected) return;
+    setError(null);
+    setNotice(null);
     replyTicket.mutate(
       { ticketId: selected, body: reply.trim() },
       {
         onSuccess: () => {
-          setReply('')
-          setNotice('Reply sent.')
+          setReply("");
+          setNotice("Reply sent.");
         },
-        onError: (err) => setError(errorText(err, 'Could not send the reply.')),
+        onError: (err) => setError(errorText(err, "Could not send the reply.")),
       },
-    )
+    );
   }
 
-  function changeStatus(next: 'open' | 'closed') {
-    if (!selected) return
-    setError(null)
-    setNotice(null)
+  function changeStatus(next: "open" | "closed") {
+    if (!selected) return;
+    setError(null);
+    setNotice(null);
     updateTicket.mutate(
       { ticketId: selected, status: next },
       {
-        onSuccess: () => setNotice(next === 'closed' ? 'Ticket closed.' : 'Ticket reopened.'),
-        onError: (err) => setError(errorText(err, 'Could not update the ticket.')),
+        onSuccess: () => setNotice(next === "closed" ? "Ticket closed." : "Ticket reopened."),
+        onError: (err) => setError(errorText(err, "Could not update the ticket.")),
       },
-    )
+    );
   }
 
-  const current = detail.data
+  const current = detail.data;
 
   return (
     <div className="space-y-6">
@@ -174,7 +185,12 @@ export function SupportPage() {
                 placeholder="Short summary of the issue"
               />
               <div className="grid grid-cols-2 gap-3">
-                <Select label="Category" name="category" value={category} onChange={(event) => setCategory(event.target.value)}>
+                <Select
+                  label="Category"
+                  name="category"
+                  value={category}
+                  onChange={(event) => setCategory(event.target.value)}
+                >
                   <option value="general">General</option>
                   <option value="account">Account</option>
                   <option value="billing">Billing</option>
@@ -183,7 +199,12 @@ export function SupportPage() {
                   <option value="pos">POS</option>
                   <option value="integration">Integration</option>
                 </Select>
-                <Select label="Priority" name="priority" value={priority} onChange={(event) => setPriority(event.target.value)}>
+                <Select
+                  label="Priority"
+                  name="priority"
+                  value={priority}
+                  onChange={(event) => setPriority(event.target.value)}
+                >
                   <option value="low">Low (48h SLA)</option>
                   <option value="normal">Normal (24h SLA)</option>
                   <option value="high">High (8h SLA)</option>
@@ -214,7 +235,12 @@ export function SupportPage() {
           <Card
             title="My tickets"
             actions={
-              <Select label="" aria-label="Filter tickets" value={status} onChange={(event) => setStatus(event.target.value)}>
+              <Select
+                label=""
+                aria-label="Filter tickets"
+                value={status}
+                onChange={(event) => setStatus(event.target.value)}
+              >
                 <option value="">All statuses</option>
                 <option value="open">Open</option>
                 <option value="pending">Pending</option>
@@ -224,7 +250,10 @@ export function SupportPage() {
             }
           >
             {(tickets.data?.length ?? 0) === 0 ? (
-              <EmptyState title="No tickets yet" description="Create a ticket and the support team will respond within SLA." />
+              <EmptyState
+                title="No tickets yet"
+                description="Create a ticket and the support team will respond within SLA."
+              />
             ) : (
               <ul className="divide-y divide-gray-100" data-testid="support-ticket-list">
                 {tickets.data?.map((ticket) => (
@@ -233,14 +262,17 @@ export function SupportPage() {
                       type="button"
                       onClick={() => setSelected(ticket.id)}
                       className={`-mx-2 flex w-[calc(100%+1rem)] items-start justify-between gap-3 rounded-lg px-2 py-3 text-left transition-colors hover:bg-gray-50 ${
-                        selected === ticket.id ? 'bg-brand-50' : ''
+                        selected === ticket.id ? "bg-brand-50" : ""
                       }`}
                       data-testid="support-ticket-row"
                     >
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-gray-900">{ticket.subject}</p>
+                        <p className="truncate text-sm font-medium text-gray-900">
+                          {ticket.subject}
+                        </p>
                         <p className="mt-1 text-xs text-gray-500">
-                          {ticket.reference.slice(-8)} · {ticket.category} · {ticket.messages_count} messages
+                          {ticket.reference.slice(-8)} · {ticket.category} · {ticket.messages_count}{" "}
+                          messages
                         </p>
                       </div>
                       <div className="flex shrink-0 flex-col items-end gap-1">
@@ -258,7 +290,10 @@ export function SupportPage() {
         <div className="xl:col-span-7">
           {!current ? (
             <Card title="Ticket detail">
-              <EmptyState title="Select a ticket" description="Choose a ticket to view the conversation and reply." />
+              <EmptyState
+                title="Select a ticket"
+                description="Choose a ticket to view the conversation and reply."
+              />
             </Card>
           ) : (
             <Card
@@ -266,12 +301,20 @@ export function SupportPage() {
               actions={
                 <div className="flex items-center gap-2">
                   <Badge tone={statusTone(current.status)}>{current.status}</Badge>
-                  {current.status === 'closed' ? (
-                    <Button variant="secondary" onClick={() => changeStatus('open')} loading={updateTicket.isPending}>
+                  {current.status === "closed" ? (
+                    <Button
+                      variant="secondary"
+                      onClick={() => changeStatus("open")}
+                      loading={updateTicket.isPending}
+                    >
                       Reopen
                     </Button>
                   ) : (
-                    <Button variant="secondary" onClick={() => changeStatus('closed')} loading={updateTicket.isPending}>
+                    <Button
+                      variant="secondary"
+                      onClick={() => changeStatus("closed")}
+                      loading={updateTicket.isPending}
+                    >
                       Close
                     </Button>
                   )}
@@ -291,13 +334,15 @@ export function SupportPage() {
                   <div>
                     <dt>SLA due</dt>
                     <dd className="font-medium text-gray-800">
-                      {current.sla_due_at ? formatDateTime(current.sla_due_at) : '—'}
+                      {current.sla_due_at ? formatDateTime(current.sla_due_at) : "—"}
                     </dd>
                   </div>
                   <div>
                     <dt>First response</dt>
                     <dd className="font-medium text-gray-800">
-                      {current.first_response_at ? formatDateTime(current.first_response_at) : 'Awaiting'}
+                      {current.first_response_at
+                        ? formatDateTime(current.first_response_at)
+                        : "Awaiting"}
                     </dd>
                   </div>
                 </dl>
@@ -315,7 +360,11 @@ export function SupportPage() {
                       data-testid="support-reply"
                     />
                   </Field>
-                  <Button onClick={submitReply} loading={replyTicket.isPending} disabled={reply.trim().length === 0}>
+                  <Button
+                    onClick={submitReply}
+                    loading={replyTicket.isPending}
+                    disabled={reply.trim().length === 0}
+                  >
                     Send reply
                   </Button>
                 </div>
@@ -327,24 +376,28 @@ export function SupportPage() {
 
       <Card title="Recent conversation summary">
         <Table
-          headers={['Reference', 'Subject', 'Status', 'Priority', 'Last reply']}
-          empty={<EmptyState title="No tickets" description="Tickets you create will appear here." />}
+          headers={["Reference", "Subject", "Status", "Priority", "Last reply"]}
+          empty={
+            <EmptyState title="No tickets" description="Tickets you create will appear here." />
+          }
         >
           {tickets.data?.map((ticket) => (
             <tr key={ticket.id}>
-              <td className="px-4 py-2 font-mono text-xs text-gray-600">{ticket.reference.slice(-8)}</td>
+              <td className="px-4 py-2 font-mono text-xs text-gray-600">
+                {ticket.reference.slice(-8)}
+              </td>
               <td className="px-4 py-2 font-medium text-gray-800">{ticket.subject}</td>
               <td className="px-4 py-2">
                 <Badge tone={statusTone(ticket.status)}>{ticket.status}</Badge>
               </td>
               <td className="px-4 py-2 text-gray-600">{ticket.priority}</td>
               <td className="px-4 py-2 text-gray-600">
-                {ticket.last_reply_at ? formatDateTime(ticket.last_reply_at) : '—'}
+                {ticket.last_reply_at ? formatDateTime(ticket.last_reply_at) : "—"}
               </td>
             </tr>
           ))}
         </Table>
       </Card>
     </div>
-  )
+  );
 }

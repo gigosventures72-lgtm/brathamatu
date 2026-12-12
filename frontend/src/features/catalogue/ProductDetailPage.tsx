@@ -750,8 +750,8 @@ function PurchaseHistoryCard({ tenantId, productId }: { tenantId: string; produc
         <Alert kind="error">Purchase history could not be loaded.</Alert>
       ) : rows.length === 0 ? (
         <p className="text-sm text-gray-500">
-          No purchases recorded yet. Record one from POS → Purchases to build this product’s
-          restock history.
+          No purchases recorded yet. Record one from POS → Purchases to build this product’s restock
+          history.
         </p>
       ) : (
         <div className="overflow-x-auto">
@@ -785,7 +785,15 @@ function PurchaseHistoryCard({ tenantId, productId }: { tenantId: string; produc
                     {formatKes(entry.line_total)}
                   </td>
                   <td className="py-2">
-                    <Badge tone={entry.status === "received" ? "green" : entry.status === "ordered" ? "amber" : "gray"}>
+                    <Badge
+                      tone={
+                        entry.status === "received"
+                          ? "green"
+                          : entry.status === "ordered"
+                            ? "amber"
+                            : "gray"
+                      }
+                    >
                       {entry.status}
                     </Badge>
                   </td>

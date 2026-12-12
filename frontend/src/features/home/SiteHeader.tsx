@@ -11,8 +11,7 @@ const sections = [
   { href: "#pos-inventory", label: "POS & inventory" },
 ];
 
-const navLinkClass =
-  "text-sm text-muted-foreground transition-colors hover:text-foreground";
+const navLinkClass = "text-sm text-muted-foreground transition-colors hover:text-foreground";
 
 export function SiteHeader({ hasSession }: { hasSession: boolean }) {
   const [open, setOpen] = useState(false);
@@ -45,21 +44,11 @@ export function SiteHeader({ hasSession }: { hasSession: boolean }) {
 
         <nav aria-label="Primary" className="hidden items-center gap-8 lg:flex">
           {sections.map((item) => (
-            <Link
-              key={item.href}
-              to="/"
-              hash={item.href.slice(1)}
-              className={navLinkClass}
-            >
+            <Link key={item.href} to="/" hash={item.href.slice(1)} className={navLinkClass}>
               {item.label}
             </Link>
           ))}
-          <Link
-            to="/download"
-            search={{}}
-            className={navLinkClass}
-            activeOptions={{ exact: true }}
-          >
+          <Link to="/download" search={{}} className={navLinkClass} activeOptions={{ exact: true }}>
             Downloads
           </Link>
         </nav>

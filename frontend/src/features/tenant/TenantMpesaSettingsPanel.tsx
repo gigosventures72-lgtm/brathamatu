@@ -1,119 +1,116 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState, type FormEvent } from 'react'
-import { Alert, Button, Card, Field, Select } from '../../components/ui'
-import { ApiError } from '../../lib/api/client'
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState, type FormEvent } from "react";
+import { Alert, Button, Card, Field, Select } from "../../components/ui";
+import { ApiError } from "../../lib/api/client";
 import {
   fetchTenantMpesaSettings,
   removeTenantMpesaSettings,
   updateTenantMpesaSettings,
   type TenantMpesaSettings,
-} from '../../lib/api/tenant-settings'
+} from "../../lib/api/tenant-settings";
 
 interface TenantMpesaSettingsPanelProps {
-  tenantId: string
-  canUpdate: boolean
+  tenantId: string;
+  canUpdate: boolean;
 }
 
 interface MpesaForm {
-  environment: 'sandbox' | 'production'
-  shortcode: string
-  transaction_type: 'CustomerPayBillOnline' | 'CustomerBuyGoodsOnline'
-  consumer_key: string
-  consumer_secret: string
-  passkey: string
+  environment: "sandbox" | "production";
+  shortcode: string;
+  transaction_type: "CustomerPayBillOnline" | "CustomerBuyGoodsOnline";
+  consumer_key: string;
+  consumer_secret: string;
+  passkey: string;
 }
 
 const emptyForm: MpesaForm = {
-  environment: 'sandbox',
-  shortcode: '',
-  transaction_type: 'CustomerPayBillOnline',
-  consumer_key: '',
-  consumer_secret: '',
-  passkey: '',
-}
+  environment: "sandbox",
+  shortcode: "",
+  transaction_type: "CustomerPayBillOnline",
+  consumer_key: "",
+  consumer_secret: "",
+  passkey: "",
+};
 
 function configuredFields(settings: TenantMpesaSettings | undefined): string[] {
-  if (!settings) return []
+  if (!settings) return [];
 
   return Object.entries(settings.credentials_configured)
     .filter(([, configured]) => configured)
-    .map(([field]) => field.replace(/_/g, ' '))
+    .map(([field]) => field.replace(/_/g, " "));
 }
 
-export function TenantMpesaSettingsPanel({
-  tenantId,
-  canUpdate,
-}: TenantMpesaSettingsPanelProps) {
-  const queryClient = useQueryClient()
-  const queryKey = ['tenants', tenantId, 'settings', 'mpesa']
+export function TenantMpesaSettingsPanel({ tenantId, canUpdate }: TenantMpesaSettingsPanelProps) {
+  const queryClient = useQueryClient();
+  const queryKey = ["tenants", tenantId, "settings", "mpesa"];
   const settings = useQuery({
     queryKey,
     queryFn: () => fetchTenantMpesaSettings(tenantId),
     retry: false,
-  })
-  const [values, setValues] = useState<MpesaForm>(emptyForm)
-  const [error, setError] = useState<string | null>(null)
-  const [saved, setSaved] = useState(false)
+  });
+  const [values, setValues] = useState<MpesaForm>(emptyForm);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
 
   useEffect(() => {
-    if (!settings.data) return
+    if (!settings.data) return;
     setValues((current) => ({
       ...current,
       environment: settings.data.environment,
       shortcode: settings.data.shortcode,
       transaction_type: settings.data.transaction_type,
-    }))
-  }, [settings.data])
+    }));
+  }, [settings.data]);
 
   const save = useMutation({
     mutationFn: () => updateTenantMpesaSettings(tenantId, values),
     onSuccess: (result) => {
-      queryClient.setQueryData(queryKey, result)
-      setValues((current) => ({ ...current, consumer_key: '', consumer_secret: '', passkey: '' }))
-      setError(null)
-      setSaved(true)
+      queryClient.setQueryData(queryKey, result);
+      setValues((current) => ({ ...current, consumer_key: "", consumer_secret: "", passkey: "" }));
+      setError(null);
+      setSaved(true);
     },
     onError: (cause) => {
-      setSaved(false)
-      setError(cause instanceof ApiError ? cause.message : 'Could not save M-Pesa settings.')
+      setSaved(false);
+      setError(cause instanceof ApiError ? cause.message : "Could not save M-Pesa settings.");
     },
-  })
+  });
   const remove = useMutation({
     mutationFn: () => removeTenantMpesaSettings(tenantId),
     onSuccess: (result) => {
-      queryClient.setQueryData(queryKey, result)
-      setValues(emptyForm)
-      setError(null)
-      setSaved(false)
+      queryClient.setQueryData(queryKey, result);
+      setValues(emptyForm);
+      setError(null);
+      setSaved(false);
     },
     onError: (cause) => {
-      setError(cause instanceof ApiError ? cause.message : 'Could not remove M-Pesa settings.')
+      setError(cause instanceof ApiError ? cause.message : "Could not remove M-Pesa settings.");
     },
-  })
+  });
 
   function submit(event: FormEvent) {
-    event.preventDefault()
-    setError(null)
-    setSaved(false)
-    save.mutate()
+    event.preventDefault();
+    setError(null);
+    setSaved(false);
+    save.mutate();
   }
 
-  const configured = settings.data?.configured ?? false
+  const configured = settings.data?.configured ?? false;
 
   return (
     <Card title="M-Pesa STK Push">
       <div className="space-y-4">
         <Alert kind="info">
-          POS M-Pesa is currently sandbox-only. No real payment requests are sent; saved credentials are
-          encrypted and never returned to the browser. The Production selection records your intended
-          environment but does not enable live payments.
+          POS M-Pesa is currently sandbox-only. No real payment requests are sent; saved credentials
+          are encrypted and never returned to the browser. The Production selection records your
+          intended environment but does not enable live payments.
         </Alert>
         {settings.isError && <Alert kind="error">M-Pesa settings could not be loaded.</Alert>}
         {error && <Alert kind="error">{error}</Alert>}
         {saved && <Alert kind="success">M-Pesa credentials saved securely.</Alert>}
         {configured && (
           <p className="text-sm text-gray-700" role="status">
-            Credentials saved: {configuredFields(settings.data).join(', ')}.
+            Credentials saved: {configuredFields(settings.data).join(", ")}.
           </p>
         )}
         <form className="space-y-4" onSubmit={submit}>
@@ -124,9 +121,9 @@ export function TenantMpesaSettingsPanel({
                 name="mpesa_environment"
                 value={values.environment}
                 onChange={(event) => {
-                  const environment = event.target.value
-                  if (environment === 'sandbox' || environment === 'production') {
-                    setValues((current) => ({ ...current, environment }))
+                  const environment = event.target.value;
+                  if (environment === "sandbox" || environment === "production") {
+                    setValues((current) => ({ ...current, environment }));
                   }
                 }}
               >
@@ -141,16 +138,21 @@ export function TenantMpesaSettingsPanel({
                 maxLength={12}
                 inputMode="numeric"
                 value={values.shortcode}
-                onChange={(event) => setValues((current) => ({ ...current, shortcode: event.target.value }))}
+                onChange={(event) =>
+                  setValues((current) => ({ ...current, shortcode: event.target.value }))
+                }
               />
               <Select
                 label="STK transaction type"
                 name="mpesa_transaction_type"
                 value={values.transaction_type}
                 onChange={(event) => {
-                  const transactionType = event.target.value
-                  if (transactionType === 'CustomerPayBillOnline' || transactionType === 'CustomerBuyGoodsOnline') {
-                    setValues((current) => ({ ...current, transaction_type: transactionType }))
+                  const transactionType = event.target.value;
+                  if (
+                    transactionType === "CustomerPayBillOnline" ||
+                    transactionType === "CustomerBuyGoodsOnline"
+                  ) {
+                    setValues((current) => ({ ...current, transaction_type: transactionType }));
                   }
                 }}
               >
@@ -164,9 +166,15 @@ export function TenantMpesaSettingsPanel({
               type="password"
               autoComplete="new-password"
               required={!settings.data?.credentials_configured.consumer_key}
-              placeholder={settings.data?.credentials_configured.consumer_key ? 'Saved — leave blank to keep' : ''}
+              placeholder={
+                settings.data?.credentials_configured.consumer_key
+                  ? "Saved — leave blank to keep"
+                  : ""
+              }
               value={values.consumer_key}
-              onChange={(event) => setValues((current) => ({ ...current, consumer_key: event.target.value }))}
+              onChange={(event) =>
+                setValues((current) => ({ ...current, consumer_key: event.target.value }))
+              }
             />
             <Field
               label="Daraja consumer secret"
@@ -174,9 +182,15 @@ export function TenantMpesaSettingsPanel({
               type="password"
               autoComplete="new-password"
               required={!settings.data?.credentials_configured.consumer_secret}
-              placeholder={settings.data?.credentials_configured.consumer_secret ? 'Saved — leave blank to keep' : ''}
+              placeholder={
+                settings.data?.credentials_configured.consumer_secret
+                  ? "Saved — leave blank to keep"
+                  : ""
+              }
               value={values.consumer_secret}
-              onChange={(event) => setValues((current) => ({ ...current, consumer_secret: event.target.value }))}
+              onChange={(event) =>
+                setValues((current) => ({ ...current, consumer_secret: event.target.value }))
+              }
             />
             <Field
               label="STK passkey"
@@ -184,9 +198,13 @@ export function TenantMpesaSettingsPanel({
               type="password"
               autoComplete="new-password"
               required={!settings.data?.credentials_configured.passkey}
-              placeholder={settings.data?.credentials_configured.passkey ? 'Saved — leave blank to keep' : ''}
+              placeholder={
+                settings.data?.credentials_configured.passkey ? "Saved — leave blank to keep" : ""
+              }
               value={values.passkey}
-              onChange={(event) => setValues((current) => ({ ...current, passkey: event.target.value }))}
+              onChange={(event) =>
+                setValues((current) => ({ ...current, passkey: event.target.value }))
+              }
             />
             <div className="flex flex-wrap justify-end gap-2">
               {configured && (
@@ -208,5 +226,5 @@ export function TenantMpesaSettingsPanel({
         </form>
       </div>
     </Card>
-  )
+  );
 }

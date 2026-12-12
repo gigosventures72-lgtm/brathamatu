@@ -9,7 +9,7 @@ interface BrathaMatuDesktopBridge {
     };
   };
   auth: {
-    isAvailable(): boolean
+    isAvailable(): boolean;
     getToken(): string | null;
     setToken(token: string): void;
     clearToken(): void;

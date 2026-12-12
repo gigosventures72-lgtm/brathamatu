@@ -1,39 +1,39 @@
-import { useRouter } from '@tanstack/react-router'
-import { useState, type FormEvent } from 'react'
-import { Alert, Button, Field } from '../../components/ui'
-import { ApiError } from '../../lib/api/client'
-import { useChangeInitialPassword } from '../../lib/auth/hooks'
-import { passwordPolicyError } from '../../lib/auth/passwordPolicy'
-import { AuthLayout } from './LoginPage'
+import { useRouter } from "@tanstack/react-router";
+import { useState, type FormEvent } from "react";
+import { Alert, Button, Field } from "../../components/ui";
+import { ApiError } from "../../lib/api/client";
+import { useChangeInitialPassword } from "../../lib/auth/hooks";
+import { passwordPolicyError } from "../../lib/auth/passwordPolicy";
+import { AuthLayout } from "./LoginPage";
 
 export function ChangeInitialPasswordPage() {
-  const router = useRouter()
-  const changePassword = useChangeInitialPassword()
-  const [password, setPassword] = useState('')
-  const [confirmation, setConfirmation] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const router = useRouter();
+  const changePassword = useChangeInitialPassword();
+  const [password, setPassword] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  const [error, setError] = useState<string | null>(null);
 
   function submit(event: FormEvent) {
-    event.preventDefault()
-    setError(null)
-    const policyError = passwordPolicyError(password)
+    event.preventDefault();
+    setError(null);
+    const policyError = passwordPolicyError(password);
     if (policyError) {
-      setError(policyError)
-      return
+      setError(policyError);
+      return;
     }
     if (password !== confirmation) {
-      setError('The password confirmation does not match.')
-      return
+      setError("The password confirmation does not match.");
+      return;
     }
 
     changePassword.mutate(
       { password, password_confirmation: confirmation },
       {
-        onSuccess: () => router.navigate({ to: '/app' }),
+        onSuccess: () => router.navigate({ to: "/app" }),
         onError: (err) =>
-          setError(err instanceof ApiError ? err.message : 'Could not change your password.'),
+          setError(err instanceof ApiError ? err.message : "Could not change your password."),
       },
-    )
+    );
   }
 
   return (
@@ -65,5 +65,5 @@ export function ChangeInitialPasswordPage() {
         </Button>
       </form>
     </AuthLayout>
-  )
+  );
 }
