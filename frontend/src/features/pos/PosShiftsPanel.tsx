@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Alert, Badge, Button, Card, Field, Select, Table } from "../../components/ui";
+import { Textarea } from "../../components/ui/textarea";
 import { ApiError } from "../../lib/api/client";
 import {
   useClosePosShift,
@@ -24,6 +25,8 @@ export function PosShiftsPanel({ tenantId }: { tenantId: string | undefined }) {
   const [statusFilter, setStatusFilter] = useState("");
   const [selectedShiftId, setSelectedShiftId] = useState("");
   const [actualCash, setActualCash] = useState("");
+  const [varianceReason, setVarianceReason] = useState("");
+  const [varianceExplanation, setVarianceExplanation] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   const shifts = (shiftsQuery.data ?? []).filter(
@@ -38,14 +41,33 @@ export function PosShiftsPanel({ tenantId }: { tenantId: string | undefined }) {
       : null,
   );
 
+  const previewVariance =
+    selectedShift && actualCash !== ""
+      ? Number(actualCash) - (selectedShift.expected_cash ?? 0)
+      : null;
+  const hasVariance = previewVariance !== null && Math.abs(previewVariance) > 0.01;
+
   function handleClose() {
     if (!selectedShift) return;
+    if (hasVariance && (!varianceReason || !varianceExplanation.trim())) {
+      setError("A cash difference was detected. Please provide a reason and explanation.");
+      return;
+    }
     setError(null);
     closeShift.mutate(
-      { shiftId: selectedShift.id, input: { actual_cash: Number(actualCash || 0) } },
+      {
+        shiftId: selectedShift.id,
+        input: {
+          actual_cash: Number(actualCash || 0),
+          variance_reason: varianceReason || undefined,
+          variance_explanation: varianceExplanation.trim() || undefined,
+        },
+      },
       {
         onSuccess: () => {
           setActualCash("");
+          setVarianceReason("");
+          setVarianceExplanation("");
         },
         onError: (err) =>
           setError(err instanceof ApiError ? err.message : "Could not close the shift."),
@@ -158,6 +180,10 @@ export function PosShiftsPanel({ tenantId }: { tenantId: string | undefined }) {
 
                 {selectedShift.status === "open" && (
                   <div className="space-y-3 border-t border-gray-100 pt-4">
+                    <div className="flex justify-between text-sm">
+                      <span className="text-gray-500">Expected cash</span>
+                      <span className="font-mono">{money(selectedShift.expected_cash)}</span>
+                    </div>
                     <Field
                       label="Counted cash"
                       type="number"
@@ -167,6 +193,44 @@ export function PosShiftsPanel({ tenantId }: { tenantId: string | undefined }) {
                       onChange={(event) => setActualCash(event.target.value)}
                       hint="Enter the physical cash in the drawer."
                     />
+                    {previewVariance !== null && (
+                      <p
+                        className={`text-sm font-medium ${
+                          hasVariance ? "text-amber-600" : "text-emerald-600"
+                        }`}
+                      >
+                        {hasVariance
+                          ? `Variance ${money(previewVariance)} (${previewVariance > 0 ? "overage" : "shortage"}) — a reason and explanation are required.`
+                          : "No variance — counted cash matches expected."}
+                      </p>
+                    )}
+                    {hasVariance && (
+                      <>
+                        <Select
+                          label="Reason"
+                          value={varianceReason}
+                          onChange={(event) => setVarianceReason(event.target.value)}
+                          required
+                        >
+                          <option value="">Select a reason…</option>
+                          <option value="float_error">Float / change error</option>
+                          <option value="miscount">Miscounted cash</option>
+                          <option value="unrecorded_sale">Unrecorded sale</option>
+                          <option value="unrecorded_expense">Unrecorded expense</option>
+                          <option value="wrong_payment_recorded">Wrong payment recorded</option>
+                          <option value="theft_suspected">Suspected theft / loss</option>
+                          <option value="other">Other</option>
+                        </Select>
+                        <Field label="Explanation" required>
+                          <Textarea
+                            value={varianceExplanation}
+                            onChange={(event) => setVarianceExplanation(event.target.value)}
+                            rows={3}
+                            placeholder="Explain what caused the difference…"
+                          />
+                        </Field>
+                      </>
+                    )}
                     <Button onClick={handleClose} loading={closeShift.isPending}>
                       Close shift
                     </Button>

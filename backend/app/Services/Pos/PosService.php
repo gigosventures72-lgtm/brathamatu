@@ -9,6 +9,7 @@ use App\Models\InventoryBalance;
 use App\Models\InventoryBatch;
 use App\Models\InventoryMovement;
 use App\Models\InventoryMovementLine;
+use App\Models\PosCashDifference;
 use App\Models\PosCustomer;
 use App\Models\PosPurchase;
 use App\Models\PosPurchaseItem;
@@ -34,6 +35,7 @@ use App\Services\Catalogue\ActivityCatalogueService;
 use App\Services\Notifications\NotificationService;
 use App\Services\Operations\ActivityContextResolver;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -479,16 +481,22 @@ final class PosService
 
         $actualCash = (float) ($data['actual_cash'] ?? 0);
         $expectedCash = (float) $shift->opening_float + $shift->totalCashSales() - $shift->totalCashRefunds();
+        $variance = $actualCash - $expectedCash;
 
         $shift->update([
             'closed_by' => $user->id,
             'actual_cash' => $actualCash,
             'expected_cash' => $expectedCash,
-            'cash_variance' => $actualCash - $expectedCash,
+            'cash_variance' => $variance,
             'status' => 'closed',
             'closed_at' => now(),
             'notes' => $data['notes'] ?? $shift->notes,
         ]);
+
+        // Record cash difference if there's a variance
+        if (abs($variance) > 0.01) {
+            $this->recordCashDifference($shift, $user, $variance, $expectedCash, $actualCash, $data);
+        }
 
         try {
             $this->fraud->afterShiftClose($shift);
@@ -497,6 +505,155 @@ final class PosService
         }
 
         return $this->shiftPayload($shift->fresh('sales'));
+    }
+
+    private function recordCashDifference(PosShift $shift, User $user, float $variance, float $expectedCash, float $actualCash, array $data): void
+    {
+        $type = $variance > 0 ? 'overage' : 'shortage';
+        $amount = abs($variance);
+
+        PosCashDifference::create([
+            'tenant_id' => $shift->tenant_id,
+            'shift_id' => $shift->id,
+            'user_id' => $shift->opened_by ?? $user->id,
+            'type' => $type,
+            'amount' => $amount,
+            'expected_amount' => $expectedCash,
+            'actual_amount' => $actualCash,
+            'variance' => $variance,
+            'reason' => $data['variance_reason'] ?? null,
+            'explanation' => $data['variance_explanation'] ?? null,
+            'status' => 'pending',
+        ]);
+    }
+
+    public function listCashDifferences(Tenant $tenant, array $filters = []): array
+    {
+        $query = PosCashDifference::where('tenant_id', $tenant->id)
+            ->with(['shift.terminal', 'user', 'approvedBy'])
+            ->orderByDesc('created_at');
+
+        if (! empty($filters['user_id'])) {
+            $query->where('user_id', $filters['user_id']);
+        }
+
+        if (! empty($filters['type'])) {
+            $query->where('type', $filters['type']);
+        }
+
+        if (! empty($filters['status'])) {
+            $query->where('status', $filters['status']);
+        }
+
+        if (! empty($filters['date_from'])) {
+            $query->whereDate('created_at', '>=', $filters['date_from']);
+        }
+
+        if (! empty($filters['date_to'])) {
+            $query->whereDate('created_at', '<=', $filters['date_to']);
+        }
+
+        return $query->limit(200)->get()->map(fn (PosCashDifference $diff) => $this->cashDifferencePayload($diff))->all();
+    }
+
+    public function approveCashDifference(Tenant $tenant, PosCashDifference $difference, User $approver): array
+    {
+        $this->assertTenant($tenant, $difference);
+
+        if ($difference->status !== 'pending') {
+            throw ValidationException::withMessages(['status' => ['Cash difference is not pending approval.']]);
+        }
+
+        $difference->update([
+            'status' => 'approved',
+            'approved_by' => $approver->id,
+            'approved_at' => now(),
+        ]);
+
+        return $this->cashDifferencePayload($difference->fresh());
+    }
+
+    public function rejectCashDifference(Tenant $tenant, PosCashDifference $difference, User $approver, string $reason): array
+    {
+        $this->assertTenant($tenant, $difference);
+
+        if ($difference->status !== 'pending') {
+            throw ValidationException::withMessages(['status' => ['Cash difference is not pending approval.']]);
+        }
+
+        $difference->update([
+            'status' => 'rejected',
+            'approved_by' => $approver->id,
+            'approved_at' => now(),
+            'explanation' => $reason,
+        ]);
+
+        return $this->cashDifferencePayload($difference->fresh());
+    }
+
+    public function cashierPerformance(Tenant $tenant, ?string $dateFrom = null, ?string $dateTo = null): array
+    {
+        $query = PosCashDifference::where('tenant_id', $tenant->id)
+            ->with(['user', 'shift.terminal'])
+            ->orderByDesc('created_at');
+
+        if ($dateFrom) {
+            $query->whereDate('created_at', '>=', $dateFrom);
+        }
+
+        if ($dateTo) {
+            $query->whereDate('created_at', '<=', $dateTo);
+        }
+
+        $differences = $query->get();
+
+        return $differences
+            ->groupBy('user_id')
+            ->map(function ($userDifferences, $userId) {
+                $user = $userDifferences->first()->user;
+                $overages = $userDifferences->where('type', 'overage');
+                $shortages = $userDifferences->where('type', 'shortage');
+
+                return [
+                    'user_id' => $user?->uuid,
+                    'user_name' => $user?->name ?? 'Unknown',
+                    'total_differences' => $userDifferences->count(),
+                    'overage_count' => $overages->count(),
+                    'shortage_count' => $shortages->count(),
+                    'total_overage_amount' => (float) $overages->sum('amount'),
+                    'total_shortage_amount' => (float) $shortages->sum('amount'),
+                    'net_variance' => (float) ($overages->sum('amount') - $shortages->sum('amount')),
+                    'pending_count' => $userDifferences->where('status', 'pending')->count(),
+                    'approved_count' => $userDifferences->where('status', 'approved')->count(),
+                    'rejected_count' => $userDifferences->where('status', 'rejected')->count(),
+                    'last_difference_at' => $userDifferences->first()->created_at?->toIso8601String(),
+                ];
+            })
+            ->sortByDesc('total_differences')
+            ->values()
+            ->all();
+    }
+
+    private function cashDifferencePayload(PosCashDifference $difference): array
+    {
+        return [
+            'id' => $difference->uuid,
+            'shift_id' => $difference->shift?->uuid,
+            'terminal_name' => $difference->shift?->terminal?->name,
+            'user_id' => $difference->user?->uuid,
+            'user_name' => $difference->user?->name,
+            'type' => $difference->type,
+            'amount' => (float) $difference->amount,
+            'expected_amount' => (float) $difference->expected_amount,
+            'actual_amount' => (float) $difference->actual_amount,
+            'variance' => (float) $difference->variance,
+            'reason' => $difference->reason,
+            'explanation' => $difference->explanation,
+            'status' => $difference->status,
+            'approved_by' => $difference->approvedBy?->name,
+            'approved_at' => $difference->approved_at?->toIso8601String(),
+            'created_at' => $difference->created_at?->toIso8601String(),
+        ];
     }
 
     public function createSale(Tenant $tenant, array $data, User $user, ?string $idempotencyKey = null): array
@@ -1494,6 +1651,11 @@ final class PosService
             ->first();
     }
 
+    private function assertTenant(Tenant $tenant, Model $model): void
+    {
+        abort_unless($model->tenant_id === $tenant->id, 404);
+    }
+
     /**
      * @param  list<array{method: string, amount: float, reference: ?string}>  $payments
      */
@@ -2118,6 +2280,197 @@ final class PosService
             'status' => $shift->status,
             'reconciled_at' => $shift->reconciled_at?->toIso8601String(),
         ];
+    }
+
+    public function dailySummary(Tenant $tenant, ?string $date = null): array
+    {
+        $date = $date ?? now()->toDateString();
+        $startOfDay = Carbon::parse($date)->startOfDay();
+        $endOfDay = Carbon::parse($date)->endOfDay();
+
+        $terminals = PosTerminal::where('tenant_id', $tenant->id)
+            ->with(['shifts' => function ($query) use ($startOfDay, $endOfDay) {
+                $query->whereBetween('opened_at', [$startOfDay, $endOfDay])
+                    ->with(['openedBy', 'closedBy', 'sales.payments', 'sales.user', 'returns'])
+                    ->orderByDesc('opened_at');
+            }])
+            ->orderBy('name')
+            ->get();
+
+        $terminalSummaries = [];
+        $grandTotals = [
+            'total_sales' => 0.0,
+            'total_cash_sales' => 0.0,
+            'total_mpesa_sales' => 0.0,
+            'total_card_sales' => 0.0,
+            'total_cash_collections' => 0.0,
+            'total_mpesa_collections' => 0.0,
+            'total_card_collections' => 0.0,
+            'total_returns' => 0.0,
+            'total_transactions' => 0,
+            'total_variance' => 0.0,
+            'terminals_with_variance' => 0,
+        ];
+
+        foreach ($terminals as $terminal) {
+            $shiftSummaries = [];
+            $terminalTotals = [
+                'total_sales' => 0.0,
+                'total_cash_sales' => 0.0,
+                'total_mpesa_sales' => 0.0,
+                'total_card_sales' => 0.0,
+                'total_cash_collections' => 0.0,
+                'total_mpesa_collections' => 0.0,
+                'total_card_collections' => 0.0,
+                'total_returns' => 0.0,
+                'total_transactions' => 0,
+                'total_variance' => 0.0,
+                'shifts_count' => 0,
+            ];
+
+            foreach ($terminal->shifts as $shift) {
+                $reconciliation = $this->cashReconciliation($tenant, $shift->uuid);
+                $shiftSummary = [
+                    'shift_id' => $shift->uuid,
+                    'opened_by' => $shift->openedBy?->name,
+                    'closed_by' => $shift->closedBy?->name,
+                    'opened_at' => $shift->opened_at?->toIso8601String(),
+                    'closed_at' => $shift->closed_at?->toIso8601String(),
+                    'status' => $shift->status,
+                    'reconciled_at' => $shift->reconciled_at?->toIso8601String(),
+                    'opening_float' => (float) $shift->opening_float,
+                    'expected_cash' => $reconciliation['expected_cash'],
+                    'actual_cash' => $reconciliation['actual_cash'],
+                    'cash_variance' => $reconciliation['cash_variance'],
+                    'cash_sales' => $reconciliation['cash_sales'],
+                    'cash_collections' => $reconciliation['cash_collections'],
+                    'card_sales' => $reconciliation['card_sales'],
+                    'card_collections' => $reconciliation['card_collections'],
+                    'mpesa_sales' => $reconciliation['mpesa_sales'],
+                    'mpesa_collections' => $reconciliation['mpesa_collections'],
+                    'cash_refunds' => $reconciliation['cash_refunds'],
+                    'total_sales' => $reconciliation['total_sales'],
+                    'transaction_count' => $reconciliation['transaction_count'],
+                    'return_count' => $reconciliation['return_count'],
+                    'variance_explanation' => $this->explainVariance($reconciliation),
+                    'sales_by_user' => $this->salesByUserForShift($shift),
+                    'top_products' => $this->topProductsForShift($shift),
+                ];
+
+                $shiftSummaries[] = $shiftSummary;
+
+                $terminalTotals['total_sales'] += $reconciliation['total_sales'];
+                $terminalTotals['total_cash_sales'] += $reconciliation['cash_sales'];
+                $terminalTotals['total_mpesa_sales'] += $reconciliation['mpesa_sales'];
+                $terminalTotals['total_card_sales'] += $reconciliation['card_sales'];
+                $terminalTotals['total_cash_collections'] += $reconciliation['cash_collections'];
+                $terminalTotals['total_mpesa_collections'] += $reconciliation['mpesa_collections'];
+                $terminalTotals['total_card_collections'] += $reconciliation['card_collections'];
+                $terminalTotals['total_returns'] += $reconciliation['cash_refunds'];
+                $terminalTotals['total_transactions'] += $reconciliation['transaction_count'];
+                $terminalTotals['total_variance'] += abs($reconciliation['cash_variance'] ?? 0);
+                $terminalTotals['shifts_count']++;
+
+                $grandTotals['total_sales'] += $reconciliation['total_sales'];
+                $grandTotals['total_cash_sales'] += $reconciliation['cash_sales'];
+                $grandTotals['total_mpesa_sales'] += $reconciliation['mpesa_sales'];
+                $grandTotals['total_card_sales'] += $reconciliation['card_sales'];
+                $grandTotals['total_cash_collections'] += $reconciliation['cash_collections'];
+                $grandTotals['total_mpesa_collections'] += $reconciliation['mpesa_collections'];
+                $grandTotals['total_card_collections'] += $reconciliation['card_collections'];
+                $grandTotals['total_returns'] += $reconciliation['cash_refunds'];
+                $grandTotals['total_transactions'] += $reconciliation['transaction_count'];
+                $grandTotals['total_variance'] += abs($reconciliation['cash_variance'] ?? 0);
+            }
+
+            if ($terminalTotals['total_variance'] > 0.01) {
+                $grandTotals['terminals_with_variance']++;
+            }
+
+            $terminalSummaries[] = [
+                'terminal_id' => $terminal->uuid,
+                'terminal_name' => $terminal->name,
+                'shifts' => $shiftSummaries,
+                'totals' => $terminalTotals,
+            ];
+        }
+
+        return [
+            'date' => $date,
+            'terminals' => $terminalSummaries,
+            'grand_totals' => $grandTotals,
+        ];
+    }
+
+    private function explainVariance(array $reconciliation): ?string
+    {
+        $variance = $reconciliation['cash_variance'];
+        if ($variance === null || abs($variance) < 0.01) {
+            return null;
+        }
+
+        $direction = $variance > 0 ? 'over' : 'short';
+        $amount = abs($variance);
+
+        $explanations = [];
+
+        if ($reconciliation['cash_refunds'] > 0) {
+            $explanations[] = "Cash refunds of KES {$reconciliation['cash_refunds']} were processed during this shift.";
+        }
+
+        if ($reconciliation['cash_collections'] > 0) {
+            $explanations[] = "Cash debt collections of KES {$reconciliation['cash_collections']} were recorded.";
+        }
+
+        if ($reconciliation['transaction_count'] > 50) {
+            $explanations[] = "High transaction volume ({$reconciliation['transaction_count']} sales) may increase counting errors.";
+        }
+
+        if (empty($explanations)) {
+            $explanations[] = 'No specific explanation identified. Please verify cash handling procedures.';
+        }
+
+        return "Cash {$direction} by KES {$amount}. ".implode(' ', $explanations);
+    }
+
+    private function salesByUserForShift(PosShift $shift): array
+    {
+        return $shift->sales()
+            ->whereIn('status', ['completed', 'partially_returned', 'returned'])
+            ->with('user')
+            ->get()
+            ->groupBy('user_id')
+            ->map(function ($sales, $userId) {
+                $user = $sales->first()->user;
+
+                return [
+                    'user_id' => $user?->uuid,
+                    'user_name' => $user?->name ?? 'Unknown',
+                    'sale_count' => $sales->count(),
+                    'total_amount' => (float) $sales->sum('total_amount'),
+                    'cash_amount' => (float) $sales->where('payment_method', 'cash')->sum('total_amount'),
+                    'mpesa_amount' => (float) $sales->where('payment_method', 'mpesa')->sum('total_amount'),
+                    'card_amount' => (float) $sales->where('payment_method', 'card')->sum('total_amount'),
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
+    private function topProductsForShift(PosShift $shift): array
+    {
+        return PosSaleItem::whereIn('sale_id', $shift->sales()->pluck('id'))
+            ->selectRaw('product_name, SUM(quantity) as total_quantity, SUM(line_total) as total_amount')
+            ->groupBy('product_name')
+            ->orderByDesc('total_amount')
+            ->limit(10)
+            ->get()
+            ->map(fn ($item) => [
+                'product_name' => $item->product_name,
+                'quantity' => (float) $item->total_quantity,
+                'total_amount' => (float) $item->total_amount,
+            ])
+            ->all();
     }
 
     public function listCustomers(Tenant $tenant, array $filters = []): array
@@ -3080,7 +3433,9 @@ final class PosService
             'opened_by' => $shift->openedBy?->name,
             'closed_by' => $shift->closedBy?->name,
             'opening_float' => (float) $shift->opening_float,
-            'expected_cash' => (float) $shift->expected_cash,
+            'expected_cash' => $shift->status === 'open'
+                ? (float) $shift->opening_float + $shift->totalCashSales() - $shift->totalCashRefunds()
+                : (float) $shift->expected_cash,
             'actual_cash' => $shift->actual_cash !== null ? (float) $shift->actual_cash : null,
             'cash_variance' => $shift->cash_variance !== null ? (float) $shift->cash_variance : null,
             'status' => $shift->status,

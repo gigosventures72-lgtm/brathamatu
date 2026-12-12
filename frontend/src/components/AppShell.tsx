@@ -1,12 +1,14 @@
 import { Link, useRouter, useRouterState } from "@tanstack/react-router";
 import {
   ArrowLeftRight,
+  AlertTriangle,
   BarChart3,
   Bell,
   BookOpen,
   Boxes,
   Briefcase,
   Building2,
+  Calendar,
   CalendarClock,
   ChevronDown,
   ChevronsLeft,
@@ -213,6 +215,16 @@ function useNavigation() {
           to: "/pos/shifts",
           label: "Shifts",
           icon: Timer,
+        },
+        canAny("pos.manage", "pos.reports.view") && {
+          to: "/pos/daily-summary",
+          label: "Daily summary",
+          icon: Calendar,
+        },
+        canAny("pos.manage", "pos.reports.view") && {
+          to: "/pos/cash-differences",
+          label: "Cash differences",
+          icon: AlertTriangle,
         },
         can("pos.manage") && {
           to: "/pos/terminals",

@@ -10,6 +10,7 @@ use App\Models\InventoryMovement;
 use App\Models\PosPurchase;
 use App\Models\PosReceipt;
 use App\Models\PosSale;
+use App\Models\PosShift;
 use App\Models\Product;
 use App\Models\ProductBarcode;
 use App\Models\ProductCategory;
@@ -652,6 +653,68 @@ class PosTest extends TestCase
             ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/shifts/{$closed['id']}/reconcile")
             ->assertOk()
             ->assertJsonPath('data.status', 'reconciled');
+    }
+
+    public function test_shift_close_with_variance_records_cash_difference(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner] = $this->tenantWithProduct();
+
+        $terminal = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals", ['name' => 'Till 1'])
+            ->assertCreated()
+            ->json('data');
+
+        $shift = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals/{$terminal['id']}/shifts/open", [
+                'opening_float' => 500,
+            ])
+            ->assertCreated()
+            ->json('data');
+
+        $closed = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/shifts/{$shift['id']}/close", [
+                'actual_cash' => 480,
+                'variance_reason' => 'miscount',
+                'variance_explanation' => 'Two hundred-shilling notes were miscounted.',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'closed')
+            ->assertJsonPath('data.cash_variance', -20)
+            ->json('data');
+
+        $shiftModel = PosShift::where('uuid', $closed['id'])->firstOrFail();
+        $this->assertDatabaseHas('pos_cash_differences', [
+            'tenant_id' => $tenant->id,
+            'shift_id' => $shiftModel->id,
+            'user_id' => $owner->id,
+            'type' => 'shortage',
+            'amount' => 20,
+            'status' => 'pending',
+        ]);
+
+        $differences = $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/cash-differences")
+            ->assertOk()
+            ->json('data');
+
+        $this->assertCount(1, $differences);
+        $this->assertSame('shortage', $differences[0]['type']);
+        $this->assertSame('miscount', $differences[0]['reason']);
+
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/cash-differences/{$differences[0]['id']}/approve")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'approved');
+
+        $performance = $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/cashier-performance")
+            ->assertOk()
+            ->json('data');
+
+        $this->assertCount(1, $performance);
+        $this->assertSame(1, $performance[0]['shortage_count']);
+        $this->assertSame(0, $performance[0]['overage_count']);
+        $this->assertSame(-20.0, (float) $performance[0]['net_variance']);
     }
 
     public function test_completed_sale_can_be_voided_and_restores_stock(): void

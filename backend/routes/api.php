@@ -456,6 +456,11 @@ Route::prefix('v1')->group(function (): void {
             Route::post('/tenants/{tenant:uuid}/pos/suppliers', [PosController::class, 'storeSupplier']);
             Route::get('/tenants/{tenant:uuid}/pos/suppliers/{supplier:uuid}', [PosController::class, 'supplierProfile']);
             Route::patch('/tenants/{tenant:uuid}/pos/suppliers/{supplier:uuid}', [PosController::class, 'updateSupplier']);
+            Route::get('/tenants/{tenant:uuid}/pos/daily-summary', [PosController::class, 'dailySummary']);
+            Route::get('/tenants/{tenant:uuid}/pos/cash-differences', [PosController::class, 'cashDifferences']);
+            Route::post('/tenants/{tenant:uuid}/pos/cash-differences/{cashDifference:uuid}/approve', [PosController::class, 'approveCashDifference']);
+            Route::post('/tenants/{tenant:uuid}/pos/cash-differences/{cashDifference:uuid}/reject', [PosController::class, 'rejectCashDifference']);
+            Route::get('/tenants/{tenant:uuid}/pos/cashier-performance', [PosController::class, 'cashierPerformance']);
             Route::get('/tenants/{tenant:uuid}/pos/purchases', [PosController::class, 'purchases']);
             Route::post('/tenants/{tenant:uuid}/pos/purchases', [PosController::class, 'storePurchase']);
             Route::post('/tenants/{tenant:uuid}/pos/purchases/{purchase:uuid}/receive', [PosController::class, 'receivePurchase']);

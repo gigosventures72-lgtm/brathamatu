@@ -298,6 +298,125 @@ export const posSupplierProfileSchema = z.object({
 });
 export type PosSupplierProfile = z.infer<typeof posSupplierProfileSchema>;
 
+export const posDailySummaryShiftSchema = z.object({
+  shift_id: z.string(),
+  opened_by: z.string().nullable().optional(),
+  closed_by: z.string().nullable().optional(),
+  opened_at: nullableString,
+  closed_at: nullableString,
+  status: z.string(),
+  reconciled_at: nullableString,
+  opening_float: z.number(),
+  expected_cash: z.number(),
+  actual_cash: z.number().nullable().optional(),
+  cash_variance: z.number().nullable().optional(),
+  cash_sales: z.number(),
+  cash_collections: z.number(),
+  card_sales: z.number(),
+  card_collections: z.number(),
+  mpesa_sales: z.number(),
+  mpesa_collections: z.number(),
+  cash_refunds: z.number(),
+  total_sales: z.number(),
+  transaction_count: z.number(),
+  return_count: z.number(),
+  variance_explanation: z.string().nullable().optional(),
+  sales_by_user: z.array(
+    z.object({
+      user_id: z.string().nullable().optional(),
+      user_name: z.string(),
+      sale_count: z.number(),
+      total_amount: z.number(),
+      cash_amount: z.number(),
+      mpesa_amount: z.number(),
+      card_amount: z.number(),
+    }),
+  ),
+  top_products: z.array(
+    z.object({
+      product_name: z.string(),
+      quantity: z.number(),
+      total_amount: z.number(),
+    }),
+  ),
+});
+export type PosDailySummaryShift = z.infer<typeof posDailySummaryShiftSchema>;
+
+export const posDailySummaryTerminalSchema = z.object({
+  terminal_id: z.string(),
+  terminal_name: z.string(),
+  shifts: z.array(posDailySummaryShiftSchema),
+  totals: z.object({
+    total_sales: z.number(),
+    total_cash_sales: z.number(),
+    total_mpesa_sales: z.number(),
+    total_card_sales: z.number(),
+    total_cash_collections: z.number(),
+    total_mpesa_collections: z.number(),
+    total_card_collections: z.number(),
+    total_returns: z.number(),
+    total_transactions: z.number(),
+    total_variance: z.number(),
+    shifts_count: z.number(),
+  }),
+});
+export type PosDailySummaryTerminal = z.infer<typeof posDailySummaryTerminalSchema>;
+
+export const posDailySummarySchema = z.object({
+  date: z.string(),
+  terminals: z.array(posDailySummaryTerminalSchema),
+  grand_totals: z.object({
+    total_sales: z.number(),
+    total_cash_sales: z.number(),
+    total_mpesa_sales: z.number(),
+    total_card_sales: z.number(),
+    total_cash_collections: z.number(),
+    total_mpesa_collections: z.number(),
+    total_card_collections: z.number(),
+    total_returns: z.number(),
+    total_transactions: z.number(),
+    total_variance: z.number(),
+    terminals_with_variance: z.number(),
+  }),
+});
+export type PosDailySummary = z.infer<typeof posDailySummarySchema>;
+
+export const posCashDifferenceSchema = z.object({
+  id: z.string(),
+  shift_id: z.string().nullable().optional(),
+  terminal_name: z.string().nullable().optional(),
+  user_id: z.string().nullable().optional(),
+  user_name: z.string().nullable().optional(),
+  type: z.enum(["overage", "shortage"]),
+  amount: z.number(),
+  expected_amount: z.number(),
+  actual_amount: z.number(),
+  variance: z.number(),
+  reason: z.string().nullable().optional(),
+  explanation: z.string().nullable().optional(),
+  status: z.enum(["pending", "approved", "rejected"]),
+  approved_by: z.string().nullable().optional(),
+  approved_at: nullableString,
+  created_at: nullableString,
+});
+export type PosCashDifference = z.infer<typeof posCashDifferenceSchema>;
+
+export const posCashierPerformanceSchema = z.object({
+  user_id: z.string().nullable().optional(),
+  user_name: z.string(),
+  total_differences: z.number(),
+  overage_count: z.number(),
+  shortage_count: z.number(),
+  total_overage_amount: z.number(),
+  total_shortage_amount: z.number(),
+  net_variance: z.number(),
+  pending_count: z.number(),
+  approved_count: z.number(),
+  rejected_count: z.number(),
+  last_difference_at: nullableString,
+});
+export type PosCashierPerformance = z.infer<typeof posCashierPerformanceSchema>;
+
 // ---- input schemas ----
 
 export const createTerminalInputSchema = z.object({
@@ -334,6 +453,8 @@ export type OpenShiftInput = z.infer<typeof openShiftInputSchema>;
 export const closeShiftInputSchema = z.object({
   actual_cash: z.number().min(0),
   notes: z.string().max(1000).optional(),
+  variance_reason: z.string().max(500).optional(),
+  variance_explanation: z.string().max(2000).optional(),
 });
 export type CloseShiftInput = z.infer<typeof closeShiftInputSchema>;
 
@@ -1026,6 +1147,73 @@ export async function updatePosSupplier(
   return posSupplierSchema.parse(
     await api.patch<unknown>(`/tenants/${tenantId}/pos/suppliers/${supplierId}`, input),
   );
+}
+
+export async function fetchPosDailySummary(
+  tenantId: string,
+  date?: string,
+): Promise<PosDailySummary> {
+  const params = date ? `?date=${date}` : "";
+  return posDailySummarySchema.parse(
+    await api.get<unknown>(`/tenants/${tenantId}/pos/daily-summary${params}`),
+  );
+}
+
+export async function fetchPosCashDifferences(
+  tenantId: string,
+  filters?: {
+    user_id?: string;
+    type?: "overage" | "shortage";
+    status?: "pending" | "approved" | "rejected";
+    date_from?: string;
+    date_to?: string;
+  },
+): Promise<PosCashDifference[]> {
+  const params = new URLSearchParams();
+  if (filters?.user_id) params.set("user_id", filters.user_id);
+  if (filters?.type) params.set("type", filters.type);
+  if (filters?.status) params.set("status", filters.status);
+  if (filters?.date_from) params.set("date_from", filters.date_from);
+  if (filters?.date_to) params.set("date_to", filters.date_to);
+  const query = params.toString() ? `?${params.toString()}` : "";
+  return z
+    .array(posCashDifferenceSchema)
+    .parse(await api.get<unknown>(`/tenants/${tenantId}/pos/cash-differences${query}`));
+}
+
+export async function approvePosCashDifference(
+  tenantId: string,
+  differenceId: string,
+): Promise<PosCashDifference> {
+  return posCashDifferenceSchema.parse(
+    await api.post<unknown>(`/tenants/${tenantId}/pos/cash-differences/${differenceId}/approve`),
+  );
+}
+
+export async function rejectPosCashDifference(
+  tenantId: string,
+  differenceId: string,
+  reason: string,
+): Promise<PosCashDifference> {
+  return posCashDifferenceSchema.parse(
+    await api.post<unknown>(`/tenants/${tenantId}/pos/cash-differences/${differenceId}/reject`, {
+      reason,
+    }),
+  );
+}
+
+export async function fetchPosCashierPerformance(
+  tenantId: string,
+  dateFrom?: string,
+  dateTo?: string,
+): Promise<PosCashierPerformance[]> {
+  const params = new URLSearchParams();
+  if (dateFrom) params.set("date_from", dateFrom);
+  if (dateTo) params.set("date_to", dateTo);
+  const query = params.toString() ? `?${params.toString()}` : "";
+  return z
+    .array(posCashierPerformanceSchema)
+    .parse(await api.get<unknown>(`/tenants/${tenantId}/pos/cashier-performance${query}`));
 }
 
 export async function fetchPosPurchases(tenantId: string): Promise<PosPurchase[]> {

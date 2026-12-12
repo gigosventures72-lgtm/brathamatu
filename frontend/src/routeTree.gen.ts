@@ -67,9 +67,11 @@ import { Route as portalOrdersRouteImport } from './routes/portal/orders'
 import { Route as portalShopRouteImport } from './routes/portal/shop'
 import { Route as portalStatementRouteImport } from './routes/portal/statement'
 import { Route as posBackOfficeRouteImport } from './routes/pos/back-office'
+import { Route as posCashDifferencesRouteImport } from './routes/pos/cash-differences'
 import { Route as posConfigurationRouteImport } from './routes/pos/configuration'
 import { Route as posCreditRouteImport } from './routes/pos/credit'
 import { Route as posCustomersRouteImport } from './routes/pos/customers'
+import { Route as posDailySummaryRouteImport } from './routes/pos/daily-summary'
 import { Route as posDocumentsRouteImport } from './routes/pos/documents'
 import { Route as posFraudRouteImport } from './routes/pos/fraud'
 import { Route as posPurchasesRouteImport } from './routes/pos/purchases'
@@ -412,6 +414,11 @@ const posBackOfficeRoute = posBackOfficeRouteImport.update({
   path: '/pos/back-office',
   getParentRoute: () => rootRouteImport,
 } as any)
+const posCashDifferencesRoute = posCashDifferencesRouteImport.update({
+  id: '/pos/cash-differences',
+  path: '/pos/cash-differences',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const posConfigurationRoute = posConfigurationRouteImport.update({
   id: '/pos/configuration',
   path: '/pos/configuration',
@@ -425,6 +432,11 @@ const posCreditRoute = posCreditRouteImport.update({
 const posCustomersRoute = posCustomersRouteImport.update({
   id: '/pos/customers',
   path: '/pos/customers',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const posDailySummaryRoute = posDailySummaryRouteImport.update({
+  id: '/pos/daily-summary',
+  path: '/pos/daily-summary',
   getParentRoute: () => rootRouteImport,
 } as any)
 const posDocumentsRoute = posDocumentsRouteImport.update({
@@ -756,9 +768,11 @@ export interface FileRoutesByFullPath {
   '/portal/shop': typeof portalShopRoute
   '/portal/statement': typeof portalStatementRoute
   '/pos/back-office': typeof posBackOfficeRoute
+  '/pos/cash-differences': typeof posCashDifferencesRoute
   '/pos/configuration': typeof posConfigurationRoute
   '/pos/credit': typeof posCreditRoute
   '/pos/customers': typeof posCustomersRoute
+  '/pos/daily-summary': typeof posDailySummaryRoute
   '/pos/documents': typeof posDocumentsRoute
   '/pos/fraud': typeof posFraudRoute
   '/pos/purchases': typeof posPurchasesRoute
@@ -868,9 +882,11 @@ export interface FileRoutesByTo {
   '/portal/shop': typeof portalShopRoute
   '/portal/statement': typeof portalStatementRoute
   '/pos/back-office': typeof posBackOfficeRoute
+  '/pos/cash-differences': typeof posCashDifferencesRoute
   '/pos/configuration': typeof posConfigurationRoute
   '/pos/credit': typeof posCreditRoute
   '/pos/customers': typeof posCustomersRoute
+  '/pos/daily-summary': typeof posDailySummaryRoute
   '/pos/documents': typeof posDocumentsRoute
   '/pos/fraud': typeof posFraudRoute
   '/pos/purchases': typeof posPurchasesRoute
@@ -981,9 +997,11 @@ export interface FileRoutesById {
   '/portal/shop': typeof portalShopRoute
   '/portal/statement': typeof portalStatementRoute
   '/pos/back-office': typeof posBackOfficeRoute
+  '/pos/cash-differences': typeof posCashDifferencesRoute
   '/pos/configuration': typeof posConfigurationRoute
   '/pos/credit': typeof posCreditRoute
   '/pos/customers': typeof posCustomersRoute
+  '/pos/daily-summary': typeof posDailySummaryRoute
   '/pos/documents': typeof posDocumentsRoute
   '/pos/fraud': typeof posFraudRoute
   '/pos/purchases': typeof posPurchasesRoute
@@ -1095,9 +1113,11 @@ export interface FileRouteTypes {
     | '/portal/shop'
     | '/portal/statement'
     | '/pos/back-office'
+    | '/pos/cash-differences'
     | '/pos/configuration'
     | '/pos/credit'
     | '/pos/customers'
+    | '/pos/daily-summary'
     | '/pos/documents'
     | '/pos/fraud'
     | '/pos/purchases'
@@ -1207,9 +1227,11 @@ export interface FileRouteTypes {
     | '/portal/shop'
     | '/portal/statement'
     | '/pos/back-office'
+    | '/pos/cash-differences'
     | '/pos/configuration'
     | '/pos/credit'
     | '/pos/customers'
+    | '/pos/daily-summary'
     | '/pos/documents'
     | '/pos/fraud'
     | '/pos/purchases'
@@ -1319,9 +1341,11 @@ export interface FileRouteTypes {
     | '/portal/shop'
     | '/portal/statement'
     | '/pos/back-office'
+    | '/pos/cash-differences'
     | '/pos/configuration'
     | '/pos/credit'
     | '/pos/customers'
+    | '/pos/daily-summary'
     | '/pos/documents'
     | '/pos/fraud'
     | '/pos/purchases'
@@ -1432,9 +1456,11 @@ export interface RootRouteChildren {
   portalShopRoute: typeof portalShopRoute
   portalStatementRoute: typeof portalStatementRoute
   posBackOfficeRoute: typeof posBackOfficeRoute
+  posCashDifferencesRoute: typeof posCashDifferencesRoute
   posConfigurationRoute: typeof posConfigurationRoute
   posCreditRoute: typeof posCreditRoute
   posCustomersRoute: typeof posCustomersRoute
+  posDailySummaryRoute: typeof posDailySummaryRoute
   posDocumentsRoute: typeof posDocumentsRoute
   posFraudRoute: typeof posFraudRoute
   posPurchasesRoute: typeof posPurchasesRoute
@@ -1894,6 +1920,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof posBackOfficeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/pos/cash-differences': {
+      id: '/pos/cash-differences'
+      path: '/pos/cash-differences'
+      fullPath: '/pos/cash-differences'
+      preLoaderRoute: typeof posCashDifferencesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/pos/configuration': {
       id: '/pos/configuration'
       path: '/pos/configuration'
@@ -1913,6 +1946,13 @@ declare module '@tanstack/react-router' {
       path: '/pos/customers'
       fullPath: '/pos/customers'
       preLoaderRoute: typeof posCustomersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pos/daily-summary': {
+      id: '/pos/daily-summary'
+      path: '/pos/daily-summary'
+      fullPath: '/pos/daily-summary'
+      preLoaderRoute: typeof posDailySummaryRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pos/documents': {
@@ -2321,9 +2361,11 @@ const rootRouteChildren: RootRouteChildren = {
   portalShopRoute: portalShopRoute,
   portalStatementRoute: portalStatementRoute,
   posBackOfficeRoute: posBackOfficeRoute,
+  posCashDifferencesRoute: posCashDifferencesRoute,
   posConfigurationRoute: posConfigurationRoute,
   posCreditRoute: posCreditRoute,
   posCustomersRoute: posCustomersRoute,
+  posDailySummaryRoute: posDailySummaryRoute,
   posDocumentsRoute: posDocumentsRoute,
   posFraudRoute: posFraudRoute,
   posPurchasesRoute: posPurchasesRoute,

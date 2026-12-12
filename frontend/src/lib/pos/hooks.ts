@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   acknowledgePosFraudIncident,
+  approvePosCashDifference,
   approvePosDiscountRequest,
   cancelPosDiscountRequest,
   closePosShift,
@@ -16,11 +17,14 @@ import {
   createPosTransfer,
   deletePosPurchase,
   dismissPosFraudIncident,
+  fetchPosCashDifferences,
+  fetchPosCashierPerformance,
   fetchPosCustomerProfile,
   fetchPosCustomerStatement,
   fetchPosCustomers,
   fetchPosCategories,
   fetchPosActivities,
+  fetchPosDailySummary,
   fetchPosDiscountAllowance,
   fetchPosDiscountPolicies,
   fetchPosDiscountRequests,
@@ -41,6 +45,7 @@ import {
   receivePosTransfer,
   recordPosCustomerPayment,
   recordPosSalePayment,
+  rejectPosCashDifference,
   rejectPosDiscountRequest,
   reconcilePosShift,
   resolvePosFraudIncident,
@@ -407,6 +412,78 @@ export function useUpdatePosSupplier(
         queryKey: ["tenants", tenantId, "pos", "suppliers", supplierId],
       });
     },
+  });
+}
+
+export function usePosDailySummary(tenantId: string | null | undefined, date?: string) {
+  return useQuery({
+    queryKey: ["tenants", tenantId, "pos", "daily-summary", date ?? "today"],
+    queryFn: () => fetchPosDailySummary(tenantId as string, date),
+    enabled: Boolean(tenantId),
+    retry: false,
+  });
+}
+
+export function usePosCashDifferences(
+  tenantId: string | null | undefined,
+  filters?: {
+    user_id?: string;
+    type?: "overage" | "shortage";
+    status?: "pending" | "approved" | "rejected";
+    date_from?: string;
+    date_to?: string;
+  },
+) {
+  return useQuery({
+    queryKey: ["tenants", tenantId, "pos", "cash-differences", filters],
+    queryFn: () => fetchPosCashDifferences(tenantId as string, filters),
+    enabled: Boolean(tenantId),
+    retry: false,
+  });
+}
+
+export function useApprovePosCashDifference(tenantId: string | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (differenceId: string) =>
+      approvePosCashDifference(tenantId as string, differenceId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: ["tenants", tenantId, "pos", "cash-differences"],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["tenants", tenantId, "pos", "cashier-performance"],
+      });
+    },
+  });
+}
+
+export function useRejectPosCashDifference(tenantId: string | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ differenceId, reason }: { differenceId: string; reason: string }) =>
+      rejectPosCashDifference(tenantId as string, differenceId, reason),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: ["tenants", tenantId, "pos", "cash-differences"],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["tenants", tenantId, "pos", "cashier-performance"],
+      });
+    },
+  });
+}
+
+export function usePosCashierPerformance(
+  tenantId: string | null | undefined,
+  dateFrom?: string,
+  dateTo?: string,
+) {
+  return useQuery({
+    queryKey: ["tenants", tenantId, "pos", "cashier-performance", dateFrom, dateTo],
+    queryFn: () => fetchPosCashierPerformance(tenantId as string, dateFrom, dateTo),
+    enabled: Boolean(tenantId),
+    retry: false,
   });
 }
 

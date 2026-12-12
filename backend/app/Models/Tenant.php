@@ -201,6 +201,14 @@ class Tenant extends Model
     }
 
     /**
+     * Named for nested route model binding (/tenants/{tenant}/pos/cash-differences/{cashDifference}).
+     */
+    public function cashDifferences(): HasMany
+    {
+        return $this->hasMany(PosCashDifference::class);
+    }
+
+    /**
      * Named for nested route model binding (/tenants/{tenant}/pos/discount-requests/{discountRequest}).
      */
     public function discountRequests(): HasMany

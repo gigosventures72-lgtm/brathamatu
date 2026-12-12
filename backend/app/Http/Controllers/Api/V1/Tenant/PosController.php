@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Tenant;
 
 use App\Http\Controllers\Api\V1\Tenant\Concerns\ChecksTenantAccess;
 use App\Http\Controllers\Controller;
+use App\Models\PosCashDifference;
 use App\Models\PosCustomer;
 use App\Models\PosPurchase;
 use App\Models\PosSale;
@@ -129,6 +130,8 @@ final class PosController extends Controller
         $data = $request->validate([
             'actual_cash' => ['required', 'numeric', 'min:0'],
             'notes' => ['nullable', 'string', 'max:1000'],
+            'variance_reason' => ['nullable', 'string', 'max:500'],
+            'variance_explanation' => ['nullable', 'string', 'max:2000'],
         ]);
 
         return ApiResponse::success($pos->closeShift($shift, $data, $request->user()));
@@ -263,6 +266,48 @@ final class PosController extends Controller
         $this->assertAnyCan($request, $tenant, ['pos.manage']);
 
         return ApiResponse::success($pos->listSuppliers($tenant));
+    }
+
+    public function dailySummary(Request $request, Tenant $tenant, PosService $pos): JsonResponse
+    {
+        $this->assertAnyCan($request, $tenant, ['pos.manage', 'pos.reports.view']);
+        $date = $request->query('date');
+
+        return ApiResponse::success($pos->dailySummary($tenant, $date));
+    }
+
+    public function cashDifferences(Request $request, Tenant $tenant, PosService $pos): JsonResponse
+    {
+        $this->assertAnyCan($request, $tenant, ['pos.manage', 'pos.reports.view']);
+        $filters = $request->only(['user_id', 'type', 'status', 'date_from', 'date_to']);
+
+        return ApiResponse::success($pos->listCashDifferences($tenant, $filters));
+    }
+
+    public function approveCashDifference(Request $request, Tenant $tenant, PosCashDifference $cashDifference, PosService $pos): JsonResponse
+    {
+        $this->assertAnyCan($request, $tenant, ['pos.manage']);
+
+        return ApiResponse::success($pos->approveCashDifference($tenant, $cashDifference, $request->user()));
+    }
+
+    public function rejectCashDifference(Request $request, Tenant $tenant, PosCashDifference $cashDifference, PosService $pos): JsonResponse
+    {
+        $this->assertAnyCan($request, $tenant, ['pos.manage']);
+        $data = $request->validate([
+            'reason' => ['required', 'string', 'max:500'],
+        ]);
+
+        return ApiResponse::success($pos->rejectCashDifference($tenant, $cashDifference, $request->user(), $data['reason']));
+    }
+
+    public function cashierPerformance(Request $request, Tenant $tenant, PosService $pos): JsonResponse
+    {
+        $this->assertAnyCan($request, $tenant, ['pos.manage', 'pos.reports.view']);
+        $dateFrom = $request->query('date_from');
+        $dateTo = $request->query('date_to');
+
+        return ApiResponse::success($pos->cashierPerformance($tenant, $dateFrom, $dateTo));
     }
 
     public function supplierProfile(Request $request, Tenant $tenant, PosSupplier $supplier, PosService $pos): JsonResponse
