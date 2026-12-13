@@ -588,6 +588,126 @@ paths:
                         properties:
                           logged_out: { type: boolean }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+  /auth/mfa/enroll:
+    post:
+      summary: Start TOTP two-factor enrolment (returns secret and otpauth URL)
+      responses:
+        '200':
+          description: Pending enrolment secret
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          secret: { type: string }
+                          otpauth_url: { type: string }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /auth/mfa/confirm:
+    post:
+      summary: Confirm MFA enrolment with a valid TOTP code; returns one-time recovery codes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string, maxLength: 12 }
+      responses:
+        '200':
+          description: MFA enabled; recovery codes shown once
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          mfa_enabled: { type: boolean }
+                          recovery_codes:
+                            type: array
+                            items: { type: string }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /auth/mfa/disable:
+    post:
+      summary: Disable MFA (requires password and a valid TOTP or recovery code)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password, code]
+              properties:
+                password: { type: string }
+                code: { type: string, maxLength: 12 }
+      responses:
+        '200':
+          description: MFA disabled
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          mfa_enabled: { type: boolean }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /auth/mfa/challenge:
+    post:
+      summary: Complete a login that requires a second factor (TOTP or recovery code)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mfa_token, code]
+              properties:
+                mfa_token: { type: string, minLength: 32, maxLength: 128 }
+                code: { type: string, maxLength: 12 }
+                device_name: { type: string, maxLength: 120 }
+                desktop_device:
+                  type: object
+                  properties:
+                    installation_id: { type: string, format: uuid }
+                    platform: { type: string, enum: [windows, macos, linux] }
+                    architecture: { type: string, enum: [x64, arm64] }
+                    app_version: { type: string }
+      responses:
+        '200':
+          description: Second factor verified; session issued
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          user: { $ref: '#/components/schemas/User' }
+                          token: { type: string, nullable: true }
+                          session: { type: boolean }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/RateLimited' }
   /me:
     get:
       summary: Current authenticated user
