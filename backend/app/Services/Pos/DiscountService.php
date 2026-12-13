@@ -88,22 +88,17 @@ final class DiscountService
 
         $policy = $this->applicablePolicy($tenant, $terminal, $activity, $user, $scope, $variant);
 
-        if ($policy !== null) {
-            if ($policy->max_percent !== null && $type === 'percentage' && $value > (float) $policy->max_percent) {
-                throw ValidationException::withMessages([
-                    'value' => ['This policy allows at most '.$policy->max_percent.'% discount.'],
-                ]);
-            }
-            if ($policy->max_amount !== null && $discountAmount > (float) $policy->max_amount + 0.005) {
-                throw ValidationException::withMessages([
-                    'value' => ['This policy allows at most '.$policy->max_amount.' as a discount.'],
-                ]);
-            }
-        }
+        // Policy limits are self-service ceilings: discounts within them may be
+        // applied directly, while anything above them must be authorised first.
+        $exceedsLimit = $policy !== null && (
+            ($policy->max_percent !== null && $type === 'percentage' && $value > (float) $policy->max_percent)
+            || ($policy->max_amount !== null && $discountAmount > (float) $policy->max_amount + 0.005)
+        );
 
         $canApprove = $user->hasPermission('pos.discount.approve', $tenant->id);
         $requiresApproval = ! $canApprove && (
-            $policy === null
+            $exceedsLimit
+            || $policy === null
             || $policy->requires_approval
             || ($policy->approval_threshold !== null && $discountAmount >= (float) $policy->approval_threshold)
         );
@@ -177,10 +172,12 @@ final class DiscountService
                 $this->assertDiscountAllowance($tenant, $shift, $locked->requester, $locked->id);
             }
 
+            // Approval authorises the requested amount: policy limits only gate
+            // self-service discounts, so an approved over-limit request is
+            // honoured in full (still capped by the sale basis).
             $amount = min(
                 (float) $locked->discount_amount,
                 (float) $locked->basis_amount,
-                $locked->policy?->max_amount !== null ? (float) $locked->policy->max_amount : PHP_FLOAT_MAX,
             );
 
             $locked->update([
@@ -289,7 +286,11 @@ final class DiscountService
         }
 
         $approvedAmount = round((float) $request->approved_amount, 2);
-        $policyCap = $request->policy?->max_amount !== null ? (float) $request->policy->max_amount : null;
+        // Policy amount caps constrain self-service discounts only; requests
+        // that went through approval were explicitly authorised by a manager.
+        $policyCap = $request->policy?->max_amount !== null && ! $request->requires_approval
+            ? (float) $request->policy->max_amount
+            : null;
 
         if ($request->scope === 'sale') {
             // The cart may change after approval (items added, held and resumed,

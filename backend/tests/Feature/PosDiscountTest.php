@@ -345,10 +345,10 @@ class PosDiscountTest extends TestCase
         $this->assertArrayHasKey('items.0.unit_price', $response->json('error.details') ?? []);
     }
 
-    public function test_discount_policy_caps_and_can_auto_approve_within_limits(): void
+    public function test_discount_policy_limits_require_approval_above_the_ceiling(): void
     {
         $context = $this->posTenant();
-        ['tenant' => $tenant, 'owner' => $owner, 'cashier' => $cashier] = $context;
+        ['tenant' => $tenant, 'owner' => $owner, 'cashier' => $cashier, 'manager' => $manager] = $context;
 
         $this->as($owner, $tenant)
             ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/discount-policies", [
@@ -359,15 +359,6 @@ class PosDiscountTest extends TestCase
                 'approval_threshold' => 40,
             ])
             ->assertCreated();
-
-        $this->as($cashier, $tenant)
-            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/discount-requests", $this->requestPayload(
-                $context['terminal'],
-                $context['variant'],
-                ['value' => 20],
-            ))
-            ->assertUnprocessable()
-            ->assertJsonPath('error.details.value.0', 'This policy allows at most 15.00% discount.');
 
         $autoApproved = $this->as($cashier, $tenant)
             ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/discount-requests", $this->requestPayload(
@@ -400,6 +391,84 @@ class PosDiscountTest extends TestCase
 
         $this->assertSame('pending', $overThreshold['status']);
         $this->assertTrue($overThreshold['requires_approval']);
+
+        // Above the percentage ceiling the request is not rejected — it is
+        // routed to a manager for authorisation first.
+        $overLimit = $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/discount-requests", $this->requestPayload(
+                $context['terminal'],
+                $context['variant'],
+                ['value' => 20],
+            ))
+            ->assertCreated()
+            ->json('data');
+
+        $this->assertSame('pending', $overLimit['status']);
+        $this->assertTrue($overLimit['requires_approval']);
+        $this->assertSame('Standard courtesy', $overLimit['policy']);
+
+        // A manager authorises it, then the cashier completes the sale.
+        $this->as($manager, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/discount-requests/{$overLimit['id']}/approve")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'approved');
+
+        $this->assertEquals(60.0, PosDiscountRequest::where('uuid', $overLimit['id'])->value('approved_amount'));
+
+        $sale = $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", $this->salePayload(
+                $context['terminal'],
+                $context['variant'],
+                ['discount_request_id' => $overLimit['id']],
+            ))
+            ->assertCreated()
+            ->json('data');
+
+        $this->assertEquals(60.0, $sale['discount_amount']);
+        $this->assertEquals(240.0, $sale['total_amount']);
+    }
+
+    public function test_role_scoped_policy_limits_only_apply_to_that_role(): void
+    {
+        $context = $this->posTenant();
+        ['tenant' => $tenant, 'owner' => $owner, 'cashier' => $cashier, 'manager' => $manager] = $context;
+
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/discount-policies", [
+                'name' => 'Cashier courtesy limit',
+                'discount_scope' => 'sale',
+                'role_slug' => 'pos-cashier',
+                'max_percent' => 10,
+                'requires_approval' => false,
+            ])
+            ->assertCreated();
+
+        // The cashier is capped at 10%: 15% goes to approval.
+        $cashierRequest = $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/discount-requests", $this->requestPayload(
+                $context['terminal'],
+                $context['variant'],
+                ['value' => 15],
+            ))
+            ->assertCreated()
+            ->json('data');
+
+        $this->assertSame('pending', $cashierRequest['status']);
+        $this->assertTrue($cashierRequest['requires_approval']);
+        $this->assertSame('Cashier courtesy limit', $cashierRequest['policy']);
+
+        // The same discount from a manager is not bound by the cashier policy.
+        $managerRequest = $this->as($manager, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/discount-requests", $this->requestPayload(
+                $context['terminal'],
+                $context['variant'],
+                ['value' => 15],
+            ))
+            ->assertCreated()
+            ->json('data');
+
+        $this->assertSame('approved', $managerRequest['status']);
+        $this->assertFalse($managerRequest['requires_approval']);
     }
 
     public function test_line_discount_request_applies_only_to_the_matching_cart_lines(): void

@@ -979,6 +979,7 @@ export const saveDiscountPolicyInputSchema = z.object({
   name: z.string().min(1, "Policy name is required").max(200),
   status: z.enum(["active", "inactive"]).optional(),
   discount_scope: z.enum(["sale", "line"]).optional(),
+  role_slug: z.string().min(1).max(60).nullable().optional(),
   max_percent: z.number().min(0).max(100).nullable().optional(),
   max_amount: z.number().min(0).nullable().optional(),
   requires_approval: z.boolean().optional(),

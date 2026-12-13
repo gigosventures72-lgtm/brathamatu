@@ -11,6 +11,7 @@ import {
   useRejectPosDiscountRequest,
   useUpdatePosDiscountPolicy,
 } from "../../lib/pos/hooks";
+import { useTenantRoles } from "../../lib/auth/hooks";
 
 function errorText(error: unknown, fallback: string): string {
   return error instanceof ApiError ? error.message : fallback;
@@ -26,9 +27,11 @@ export function PosDiscountsPanel({ tenantId }: { tenantId: string | undefined }
   const updatePolicy = useUpdatePosDiscountPolicy(tenantId);
   const approveRequest = useApprovePosDiscountRequest(tenantId);
   const rejectRequest = useRejectPosDiscountRequest(tenantId);
+  const roles = useTenantRoles(tenantId, canManagePos);
 
   const [name, setName] = useState("");
   const [scope, setScope] = useState<"sale" | "line">("sale");
+  const [roleSlug, setRoleSlug] = useState("");
   const [maxPercent, setMaxPercent] = useState("");
   const [maxAmount, setMaxAmount] = useState("");
   const [threshold, setThreshold] = useState("");
@@ -41,6 +44,7 @@ export function PosDiscountsPanel({ tenantId }: { tenantId: string | undefined }
       {
         name: name.trim(),
         discount_scope: scope,
+        role_slug: roleSlug === "" ? null : roleSlug,
         max_percent: maxPercent === "" ? null : Number(maxPercent),
         max_amount: maxAmount === "" ? null : Number(maxAmount),
         approval_threshold: threshold === "" ? null : Number(threshold),
@@ -49,6 +53,7 @@ export function PosDiscountsPanel({ tenantId }: { tenantId: string | undefined }
       {
         onSuccess: () => {
           setName("");
+          setRoleSlug("");
           setMaxPercent("");
           setMaxAmount("");
           setThreshold("");
@@ -80,6 +85,19 @@ export function PosDiscountsPanel({ tenantId }: { tenantId: string | undefined }
                 <option value="sale">Whole sale</option>
                 <option value="line">Single product line</option>
               </Select>
+              <Select
+                label="Applies to role"
+                value={roleSlug}
+                onChange={(event) => setRoleSlug(event.target.value)}
+                hint="Limit this policy to a staff role, e.g. POS Cashier. Leave as all roles to apply to everyone."
+              >
+                <option value="">All roles</option>
+                {(roles.data ?? []).map((role) => (
+                  <option key={role.slug} value={role.slug}>
+                    {role.name}
+                  </option>
+                ))}
+              </Select>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Field
                   label="Max percent"
@@ -90,6 +108,7 @@ export function PosDiscountsPanel({ tenantId }: { tenantId: string | undefined }
                   value={maxPercent}
                   onChange={(event) => setMaxPercent(event.target.value)}
                   placeholder="No limit"
+                  hint="Discounts above this need approval"
                 />
                 <Field
                   label="Max amount (KES)"
@@ -133,7 +152,14 @@ export function PosDiscountsPanel({ tenantId }: { tenantId: string | undefined }
           <Table headers={["Name", "Scope", "Limits", "Approval", "Status", ""]}>
             {(policies.data ?? []).map((policy) => (
               <tr key={policy.id} className="hover:bg-gray-50">
-                <td className="px-4 py-3 font-medium">{policy.name}</td>
+                <td className="px-4 py-3 font-medium">
+                  {policy.name}
+                  {policy.role_slug && (
+                    <span className="block text-xs font-normal text-gray-500">
+                      Role: {policy.role_slug}
+                    </span>
+                  )}
+                </td>
                 <td className="px-4 py-3 text-gray-600">{policy.discount_scope}</td>
                 <td className="px-4 py-3 text-gray-600">
                   {policy.max_percent !== null ? `${policy.max_percent}%` : "—"}
