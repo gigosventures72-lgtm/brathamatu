@@ -7,6 +7,7 @@ import {
   Building2,
   CalendarClock,
   Check,
+  ChevronDown,
   ClipboardCheck,
   Coins,
   CreditCard,
@@ -43,7 +44,7 @@ import {
   formatOperatingMode,
   formatStatusLabel,
 } from "../../lib/formatting";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { StatusBadge } from "../stocktake/shared";
 import { PlatformDashboard } from "./PlatformDashboard";
 import { PosTradingOverview } from "./PosTradingOverview";
@@ -95,6 +96,7 @@ const setupStepIcons: Record<string, ReactNode> = {
 };
 
 export function DashboardPage() {
+  const [setupGuideOpen, setSetupGuideOpen] = useState(false);
   const { data: user, isLoading } = useCurrentUser();
   const { data: dashboard } = useDashboard();
   const workspace = dashboard?.workspace ?? "onboarding";
@@ -626,110 +628,148 @@ export function DashboardPage() {
       {workspace === "tenant" && tenantActions.length > 0 && <QuickBar actions={tenantActions} />}
 
       {showSetupGuide && (
-        <Panel
-          title={setupGuideTitle}
-          description={setupGuideDescription}
-          actions={
-            <span className="flex flex-wrap items-center gap-3">
-              {nextSetupStep && (
-                <button
-                  type="button"
-                  disabled={updateSetup.isPending}
-                  onClick={() => openSetupStep(nextSetupStep)}
-                  className={primaryLink}
-                >
-                  Continue setup
-                </button>
-              )}
-              <Link
-                to="/business/onboarding"
-                className="text-sm font-medium text-ws-gold underline-offset-4 hover:underline"
-              >
-                Open full setup guide
-              </Link>
-              <span className="rounded-full border border-ws-gold/30 bg-ws-gold-soft px-3 py-1 text-xs font-medium text-ws-gold">
-                {completedSetupSteps} of {guidedSetupSteps.length} steps complete
-              </span>
-            </span>
-          }
-        >
-          <div
-            className="mb-4 flex gap-1.5"
-            role="progressbar"
-            aria-label="Setup progress"
-            aria-valuemin={0}
-            aria-valuemax={guidedSetupSteps.length}
-            aria-valuenow={completedSetupSteps}
-          >
-            {setupSteps.map((step) => (
+        <section className="ws-card overflow-hidden">
+          <div className="flex items-center gap-2 px-4 py-3 sm:px-5">
+            <button
+              type="button"
+              onClick={() => setSetupGuideOpen((open) => !open)}
+              aria-expanded={setupGuideOpen}
+              className="flex min-w-0 flex-1 items-center gap-3 text-left"
+            >
               <span
-                key={step.id}
-                className={`h-1.5 flex-1 rounded-full transition-colors ${
-                  step.status === "completed" ? "bg-ws-gold" : "bg-ws-raised"
-                }`}
-              />
-            ))}
-          </div>
-          <ol className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {setupSteps.map((step) => {
-              const done = step.status === "completed";
-              const isNext = step.id === nextSetupStep?.id;
-              return (
-                <li key={step.id}>
-                  <button
-                    type="button"
-                    disabled={updateSetup.isPending}
-                    onClick={() => openSetupStep(step)}
-                    className={`flex h-full w-full items-start gap-3 rounded-xl border p-3 text-left transition-all hover:-translate-y-0.5 disabled:opacity-60 ${
-                      isNext
-                        ? "border-ws-info/50 bg-ws-info-soft/60 hover:border-ws-info/70 hover:bg-ws-info-soft"
-                        : "border-ws-line bg-ws-sunken/50 hover:border-ws-info/30 hover:bg-ws-raised"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-ws-gold-soft text-ws-gold"
+                aria-hidden
+              >
+                <ClipboardCheck className="h-4 w-4" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold text-ws-text">
+                  {setupGuideTitle}
+                </span>
+                <span className="block truncate text-xs text-ws-muted">
+                  {completedSetupSteps} of {guidedSetupSteps.length} steps complete
+                  {nextSetupStep ? ` · next: ${nextSetupStep.title}` : ""}
+                </span>
+              </span>
+              <span className="hidden w-44 shrink-0 gap-1 md:flex" aria-hidden>
+                {setupSteps.map((step) => (
+                  <span
+                    key={step.id}
+                    className={`h-1 flex-1 rounded-full transition-colors ${
+                      step.status === "completed" ? "bg-ws-gold" : "bg-ws-raised"
                     }`}
-                  >
-                    <span
-                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl [&_svg]:h-4 [&_svg]:w-4 ${
-                        done
-                          ? "bg-ws-gold-soft text-ws-gold"
-                          : isNext
-                            ? "bg-ws-info-soft text-ws-info"
-                            : "bg-ws-raised text-ws-faint"
-                      }`}
-                      aria-hidden
-                    >
-                      {done ? (
-                        <Check className="h-4 w-4" strokeWidth={3} />
-                      ) : (
-                        (setupStepIcons[step.id] ?? <ClipboardCheck />)
-                      )}
-                    </span>
-                    <span className="min-w-0">
-                      <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                        <span className="text-sm font-medium text-ws-text">{step.title}</span>
-                        {isNext && (
-                          <span className="text-[10px] font-semibold uppercase tracking-wide text-ws-info">
-                            Up next
+                  />
+                ))}
+              </span>
+              <ChevronDown
+                className={`h-4 w-4 shrink-0 text-ws-muted transition-transform ${
+                  setupGuideOpen ? "rotate-180" : ""
+                }`}
+                aria-hidden
+              />
+            </button>
+            {nextSetupStep && (
+              <button
+                type="button"
+                disabled={updateSetup.isPending}
+                onClick={() => openSetupStep(nextSetupStep)}
+                className={primaryLink}
+              >
+                Continue
+              </button>
+            )}
+          </div>
+
+          {setupGuideOpen && (
+            <div className="border-t border-ws-line px-4 pb-5 pt-4 sm:px-5">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <p className="min-w-0 flex-1 text-xs text-ws-muted">{setupGuideDescription}</p>
+                <Link
+                  to="/business/onboarding"
+                  className="shrink-0 text-sm font-medium text-ws-gold underline-offset-4 hover:underline"
+                >
+                  Open full setup guide
+                </Link>
+              </div>
+              <div
+                className="mb-4 flex gap-1.5"
+                role="progressbar"
+                aria-label="Setup progress"
+                aria-valuemin={0}
+                aria-valuemax={guidedSetupSteps.length}
+                aria-valuenow={completedSetupSteps}
+              >
+                {setupSteps.map((step) => (
+                  <span
+                    key={step.id}
+                    className={`h-1.5 flex-1 rounded-full transition-colors ${
+                      step.status === "completed" ? "bg-ws-gold" : "bg-ws-raised"
+                    }`}
+                  />
+                ))}
+              </div>
+              <ol className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                {setupSteps.map((step) => {
+                  const done = step.status === "completed";
+                  const isNext = step.id === nextSetupStep?.id;
+                  return (
+                    <li key={step.id}>
+                      <button
+                        type="button"
+                        disabled={updateSetup.isPending}
+                        onClick={() => openSetupStep(step)}
+                        className={`flex h-full w-full items-start gap-3 rounded-xl border p-3 text-left transition-all hover:-translate-y-0.5 disabled:opacity-60 ${
+                          isNext
+                            ? "border-ws-info/50 bg-ws-info-soft/60 hover:border-ws-info/70 hover:bg-ws-info-soft"
+                            : "border-ws-line bg-ws-sunken/50 hover:border-ws-info/30 hover:bg-ws-raised"
+                        }`}
+                      >
+                        <span
+                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl [&_svg]:h-4 [&_svg]:w-4 ${
+                            done
+                              ? "bg-ws-gold-soft text-ws-gold"
+                              : isNext
+                                ? "bg-ws-info-soft text-ws-info"
+                                : "bg-ws-raised text-ws-faint"
+                          }`}
+                          aria-hidden
+                        >
+                          {done ? (
+                            <Check className="h-4 w-4" strokeWidth={3} />
+                          ) : (
+                            (setupStepIcons[step.id] ?? <ClipboardCheck />)
+                          )}
+                        </span>
+                        <span className="min-w-0">
+                          <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                            <span className="text-sm font-medium text-ws-text">{step.title}</span>
+                            {isNext && (
+                              <span className="text-[10px] font-semibold uppercase tracking-wide text-ws-info">
+                                Up next
+                              </span>
+                            )}
                           </span>
-                        )}
-                      </span>
-                      <span className="mt-1 block text-xs text-ws-faint">
-                        {done
-                          ? "Complete · review"
-                          : isNext
-                            ? "Continue this step"
-                            : `${step.required ? "Required" : "Optional"} · not started`}
-                      </span>
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
-          {updateSetup.isError && (
-            <div className="mt-4">
-              <Alert kind="error">Your setup step could not be opened. Please try again.</Alert>
+                          <span className="mt-1 block text-xs text-ws-faint">
+                            {done
+                              ? "Complete · review"
+                              : isNext
+                                ? "Continue this step"
+                                : `${step.required ? "Required" : "Optional"} · not started`}
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+              {updateSetup.isError && (
+                <div className="mt-4">
+                  <Alert kind="error">Your setup step could not be opened. Please try again.</Alert>
+                </div>
+              )}
             </div>
           )}
-        </Panel>
+        </section>
       )}
 
       {workspace === "onboarding" && (
