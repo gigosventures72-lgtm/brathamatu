@@ -1,4 +1,5 @@
 import { Children, isValidElement, useEffect, useId, useRef, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import type {
   ButtonHTMLAttributes,
   InputHTMLAttributes,
@@ -286,6 +287,7 @@ export function StatCard({
   footer,
   accent = false,
   loading = false,
+  to,
 }: {
   label: string;
   value: ReactNode;
@@ -294,12 +296,13 @@ export function StatCard({
   footer?: ReactNode;
   accent?: boolean;
   loading?: boolean;
+  to?: string;
 }) {
-  return (
+  const card = (
     <div
       className={`ws-card group relative overflow-hidden transition-all duration-300 hover:-translate-y-0.5 hover:shadow-ws-pop ${
         accent ? "border-ws-gold/25" : ""
-      }`}
+      } ${to ? "cursor-pointer" : ""}`}
     >
       {accent && (
         <span
@@ -334,6 +337,14 @@ export function StatCard({
       )}
     </div>
   );
+  if (to) {
+    return (
+      <Link to={to} className="block rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ws-gold">
+        {card}
+      </Link>
+    );
+  }
+  return card;
 }
 
 export function Skeleton({ className = "h-4 w-full" }: { className?: string }) {
