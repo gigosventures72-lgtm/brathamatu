@@ -47,7 +47,7 @@ final class StocktakeJobController extends Controller
         $this->assertAnyCan($request, $tenant, self::VIEW_PERMISSIONS);
 
         $filters = $request->validate([
-            'status' => ['nullable', 'string', 'max:40'],
+            'status' => ['nullable', 'string', 'max:200'],
             'search' => ['nullable', 'string', 'max:120'],
             'priority' => ['nullable', Rule::in(['low', 'normal', 'high', 'critical'])],
             'page' => ['nullable', 'integer', 'min:1'],
@@ -56,7 +56,12 @@ final class StocktakeJobController extends Controller
         $query = StocktakeJob::query()
             ->where('tenant_id', $tenant->id)
             ->with(['requester', 'latestQuote', 'deposit'])
-            ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
+            ->when($filters['status'] ?? null, function ($query, $status): void {
+                $statuses = array_values(array_filter(array_map('trim', explode(',', (string) $status))));
+                count($statuses) > 1
+                    ? $query->whereIn('status', $statuses)
+                    : $query->where('status', $statuses[0] ?? $status);
+            })
             ->when($filters['priority'] ?? null, fn ($query, $priority) => $query->where('priority', $priority))
             ->when($filters['search'] ?? null, function ($query, $search): void {
                 $query->where(function ($inner) use ($search): void {

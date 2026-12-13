@@ -86,13 +86,23 @@ function CustomerDashboard({ data }: { data: Extract<PortalOverview, { type: "cu
           value={formatMoney(stats.balance)}
           accent={stats.balance > 0}
           hint={stats.balance > 0 ? "Please settle at your convenience" : "You're all paid up"}
+          to="/portal/statement"
         />
         <StatCard
           label="Credit limit"
           value={stats.credit_limit !== null ? formatMoney(stats.credit_limit) : "No limit"}
+          to="/portal/statement"
         />
-        <StatCard label="Lifetime purchases" value={formatMoney(stats.lifetime_total)} />
-        <StatCard label="Amount collected" value={formatMoney(stats.amount_collected)} />
+        <StatCard
+          label="Lifetime purchases"
+          value={formatMoney(stats.lifetime_total)}
+          to="/portal/orders"
+        />
+        <StatCard
+          label="Amount collected"
+          value={formatMoney(stats.amount_collected)}
+          to="/portal/statement"
+        />
       </div>
       {(stats.overdue_balance > 0 || stats.overdue_sales > 0) && (
         <Alert kind="warning">
@@ -202,12 +212,21 @@ function SupplierDashboard({ data }: { data: Extract<PortalOverview, { type: "su
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Total orders" value={String(data.stats.total_purchases)} />
-        <StatCard label="Open orders" value={String(data.stats.open_orders)} />
-        <StatCard label="Lifetime value" value={formatMoney(data.stats.lifetime_total)} />
+        <StatCard
+          label="Total orders"
+          value={String(data.stats.total_purchases)}
+          to="/portal/orders"
+        />
+        <StatCard label="Open orders" value={String(data.stats.open_orders)} to="/portal/orders" />
+        <StatCard
+          label="Lifetime value"
+          value={formatMoney(data.stats.lifetime_total)}
+          to="/portal/orders"
+        />
         <StatCard
           label="Last order"
           value={data.stats.last_order_at ? formatDate(data.stats.last_order_at) : "—"}
+          to="/portal/orders"
         />
       </div>
 

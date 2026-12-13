@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { useState, type FormEvent } from "react";
+import { useRouteSearch } from "../../lib/router-search";
+import { useEffect, useState, type FormEvent } from "react";
 import { Download, PackagePlus, Ruler, Tags, Upload } from "lucide-react";
 import {
   Alert,
@@ -815,10 +816,10 @@ function ImportDetail({ tenantId, importId }: { tenantId: string; importId: stri
         )}
 
         <div className="grid gap-3 sm:grid-cols-4">
-          <StatCard label="Rows" value={item.total_rows} />
-          <StatCard label="Valid" value={item.valid_rows} />
-          <StatCard label="Duplicates" value={item.duplicate_rows} />
-          <StatCard label="Errors" value={item.error_rows} />
+          <StatCard label="Rows" value={item.total_rows} to="#preview" />
+          <StatCard label="Valid" value={item.valid_rows} to="#preview" />
+          <StatCard label="Duplicates" value={item.duplicate_rows} to="#preview" />
+          <StatCard label="Errors" value={item.error_rows} to="#preview" />
         </div>
 
         {!locked && item.canonical_fields.length > 0 && (
@@ -870,7 +871,7 @@ function ImportDetail({ tenantId, importId }: { tenantId: string; importId: stri
         )}
 
         {item.rows.length > 0 && (
-          <div>
+          <div id="preview">
             <h3 className="mb-2 text-sm font-semibold text-gray-900">Preview</h3>
             <Table headers={["Row", "Status", "Name", "SKU", "Barcode", "Issues"]}>
               {item.rows.map((row) => (
@@ -1793,7 +1794,19 @@ export function CataloguePage() {
   const { data: user, isLoading } = useCurrentUser();
   const tenantId = user?.current_tenant?.id;
   const summary = useCatalogueSummary(tenantId);
-  const [tab, setTab] = useState<Tab>("products");
+  const searchParams = useRouteSearch();
+  const urlTab = typeof searchParams.tab === "string" ? searchParams.tab : "";
+  const [tab, setTab] = useState<Tab>(() =>
+    (["products", "imports", "units", "intelligence"] as const).includes(urlTab as Tab)
+      ? (urlTab as Tab)
+      : "products",
+  );
+
+  useEffect(() => {
+    if ((["products", "imports", "units", "intelligence"] as const).includes(urlTab as Tab)) {
+      setTab(urlTab as Tab);
+    }
+  }, [urlTab]);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [productFormSignal, setProductFormSignal] = useState(0);
@@ -1919,11 +1932,13 @@ export function CataloguePage() {
             label="Active products"
             value={data.product_count}
             hint={`${data.categories_count} categories · limit 30,000`}
+            to="/business/catalogue?tab=products"
           />
           <StatCard
             label="Barcodes"
             value={data.barcodes_count}
             hint="Across all sellable variants"
+            to="/business/catalogue?tab=products"
           />
           <StatCard
             label="Current version"
@@ -1933,6 +1948,7 @@ export function CataloguePage() {
                 ? `${data.current_version.product_count} products`
                 : "Created on first product"
             }
+            to="/business/catalogue?tab=imports"
           />
           <StatCard
             label="Catalogue readiness"
@@ -1942,6 +1958,7 @@ export function CataloguePage() {
                 ? "Ready to scope a stock-taking request"
                 : "Add active products to continue"
             }
+            to="/business/catalogue?tab=intelligence"
           />
         </div>
       )}

@@ -113,9 +113,18 @@ export function PosSupplierProfilePage() {
       />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
-        <StatCard label="Total orders" value={String(stats.total_orders)} icon={<Truck />} />
-        <StatCard label="Open orders" value={String(stats.open_orders)} />
-        <StatCard label="Total purchases" value={formatMoney(stats.total_purchases, "KES")} />
+        <StatCard
+          label="Total orders"
+          value={String(stats.total_orders)}
+          icon={<Truck />}
+          to="#orders"
+        />
+        <StatCard label="Open orders" value={String(stats.open_orders)} to="#orders" />
+        <StatCard
+          label="Total purchases"
+          value={formatMoney(stats.total_purchases, "KES")}
+          to="#orders"
+        />
       </div>
 
       <Card title="Supplier details" icon={<Building2 />}>
@@ -160,42 +169,44 @@ export function PosSupplierProfilePage() {
         </div>
       </Card>
 
-      <Card title="Purchase orders" icon={<Truck />}>
-        {purchases.length === 0 ? (
-          <EmptyState
-            title="No purchases yet"
-            description="Stock purchases from this supplier will appear here."
-          />
-        ) : (
-          <Table headers={["Reference", "Date", "Items", "Total", "Status"]}>
-            {purchases.map((purchase) => (
-              <tr key={purchase.id} className="hover:bg-ws-raised/50">
-                <td className="px-4 py-3 font-medium text-ws-text">{purchase.reference}</td>
-                <td className="px-4 py-3 text-ws-muted">
-                  {purchase.created_at ? formatDateTime(purchase.created_at) : "—"}
-                </td>
-                <td className="px-4 py-3 text-ws-muted">{purchase.items.length} lines</td>
-                <td className="px-4 py-3 font-medium text-ws-text">
-                  {formatMoney(purchase.total_amount, purchase.currency)}
-                </td>
-                <td className="px-4 py-3">
-                  <Badge
-                    tone={
-                      purchase.status === "received"
-                        ? "green"
-                        : purchase.status === "ordered" || purchase.status === "partial"
-                          ? "amber"
-                          : "gray"
-                    }
-                  >
-                    {purchase.status}
-                  </Badge>
-                </td>
-              </tr>
-            ))}
-          </Table>
-        )}
-      </Card>
+      <div id="orders" style={{ scrollMarginTop: 80 }}>
+        <Card title="Purchase orders" icon={<Truck />}>
+          {purchases.length === 0 ? (
+            <EmptyState
+              title="No purchases yet"
+              description="Stock purchases from this supplier will appear here."
+            />
+          ) : (
+            <Table headers={["Reference", "Date", "Items", "Total", "Status"]}>
+              {purchases.map((purchase) => (
+                <tr key={purchase.id} className="hover:bg-ws-raised/50">
+                  <td className="px-4 py-3 font-medium text-ws-text">{purchase.reference}</td>
+                  <td className="px-4 py-3 text-ws-muted">
+                    {purchase.created_at ? formatDateTime(purchase.created_at) : "—"}
+                  </td>
+                  <td className="px-4 py-3 text-ws-muted">{purchase.items.length} lines</td>
+                  <td className="px-4 py-3 font-medium text-ws-text">
+                    {formatMoney(purchase.total_amount, purchase.currency)}
+                  </td>
+                  <td className="px-4 py-3">
+                    <Badge
+                      tone={
+                        purchase.status === "received"
+                          ? "green"
+                          : purchase.status === "ordered" || purchase.status === "partial"
+                            ? "amber"
+                            : "gray"
+                      }
+                    >
+                      {purchase.status}
+                    </Badge>
+                  </td>
+                </tr>
+              ))}
+            </Table>
+          )}
+        </Card>
+      </div>
 
       {editOpen && (
         <Dialog open onOpenChange={(next) => !next && setEditOpen(false)}>

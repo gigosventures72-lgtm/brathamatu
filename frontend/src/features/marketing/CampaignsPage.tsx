@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useRouteSearch } from "../../lib/router-search";
+import { useEffect, useState } from "react";
 import {
   Alert,
   Badge,
@@ -120,8 +121,14 @@ export function CampaignsPage() {
   const canApprove = user?.permissions.includes("campaigns.approve") ?? false;
   const canSpend = user?.permissions.includes("campaigns.spend") ?? false;
 
-  const [filter, setFilter] = useState("");
+  const searchParams = useRouteSearch();
+  const urlStatus = typeof searchParams.status === "string" ? searchParams.status : "";
+  const [filter, setFilter] = useState(urlStatus);
   const campaigns = useCampaigns({ status: filter || undefined });
+
+  useEffect(() => {
+    setFilter(urlStatus);
+  }, [urlStatus]);
   const pages = useMarketingPages({ status: "published" });
   const createCampaign = useCreateCampaign();
   const updateCampaign = useUpdateCampaign();
@@ -359,10 +366,26 @@ export function CampaignsPage() {
       {notice && !error && <Alert kind="success">{notice}</Alert>}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Draft" value={counts.draft ?? 0} />
-        <StatCard label="Awaiting approval" value={counts.review ?? 0} />
-        <StatCard label="Approved" value={counts.approved ?? 0} />
-        <StatCard label="Active" value={counts.active ?? 0} />
+        <StatCard
+          label="Draft"
+          value={counts.draft ?? 0}
+          to="/platform/marketing/campaigns?status=draft"
+        />
+        <StatCard
+          label="Awaiting approval"
+          value={counts.review ?? 0}
+          to="/platform/marketing/campaigns?status=review"
+        />
+        <StatCard
+          label="Approved"
+          value={counts.approved ?? 0}
+          to="/platform/marketing/campaigns?status=approved"
+        />
+        <StatCard
+          label="Active"
+          value={counts.active ?? 0}
+          to="/platform/marketing/campaigns?status=active"
+        />
       </div>
 
       {canManage && (

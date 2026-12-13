@@ -21,7 +21,7 @@ final class LeadController extends Controller
     {
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:120'],
-            'status' => ['nullable', Rule::in(MarketingLead::STATUSES)],
+            'status' => ['nullable', 'string', 'max:200'],
             'type' => ['nullable', Rule::in(MarketingLead::TYPES)],
             'source' => ['nullable', 'string', 'max:40'],
             'assignee' => ['nullable', 'string', 'max:40'],
@@ -154,7 +154,7 @@ final class LeadController extends Controller
     {
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:120'],
-            'status' => ['nullable', Rule::in(MarketingLead::STATUSES)],
+            'status' => ['nullable', 'string', 'max:200'],
             'type' => ['nullable', Rule::in(MarketingLead::TYPES)],
             'source' => ['nullable', 'string', 'max:40'],
             'assignee' => ['nullable', 'string', 'max:40'],

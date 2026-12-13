@@ -324,21 +324,25 @@ export function AutomationPage() {
           label="Workflows"
           value={list.length}
           hint={`${list.filter((w) => w.status === "active").length} active`}
+          to="#workflows"
         />
         <StatCard
           label="Runs recorded"
           value={list.reduce((total, w) => total + w.stats.runs, 0)}
           hint="Every trigger is logged"
+          to="#workflows"
         />
         <StatCard
           label="Completed"
           value={list.reduce((total, w) => total + w.stats.completed, 0)}
           hint="All steps executed"
+          to="#workflows"
         />
         <StatCard
           label="Blocked or failed"
           value={list.reduce((total, w) => total + w.stats.blocked + w.stats.failed, 0)}
           hint="Consent, provider or errors"
+          to="#workflows"
         />
       </div>
 
@@ -349,6 +353,7 @@ export function AutomationPage() {
       )}
 
       <Card
+        id="workflows"
         title="Workflows"
         actions={
           canManage ? (

@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from "react";
+import { useRouteSearch } from "../../lib/router-search";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   Alert,
   Badge,
@@ -174,22 +175,46 @@ function OverviewTab({ onOpenPayments }: { onOpenPayments: () => void }) {
           label="Collected today"
           value={formatMoney(data.collected_today)}
           hint="Settled payments only"
+          to="/platform/finance?tab=payments"
         />
-        <StatCard label="Collected this month" value={formatMoney(data.collected_this_month)} />
+        <StatCard
+          label="Collected this month"
+          value={formatMoney(data.collected_this_month)}
+          to="/platform/finance?tab=payments"
+        />
         <StatCard
           label="Awaiting verification"
           value={data.awaiting_verification}
           hint="Bank and manual payments"
+          to="/platform/finance?tab=payments&status=pending"
         />
         <StatCard
           label="Refunds pending"
           value={data.refunds_requested}
           hint="Requested or approved"
+          to="/platform/finance?tab=refunds&status=requested"
         />
-        <StatCard label="Processing" value={data.processing} hint="Provider payments in flight" />
-        <StatCard label="Failed payments" value={data.failed_payments} />
-        <StatCard label="Jobs awaiting deposit" value={data.awaiting_deposit_jobs} />
-        <StatCard label="Jobs awaiting balance" value={data.awaiting_balance_jobs} />
+        <StatCard
+          label="Processing"
+          value={data.processing}
+          hint="Provider payments in flight"
+          to="/platform/finance?tab=payments&status=processing"
+        />
+        <StatCard
+          label="Failed payments"
+          value={data.failed_payments}
+          to="/platform/finance?tab=payments&status=failed"
+        />
+        <StatCard
+          label="Jobs awaiting deposit"
+          value={data.awaiting_deposit_jobs}
+          to="/platform/stocktaking-jobs?status=awaiting_deposit,deposit_pending_verification"
+        />
+        <StatCard
+          label="Jobs awaiting balance"
+          value={data.awaiting_balance_jobs}
+          to="/platform/stocktaking-jobs?status=awaiting_balance_payment,payment_pending_verification"
+        />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -295,7 +320,9 @@ function PaymentsTab({
   canRecord: boolean;
   onRefund: (payment: FinancePayment) => void;
 }) {
-  const [status, setStatus] = useState("");
+  const searchParams = useRouteSearch();
+  const urlStatus = typeof searchParams.status === "string" ? searchParams.status : "";
+  const [status, setStatus] = useState(urlStatus);
   const [method, setMethod] = useState("");
   const [purpose, setPurpose] = useState("");
   const [search, setSearch] = useState("");
@@ -304,6 +331,11 @@ function PaymentsTab({
   const [error, setError] = useState<string | null>(null);
   const query = useFinancePayments({ status, method, purpose, search, page });
   const verify = useVerifyFinancePayment();
+
+  useEffect(() => {
+    setStatus(urlStatus);
+    setPage(1);
+  }, [urlStatus]);
 
   function verifyPayment(payment: FinancePayment, decision: "confirm" | "fail") {
     setError(null);
@@ -988,7 +1020,9 @@ function RefundsTab({
   canApprove: boolean;
   prefill: { id: string; amount: number } | null;
 }) {
-  const [status, setStatus] = useState("");
+  const searchParams = useRouteSearch();
+  const urlStatus = typeof searchParams.status === "string" ? searchParams.status : "";
+  const [status, setStatus] = useState(urlStatus);
   const [page, setPage] = useState(1);
   const [paymentId, setPaymentId] = useState(prefill?.id ?? "");
   const [amount, setAmount] = useState(prefill ? prefill.amount.toFixed(2) : "");
@@ -998,6 +1032,11 @@ function RefundsTab({
   const query = useFinanceRefunds({ status, page });
   const create = useCreateFinanceRefund();
   const decide = useDecideFinanceRefund();
+
+  useEffect(() => {
+    setStatus(urlStatus);
+    setPage(1);
+  }, [urlStatus]);
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -1246,8 +1285,18 @@ function RefundsTab({
 
 export function FinanceWorkspacePage() {
   const { data: user, isLoading } = useCurrentUser();
-  const [tab, setTab] = useState<Tab>("overview");
+  const searchParams = useRouteSearch();
+  const urlTab = typeof searchParams.tab === "string" ? searchParams.tab : "";
+  const [tab, setTab] = useState<Tab>(() =>
+    (Object.keys(TAB_LABELS) as Tab[]).includes(urlTab as Tab) ? (urlTab as Tab) : "overview",
+  );
   const [refundPrefill, setRefundPrefill] = useState<{ id: string; amount: number } | null>(null);
+
+  useEffect(() => {
+    if ((Object.keys(TAB_LABELS) as Tab[]).includes(urlTab as Tab)) {
+      setTab(urlTab as Tab);
+    }
+  }, [urlTab]);
 
   if (isLoading) return <PageLoader label="Loading finance workspace…" />;
 

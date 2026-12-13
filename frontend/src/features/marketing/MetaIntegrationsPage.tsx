@@ -342,21 +342,25 @@ export function MetaIntegrationsPage() {
               label="Pages"
               value={status?.counts.pages ?? 0}
               hint={`${status?.counts.instagram_accounts ?? 0} Instagram accounts`}
+              to="/platform/marketing/social"
             />
             <StatCard
               label="Ad accounts"
               value={status?.counts.ad_accounts ?? 0}
               hint={`${status?.counts.business_accounts ?? 0} business accounts`}
+              to="/platform/marketing/campaigns"
             />
             <StatCard
               label="Campaigns"
               value={status?.counts.campaigns ?? 0}
               hint="Imported ad campaign rows"
+              to="/platform/marketing/campaigns"
             />
             <StatCard
               label="Social posts"
               value={status?.counts.social_posts ?? 0}
               hint={`${status?.counts.published_posts ?? 0} published`}
+              to="/platform/marketing/social"
             />
           </div>
           <p className="mt-4 text-sm text-gray-500">

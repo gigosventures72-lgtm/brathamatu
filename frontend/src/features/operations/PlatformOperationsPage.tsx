@@ -54,16 +54,38 @@ export function PlatformOperationsPage() {
       />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-6">
-        <StatCard label="Active jobs" value={data.summary.active_jobs} />
-        <StatCard label="Counting" value={data.summary.in_progress} hint="Jobs in progress" />
-        <StatCard label="Awaiting check-in" value={data.summary.awaiting_check_in} />
-        <StatCard label="Unassigned" value={data.summary.unassigned} />
+        <StatCard
+          label="Active jobs"
+          value={data.summary.active_jobs}
+          to="/platform/stocktaking-jobs?status=assigned,awaiting_worker_acceptance,scheduled,in_progress,paused,count_submitted,quality_review,recount_required,awaiting_tenant_review,tenant_correction_requested,disputed"
+        />
+        <StatCard
+          label="Counting"
+          value={data.summary.in_progress}
+          hint="Jobs in progress"
+          to="/platform/stocktaking-jobs?status=in_progress"
+        />
+        <StatCard
+          label="Awaiting check-in"
+          value={data.summary.awaiting_check_in}
+          to="/platform/stocktaking-jobs?status=scheduled"
+        />
+        <StatCard
+          label="Unassigned"
+          value={data.summary.unassigned}
+          to="/platform/stocktaking-jobs?status=approved_for_execution,awaiting_assignment"
+        />
         <StatCard
           label="SOP pending"
           value={data.summary.sop_pending}
           hint="No acknowledgement yet"
+          to="/platform/stocktaking-jobs?status=scheduled,in_progress,paused"
         />
-        <StatCard label="Overdue" value={data.summary.overdue} />
+        <StatCard
+          label="Overdue"
+          value={data.summary.overdue}
+          to="/platform/stocktaking-jobs?status=scheduled,in_progress,paused,count_submitted,quality_review,recount_required"
+        />
       </div>
 
       <Card

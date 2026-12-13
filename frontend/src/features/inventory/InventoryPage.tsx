@@ -1,4 +1,5 @@
-import { Fragment, useState, type FormEvent } from "react";
+import { useRouteSearch } from "../../lib/router-search";
+import { Fragment, useEffect, useState, type FormEvent } from "react";
 import {
   Alert,
   Badge,
@@ -177,6 +178,7 @@ function OverviewPanel({
           label="Quantity on hand"
           value={quantity(stats.total_quantity)}
           hint={`${stats.balance_rows} balance rows · ${stats.tracked_variants} tracked variants`}
+          to="/business/inventory?tab=balances"
         />
         <StatCard
           label="Stock value"
@@ -190,16 +192,19 @@ function OverviewPanel({
               ? "Cost value at current catalogue cost"
               : "Your role cannot view cost values"
           }
+          to="/business/inventory?tab=balances"
         />
         <StatCard
           label="Movements (30 days)"
           value={stats.movements_30_days}
           hint={`${stats.locations} stock locations`}
+          to="/business/inventory?tab=movements"
         />
         <StatCard
           label="Expiry watch"
           value={stats.expiring_batches}
           hint={`${stats.expired_batches} expired · ${stats.serials_in_stock} serials in stock`}
+          to="/business/inventory/alerts"
         />
       </div>
 
@@ -1895,7 +1900,25 @@ export function InventoryPage() {
   const { data: user, isLoading } = useCurrentUser();
   const tenantId = user?.current_tenant?.id;
   const summary = useInventorySummary(tenantId);
-  const [tab, setTab] = useState<Tab>("overview");
+  const searchParams = useRouteSearch();
+  const urlTab = typeof searchParams.tab === "string" ? searchParams.tab : "";
+  const [tab, setTab] = useState<Tab>(() =>
+    (["overview", "balances", "movements", "snapshots", "tracking"] as const).includes(
+      urlTab as Tab,
+    )
+      ? (urlTab as Tab)
+      : "overview",
+  );
+
+  useEffect(() => {
+    if (
+      (["overview", "balances", "movements", "snapshots", "tracking"] as const).includes(
+        urlTab as Tab,
+      )
+    ) {
+      setTab(urlTab as Tab);
+    }
+  }, [urlTab]);
 
   if (isLoading) return <PageLoader />;
   if (!tenantId) return <Alert kind="error">Select a business before managing inventory.</Alert>;

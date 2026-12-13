@@ -82,6 +82,7 @@ export function AnalyticsPage() {
           label="Sessions"
           value={formatNumber(data?.sessions ?? 0)}
           hint={`${formatNumber(data?.page_views ?? 0)} page views`}
+          to="#traffic"
         />
         <StatCard
           label="Conversions"
@@ -91,21 +92,24 @@ export function AnalyticsPage() {
               ? `${data.conversion_rate}% of sessions`
               : "No consented sessions yet"
           }
+          to="#funnel"
         />
         <StatCard
           label="Lead-matched"
           value={formatNumber(data?.lead_conversions ?? 0)}
           hint="Server-side form conversions"
+          to="/platform/marketing/leads"
         />
         <StatCard
           label="Analytics consent"
           value={consent?.grant_rate != null ? `${consent.grant_rate}%` : "—"}
           hint={`${consent?.analytics_granted ?? 0} granted · ${consent?.necessary_only ?? 0} necessary only`}
+          to="#events"
         />
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <Card title="Last days of consented traffic">
+        <Card id="traffic" title="Last days of consented traffic">
           <div className="flex h-32 items-end gap-1" data-testid="analytics-daily">
             {(data?.daily ?? []).map((day) => (
               <div
@@ -122,7 +126,7 @@ export function AnalyticsPage() {
           </p>
         </Card>
 
-        <Card title="Lead funnel">
+        <Card id="funnel" title="Lead funnel">
           {funnel.data?.stages ? (
             <div className="space-y-2" data-testid="analytics-funnel">
               {funnel.data.stages.map((stage) => (
@@ -268,7 +272,7 @@ export function AnalyticsPage() {
         </Card>
       </div>
 
-      <Card title="Recent consented events">
+      <Card id="events" title="Recent consented events">
         <Table
           headers={["Event", "Path", "Device", "Campaign", "When"]}
           empty={

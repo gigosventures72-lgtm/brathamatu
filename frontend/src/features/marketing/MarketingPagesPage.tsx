@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { useState, type FormEvent } from "react";
+import { useRouteSearch } from "../../lib/router-search";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   Alert,
   Badge,
@@ -32,8 +33,10 @@ const statusTone: Record<PageStatus, "gray" | "green" | "red" | "amber"> = {
 };
 
 export function MarketingPagesPage() {
+  const searchParams = useRouteSearch();
+  const urlStatus = typeof searchParams.status === "string" ? searchParams.status : "";
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState(urlStatus);
   const [type, setType] = useState("");
   const [showCreate, setShowCreate] = useState(false);
   const [title, setTitle] = useState("");
@@ -45,6 +48,10 @@ export function MarketingPagesPage() {
   const canEdit = user?.permissions.includes("cms.edit") ?? false;
   const pages = useMarketingPages({ search, status, type });
   const createPage = useCreateMarketingPage();
+
+  useEffect(() => {
+    setStatus(urlStatus);
+  }, [urlStatus]);
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -154,6 +161,9 @@ export function MarketingPagesPage() {
               {value}
             </option>
           ))}
+          {status.includes(",") && (
+            <option value={status}>Multiple statuses ({status.split(",").length})</option>
+          )}
         </Select>
         <Select
           label="Type"

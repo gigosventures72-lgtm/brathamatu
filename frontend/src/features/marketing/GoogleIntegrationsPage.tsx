@@ -338,21 +338,25 @@ export function GoogleIntegrationsPage() {
               label="Search properties"
               value={status?.counts.search_properties ?? 0}
               hint={`${status?.counts.search_metric_rows ?? 0} daily rows`}
+              to="/platform/marketing/analytics"
             />
             <StatCard
               label="GA4 properties"
               value={status?.counts.ga4_properties ?? 0}
               hint={`${status?.counts.ga4_metric_rows ?? 0} daily rows`}
+              to="/platform/marketing/analytics"
             />
             <StatCard
               label="Business accounts"
               value={status?.counts.business_accounts ?? 0}
               hint={`${status?.counts.business_locations ?? 0} locations`}
+              to="/platform/marketing/analytics"
             />
             <StatCard
               label="Tag Manager containers"
               value={status?.counts.gtm_containers ?? 0}
               hint="Read-only container audit"
+              to="/platform/marketing/analytics"
             />
           </div>
         </Card>

@@ -115,21 +115,25 @@ export function PosDailySummaryPage() {
           label="Total sales"
           value={formatMoney(grand_totals.total_sales, "KES")}
           icon={<TrendingUp />}
+          to="/pos/daily-summary"
         />
         <StatCard
           label="Transactions"
           value={String(grand_totals.total_transactions)}
           icon={<FileText />}
+          to="/pos/daily-summary"
         />
         <StatCard
           label="Cash variance"
           value={formatMoney(grand_totals.total_variance, "KES")}
           icon={<AlertTriangle />}
+          to="/pos/cash-differences"
         />
         <StatCard
           label="Terminals with variance"
           value={String(grand_totals.terminals_with_variance)}
           icon={<Users />}
+          to="/pos/cash-differences"
         />
       </div>
 

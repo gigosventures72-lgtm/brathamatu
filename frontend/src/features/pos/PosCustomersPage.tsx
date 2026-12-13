@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { useRouteSearch } from "../../lib/router-search";
 import { ArrowLeft, Search, UserPlus, Users } from "lucide-react";
 import {
   Alert,
@@ -36,8 +37,11 @@ export function PosCustomersPage() {
   const canView = permissions.includes("pos.sales.create") || permissions.includes("pos.manage");
   const canManage = permissions.includes("pos.manage");
 
+  const searchParams = useRouteSearch();
+  const urlShow = typeof searchParams.show === "string" ? searchParams.show : "";
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [showFilter, setShowFilter] = useState(urlShow);
   const [notice, setNotice] = useState<string | null>(null);
   const [editingCustomer, setEditingCustomer] = useState<PosCustomer | null>(null);
   const [creditLimit, setCreditLimit] = useState("");
@@ -94,20 +98,36 @@ export function PosCustomersPage() {
     };
   }, [rows]);
 
+  const monthAgo = useMemo(() => Date.now() - 30 * DAY_MS, []);
   const sorted = useMemo(
     () =>
-      [...rows].sort((a, b) => {
-        const aTime = a.created_at ? new Date(a.created_at).getTime() : 0;
-        const bTime = b.created_at ? new Date(b.created_at).getTime() : 0;
-        return bTime - aTime;
-      }),
-    [rows],
+      [...rows]
+        .filter((customer) => {
+          if (showFilter === "active" && !customer.active) return false;
+          if (showFilter === "recent" && customer.created_at) {
+            const created = new Date(customer.created_at).getTime();
+            if (!Number.isFinite(created) || created < monthAgo) return false;
+          } else if (showFilter === "recent") {
+            return false;
+          }
+          return true;
+        })
+        .sort((a, b) => {
+          const aTime = a.created_at ? new Date(a.created_at).getTime() : 0;
+          const bTime = b.created_at ? new Date(b.created_at).getTime() : 0;
+          return bTime - aTime;
+        }),
+    [rows, showFilter, monthAgo],
   );
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 300);
     return () => window.clearTimeout(timer);
   }, [search]);
+
+  useEffect(() => {
+    setShowFilter(urlShow);
+  }, [urlShow]);
 
   if (!canView) {
     return (
@@ -146,18 +166,21 @@ export function PosCustomersPage() {
           value={stats.total}
           icon={<Users />}
           loading={customers.isLoading}
+          to="/pos/customers"
         />
         <StatCard
           label="Active customers"
           value={stats.active}
           icon={<Users />}
           loading={customers.isLoading}
+          to="/pos/customers?show=active"
         />
         <StatCard
           label="Added in last 30 days"
           value={stats.recent}
           icon={<UserPlus />}
           loading={customers.isLoading}
+          to="/pos/customers?show=recent"
         />
       </div>
 
@@ -180,6 +203,20 @@ export function PosCustomersPage() {
               </div>
             }
           >
+            {showFilter && (
+              <div className="mb-3 flex items-center justify-between gap-2 rounded-xl border border-ws-info/30 bg-ws-info-soft px-3 py-2 text-xs text-ws-info">
+                <span>
+                  Showing {showFilter === "active" ? "active" : "recently added"} customers only
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowFilter("")}
+                  className="font-medium underline"
+                >
+                  Show all
+                </button>
+              </div>
+            )}
             {customers.isLoading ? (
               <PageLoader label="Loading customers…" />
             ) : customers.isError ? (

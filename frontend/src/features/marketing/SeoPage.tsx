@@ -124,8 +124,13 @@ export function SeoPage() {
                   label="Published pages"
                   value={diagnostics.data.summary.pages}
                   hint={`${diagnostics.data.summary.indexable_pages} indexable`}
+                  to="/platform/marketing/pages?status=published"
                 />
-                <StatCard label="Active redirects" value={diagnostics.data.summary.redirects} />
+                <StatCard
+                  label="Active redirects"
+                  value={diagnostics.data.summary.redirects}
+                  to="#redirects"
+                />
                 <StatCard
                   label="Issues found"
                   value={diagnostics.data.summary.issues}
@@ -134,15 +139,21 @@ export function SeoPage() {
                       ? "No SEO issues detected"
                       : "Review the sections below"
                   }
+                  to="#issues"
                 />
                 <StatCard
                   label="Orphan pages"
                   value={diagnostics.data.summary.orphan_pages}
                   hint="No inbound internal links"
+                  to="#issues"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" data-testid="seo-issue-counts">
+              <div
+                id="issues"
+                className="grid grid-cols-2 gap-2 sm:grid-cols-4"
+                data-testid="seo-issue-counts"
+              >
                 {issueLabels.map(({ key, label }) => {
                   const count = diagnostics.data?.summary[key] ?? 0;
                   return (
@@ -164,7 +175,7 @@ export function SeoPage() {
       </Card>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <Card title="Redirects">
+        <Card id="redirects" title="Redirects">
           <div className="space-y-4">
             {redirects.isLoading ? (
               <PageLoader />
@@ -307,6 +318,7 @@ export function SeoPage() {
         </Card>
 
         <Card
+          id="vitals"
           title="Core Web Vitals"
           actions={
             <div className="flex items-center gap-2">
@@ -346,10 +358,23 @@ export function SeoPage() {
                   label="LCP p75"
                   value={formatMs(vitals.data.summary.lcp_p75)}
                   hint={`${vitals.data.summary.lcp_good_pct ?? "—"}% good`}
+                  to="#vitals"
                 />
-                <StatCard label="CLS p75" value={formatMetric(vitals.data.summary.cls_p75)} />
-                <StatCard label="INP p75" value={formatMs(vitals.data.summary.inp_p75)} />
-                <StatCard label="TTFB p75" value={formatMs(vitals.data.summary.ttfb_p75)} />
+                <StatCard
+                  label="CLS p75"
+                  value={formatMetric(vitals.data.summary.cls_p75)}
+                  to="#vitals"
+                />
+                <StatCard
+                  label="INP p75"
+                  value={formatMs(vitals.data.summary.inp_p75)}
+                  to="#vitals"
+                />
+                <StatCard
+                  label="TTFB p75"
+                  value={formatMs(vitals.data.summary.ttfb_p75)}
+                  to="#vitals"
+                />
               </div>
               <p className="text-xs text-gray-500">
                 {vitals.data.summary.samples} samples in the last {vitals.data.window_days} days ·{" "}

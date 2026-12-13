@@ -106,21 +106,25 @@ export function MarketingOverviewPage() {
           label="Pages"
           value={formatNumber(data?.pages.total ?? 0)}
           hint={`${data?.pages.live ?? 0} live`}
+          to="/platform/marketing/pages"
         />
         <StatCard
           label="Awaiting review"
           value={formatNumber((statuses?.review ?? 0) + (statuses?.approved ?? 0))}
           hint={`${statuses?.scheduled ?? 0} scheduled`}
+          to="/platform/marketing/pages?status=review,approved"
         />
         <StatCard
           label="Media assets"
           value={formatNumber(data?.media.assets ?? 0)}
           hint={`${formatNumber(Math.round((data?.media.storage_bytes ?? 0) / 1024))} KB stored`}
+          to="/platform/marketing/media"
         />
         <StatCard
           label="Testimonials"
           value={formatNumber(data?.content.testimonials ?? 0)}
           hint={`${data?.content.approved_testimonials ?? 0} approved`}
+          to="/platform/marketing/content"
         />
       </div>
 

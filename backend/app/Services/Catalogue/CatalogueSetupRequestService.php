@@ -79,7 +79,10 @@ final class CatalogueSetupRequestService
             ->orderByDesc('id');
 
         if (! empty($filters['status'])) {
-            $query->where('status', $filters['status']);
+            $statuses = array_values(array_filter(array_map('trim', explode(',', (string) $filters['status']))));
+            count($statuses) > 1
+                ? $query->whereIn('status', $statuses)
+                : $query->where('status', $statuses[0] ?? $filters['status']);
         }
         if (! empty($filters['search'])) {
             $search = '%'.$filters['search'].'%';

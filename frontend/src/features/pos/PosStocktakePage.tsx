@@ -142,16 +142,19 @@ export function PosStocktakePage() {
           label="Catalogue products"
           value={eligibility?.product_count ?? 0}
           hint={`Minimum ${eligibility?.minimum_required ?? 0} for commissioning`}
+          to="/business/catalogue"
         />
         <StatCard
           label="Catalogue ready"
           value={eligibility?.catalogue_readiness ? "Yes" : "No"}
           hint={eligibility?.catalogue_readiness ? "Threshold met" : "Add more products"}
+          to="/business/catalogue"
         />
         <StatCard
           label="Open commissions"
           value={existingOpen}
           hint={existingOpen > 0 ? "Authorise or decline first" : "No blocking jobs"}
+          to="/pos/stocktake#commissions"
         />
         <StatCard
           label="Prepaid agreement"
@@ -161,6 +164,7 @@ export function PosStocktakePage() {
               ? "Can commission below threshold"
               : "Standard commissioning"
           }
+          to="/pos/stocktake#commission"
         />
       </div>
 
@@ -172,7 +176,7 @@ export function PosStocktakePage() {
       )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-4">
+        <div className="lg:col-span-4" id="commission" style={{ scrollMarginTop: 80 }}>
           <Card title="New commission">
             <div className="space-y-4">
               <Field
@@ -247,7 +251,7 @@ export function PosStocktakePage() {
           </Card>
         </div>
 
-        <div className="lg:col-span-8">
+        <div className="lg:col-span-8" id="commissions" style={{ scrollMarginTop: 80 }}>
           <Card title={`POS commissions (${jobs.length})`}>
             {jobs.length === 0 ? (
               <p className="py-8 text-center text-sm text-gray-500">

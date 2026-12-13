@@ -1,3 +1,4 @@
+import { useRouteSearch } from "../../lib/router-search";
 import { useEffect, useMemo, useState } from "react";
 import { ShieldAlert, ShieldCheck, Clock, AlertTriangle, CheckCircle2 } from "lucide-react";
 import {
@@ -51,8 +52,15 @@ export function PosFraudPage() {
   const tenantId = user?.current_tenant?.id;
   const canManage = user?.permissions.includes("pos.manage") ?? false;
 
-  const [statusFilter, setStatusFilter] = useState<"" | PosFraudStatus>("open");
-  const [severityFilter, setSeverityFilter] = useState<"" | PosFraudSeverity>("");
+  const searchParams = useRouteSearch();
+  const urlStatus = typeof searchParams.status === "string" ? searchParams.status : "";
+  const urlSeverity = typeof searchParams.severity === "string" ? searchParams.severity : "";
+  const [statusFilter, setStatusFilter] = useState<"" | PosFraudStatus>(
+    (urlStatus || "open") as "" | PosFraudStatus,
+  );
+  const [severityFilter, setSeverityFilter] = useState<"" | PosFraudSeverity>(
+    (urlSeverity || "") as "" | PosFraudSeverity,
+  );
   const [ruleFilter, setRuleFilter] = useState("");
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -81,6 +89,12 @@ export function PosFraudPage() {
     }, 300);
     return () => window.clearTimeout(timer);
   }, [search]);
+
+  useEffect(() => {
+    setStatusFilter((urlStatus || "open") as "" | PosFraudStatus);
+    setSeverityFilter((urlSeverity || "") as "" | PosFraudSeverity);
+    setPage(1);
+  }, [urlStatus, urlSeverity]);
   const acknowledge = useAcknowledgePosFraudIncident(canManage ? tenantId : undefined);
   const resolve = useResolvePosFraudIncident(canManage ? tenantId : undefined);
   const dismiss = useDismissPosFraudIncident(canManage ? tenantId : undefined);
@@ -126,6 +140,7 @@ export function PosFraudPage() {
           icon={<ShieldAlert />}
           loading={incidents.isLoading}
           hint={summary ? `${summary.acknowledged} acknowledged` : undefined}
+          to="/pos/fraud?status=open"
         />
         <StatCard
           label="High / critical open"
@@ -133,12 +148,14 @@ export function PosFraudPage() {
           icon={<AlertTriangle />}
           loading={incidents.isLoading}
           hint="Needs immediate review"
+          to="/pos/fraud?status=open"
         />
         <StatCard
           label="Critical open"
           value={summary?.critical_open ?? 0}
           icon={<ShieldCheck />}
           loading={incidents.isLoading}
+          to="/pos/fraud?severity=critical"
         />
         <StatCard
           label="Flagged today"
@@ -146,6 +163,7 @@ export function PosFraudPage() {
           icon={<Clock />}
           loading={incidents.isLoading}
           hint={`${summary?.resolved ?? 0} resolved · ${summary?.dismissed ?? 0} dismissed`}
+          to="/pos/fraud"
         />
       </div>
 

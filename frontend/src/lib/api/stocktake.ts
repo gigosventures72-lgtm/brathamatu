@@ -577,13 +577,11 @@ export async function payTenantJob(
   input: PaymentInput,
   idempotencyKey: string,
 ) {
-  return z
-    .object({ payment: stocktakePaymentSchema, job: tenantStocktakeJobSchema })
-    .parse(
-      await api.postWithHeaders(`/tenants/${tenantId}/stocktake-jobs/${jobId}/payments`, input, {
-        "Idempotency-Key": idempotencyKey,
-      }),
-    );
+  return z.object({ payment: stocktakePaymentSchema, job: tenantStocktakeJobSchema }).parse(
+    await api.postWithHeaders(`/tenants/${tenantId}/stocktake-jobs/${jobId}/payments`, input, {
+      "Idempotency-Key": idempotencyKey,
+    }),
+  );
 }
 
 export async function simulateTenantPayment(

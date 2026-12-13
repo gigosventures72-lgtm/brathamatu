@@ -268,7 +268,13 @@ final class LeadService
                 ->orWhere('phone', 'like', $search));
         }
         if (! empty($filters['status'])) {
-            $query->where('status', $filters['status']);
+            $statuses = array_values(array_intersect(
+                array_map('trim', explode(',', (string) $filters['status'])),
+                MarketingLead::STATUSES,
+            ));
+            count($statuses) > 1
+                ? $query->whereIn('status', $statuses)
+                : $query->where('status', $statuses[0] ?? $filters['status']);
         }
         if (! empty($filters['type'])) {
             $query->where('type', $filters['type']);

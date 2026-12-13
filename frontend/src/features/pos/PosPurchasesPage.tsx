@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { useRouteSearch } from "../../lib/router-search";
 import { ArrowLeft, PackageCheck, Pencil, Search, ShoppingBag, Trash2, Wallet } from "lucide-react";
 import {
   Alert,
@@ -47,9 +48,11 @@ export function PosPurchasesPage() {
   const tenantId = user?.current_tenant?.id;
   const canManage = user?.permissions.includes("pos.manage") ?? false;
 
+  const searchParams = useRouteSearch();
+  const urlStatus = typeof searchParams.status === "string" ? searchParams.status : "";
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState(urlStatus);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [editingPurchase, setEditingPurchase] = useState<PosPurchase | null>(null);
   const [deletingPurchase, setDeletingPurchase] = useState<PosPurchase | null>(null);
@@ -64,6 +67,10 @@ export function PosPurchasesPage() {
     const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 300);
     return () => window.clearTimeout(timer);
   }, [search]);
+
+  useEffect(() => {
+    setStatusFilter(urlStatus);
+  }, [urlStatus]);
 
   const rows = useMemo(() => purchases.data ?? [], [purchases.data]);
 
@@ -136,12 +143,14 @@ export function PosPurchasesPage() {
           value={stats.total}
           icon={<ShoppingBag />}
           loading={purchases.isLoading}
+          to="/pos/purchases"
         />
         <StatCard
           label="Received"
           value={stats.received}
           icon={<PackageCheck />}
           loading={purchases.isLoading}
+          to="/pos/purchases?status=received"
         />
         <StatCard
           label="Purchase value"
@@ -149,6 +158,7 @@ export function PosPurchasesPage() {
           icon={<Wallet />}
           loading={purchases.isLoading}
           hint="Excludes cancelled purchases"
+          to="/pos/purchases"
         />
       </div>
 

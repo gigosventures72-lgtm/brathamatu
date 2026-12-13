@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { useRouteSearch } from "../../lib/router-search";
 import { ArrowLeft, ArrowLeftRight, PackageCheck, Search, Truck } from "lucide-react";
 import {
   Alert,
@@ -31,8 +32,11 @@ export function PosTransfersPage() {
   const canView =
     permissions.includes("pos.manage") || permissions.includes("inventory.movement.create");
 
+  const searchParams = useRouteSearch();
+  const urlStatus = typeof searchParams.status === "string" ? searchParams.status : "";
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState(urlStatus);
   const [notice, setNotice] = useState<string | null>(null);
 
   const transfers = usePosTransfers(canView ? tenantId : undefined);
@@ -42,6 +46,10 @@ export function PosTransfersPage() {
     const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 300);
     return () => window.clearTimeout(timer);
   }, [search]);
+
+  useEffect(() => {
+    setStatusFilter(urlStatus);
+  }, [urlStatus]);
 
   const rows = useMemo(() => transfers.data ?? [], [transfers.data]);
 
@@ -59,12 +67,13 @@ export function PosTransfersPage() {
     return [...rows]
       .sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""))
       .filter((transfer) => {
+        if (statusFilter && transfer.status !== statusFilter) return false;
         if (!query) return true;
         return [transfer.reference, transfer.from_branch, transfer.to_branch, transfer.user]
           .filter(Boolean)
           .some((field) => field!.toLowerCase().includes(query));
       });
-  }, [rows, debouncedSearch]);
+  }, [rows, debouncedSearch, statusFilter]);
 
   if (!canView) {
     return (
@@ -103,6 +112,7 @@ export function PosTransfersPage() {
           value={stats.total}
           icon={<ArrowLeftRight />}
           loading={transfers.isLoading}
+          to="/pos/transfers"
         />
         <StatCard
           label="In transit"
@@ -110,12 +120,14 @@ export function PosTransfersPage() {
           icon={<Truck />}
           loading={transfers.isLoading}
           hint="Awaiting receipt at destination"
+          to="/pos/transfers?status=in_transit"
         />
         <StatCard
           label="Received"
           value={stats.received}
           icon={<PackageCheck />}
           loading={transfers.isLoading}
+          to="/pos/transfers?status=received"
         />
       </div>
 
@@ -125,16 +137,29 @@ export function PosTransfersPage() {
             title="Transfer history"
             description="Search by reference, branch or staff member."
             actions={
-              <div className="relative w-full sm:w-64">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ws-faint" />
-                <input
-                  type="search"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Search transfers…"
-                  aria-label="Search transfers"
-                  className="w-full rounded-xl border border-ws-line bg-ws-sunken py-2 pl-9 pr-3 text-sm text-ws-text placeholder:text-ws-faint focus:border-ws-info/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25"
-                />
+              <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+                <select
+                  value={statusFilter}
+                  onChange={(event) => setStatusFilter(event.target.value)}
+                  aria-label="Filter by status"
+                  className="rounded-xl border border-ws-line bg-ws-sunken px-3 py-2 text-sm text-ws-text focus:border-ws-info/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25"
+                >
+                  <option value="">All statuses</option>
+                  <option value="in_transit">In transit</option>
+                  <option value="received">Received</option>
+                  <option value="cancelled">Cancelled</option>
+                </select>
+                <div className="relative sm:w-56">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ws-faint" />
+                  <input
+                    type="search"
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    placeholder="Search transfers…"
+                    aria-label="Search transfers"
+                    className="w-full rounded-xl border border-ws-line bg-ws-sunken py-2 pl-9 pr-3 text-sm text-ws-text placeholder:text-ws-faint focus:border-ws-info/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25"
+                  />
+                </div>
               </div>
             }
           >

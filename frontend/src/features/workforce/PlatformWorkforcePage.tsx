@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { useRouteSearch } from "../../lib/router-search";
 import {
   Badge,
   Card,
@@ -25,12 +26,23 @@ function verificationTone(status: string): "green" | "amber" | "red" | "gray" {
 }
 
 export function PlatformWorkforcePage() {
-  const [filters, setFilters] = useState({ search: "", level: "", verification_status: "" });
+  const searchParams = useRouteSearch();
+  const urlVerification =
+    typeof searchParams.verification_status === "string" ? searchParams.verification_status : "";
+  const [filters, setFilters] = useState({
+    search: "",
+    level: "",
+    verification_status: urlVerification,
+  });
   const stockTakers = useStockTakers({
     search: filters.search || undefined,
     level: filters.level || undefined,
     verification_status: filters.verification_status || undefined,
   });
+
+  useEffect(() => {
+    setFilters((current) => ({ ...current, verification_status: urlVerification }));
+  }, [urlVerification]);
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
@@ -40,12 +52,21 @@ export function PlatformWorkforcePage() {
       />
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <StatCard label="Profiles" value={stockTakers.data?.meta.total ?? "—"} />
+        <StatCard
+          label="Profiles"
+          value={stockTakers.data?.meta.total ?? "—"}
+          to="/platform/workforce"
+        />
         <StatCard
           label="Awaiting verification"
           value={stockTakers.data?.meta.pending_verification ?? "—"}
+          to="/platform/workforce?verification_status=pending"
         />
-        <StatCard label="Verified" value={stockTakers.data?.meta.counts?.verified ?? "—"} />
+        <StatCard
+          label="Verified"
+          value={stockTakers.data?.meta.counts?.verified ?? "—"}
+          to="/platform/workforce?verification_status=verified"
+        />
       </div>
 
       <Card title="Stock takers">

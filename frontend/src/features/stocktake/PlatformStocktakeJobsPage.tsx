@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRouteSearch } from "../../lib/router-search";
+import { useEffect, useState } from "react";
 import {
   Alert,
   Button,
@@ -25,16 +26,34 @@ const STATUS_OPTIONS = [
   ["awaiting_quote_acceptance", "Awaiting quote acceptance"],
   ["awaiting_balance_payment", "Awaiting balance payment"],
   ["approved_for_execution", "Approved for execution"],
+  ["assigned", "Assigned"],
+  ["awaiting_worker_acceptance", "Awaiting worker acceptance"],
+  ["scheduled", "Scheduled"],
+  ["in_progress", "In progress"],
+  ["paused", "Paused"],
+  ["count_submitted", "Count submitted"],
+  ["quality_review", "Quality review"],
+  ["recount_required", "Recount required"],
+  ["awaiting_tenant_review", "Awaiting tenant review"],
+  ["tenant_correction_requested", "Correction requested"],
+  ["disputed", "Disputed"],
   ["cancelled", "Cancelled"],
 ];
 
 export function PlatformStocktakeJobsPage() {
-  const [status, setStatus] = useState("");
+  const searchParams = useRouteSearch();
+  const urlStatus = typeof searchParams.status === "string" ? searchParams.status : "";
+  const [status, setStatus] = useState(urlStatus);
   const [priority, setPriority] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const query = usePlatformStocktakeJobs({ status, priority, search, page });
   const buckets = query.data?.buckets;
+
+  useEffect(() => {
+    setStatus(urlStatus);
+    setPage(1);
+  }, [urlStatus]);
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
@@ -56,12 +75,33 @@ export function PlatformStocktakeJobsPage() {
           label="New requests"
           value={buckets?.new_requests ?? 0}
           hint="Submitted to BrathaMatu"
+          to="/platform/stocktaking-jobs?status=submitted"
         />
-        <StatCard label="Awaiting deposit" value={buckets?.awaiting_deposit ?? 0} />
-        <StatCard label="Under review" value={buckets?.under_review ?? 0} />
-        <StatCard label="Quotes pending" value={buckets?.quotes_pending ?? 0} />
-        <StatCard label="Ready to execute" value={buckets?.ready_to_execute ?? 0} />
-        <StatCard label="Active jobs" value={buckets?.active_jobs ?? 0} />
+        <StatCard
+          label="Awaiting deposit"
+          value={buckets?.awaiting_deposit ?? 0}
+          to="/platform/stocktaking-jobs?status=awaiting_deposit,deposit_pending_verification"
+        />
+        <StatCard
+          label="Under review"
+          value={buckets?.under_review ?? 0}
+          to="/platform/stocktaking-jobs?status=under_review,needs_tenant_information"
+        />
+        <StatCard
+          label="Quotes pending"
+          value={buckets?.quotes_pending ?? 0}
+          to="/platform/stocktaking-jobs?status=quote_issued,awaiting_quote_acceptance,awaiting_balance_payment,payment_pending_verification"
+        />
+        <StatCard
+          label="Ready to execute"
+          value={buckets?.ready_to_execute ?? 0}
+          to="/platform/stocktaking-jobs?status=approved_for_execution,awaiting_assignment"
+        />
+        <StatCard
+          label="Active jobs"
+          value={buckets?.active_jobs ?? 0}
+          to="/platform/stocktaking-jobs?status=assigned,awaiting_worker_acceptance,scheduled,in_progress,paused,count_submitted,quality_review,recount_required,awaiting_tenant_review,tenant_correction_requested,disputed"
+        />
       </div>
 
       <div className="flex flex-wrap items-end gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
@@ -94,6 +134,9 @@ export function PlatformStocktakeJobsPage() {
               {label}
             </option>
           ))}
+          {status.includes(",") && (
+            <option value={status}>Multiple statuses ({status.split(",").length})</option>
+          )}
         </Select>
         <Select
           label="Priority"

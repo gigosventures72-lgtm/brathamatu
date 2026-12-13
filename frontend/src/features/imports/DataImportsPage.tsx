@@ -201,10 +201,10 @@ function ImportDetail({ tenantId, importId }: { tenantId: string; importId: stri
         )}
 
         <div className="grid gap-3 sm:grid-cols-4">
-          <StatCard label="Rows" value={item.total_rows} />
-          <StatCard label="Valid" value={item.valid_rows} />
-          <StatCard label="Duplicates" value={item.duplicate_rows} />
-          <StatCard label="Errors" value={item.error_rows} />
+          <StatCard label="Rows" value={item.total_rows} to="#preview" />
+          <StatCard label="Valid" value={item.valid_rows} to="#preview" />
+          <StatCard label="Duplicates" value={item.duplicate_rows} to="#preview" />
+          <StatCard label="Errors" value={item.error_rows} to="#preview" />
         </div>
 
         {!locked && item.canonical_fields.length > 0 && (
@@ -254,7 +254,7 @@ function ImportDetail({ tenantId, importId }: { tenantId: string; importId: stri
         )}
 
         {item.rows.length > 0 && (
-          <div>
+          <div id="preview">
             <h3 className="mb-2 text-sm font-semibold text-gray-900">Preview</h3>
             <Table
               headers={["Row", "Status", ...previewColumns.map((column) => column.label), "Issues"]}

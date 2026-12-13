@@ -106,9 +106,15 @@ export function ReferralsPage() {
           value={data.stats.total}
           icon={<Users />}
           hint="Businesses that joined via your link"
+          to="#referrals"
         />
-        <StatCard label="This month" value={data.stats.this_month} icon={<TrendingUp />} />
-        <StatCard label="Signed up" value={data.stats.signed_up} icon={<Gift />} />
+        <StatCard
+          label="This month"
+          value={data.stats.this_month}
+          icon={<TrendingUp />}
+          to="#referrals"
+        />
+        <StatCard label="Signed up" value={data.stats.signed_up} icon={<Gift />} to="#referrals" />
       </div>
 
       <Card
@@ -132,7 +138,7 @@ export function ReferralsPage() {
         </div>
       </Card>
 
-      <div className="space-y-3">
+      <div id="referrals" className="space-y-3">
         <div>
           <h2 className="text-[15px] font-semibold text-ws-text">
             Businesses that joined via your link

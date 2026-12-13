@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { useRouteSearch } from "../../lib/router-search";
 import { ArrowLeft, Building2, KeyRound, Search, Truck, UserCheck } from "lucide-react";
 import {
   Alert,
@@ -24,8 +25,11 @@ export function PosSuppliersPage() {
   const tenantId = user?.current_tenant?.id;
   const canManage = user?.permissions.includes("pos.manage") ?? false;
 
+  const searchParams = useRouteSearch();
+  const urlShow = typeof searchParams.show === "string" ? searchParams.show : "";
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [showFilter, setShowFilter] = useState(urlShow);
   const [notice, setNotice] = useState<string | null>(null);
   const [portalSupplier, setPortalSupplier] = useState<PosSupplier | null>(null);
 
@@ -35,6 +39,10 @@ export function PosSuppliersPage() {
     const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 300);
     return () => window.clearTimeout(timer);
   }, [search]);
+
+  useEffect(() => {
+    setShowFilter(urlShow);
+  }, [urlShow]);
 
   const rows = useMemo(() => suppliers.data ?? [], [suppliers.data]);
 
@@ -49,14 +57,20 @@ export function PosSuppliersPage() {
 
   const filtered = useMemo(() => {
     const query = debouncedSearch.toLowerCase();
-    const sorted = [...rows].sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""));
+    const sorted = [...rows]
+      .filter((supplier) => {
+        if (showFilter === "active" && !supplier.active) return false;
+        if (showFilter === "contact" && !(supplier.contact_person || supplier.phone)) return false;
+        return true;
+      })
+      .sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""));
     if (!query) return sorted;
     return sorted.filter((supplier) =>
       [supplier.name, supplier.contact_person, supplier.phone, supplier.email]
         .filter(Boolean)
         .some((field) => field!.toLowerCase().includes(query)),
     );
-  }, [rows, debouncedSearch]);
+  }, [rows, debouncedSearch, showFilter]);
 
   if (!canManage) {
     return (
@@ -95,18 +109,21 @@ export function PosSuppliersPage() {
           value={stats.total}
           icon={<Truck />}
           loading={suppliers.isLoading}
+          to="/pos/suppliers"
         />
         <StatCard
           label="Active suppliers"
           value={stats.active}
           icon={<UserCheck />}
           loading={suppliers.isLoading}
+          to="/pos/suppliers?show=active"
         />
         <StatCard
           label="With contact details"
           value={stats.withContact}
           icon={<Building2 />}
           loading={suppliers.isLoading}
+          to="/pos/suppliers?show=contact"
         />
       </div>
 
@@ -129,6 +146,20 @@ export function PosSuppliersPage() {
               </div>
             }
           >
+            {showFilter && (
+              <div className="mb-3 flex items-center justify-between gap-2 rounded-xl border border-ws-info/30 bg-ws-info-soft px-3 py-2 text-xs text-ws-info">
+                <span>
+                  Showing {showFilter === "active" ? "active" : "contactable"} suppliers only
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowFilter("")}
+                  className="font-medium underline"
+                >
+                  Show all
+                </button>
+              </div>
+            )}
             {suppliers.isLoading ? (
               <PageLoader label="Loading suppliers…" />
             ) : suppliers.isError ? (

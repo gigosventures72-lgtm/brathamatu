@@ -151,6 +151,7 @@ export function PlatformDashboard() {
           icon={<Building2 />}
           accent
           loading={overview.isLoading}
+          to="/platform/tenants"
         />
         <StatCard
           label="Registered users"
@@ -158,6 +159,7 @@ export function PlatformDashboard() {
           hint={data ? `${data.users.verified} verified` : undefined}
           icon={<Users />}
           loading={overview.isLoading}
+          to="/platform/users"
         />
         <StatCard
           label="Active memberships"
@@ -165,6 +167,7 @@ export function PlatformDashboard() {
           hint="People with active business access"
           icon={<ShieldCheck />}
           loading={overview.isLoading}
+          to="/platform/users"
         />
         <StatCard
           label="Audit events (7 days)"
@@ -172,6 +175,7 @@ export function PlatformDashboard() {
           hint="Logins and privileged actions"
           icon={<FileSearch />}
           loading={overview.isLoading}
+          to="/platform/audit"
         />
       </div>
 

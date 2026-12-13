@@ -131,6 +131,7 @@ export function AnalyticsSection({
               value={formatMetric(kpi.value, kpi.format)}
               hint={kpi.hint ?? undefined}
               accent={index === 0}
+              to={reportsTo}
             />
           ))}
         </div>

@@ -1,5 +1,5 @@
 import { Children, isValidElement, useEffect, useId, useRef, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import type {
   ButtonHTMLAttributes,
   InputHTMLAttributes,
@@ -279,6 +279,14 @@ export function IconTile({
 }
 
 /** KPI card. `hint` / `footer` must describe real values — never invented comparisons. */
+function useHasRouter(): boolean {
+  try {
+    return useRouter({ warn: false }) != null;
+  } catch {
+    return false;
+  }
+}
+
 export function StatCard({
   label,
   value,
@@ -298,6 +306,7 @@ export function StatCard({
   loading?: boolean;
   to?: string;
 }) {
+  const hasRouter = useHasRouter();
   const card = (
     <div
       className={`ws-card group relative overflow-hidden transition-all duration-300 hover:-translate-y-0.5 hover:shadow-ws-pop ${
@@ -337,9 +346,39 @@ export function StatCard({
       )}
     </div>
   );
-  if (to) {
+  if (to?.startsWith("#")) {
     return (
-      <Link to={to} className="block rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ws-gold">
+      <a
+        href={to}
+        className="block rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ws-gold"
+      >
+        {card}
+      </a>
+    );
+  }
+  if (to && !hasRouter) {
+    return (
+      <a
+        href={to}
+        className="block rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ws-gold"
+      >
+        {card}
+      </a>
+    );
+  }
+  if (to) {
+    const [pathAndQuery, hash] = to.split("#");
+    const [path, query] = pathAndQuery.split("?");
+    const search = query
+      ? (Object.fromEntries(new URLSearchParams(query)) as Record<string, string>)
+      : undefined;
+    return (
+      <Link
+        to={path}
+        search={search}
+        hash={hash}
+        className="block rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ws-gold"
+      >
         {card}
       </Link>
     );
@@ -419,15 +458,17 @@ export function Card({
   actions,
   description,
   icon,
+  id,
 }: {
   title?: string;
   children: ReactNode;
   actions?: ReactNode;
   description?: string;
   icon?: ReactNode;
+  id?: string;
 }) {
   return (
-    <section className="ws-card">
+    <section id={id} className="ws-card scroll-mt-24">
       {(title || actions) && (
         <header className="flex flex-wrap items-start justify-between gap-3 px-5 pb-1 pt-4">
           <div className="flex min-w-0 items-center gap-3">

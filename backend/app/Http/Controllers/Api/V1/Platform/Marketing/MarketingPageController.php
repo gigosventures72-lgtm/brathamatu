@@ -24,7 +24,7 @@ final class MarketingPageController extends Controller
     {
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:120'],
-            'status' => ['nullable', Rule::in(MarketingPageService::STATUSES)],
+            'status' => ['nullable', 'string', 'max:120'],
             'type' => ['nullable', Rule::in(['page', 'landing', 'legal', 'system'])],
         ]);
 

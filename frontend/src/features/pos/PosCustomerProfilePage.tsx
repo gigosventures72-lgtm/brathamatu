@@ -209,6 +209,7 @@ export function PosCustomerProfilePage() {
           }
           icon={<HandCoins />}
           loading={profileQuery.isLoading}
+          to="#outstanding"
         />
         <StatCard
           label="Credit limit"
@@ -219,6 +220,7 @@ export function PosCustomerProfilePage() {
           }
           icon={<Wallet />}
           loading={profileQuery.isLoading}
+          to="#details"
         />
         <StatCard
           label="Overdue"
@@ -229,128 +231,134 @@ export function PosCustomerProfilePage() {
           }
           icon={<AlertTriangle />}
           loading={profileQuery.isLoading}
+          to="#outstanding"
         />
         <StatCard
           label="Lifetime spent"
           value={formatMoney(stats?.lifetime_total ?? 0, currency)}
           icon={<Receipt />}
           loading={profileQuery.isLoading}
+          to="#sales"
         />
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="space-y-6 lg:col-span-8">
-          <Card
-            title="Outstanding credit sales"
-            description="Sales with an unpaid or partially paid balance."
-          >
-            {openSales.length === 0 ? (
-              <EmptyState
-                title="No outstanding balance"
-                description="This customer has no unpaid credit sales."
-              />
-            ) : (
-              <Table headers={["Reference", "Date", "Channel", "Total", "Balance", ""]}>
-                {openSales.map((sale) => (
-                  <tr key={sale.id} className="hover:bg-ws-raised/50">
-                    <td className="px-4 py-3">
-                      <div className="font-medium">{sale.reference}</div>
-                      {sale.external_reference && (
-                        <div className="text-xs text-ws-faint">Ref {sale.external_reference}</div>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-ws-muted">
-                      {sale.created_at ? formatDateTime(sale.created_at) : "—"}
-                    </td>
-                    <td className="px-4 py-3">
-                      {sale.channel ?? (sale.source === "external" ? "External" : "POS")}
-                    </td>
-                    <td className="px-4 py-3">{formatMoney(sale.total_amount, sale.currency)}</td>
-                    <td className="px-4 py-3">
-                      <Badge tone={paymentStatusTone(sale.payment_status)}>
-                        {formatMoney(sale.balance_due ?? 0, sale.currency)} due
-                      </Badge>
-                      <div className="mt-1 text-xs">
-                        {sale.is_overdue ? (
-                          <span className="font-medium text-ws-danger">
-                            {sale.overdue_days ?? 0}d overdue
-                          </span>
-                        ) : sale.due_date ? (
-                          <span className="text-ws-faint">due {sale.due_date}</span>
-                        ) : null}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      {canSell && (
-                        <Button variant="secondary" onClick={() => setCollectSale(sale)}>
-                          Collect
-                        </Button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </Table>
-            )}
-          </Card>
+          <div id="outstanding" style={{ scrollMarginTop: 80 }}>
+            <Card
+              title="Outstanding credit sales"
+              description="Sales with an unpaid or partially paid balance."
+            >
+              {openSales.length === 0 ? (
+                <EmptyState
+                  title="No outstanding balance"
+                  description="This customer has no unpaid credit sales."
+                />
+              ) : (
+                <Table headers={["Reference", "Date", "Channel", "Total", "Balance", ""]}>
+                  {openSales.map((sale) => (
+                    <tr key={sale.id} className="hover:bg-ws-raised/50">
+                      <td className="px-4 py-3">
+                        <div className="font-medium">{sale.reference}</div>
+                        {sale.external_reference && (
+                          <div className="text-xs text-ws-faint">Ref {sale.external_reference}</div>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-ws-muted">
+                        {sale.created_at ? formatDateTime(sale.created_at) : "—"}
+                      </td>
+                      <td className="px-4 py-3">
+                        {sale.channel ?? (sale.source === "external" ? "External" : "POS")}
+                      </td>
+                      <td className="px-4 py-3">{formatMoney(sale.total_amount, sale.currency)}</td>
+                      <td className="px-4 py-3">
+                        <Badge tone={paymentStatusTone(sale.payment_status)}>
+                          {formatMoney(sale.balance_due ?? 0, sale.currency)} due
+                        </Badge>
+                        <div className="mt-1 text-xs">
+                          {sale.is_overdue ? (
+                            <span className="font-medium text-ws-danger">
+                              {sale.overdue_days ?? 0}d overdue
+                            </span>
+                          ) : sale.due_date ? (
+                            <span className="text-ws-faint">due {sale.due_date}</span>
+                          ) : null}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        {canSell && (
+                          <Button variant="secondary" onClick={() => setCollectSale(sale)}>
+                            Collect
+                          </Button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </Table>
+              )}
+            </Card>
+          </div>
 
-          <Card title="Sales history" description="Every recorded sale for this customer.">
-            {profile.sales.length === 0 ? (
-              <EmptyState
-                title="No sales yet"
-                description="Sales will appear here once recorded."
-              />
-            ) : (
-              <Table
-                headers={[
-                  "Reference",
-                  "Receipt",
-                  "Date",
-                  "Channel",
-                  "Total",
-                  "Paid",
-                  "Balance",
-                  "Status",
-                ]}
-              >
-                {profile.sales.map((sale) => (
-                  <tr key={sale.id} className="hover:bg-ws-raised/50">
-                    <td className="px-4 py-3 font-medium">{sale.reference}</td>
-                    <td className="px-4 py-3">
-                      <SaleReceiptActions
-                        sale={sale}
-                        tenantId={tenantId}
-                        tenantName={user?.current_tenant?.name ?? "BrathaMatu"}
-                      />
-                    </td>
-                    <td className="px-4 py-3 text-ws-muted">
-                      {sale.created_at ? formatDateTime(sale.created_at) : "—"}
-                    </td>
-                    <td className="px-4 py-3">
-                      {sale.channel ?? (sale.source === "external" ? "External" : "POS")}
-                    </td>
-                    <td className="px-4 py-3">{formatMoney(sale.total_amount, sale.currency)}</td>
-                    <td className="px-4 py-3">
-                      {formatMoney(sale.amount_paid ?? 0, sale.currency)}
-                    </td>
-                    <td className="px-4 py-3">
-                      {(sale.balance_due ?? 0) > 0.004 ? (
-                        <span className="font-medium text-ws-danger">
-                          {formatMoney(sale.balance_due ?? 0, sale.currency)}
-                        </span>
-                      ) : (
-                        <span className="text-ws-muted">—</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      <Badge tone={paymentStatusTone(sale.payment_status)}>
-                        {sale.payment_status ?? sale.status}
-                      </Badge>
-                    </td>
-                  </tr>
-                ))}
-              </Table>
-            )}
-          </Card>
+          <div id="sales" style={{ scrollMarginTop: 80 }}>
+            <Card title="Sales history" description="Every recorded sale for this customer.">
+              {profile.sales.length === 0 ? (
+                <EmptyState
+                  title="No sales yet"
+                  description="Sales will appear here once recorded."
+                />
+              ) : (
+                <Table
+                  headers={[
+                    "Reference",
+                    "Receipt",
+                    "Date",
+                    "Channel",
+                    "Total",
+                    "Paid",
+                    "Balance",
+                    "Status",
+                  ]}
+                >
+                  {profile.sales.map((sale) => (
+                    <tr key={sale.id} className="hover:bg-ws-raised/50">
+                      <td className="px-4 py-3 font-medium">{sale.reference}</td>
+                      <td className="px-4 py-3">
+                        <SaleReceiptActions
+                          sale={sale}
+                          tenantId={tenantId}
+                          tenantName={user?.current_tenant?.name ?? "BrathaMatu"}
+                        />
+                      </td>
+                      <td className="px-4 py-3 text-ws-muted">
+                        {sale.created_at ? formatDateTime(sale.created_at) : "—"}
+                      </td>
+                      <td className="px-4 py-3">
+                        {sale.channel ?? (sale.source === "external" ? "External" : "POS")}
+                      </td>
+                      <td className="px-4 py-3">{formatMoney(sale.total_amount, sale.currency)}</td>
+                      <td className="px-4 py-3">
+                        {formatMoney(sale.amount_paid ?? 0, sale.currency)}
+                      </td>
+                      <td className="px-4 py-3">
+                        {(sale.balance_due ?? 0) > 0.004 ? (
+                          <span className="font-medium text-ws-danger">
+                            {formatMoney(sale.balance_due ?? 0, sale.currency)}
+                          </span>
+                        ) : (
+                          <span className="text-ws-muted">—</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
+                        <Badge tone={paymentStatusTone(sale.payment_status)}>
+                          {sale.payment_status ?? sale.status}
+                        </Badge>
+                      </td>
+                    </tr>
+                  ))}
+                </Table>
+              )}
+            </Card>
+          </div>
 
           <Card
             title="Payment history"
@@ -389,63 +397,67 @@ export function PosCustomerProfilePage() {
         </div>
 
         <div className="lg:col-span-4">
-          <Card title="Profile details" description="Contact, credit and account information.">
-            <dl className="space-y-3 text-sm">
-              <div className="flex items-start gap-3">
-                <User className="mt-0.5 h-4 w-4 shrink-0 text-ws-faint" />
-                <div>
-                  <dt className="text-xs text-ws-faint">Name</dt>
-                  <dd className="font-medium text-ws-text">{customer.name}</dd>
+          <div id="details" style={{ scrollMarginTop: 80 }}>
+            <Card title="Profile details" description="Contact, credit and account information.">
+              <dl className="space-y-3 text-sm">
+                <div className="flex items-start gap-3">
+                  <User className="mt-0.5 h-4 w-4 shrink-0 text-ws-faint" />
+                  <div>
+                    <dt className="text-xs text-ws-faint">Name</dt>
+                    <dd className="font-medium text-ws-text">{customer.name}</dd>
+                  </div>
                 </div>
-              </div>
-              <div className="flex items-start gap-3">
-                <Phone className="mt-0.5 h-4 w-4 shrink-0 text-ws-faint" />
-                <div>
-                  <dt className="text-xs text-ws-faint">Phone</dt>
-                  <dd className="text-ws-text">{customer.phone ?? "—"}</dd>
+                <div className="flex items-start gap-3">
+                  <Phone className="mt-0.5 h-4 w-4 shrink-0 text-ws-faint" />
+                  <div>
+                    <dt className="text-xs text-ws-faint">Phone</dt>
+                    <dd className="text-ws-text">{customer.phone ?? "—"}</dd>
+                  </div>
                 </div>
-              </div>
-              <div className="flex items-start gap-3">
-                <Mail className="mt-0.5 h-4 w-4 shrink-0 text-ws-faint" />
-                <div>
-                  <dt className="text-xs text-ws-faint">Email</dt>
-                  <dd className="text-ws-text">{customer.email ?? "—"}</dd>
+                <div className="flex items-start gap-3">
+                  <Mail className="mt-0.5 h-4 w-4 shrink-0 text-ws-faint" />
+                  <div>
+                    <dt className="text-xs text-ws-faint">Email</dt>
+                    <dd className="text-ws-text">{customer.email ?? "—"}</dd>
+                  </div>
                 </div>
-              </div>
-              <div className="flex items-start gap-3">
-                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-ws-faint" />
-                <div>
-                  <dt className="text-xs text-ws-faint">Address</dt>
-                  <dd className="text-ws-text">{customer.address ?? "—"}</dd>
+                <div className="flex items-start gap-3">
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-ws-faint" />
+                  <div>
+                    <dt className="text-xs text-ws-faint">Address</dt>
+                    <dd className="text-ws-text">{customer.address ?? "—"}</dd>
+                  </div>
                 </div>
-              </div>
-              <div className="flex items-start gap-3">
-                <CalendarClock className="mt-0.5 h-4 w-4 shrink-0 text-ws-faint" />
-                <div>
-                  <dt className="text-xs text-ws-faint">Customer since</dt>
-                  <dd className="text-ws-text">
-                    {customer.created_at ? formatDate(customer.created_at) : "—"}
+                <div className="flex items-start gap-3">
+                  <CalendarClock className="mt-0.5 h-4 w-4 shrink-0 text-ws-faint" />
+                  <div>
+                    <dt className="text-xs text-ws-faint">Customer since</dt>
+                    <dd className="text-ws-text">
+                      {customer.created_at ? formatDate(customer.created_at) : "—"}
+                    </dd>
+                  </div>
+                </div>
+                <div className="flex items-start gap-3">
+                  <Receipt className="mt-0.5 h-4 w-4 shrink-0 text-ws-faint" />
+                  <div>
+                    <dt className="text-xs text-ws-faint">Loyalty ID</dt>
+                    <dd className="text-ws-text">{customer.loyalty_id ?? "—"}</dd>
+                  </div>
+                </div>
+                <div className="border-t border-ws-line pt-3">
+                  <dt className="text-xs text-ws-faint">Credit limit</dt>
+                  <dd className="font-medium text-ws-text">
+                    {limit !== null ? formatMoney(limit, currency) : "No limit"}
                   </dd>
+                  {customer.notes && (
+                    <p className="mt-2 whitespace-pre-wrap text-xs text-ws-muted">
+                      {customer.notes}
+                    </p>
+                  )}
                 </div>
-              </div>
-              <div className="flex items-start gap-3">
-                <Receipt className="mt-0.5 h-4 w-4 shrink-0 text-ws-faint" />
-                <div>
-                  <dt className="text-xs text-ws-faint">Loyalty ID</dt>
-                  <dd className="text-ws-text">{customer.loyalty_id ?? "—"}</dd>
-                </div>
-              </div>
-              <div className="border-t border-ws-line pt-3">
-                <dt className="text-xs text-ws-faint">Credit limit</dt>
-                <dd className="font-medium text-ws-text">
-                  {limit !== null ? formatMoney(limit, currency) : "No limit"}
-                </dd>
-                {customer.notes && (
-                  <p className="mt-2 whitespace-pre-wrap text-xs text-ws-muted">{customer.notes}</p>
-                )}
-              </div>
-            </dl>
-          </Card>
+              </dl>
+            </Card>
+          </div>
         </div>
       </div>
 

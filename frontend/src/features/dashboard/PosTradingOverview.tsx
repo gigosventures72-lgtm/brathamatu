@@ -89,6 +89,7 @@ export function PosTradingOverview({
           icon={<Receipt />}
           accent
           loading={isLoading}
+          to="/pos/sales"
         />
         <StatCard
           label="Money in today"
@@ -96,6 +97,7 @@ export function PosTradingOverview({
           hint="Sales + collections − refunds"
           icon={<Wallet />}
           loading={isLoading}
+          to="/pos/daily-summary"
         />
         <StatCard
           label="Customers with debts"
@@ -103,6 +105,7 @@ export function PosTradingOverview({
           hint={receivables ? `${money(receivables.total_outstanding)} outstanding` : undefined}
           icon={<HandCoins />}
           loading={isLoading}
+          to="/pos/credit-customers"
         />
         <StatCard
           label="Pending orders"
@@ -114,6 +117,7 @@ export function PosTradingOverview({
           }
           icon={<ShoppingBag />}
           loading={isLoading}
+          to="/pos/purchases"
         />
       </div>
 

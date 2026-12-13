@@ -37,6 +37,25 @@ class LeadPipelineApiTest extends TestCase
             ->assertJsonPath('data.type_counts.quote', 1);
     }
 
+    public function test_status_filter_accepts_comma_separated_statuses(): void
+    {
+        $admin = $this->platformUser('super-admin');
+        MarketingLead::create($this->leadAttributes('quote', 'Alpha Retail', status: 'new'));
+        MarketingLead::create($this->leadAttributes('contact', 'Beta Traders', status: 'won'));
+        MarketingLead::create($this->leadAttributes('quote', 'Gamma Bros', status: 'lost'));
+
+        $this->as($admin)
+            ->getJson('/api/v1/platform/marketing/leads?status=new,won')
+            ->assertOk()
+            ->assertJsonPath('data.pagination.total', 2)
+            ->assertJsonPath('data.status_counts.won', 1);
+
+        $this->as($admin)
+            ->getJson('/api/v1/platform/marketing/leads?status=bogus')
+            ->assertOk()
+            ->assertJsonPath('data.pagination.total', 0);
+    }
+
     public function test_pii_is_masked_in_lists_for_users_without_export_permission(): void
     {
         $admin = $this->platformUser('super-admin');
@@ -211,13 +230,13 @@ class LeadPipelineApiTest extends TestCase
     /**
      * @return array<string, mixed>
      */
-    private function leadAttributes(string $type, string $business, ?string $email = null, ?string $phone = null): array
+    private function leadAttributes(string $type, string $business, ?string $email = null, ?string $phone = null, string $status = 'new'): array
     {
         return [
             'reference' => 'LD-TEST-'.strtoupper(substr(md5($business.microtime()), 0, 6)),
             'submission_token' => hash('sha256', $business.microtime()),
             'type' => $type,
-            'status' => 'new',
+            'status' => $status,
             'business_name' => $business,
             'contact_name' => 'Contact '.$business,
             'email' => $email ?? strtolower(str_replace(' ', '', $business)).'@example.test',

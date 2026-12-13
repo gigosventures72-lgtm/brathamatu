@@ -569,4 +569,35 @@ class StocktakeJobTest extends TestCase
         $this->assertSame(0.0, (float) $cancelled['cancellation']['refund_due']);
         $this->assertDatabaseHas('audit_logs', ['action' => 'stocktake.job.cancelled']);
     }
+
+    public function test_job_lists_filter_by_comma_separated_statuses(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner] = $this->readyTenant();
+        $platform = $this->platformUser();
+
+        foreach ([['draft', 'STJ-T1'], ['awaiting_deposit', 'STJ-T2'], ['cancelled', 'STJ-T3']] as [$status, $reference]) {
+            StocktakeJob::create([
+                'tenant_id' => $tenant->id,
+                'reference' => $reference,
+                'title' => 'Count '.$reference,
+                'status' => $status,
+                'priority' => 'normal',
+                'count_method' => 'quantity',
+                'preferred_start_at' => now()->addDay(),
+                'required_team_size' => 1,
+                'scope' => ['label' => 'Main store'],
+            ]);
+        }
+
+        $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/stocktake-jobs?status=draft,awaiting_deposit")
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('meta.total', 2);
+
+        $this->asPlatform($platform)
+            ->getJson('/api/v1/platform/stocktake-jobs?status=awaiting_deposit,cancelled')
+            ->assertOk()
+            ->assertJsonCount(2, 'data');
+    }
 }

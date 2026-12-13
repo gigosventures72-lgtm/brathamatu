@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRouteSearch } from "../../lib/router-search";
+import { useEffect, useState } from "react";
 import {
   Alert,
   Badge,
@@ -38,13 +39,19 @@ const statusTone: Record<LeadStatus, "gray" | "green" | "red" | "amber"> = {
 };
 
 export function LeadsPage() {
+  const searchParams = useRouteSearch();
+  const urlStatus = typeof searchParams.status === "string" ? searchParams.status : "";
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState(urlStatus);
   const [type, setType] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [exportError, setExportError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
+
+  useEffect(() => {
+    setStatus(urlStatus);
+  }, [urlStatus]);
 
   const { data: user } = useCurrentUser();
   const canExport = user?.permissions.includes("leads.export") ?? false;
@@ -96,10 +103,30 @@ export function LeadsPage() {
       )}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="All leads" value={total} hint="Matching the current filters" />
-        <StatCard label="New" value={newCount} hint="Not yet picked up" />
-        <StatCard label="Open pipeline" value={openCount} hint="New through follow-up" />
-        <StatCard label="Won" value={wonCount} hint="Converted enquiries" />
+        <StatCard
+          label="All leads"
+          value={total}
+          hint="Matching the current filters"
+          to="/platform/marketing/leads"
+        />
+        <StatCard
+          label="New"
+          value={newCount}
+          hint="Not yet picked up"
+          to="/platform/marketing/leads?status=new"
+        />
+        <StatCard
+          label="Open pipeline"
+          value={openCount}
+          hint="New through follow-up"
+          to="/platform/marketing/leads?status=new,assigned,contacted,qualified,quote_sent,follow_up"
+        />
+        <StatCard
+          label="Won"
+          value={wonCount}
+          hint="Converted enquiries"
+          to="/platform/marketing/leads?status=won"
+        />
       </div>
 
       <div className="grid grid-cols-1 gap-4 rounded-xl border border-gray-200 bg-white px-5 py-4 shadow-sm md:grid-cols-2 xl:grid-cols-5">
@@ -122,6 +149,9 @@ export function LeadsPage() {
               {leadStatusLabels[value]}
             </option>
           ))}
+          {status.includes(",") && (
+            <option value={status}>Open pipeline ({status.split(",").length} statuses)</option>
+          )}
         </Select>
         <Select
           label="Form type"

@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRouteSearch } from "../../lib/router-search";
+import { useEffect, useState } from "react";
 import {
   Alert,
   Badge,
@@ -43,12 +44,19 @@ export function TenantStocktakePage() {
 function TenantStocktakeRequests() {
   const { data: user, isLoading } = useCurrentUser();
   const tenantId = user?.current_tenant?.id;
-  const [status, setStatus] = useState("");
+  const searchParams = useRouteSearch();
+  const urlStatus = typeof searchParams.status === "string" ? searchParams.status : "";
+  const [status, setStatus] = useState(urlStatus);
   const [priority, setPriority] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
 
   const query = useTenantStocktakeJobs(tenantId, { status, priority, search, page });
+
+  useEffect(() => {
+    setStatus(urlStatus);
+    setPage(1);
+  }, [urlStatus]);
 
   if (isLoading) return <PageLoader label="Loading stock-taking…" />;
   if (!tenantId)
@@ -72,19 +80,36 @@ function TenantStocktakeRequests() {
       />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        <StatCard label="Drafts" value={buckets?.drafts ?? 0} hint="Not yet submitted" />
+        <StatCard
+          label="Drafts"
+          value={buckets?.drafts ?? 0}
+          hint="Not yet submitted"
+          to="/business/stocktaking?status=draft"
+        />
         <StatCard
           label="Awaiting deposit"
           value={buckets?.awaiting_deposit ?? 0}
           hint="Payment or verification"
+          to="/business/stocktaking?status=awaiting_deposit,deposit_pending_verification"
         />
         <StatCard
           label="With BrathaMatu"
           value={buckets?.with_platform ?? 0}
           hint="Review and quoting"
+          to="/business/stocktaking?status=submitted,under_review,needs_tenant_information,quote_issued,awaiting_quote_acceptance,awaiting_balance_payment,payment_pending_verification"
         />
-        <StatCard label="Active jobs" value={buckets?.active ?? 0} hint="Scheduled or counting" />
-        <StatCard label="Closed" value={buckets?.closed ?? 0} hint="Completed or cancelled" />
+        <StatCard
+          label="Active jobs"
+          value={buckets?.active ?? 0}
+          hint="Scheduled or counting"
+          to="/business/stocktaking?status=approved_for_execution,awaiting_assignment,assigned,awaiting_worker_acceptance,scheduled,in_progress,paused,count_submitted,quality_review,recount_required"
+        />
+        <StatCard
+          label="Closed"
+          value={buckets?.closed ?? 0}
+          hint="Completed or cancelled"
+          to="/business/stocktaking?status=awaiting_tenant_review,tenant_correction_requested,disputed,completion_confirmed,payout_pending_authorisation,payout_processing,payout_completed,closed,cancelled,refunded,rejected"
+        />
       </div>
 
       <div className="flex flex-wrap items-end gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
@@ -117,6 +142,9 @@ function TenantStocktakeRequests() {
               {label}
             </option>
           ))}
+          {status.includes(",") && (
+            <option value={status}>Multiple statuses ({status.split(",").length})</option>
+          )}
         </Select>
         <Select
           label="Priority"

@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Ban, HandCoins, Plus, UserPlus } from "lucide-react";
 import { Link } from "@tanstack/react-router";
+import { useRouteSearch } from "../../lib/router-search";
 import {
   Alert,
   Badge,
@@ -106,13 +107,16 @@ function paymentStatusTone(status: string | null | undefined): "green" | "amber"
 export function PosSalesHistoryPage() {
   const { data: user, isLoading } = useCurrentUser();
   const tenantId = user?.current_tenant?.id;
+  const searchParams = useRouteSearch();
+  const param = (key: string) =>
+    typeof searchParams[key] === "string" ? (searchParams[key] as string) : "";
 
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState(() => param("status"));
   const [terminalId, setTerminalId] = useState("");
   const [source, setSource] = useState("");
-  const [paymentStatus, setPaymentStatus] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState("");
+  const [paymentStatus, setPaymentStatus] = useState(() => param("balance"));
+  const [paymentMethod, setPaymentMethod] = useState(() => param("method"));
   const [cashier, setCashier] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -124,6 +128,18 @@ export function PosSalesHistoryPage() {
   const [confirmingVoid, setConfirmingVoid] = useState(false);
   const [voidReason, setVoidReason] = useState("");
   const [voidError, setVoidError] = useState<string | null>(null);
+
+  // Summary-card links carry filter params (?status=, ?balance=, ?method=);
+  // apply them whenever the URL changes, including in-page navigation.
+  const urlStatus = param("status");
+  const urlBalance = param("balance");
+  const urlMethod = param("method");
+  useEffect(() => {
+    setStatus(urlStatus);
+    setPaymentStatus(urlBalance);
+    setPaymentMethod(urlMethod);
+    setPage(1);
+  }, [urlStatus, urlBalance, urlMethod]);
 
   const canVoid = user?.permissions.includes("pos.manage") ?? false;
   const canSell =
@@ -163,8 +179,9 @@ export function PosSalesHistoryPage() {
 
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
+    const methods = paymentMethod ? paymentMethod.split(",") : [];
     return sales.filter((sale) => {
-      if (paymentMethod && sale.payment_method !== paymentMethod) return false;
+      if (methods.length > 0 && !methods.includes(sale.payment_method ?? "")) return false;
       if (cashier && sale.user !== cashier) return false;
       if (!term) return true;
       return [
@@ -275,12 +292,14 @@ export function PosSalesHistoryPage() {
           value={formatMoney(salesStats.total)}
           hint={`${salesStats.count} transactions`}
           loading={salesQuery.isLoading}
+          to="/pos/sales"
         />
         <StatCard
           label="On credit / part-paid"
           value={formatMoney(salesStats.creditTotal)}
           hint="Credit & mixed sales"
           loading={salesQuery.isLoading}
+          to="/pos/sales?method=credit,mixed"
         />
         <StatCard
           label="Outstanding credit"
@@ -288,6 +307,7 @@ export function PosSalesHistoryPage() {
           hint={`${creditStats.customersOnCredit} customer${creditStats.customersOnCredit === 1 ? "" : "s"} in debt`}
           icon={<HandCoins />}
           loading={customersQuery.isLoading}
+          to="/pos/credit-customers"
           footer={
             <Link to="/pos/credit-customers" className="font-medium text-ws-gold hover:underline">
               View debtors →
@@ -299,6 +319,7 @@ export function PosSalesHistoryPage() {
           value={creditStats.customersOnCredit}
           icon={<UserPlus />}
           loading={customersQuery.isLoading}
+          to="/pos/credit-customers"
           footer={
             <Link to="/pos/credit-customers" className="font-medium text-ws-gold hover:underline">
               View debtors →
@@ -310,11 +331,13 @@ export function PosSalesHistoryPage() {
           value={openCreditSales.length}
           icon={<HandCoins />}
           loading={salesQuery.isLoading}
+          to="/pos/sales#outstanding-credit"
         />
         <StatCard
           label="Returned sales"
           value={salesStats.returned}
           loading={salesQuery.isLoading}
+          to="/pos/sales?status=returned"
         />
       </div>
 
@@ -407,6 +430,9 @@ export function PosSalesHistoryPage() {
                 {o.label}
               </option>
             ))}
+            {paymentMethod.includes(",") && (
+              <option value={paymentMethod}>Credit &amp; mixed</option>
+            )}
           </Select>
           <Select
             label="Cashier"
@@ -542,7 +568,7 @@ export function PosSalesHistoryPage() {
       </Card>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-8">
+        <div className="lg:col-span-8" id="outstanding-credit" style={{ scrollMarginTop: 80 }}>
           <Card
             title="Outstanding credit sales"
             description="Sales with an unpaid or partially paid balance — collect payments here."

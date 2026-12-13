@@ -335,6 +335,7 @@ export function DashboardPage() {
       icon={<ClipboardCheck />}
       accent
       loading={stocktakeJobs.isLoading}
+      to="/business/stocktaking"
     />
   ) : null;
   const posStats = canViewPos
@@ -352,6 +353,7 @@ export function DashboardPage() {
             icon={<Receipt />}
             accent
             loading={posSalesToday.isLoading}
+            to="/pos/sales"
           />,
           <StatCard
             key="pos-open-shifts"
@@ -364,17 +366,15 @@ export function DashboardPage() {
             }
             icon={<Timer />}
             loading={posShifts.isLoading}
+            to="/pos/shifts"
           />,
           <StatCard
             key="pos-terminal"
             label="POS terminal"
-            value={
-              <Link to="/pos/terminal" className="text-brand-700 hover:underline">
-                Open till
-              </Link>
-            }
+            value={<span className="text-lg">Open till</span>}
             hint="Process a sale at the terminal"
             icon={<ShoppingCart />}
+            to="/pos/terminal"
           />,
         ];
       })()
@@ -392,6 +392,7 @@ export function DashboardPage() {
         (dashboard?.stats.discounted_sales_today ?? 0) === 1 ? "" : "s"
       } today`}
       icon={<Coins />}
+      to="/pos/sales"
     />,
   );
   if (canViewCatalogue) {
@@ -402,6 +403,7 @@ export function DashboardPage() {
         value={dashboard?.stats.catalogue_products.toLocaleString("en-KE") ?? "—"}
         hint={canViewBranches ? `${dashboard?.stats.branches ?? 0} branches configured` : undefined}
         icon={<Tags />}
+        to="/business/catalogue"
       />,
     );
   }
@@ -413,6 +415,7 @@ export function DashboardPage() {
         value={dashboard?.stats.tenant_members.toLocaleString("en-KE") ?? "—"}
         hint={`${dashboard?.stats.pending_invitations ?? 0} pending invitations`}
         icon={<Users />}
+        to="/business/team"
       />,
     );
   }
@@ -428,6 +431,7 @@ export function DashboardPage() {
           tenant?.status === "active" ? "Tenant approved" : formatStatusLabel(tenant?.status ?? "")
         }
         icon={<Store />}
+        to="/settings"
       />,
     );
   }
@@ -743,6 +747,7 @@ export function DashboardPage() {
               icon={<MailPlus />}
               accent
               loading={assignments.isLoading}
+              to="/workforce/assignments"
             />
             <StatCard
               label="Accepted assignments"
@@ -750,6 +755,7 @@ export function DashboardPage() {
               hint="Jobs you have committed to"
               icon={<Briefcase />}
               loading={assignments.isLoading}
+              to="/workforce/assignments"
             />
             <StatCard
               label="Workforce roles"
@@ -760,6 +766,7 @@ export function DashboardPage() {
                 </span>
               }
               icon={<User />}
+              to="/workforce/profile"
             />
             <StatCard
               label="Email verification"
@@ -769,6 +776,7 @@ export function DashboardPage() {
                 </span>
               }
               icon={<Check />}
+              to="/profile"
             />
           </div>
 

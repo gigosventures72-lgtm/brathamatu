@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { useRouteSearch } from "../../lib/router-search";
 import { Alert, Badge, Button, PageHeader, PageLoader, StatCard, Table } from "../../components/ui";
 import { formatDate } from "../../lib/formatting";
 import { usePlatformReferrals, useUpdatePlatformReferral } from "../../lib/platformAdmin/hooks";
@@ -12,11 +13,18 @@ const STATUS_TONES: Record<string, "gray" | "green" | "amber" | "red"> = {
 };
 
 export function PlatformReferralsPage() {
+  const searchParams = useRouteSearch();
+  const urlStatus = typeof searchParams.status === "string" ? searchParams.status : "";
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState(urlStatus);
   const [page, setPage] = useState(1);
   const query = usePlatformReferrals({ search, status, page });
   const update = useUpdatePlatformReferral();
+
+  useEffect(() => {
+    setStatus(urlStatus);
+    setPage(1);
+  }, [urlStatus]);
 
   const stats = query.data?.stats;
 
@@ -29,11 +37,19 @@ export function PlatformReferralsPage() {
 
       {stats && (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
-          <StatCard label="Total" value={stats.total} />
-          <StatCard label="Signed up" value={stats.signed_up} />
-          <StatCard label="Rewarded" value={stats.rewarded} />
-          <StatCard label="Voided" value={stats.voided} />
-          <StatCard label="This month" value={stats.this_month} />
+          <StatCard label="Total" value={stats.total} to="/platform/referrals" />
+          <StatCard
+            label="Signed up"
+            value={stats.signed_up}
+            to="/platform/referrals?status=signed_up"
+          />
+          <StatCard
+            label="Rewarded"
+            value={stats.rewarded}
+            to="/platform/referrals?status=rewarded"
+          />
+          <StatCard label="Voided" value={stats.voided} to="/platform/referrals?status=voided" />
+          <StatCard label="This month" value={stats.this_month} to="/platform/referrals" />
         </div>
       )}
 

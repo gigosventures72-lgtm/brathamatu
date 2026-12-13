@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useRouteSearch } from "../../lib/router-search";
+import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Alert,
@@ -86,10 +87,17 @@ export function PlatformCatalogueSetupRequestsPage() {
   const { data: user } = useCurrentUser();
   const canManage = user?.permissions.includes("tenant.update") ?? false;
 
+  const searchParams = useRouteSearch();
+  const urlStatus = typeof searchParams.status === "string" ? searchParams.status : "";
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState(urlStatus);
   const [page, setPage] = useState(1);
   const query = usePlatformCatalogueSetupRequests({ search, status, page });
+
+  useEffect(() => {
+    setStatus(urlStatus);
+    setPage(1);
+  }, [urlStatus]);
   const action = usePlatformCatalogueSetupAction();
   const queryClient = useQueryClient();
 
@@ -198,10 +206,22 @@ export function PlatformCatalogueSetupRequestsPage() {
       />
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <StatCard label="On this page" value={requests.length} />
-        <StatCard label="Active" value={activeCount} />
-        <StatCard label="Needs attention" value={awaitingCount} />
-        <StatCard label="Total" value={query.data?.pagination.total ?? 0} />
+        <StatCard label="On this page" value={requests.length} to="/platform/catalogue-setup" />
+        <StatCard
+          label="Active"
+          value={activeCount}
+          to="/platform/catalogue-setup?status=submitted,quoted,awaiting_payment,payment_submitted,paid,in_progress"
+        />
+        <StatCard
+          label="Needs attention"
+          value={awaitingCount}
+          to="/platform/catalogue-setup?status=submitted,payment_submitted"
+        />
+        <StatCard
+          label="Total"
+          value={query.data?.pagination.total ?? 0}
+          to="/platform/catalogue-setup"
+        />
       </div>
 
       <div className="flex flex-wrap items-end gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">

@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { useRouteSearch } from "../../lib/router-search";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -46,9 +47,12 @@ export function PosCashDifferencesPage() {
   const tenantId = user?.current_tenant?.id;
   const canManage = user?.permissions.includes("pos.manage") ?? false;
 
+  const searchParams = useRouteSearch();
+  const urlStatus = typeof searchParams.status === "string" ? searchParams.status : "";
+  const urlType = typeof searchParams.type === "string" ? searchParams.type : "";
   const [filters, setFilters] = useState({
-    type: "" as "" | "overage" | "shortage",
-    status: "" as "" | "pending" | "approved" | "rejected",
+    type: (urlType || "") as "" | "overage" | "shortage",
+    status: (urlStatus || "") as "" | "pending" | "approved" | "rejected",
     date_from: "",
     date_to: "",
   });
@@ -71,6 +75,14 @@ export function PosCashDifferencesPage() {
 
   const approve = useApprovePosCashDifference(tenantId ?? undefined);
   const reject = useRejectPosCashDifference(tenantId ?? undefined);
+
+  useEffect(() => {
+    setFilters((current) => ({
+      ...current,
+      status: (urlStatus || "") as typeof current.status,
+      type: (urlType || "") as typeof current.type,
+    }));
+  }, [urlStatus, urlType]);
 
   if (userLoading || differences.isLoading) {
     return (
@@ -118,21 +130,29 @@ export function PosCashDifferencesPage() {
       />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
-        <StatCard label="Pending" value={String(pendingCount)} icon={<AlertTriangle />} />
+        <StatCard
+          label="Pending"
+          value={String(pendingCount)}
+          icon={<AlertTriangle />}
+          to="/pos/cash-differences?status=pending"
+        />
         <StatCard
           label="Total overage"
           value={formatMoney(totalOverage, "KES")}
           icon={<TrendingUp />}
+          to="/pos/cash-differences?type=overage"
         />
         <StatCard
           label="Total shortage"
           value={formatMoney(totalShortage, "KES")}
           icon={<TrendingDown />}
+          to="/pos/cash-differences?type=shortage"
         />
         <StatCard
           label="Net variance"
           value={formatMoney(totalOverage - totalShortage, "KES")}
           icon={<Users />}
+          to="/pos/cash-differences"
         />
       </div>
 
