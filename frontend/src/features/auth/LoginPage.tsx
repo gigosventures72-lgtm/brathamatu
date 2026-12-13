@@ -18,6 +18,10 @@ interface SignedInUser {
   tenants?: Array<{ id: string }>;
 }
 
+function isSafeInternalPath(path: string | null | undefined): path is string {
+  return !!path && path.startsWith("/") && !path.startsWith("//") && !path.includes("\\");
+}
+
 export function LoginPage() {
   const router = useRouter();
   const login = useLogin();
@@ -54,11 +58,11 @@ export function LoginPage() {
         return;
       }
       const redirect = new URLSearchParams(window.location.search).get("redirect");
-      if (redirect && redirect.startsWith("/")) {
+      if (isSafeInternalPath(redirect)) {
         window.location.assign(redirect);
         return;
       }
-      if (workspacePath && workspacePath.startsWith("/")) {
+      if (isSafeInternalPath(workspacePath)) {
         window.location.assign(workspacePath);
         return;
       }
@@ -74,7 +78,7 @@ export function LoginPage() {
       return;
     }
     const redirect = new URLSearchParams(window.location.search).get("redirect");
-    if (redirect && redirect.startsWith("/")) {
+    if (isSafeInternalPath(redirect)) {
       window.location.assign(redirect);
       return;
     }

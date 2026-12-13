@@ -17,8 +17,8 @@ class AuthTest extends TestCase
         $response = $this->postJson('/api/v1/auth/register', [
             'name' => 'Amina Odhiambo',
             'email' => 'amina@example.co.ke',
-            'password' => 'stocktake1',
-            'password_confirmation' => 'stocktake1',
+            'password' => 'StrongPass1!',
+            'password_confirmation' => 'StrongPass1!',
         ]);
 
         $response->assertCreated()
@@ -39,8 +39,8 @@ class AuthTest extends TestCase
         $this->postJson('/api/v1/auth/register', [
             'name' => 'Someone Else',
             'email' => 'taken@example.co.ke',
-            'password' => 'stocktake1',
-            'password_confirmation' => 'stocktake1',
+            'password' => 'StrongPass1!',
+            'password_confirmation' => 'StrongPass1!',
         ])->assertStatus(422)
             ->assertJsonPath('error.code', 'VALIDATION_FAILED')
             ->assertJsonPath('error.details.email.0', 'The email has already been taken.');
