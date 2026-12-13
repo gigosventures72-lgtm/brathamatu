@@ -264,6 +264,8 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/tenants/{tenant:uuid}/settings/mpesa', [TenantSettingsController::class, 'showMpesa']);
         Route::put('/tenants/{tenant:uuid}/settings/mpesa', [TenantSettingsController::class, 'updateMpesa']);
         Route::delete('/tenants/{tenant:uuid}/settings/mpesa', [TenantSettingsController::class, 'deleteMpesa']);
+        Route::get('/tenants/{tenant:uuid}/settings/etims', [TenantSettingsController::class, 'showEtims']);
+        Route::put('/tenants/{tenant:uuid}/settings/etims', [TenantSettingsController::class, 'updateEtims']);
         Route::get('/tenants/{tenant:uuid}/settings/operating-hours', [TenantSettingsController::class, 'showOperatingHours']);
         Route::put('/tenants/{tenant:uuid}/settings/operating-hours', [TenantSettingsController::class, 'updateOperatingHours']);
         Route::get('/tenants/{tenant:uuid}/referrals', [ReferralController::class, 'index']);

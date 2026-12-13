@@ -204,4 +204,36 @@ class TenantSettingsTest extends TestCase
 
         $this->assertDatabaseCount('tenant_payment_settings', 0);
     }
+
+    public function test_etims_settings_can_be_enabled_and_are_included_in_branding(): void
+    {
+        $tenant = Tenant::create(['name' => 'Etims Shop', 'status' => 'active']);
+        $owner = $this->addOwner($tenant);
+        $this->asTenant($owner, $tenant);
+
+        $this->getJson("/api/v1/tenants/{$tenant->uuid}/settings/etims")
+            ->assertOk()
+            ->assertJsonPath('data.enabled', false);
+
+        $this->putJson("/api/v1/tenants/{$tenant->uuid}/settings/etims", [
+            'enabled' => true,
+            'kra_pin' => '',
+        ])->assertUnprocessable();
+
+        $this->putJson("/api/v1/tenants/{$tenant->uuid}/settings/etims", [
+            'enabled' => true,
+            'kra_pin' => 'p051234567x',
+            'branch_id' => 'HQ-01',
+            'device_serial' => 'OSCU-987',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.enabled', true)
+            ->assertJsonPath('data.kra_pin', 'P051234567X')
+            ->assertJsonPath('data.branch_id', 'HQ-01');
+
+        $this->getJson("/api/v1/tenants/{$tenant->uuid}/settings/branding")
+            ->assertOk()
+            ->assertJsonPath('data.etims.enabled', true)
+            ->assertJsonPath('data.etims.kra_pin', 'P051234567X');
+    }
 }

@@ -1,6 +1,15 @@
 import { z } from "zod";
 import { api } from "./client";
 
+export const tenantEtimsSchema = z.object({
+  enabled: z.boolean(),
+  kra_pin: z.string(),
+  branch_id: z.string(),
+  device_serial: z.string(),
+});
+export type TenantEtims = z.infer<typeof tenantEtimsSchema>;
+export type TenantEtimsInput = TenantEtims;
+
 export const tenantBrandingSchema = z.object({
   receipt_title: z.string(),
   header_text: z.string(),
@@ -18,12 +27,13 @@ export const tenantBrandingSchema = z.object({
       link_url: z.string().nullable(),
     })
     .nullable(),
+  etims: tenantEtimsSchema,
 });
 
 export type TenantBranding = z.infer<typeof tenantBrandingSchema>;
 export type TenantBrandingInput = Omit<
   TenantBranding,
-  "logo_url" | "business_phone" | "business_email" | "business_address" | "advertisement"
+  "logo_url" | "business_phone" | "business_email" | "business_address" | "advertisement" | "etims"
 >;
 
 export const tenantMpesaSettingsSchema = z.object({
@@ -66,6 +76,17 @@ export async function removeTenantLogo(tenantId: string): Promise<TenantBranding
   return tenantBrandingSchema.parse(
     await api.delete(`/tenants/${tenantId}/settings/branding/logo`),
   );
+}
+
+export async function fetchTenantEtims(tenantId: string): Promise<TenantEtims> {
+  return tenantEtimsSchema.parse(await api.get(`/tenants/${tenantId}/settings/etims`));
+}
+
+export async function updateTenantEtims(
+  tenantId: string,
+  input: TenantEtimsInput,
+): Promise<TenantEtims> {
+  return tenantEtimsSchema.parse(await api.put(`/tenants/${tenantId}/settings/etims`, input));
 }
 
 export async function fetchTenantMpesaSettings(tenantId: string): Promise<TenantMpesaSettings> {

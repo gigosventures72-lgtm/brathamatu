@@ -20,6 +20,8 @@ final class TenantSettingsController extends Controller
 {
     private const BRANDING_KEY = 'documents.branding';
 
+    private const ETIMS_KEY = 'pos.etims';
+
     public function showBranding(Request $request, Tenant $tenant): JsonResponse
     {
         $this->authorize('view', $tenant);
@@ -229,6 +231,76 @@ final class TenantSettingsController extends Controller
         return ApiResponse::success($this->mpesaPayload(null));
     }
 
+    public function showEtims(Request $request, Tenant $tenant): JsonResponse
+    {
+        $this->authorize('view', $tenant);
+
+        return ApiResponse::success($this->etimsPayload($tenant));
+    }
+
+    public function updateEtims(Request $request, Tenant $tenant, AuditLogger $audit): JsonResponse
+    {
+        $this->authorize('update', $tenant);
+
+        $data = $request->validate([
+            'enabled' => ['required', 'boolean'],
+            'kra_pin' => ['nullable', 'string', 'regex:/^[A-Za-z]\d{9}[A-Za-z]$/', 'max:20'],
+            'branch_id' => ['nullable', 'string', 'max:60'],
+            'device_serial' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        if ($data['enabled'] && blank($data['kra_pin'] ?? null)) {
+            throw ValidationException::withMessages([
+                'kra_pin' => ['Enter your KRA PIN before enabling eTIMS receipts.'],
+            ]);
+        }
+
+        $value = [
+            'enabled' => (bool) $data['enabled'],
+            'kra_pin' => mb_strtoupper(trim((string) ($data['kra_pin'] ?? ''))),
+            'branch_id' => trim((string) ($data['branch_id'] ?? '')),
+            'device_serial' => trim((string) ($data['device_serial'] ?? '')),
+        ];
+
+        $setting = TenantSetting::query()->firstOrNew([
+            'tenant_id' => $tenant->id,
+            'key' => self::ETIMS_KEY,
+        ]);
+        $before = $setting->value ?? [];
+        $setting->value = $value;
+        $setting->save();
+
+        $audit->log(
+            'tenant.etims.updated',
+            $setting,
+            null,
+            $before ?: null,
+            $value,
+            $tenant->id,
+            $request->user()->id,
+        );
+
+        return ApiResponse::success($this->etimsPayload($tenant));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function etimsPayload(Tenant $tenant): array
+    {
+        $value = TenantSetting::query()
+            ->where('tenant_id', $tenant->id)
+            ->where('key', self::ETIMS_KEY)
+            ->first()?->value ?? [];
+
+        return [
+            'enabled' => (bool) ($value['enabled'] ?? false),
+            'kra_pin' => $value['kra_pin'] ?? '',
+            'branch_id' => $value['branch_id'] ?? '',
+            'device_serial' => $value['device_serial'] ?? '',
+        ];
+    }
+
     public function showOperatingHours(Tenant $tenant, PosOperatingHours $hours): JsonResponse
     {
         $this->authorize('view', $tenant);
@@ -334,6 +406,7 @@ final class TenantSettingsController extends Controller
             'business_email' => $tenant->email ?? '',
             'business_address' => $tenant->address ?? '',
             'advertisement' => $this->posAdvertisementPayload(),
+            'etims' => $this->etimsPayload($tenant),
         ];
     }
 
