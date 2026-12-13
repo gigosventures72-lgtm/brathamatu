@@ -696,6 +696,7 @@ export type ProductPurchaseHistoryEntry = z.infer<typeof productPurchaseHistoryS
 
 export const posCustomerSchema = z.object({
   id: z.string(),
+  customer_number: z.string().optional(),
   name: z.string(),
   phone: nullableString,
   email: nullableString,

@@ -264,6 +264,11 @@ export function PosCustomersPage() {
                         >
                           {customer.name}
                         </Link>
+                        {customer.customer_number && (
+                          <div className="text-xs font-normal text-ws-faint">
+                            {customer.customer_number}
+                          </div>
+                        )}
                       </td>
                       <td className="px-4 py-3 text-ws-muted">{customer.phone ?? "—"}</td>
                       <td className="px-4 py-3 text-ws-muted">{customer.email ?? "—"}</td>

@@ -7,6 +7,7 @@ import {
   Download,
   FileText,
   HandCoins,
+  Hash,
   KeyRound,
   Mail,
   MapPin,
@@ -154,8 +155,14 @@ export function PosCustomerProfilePage() {
         eyebrow="Point of sale"
         title={customer.name}
         description={
-          [customer.phone, customer.email, customer.address].filter(Boolean).join(" · ") ||
-          "Customer profile"
+          [
+            customer.customer_number ? `Customer no. ${customer.customer_number}` : null,
+            customer.phone,
+            customer.email,
+            customer.address,
+          ]
+            .filter(Boolean)
+            .join(" · ") || "Customer profile"
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -409,6 +416,15 @@ export function PosCustomerProfilePage() {
                   </div>
                 </div>
                 <div className="flex items-start gap-3">
+                  <Hash className="mt-0.5 h-4 w-4 shrink-0 text-ws-faint" />
+                  <div>
+                    <dt className="text-xs text-ws-faint">Customer number</dt>
+                    <dd className="font-medium text-ws-text">
+                      {customer.customer_number ?? "—"}
+                    </dd>
+                  </div>
+                </div>
+                <div className="flex items-start gap-3">
                   <Phone className="mt-0.5 h-4 w-4 shrink-0 text-ws-faint" />
                   <div>
                     <dt className="text-xs text-ws-faint">Phone</dt>
@@ -592,6 +608,13 @@ function EditCustomerDialog({
         </DialogHeader>
 
         {error && <Alert kind="error">{error}</Alert>}
+
+        {customer.customer_number && (
+          <p className="text-sm text-ws-muted">
+            Customer no. <span className="font-medium text-ws-text">{customer.customer_number}</span>
+            {" — "}permanent tracking number, it cannot be changed.
+          </p>
+        )}
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field

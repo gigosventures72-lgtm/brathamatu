@@ -2700,7 +2700,8 @@ final class PosService
             $query->where(fn ($inner) => $inner
                 ->where('name', 'like', $search)
                 ->orWhere('phone', 'like', $search)
-                ->orWhere('email', 'like', $search));
+                ->orWhere('email', 'like', $search)
+                ->orWhere('customer_number', 'like', $search));
         }
 
         $customers = $query->limit(200)->get();
@@ -2725,6 +2726,11 @@ final class PosService
             'notes' => $data['notes'] ?? null,
             'active' => true,
         ]);
+
+        // Assign the permanent tracking number once the row id is known.
+        // The id is globally unique, so "C-000123" is unique per tenant too.
+        $customer->customer_number = 'C-'.str_pad((string) $customer->id, 6, '0', STR_PAD_LEFT);
+        $customer->save();
 
         return $this->customerPayload($customer, 0.0);
     }
@@ -3519,6 +3525,7 @@ final class PosService
     {
         return [
             'id' => $customer->uuid,
+            'customer_number' => $customer->customer_number,
             'name' => $customer->name,
             'phone' => $customer->phone,
             'email' => $customer->email,

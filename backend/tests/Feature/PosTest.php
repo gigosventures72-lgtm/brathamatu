@@ -1247,6 +1247,75 @@ class PosTest extends TestCase
             ->assertJsonPath('data.customer.reward_member', false);
     }
 
+    public function test_customers_receive_a_permanent_customer_number(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner] = $this->tenantWithProduct();
+
+        $customer = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/customers", [
+                'name' => 'Jane Wanjiku',
+                'phone' => '254711000111',
+            ])
+            ->assertCreated()
+            ->json('data');
+
+        $this->assertMatchesRegularExpression('/^C-\d{6}$/', $customer['customer_number']);
+
+        // The number survives contact-detail edits and stays searchable.
+        $this->as($owner, $tenant)
+            ->patchJson("/api/v1/tenants/{$tenant->uuid}/pos/customers/{$customer['id']}", [
+                'name' => 'Jane W. Njeri',
+                'phone' => '254722000222',
+                'email' => 'jane@example.com',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.customer_number', $customer['customer_number']);
+
+        $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/customers?search={$customer['customer_number']}")
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $customer['id']);
+
+        // The number is not client-editable.
+        $this->as($owner, $tenant)
+            ->patchJson("/api/v1/tenants/{$tenant->uuid}/pos/customers/{$customer['id']}", [
+                'customer_number' => 'C-999999',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.customer_number', $customer['customer_number']);
+    }
+
+    public function test_cashiers_can_add_customers_but_only_managers_can_edit_them(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner] = $this->tenantWithProduct();
+        $cashier = $this->memberOf($tenant, 'pos-cashier');
+
+        $customer = $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/customers", [
+                'name' => 'Cashier Added',
+                'reward_member' => true,
+            ])
+            ->assertCreated()
+            ->json('data');
+
+        $this->as($cashier, $tenant)
+            ->patchJson("/api/v1/tenants/{$tenant->uuid}/pos/customers/{$customer['id']}", [
+                'name' => 'Edited By Cashier',
+                'credit_limit' => 5000,
+            ])
+            ->assertForbidden();
+
+        $this->as($owner, $tenant)
+            ->patchJson("/api/v1/tenants/{$tenant->uuid}/pos/customers/{$customer['id']}", [
+                'name' => 'Edited By Admin',
+                'credit_limit' => 5000,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.name', 'Edited By Admin')
+            ->assertJsonPath('data.credit_limit', 5000);
+    }
+
     public function test_sale_return_restores_stock_and_adjusts_cash_reconciliation(): void
     {
         ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variant] = $this->tenantWithProduct();
