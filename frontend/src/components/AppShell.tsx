@@ -71,6 +71,8 @@ import { useNotifications } from "../lib/reporting/hooks";
 import { useConnectionStatus } from "../lib/offline/hooks";
 import { Badge, PageLoader } from "./ui";
 import { SetupAssistant } from "./SetupAssistant";
+import posBackdropImage from "../assets/home/pos.webp";
+import stocktakingBackdropImage from "../assets/home/stocktaking.webp";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "./ui/dialog";
 import { AppShellNavigationMenuContext } from "./AppShellNavigationMenu";
 import "../lib/pwa-installation";
@@ -1489,7 +1491,26 @@ export function AppShell({
           </div>
         )}
 
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className="relative flex min-w-0 flex-1 flex-col">
+          {/* Premium photographic backdrop — faint enough that cards and text
+              stay fully readable; module images reflect the tenant's plan. */}
+          <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+            {hasPosModule && (
+              <img
+                src={posBackdropImage}
+                alt=""
+                className="absolute -right-40 top-40 hidden h-[46rem] w-auto max-w-none rounded-[4rem] object-cover opacity-[0.09] blur-[2px] lg:block"
+              />
+            )}
+            {hasStocktakingModule && (
+              <img
+                src={stocktakingBackdropImage}
+                alt=""
+                className="absolute -left-40 top-[28rem] hidden h-[46rem] w-auto max-w-none rounded-[4rem] object-cover opacity-[0.09] blur-[2px] lg:block"
+              />
+            )}
+            <div className="absolute inset-0 bg-gradient-to-b from-ws-bg/60 via-ws-bg/75 to-ws-bg/90" />
+          </div>
           <header className="ws-chrome sticky top-0 z-40 border-b border-ws-line bg-ws-bg/80 backdrop-blur-xl">
             <div className="flex h-16 items-center gap-3 px-4 sm:px-6 lg:px-8">
               <button
@@ -1637,7 +1658,7 @@ export function AppShell({
             <PosUpgradeBanner key={currentTenant.id} tenantId={currentTenant.id} />
           )}
 
-          <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+          <main className="relative flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
             <div className="mx-auto w-full max-w-[1440px]">{children}</div>
             <footer className="mx-auto mt-10 w-full max-w-[1440px] border-t border-ws-line pt-4 text-center text-[11px] tracking-wide text-ws-faint">
               Powered by BrathaMatu Technologies
