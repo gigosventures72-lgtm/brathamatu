@@ -189,6 +189,7 @@ final class PosController extends Controller
             'items.*.unit_price' => ['prohibited'],
             'items.*.tax_amount' => ['nullable', 'numeric', 'min:0'],
             'items.*.discount_amount' => ['nullable', 'numeric', 'min:0'],
+            'sale_discount_amount' => ['nullable', 'numeric', 'min:0'],
             'discount_request_id' => ['nullable', 'string', 'max:64'],
         ]);
 

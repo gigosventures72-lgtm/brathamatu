@@ -849,6 +849,71 @@ class PosDiscountTest extends TestCase
             ->assertJsonPath('error.details.discount_request_id.0', 'Only one discounted sale is permitted per cashier shift. A discount has already been used in this shift.');
     }
 
+    public function test_direct_line_and_sale_discounts_combine_on_one_checkout(): void
+    {
+        $context = $this->posTenant();
+        ['tenant' => $tenant, 'cashier' => $cashier] = $context;
+
+        // Each cart line carries its own discount plus a whole-checkout discount.
+        $sale = $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                'terminal_id' => $context['terminal']->uuid,
+                'payment_method' => 'cash',
+                'cash_tendered' => 1000,
+                'sale_discount_amount' => 30,
+                'items' => [
+                    ['variant_id' => $context['variant'], 'quantity' => 2, 'discount_amount' => 20],
+                    ['variant_id' => $context['variant'], 'quantity' => 1, 'discount_amount' => 10],
+                ],
+            ])
+            ->assertCreated()
+            ->json('data');
+
+        // 3 × 150 = 450 subtotal; 20 + 10 line discounts + 30 sale discount.
+        $this->assertEquals(60.0, $sale['discount_amount']);
+        $this->assertEquals(20.0, $sale['items'][0]['discount_amount']);
+        $this->assertEquals(10.0, $sale['items'][1]['discount_amount']);
+        $this->assertEquals(390.0, $sale['total_amount']);
+    }
+
+    public function test_sale_discount_is_capped_and_requires_discount_permission(): void
+    {
+        $context = $this->posTenant();
+        ['tenant' => $tenant, 'cashier' => $cashier, 'manager' => $manager] = $context;
+
+        // Sale discount cannot exceed the subtotal.
+        $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", $this->salePayload($context['terminal'], $context['variant'], [
+                'sale_discount_amount' => 9999,
+            ]))
+            ->assertUnprocessable()
+            ->assertJsonPath('error.details.sale_discount_amount.0', 'A sale discount cannot exceed the subtotal.');
+
+        // Combined discounts cannot exceed the sale total (2 × 150 = 300).
+        $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", $this->salePayload($context['terminal'], $context['variant'], [
+                'sale_discount_amount' => 250,
+                'items' => [['variant_id' => $context['variant'], 'quantity' => 2, 'discount_amount' => 100]],
+            ]))
+            ->assertUnprocessable()
+            ->assertJsonPath('error.details.items.0', 'Combined discounts cannot exceed the sale total.');
+
+        // A cashier without the discount permission cannot use either control.
+        $plainCashier = $this->memberOf($tenant, 'pos-cashier');
+        $this->as($plainCashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", $this->salePayload($context['terminal'], $context['variant'], [
+                'sale_discount_amount' => 10,
+            ]))
+            ->assertUnprocessable();
+
+        // The pos-manager role holds pos.manage, which covers direct discounts.
+        $this->as($manager, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", $this->salePayload($context['terminal'], $context['variant'], [
+                'sale_discount_amount' => 10,
+            ]))
+            ->assertCreated();
+    }
+
     public function test_discount_authorised_in_a_previous_shift_cannot_be_applied(): void
     {
         $context = $this->posTenant();

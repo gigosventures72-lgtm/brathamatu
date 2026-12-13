@@ -115,6 +115,7 @@ interface HeldOrder {
   label: string;
   cart: CartLine[];
   applied_discount: AppliedDiscount | null;
+  sale_discount?: string;
   profile_context: Record<string, string>;
   customer: { id: string; name: string } | null;
   order_note: string;
@@ -230,8 +231,9 @@ export function PosTerminalPage() {
   const [showNotificationsDialog, setShowNotificationsDialog] = useState(false);
   const [showDiscountDialog, setShowDiscountDialog] = useState(false);
   const [appliedDiscount, setAppliedDiscount] = useState<AppliedDiscount | null>(null);
+  const [saleDiscount, setSaleDiscount] = useState("");
   const [numPad, setNumPad] = useState<{
-    mode: "quantity" | "cash";
+    mode: "quantity" | "cash" | "discount";
     lineIndex: number | null;
     draft: string;
     itemKind?: PosItemKind;
@@ -563,6 +565,13 @@ export function PosTerminalPage() {
               : Math.min(freshAppliedDiscount.amount, discountBasis),
         };
   const approvedDiscountTotal = effectiveAppliedDiscount?.amount ?? 0;
+  // Direct whole-checkout discount keyed in at the till. Clamped to what the
+  // backend accepts: at most the subtotal, and never pushing the combined
+  // discounts past the sale total.
+  const saleDiscountAmount = Math.min(
+    Math.max(0, Number(saleDiscount) || 0),
+    Math.max(0, Math.min(subtotal, subtotal + taxTotal - discountTotal)),
+  );
   const discountAllowanceQuery = usePosDiscountAllowance(
     tenantId,
     activeTerminal?.id,
@@ -579,7 +588,8 @@ export function PosTerminalPage() {
     cart.length > 0 &&
     (canGiveDiscount || appliedDiscount !== null) &&
     (!discountAllowanceBlocked || appliedDiscount !== null);
-  const total = subtotal + taxTotal - discountTotal - approvedDiscountTotal;
+  const total =
+    subtotal + taxTotal - discountTotal - saleDiscountAmount - approvedDiscountTotal;
   const cashAllocation =
     paymentMethod === "mixed"
       ? mixedPayments.reduce(
@@ -927,6 +937,7 @@ export function PosTerminalPage() {
       activity_id: resolvedActivityId || undefined,
       discount_request_id: freshAppliedDiscount?.id,
       customer_id: customer?.id,
+      sale_discount_amount: saleDiscountAmount > 0 ? saleDiscountAmount : undefined,
       profile_context: {
         ...profileContext,
         order_type: selectedOrderType,
@@ -974,6 +985,7 @@ export function PosTerminalPage() {
         setReceiptPrintedAt(null);
         setCart([]);
         setAppliedDiscount(null);
+        setSaleDiscount("");
         setCustomer(null);
         setActiveCartIndex(-1);
         setNumPad(null);
@@ -1107,6 +1119,7 @@ export function PosTerminalPage() {
   function resetOrder() {
     setCart([]);
     setLastSale(null);
+    setSaleDiscount("");
     setPaymentMethod("cash");
     setCashTendered("");
     setOrderNote("");
@@ -1140,6 +1153,20 @@ export function PosTerminalPage() {
     setNumPad({ mode: "cash", lineIndex: null, draft: cashTendered });
   }
 
+  // lineIndex null targets the whole checkout; a number targets that cart line.
+  function openDiscountPad(lineIndex: number | null) {
+    if (lineIndex !== null) setActiveCartIndex(lineIndex);
+    const current =
+      lineIndex === null
+        ? saleDiscountAmount > 0
+          ? String(saleDiscountAmount)
+          : ""
+        : (cart[lineIndex]?.discount_amount ?? 0) > 0
+          ? String(cart[lineIndex].discount_amount)
+          : "";
+    setNumPad({ mode: "discount", lineIndex, draft: current });
+  }
+
   function handleNumPadKey(key: string) {
     setNumPad((current) => {
       if (!current) return current;
@@ -1165,6 +1192,32 @@ export function PosTerminalPage() {
         return;
       }
       updateLine(numPad.lineIndex, quantity);
+    } else if (numPad.mode === "discount") {
+      const amount = Math.round((Number(numPad.draft) || 0) * 100) / 100;
+      if (!Number.isFinite(amount) || amount < 0) {
+        setError("Enter a valid discount amount.");
+        return;
+      }
+      if (numPad.lineIndex === null) {
+        setSaleDiscount(amount > 0 ? String(amount) : "");
+      } else {
+        const line = cart[numPad.lineIndex];
+        if (!line) {
+          setNumPad(null);
+          return;
+        }
+        const unitTotal =
+          line.unit_price + line.options.reduce((sum, option) => sum + option.price, 0);
+        const lineTotal = line.quantity * unitTotal;
+        const clamped = Math.min(amount, lineTotal);
+        setCart((current) =>
+          current.map((entry, position) =>
+            position === numPad.lineIndex
+              ? { ...entry, discount_amount: clamped > 0 ? clamped : 0 }
+              : entry,
+          ),
+        );
+      }
     } else {
       const amount = numPad.draft.trim();
       if (amount !== "" && (!Number.isFinite(Number(amount)) || Number(amount) < 0)) {
@@ -1187,6 +1240,7 @@ export function PosTerminalPage() {
       label: `${cartItemCount} item${cartItemCount === 1 ? "" : "s"} · ${money(total, currency)}`,
       cart: cart.map((line) => ({ ...line, options: [...line.options] })),
       applied_discount: freshAppliedDiscount,
+      sale_discount: saleDiscountAmount > 0 ? String(saleDiscountAmount) : "",
       profile_context: { ...profileContext },
       customer: customer ? { id: customer.id, name: customer.name } : null,
       order_note: orderNote,
@@ -1200,6 +1254,7 @@ export function PosTerminalPage() {
     if (cart.length > 0) holdCurrentOrder();
     setCart(held.cart.map((line) => ({ ...line, options: line.options ?? [] })));
     setAppliedDiscount(held.applied_discount);
+    setSaleDiscount(held.sale_discount ?? "");
     setProfileContext({ ...held.profile_context });
     setOrderNote(held.order_note);
     setShowOrderNote(held.order_note.trim() !== "");
@@ -2449,6 +2504,27 @@ export function PosTerminalPage() {
                             </p>
                           </div>
                         </div>
+                        {canGiveDiscount && (
+                          <button
+                            type="button"
+                            disabled={discountAllowanceBlocked}
+                            title={
+                              discountAllowanceBlocked
+                                ? DISCOUNT_LIMIT_MESSAGE
+                                : "Apply a discount to this item"
+                            }
+                            onClick={() => openDiscountPad(index)}
+                            className={`mt-1.5 rounded-full border px-2.5 py-1 text-[10px] font-bold transition disabled:opacity-40 ${
+                              line.discount_amount > 0
+                                ? "border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                                : "border-slate-200 text-slate-500 hover:border-amber-400 hover:text-slate-800"
+                            }`}
+                          >
+                            {line.discount_amount > 0
+                              ? `Discount −${money(line.discount_amount, currency)}`
+                              : "Add discount"}
+                          </button>
+                        )}
                       </li>
                     );
                   })}
@@ -2511,8 +2587,39 @@ export function PosTerminalPage() {
                 </div>
                 <div className="flex justify-between text-sm font-bold text-slate-700">
                   <span>Discount</span>
-                  <span>-{money(discountTotal + approvedDiscountTotal, currency)}</span>
+                  <span>
+                    -{money(discountTotal + saleDiscountAmount + approvedDiscountTotal, currency)}
+                  </span>
                 </div>
+                {canGiveDiscount && cart.length > 0 && (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-slate-600">Sale discount</span>
+                    <button
+                      type="button"
+                      disabled={discountAllowanceBlocked}
+                      title={
+                        discountAllowanceBlocked
+                          ? DISCOUNT_LIMIT_MESSAGE
+                          : "Apply a discount to the whole checkout"
+                      }
+                      onClick={() => openDiscountPad(null)}
+                      className={`rounded-full border px-2.5 py-1 text-[11px] font-bold transition disabled:opacity-40 ${
+                        saleDiscountAmount > 0
+                          ? "border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                          : "border-slate-200 text-slate-500 hover:border-amber-400 hover:text-slate-800"
+                      }`}
+                    >
+                      {saleDiscountAmount > 0
+                        ? `−${money(saleDiscountAmount, currency)} · edit`
+                        : "Add"}
+                    </button>
+                  </div>
+                )}
+                {saleDiscountAmount > 0 && (
+                  <p className="text-xs font-semibold text-emerald-600">
+                    Sale discount −{money(saleDiscountAmount, currency)}
+                  </p>
+                )}
                 {effectiveAppliedDiscount && (
                   <p className="text-xs font-semibold text-emerald-600">
                     Approved discount: {effectiveAppliedDiscount.label} −
@@ -2719,6 +2826,15 @@ export function PosTerminalPage() {
                           Discount −{money(effectiveAppliedDiscount.amount, currency)}
                         </p>
                       </>
+                    ) : discountTotal + saleDiscountAmount > 0 ? (
+                      <>
+                        <p className="truncate text-xs font-semibold text-emerald-700">
+                          Direct discounts applied
+                        </p>
+                        <p className="text-[11px] text-slate-500">
+                          Discount −{money(discountTotal + saleDiscountAmount, currency)}
+                        </p>
+                      </>
                     ) : (
                       <p className="text-xs font-semibold text-slate-600">No discount applied</p>
                     )}
@@ -2758,7 +2874,11 @@ export function PosTerminalPage() {
                 title={
                   numPad.mode === "quantity"
                     ? `Quantity — ${padLine?.product_name ?? "item"}`
-                    : "Cash tendered"
+                    : numPad.mode === "discount"
+                      ? numPad.lineIndex === null
+                        ? "Sale discount — whole checkout"
+                        : `Discount — ${padLine?.product_name ?? "item"}`
+                      : "Cash tendered"
                 }
                 value={numPad.draft}
                 onKey={handleNumPadKey}

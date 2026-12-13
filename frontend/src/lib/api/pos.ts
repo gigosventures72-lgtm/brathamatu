@@ -541,6 +541,7 @@ export const createSaleInputSchema = z.object({
   idempotency_key: z.string().max(200).optional(),
   profile_context: z.record(z.string(), z.unknown()).optional(),
   customer_id: z.string().min(1).optional(),
+  sale_discount_amount: z.number().min(0).optional(),
   payment_method: z.enum(["cash", "mpesa", "card", "mixed"]).optional(),
   cash_tendered: z.number().min(0).optional(),
   mpesa_phone: z.string().max(30).optional(),

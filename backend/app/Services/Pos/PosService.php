@@ -870,6 +870,17 @@ final class PosService
         $taxAmount = round($taxAmount, 2);
         $discountAmount = round($discountAmount, 2);
 
+        // Optional whole-checkout discount entered directly at the till. Like
+        // line discounts it bypasses the approval workflow, so it requires the
+        // discount permission checked below.
+        $saleDiscount = round((float) ($data['sale_discount_amount'] ?? 0), 2);
+        if ($saleDiscount > $subtotal + 0.005) {
+            throw ValidationException::withMessages([
+                'sale_discount_amount' => ['A sale discount cannot exceed the subtotal.'],
+            ]);
+        }
+        $discountAmount = round($discountAmount + $saleDiscount, 2);
+
         // Client-supplied line discounts bypass the approval workflow, so they
         // require the discount permission. Approved discount requests are
         // authorised upstream and handled below.
@@ -906,6 +917,12 @@ final class PosService
                 }
                 $discountAmount = round($discountAmount + $approvedLineDiscount, 2);
             }
+        }
+
+        if ($discountAmount > $subtotal + $taxAmount + 0.005) {
+            throw ValidationException::withMessages([
+                'items' => ['Combined discounts cannot exceed the sale total.'],
+            ]);
         }
 
         if ($discountRequest !== null || $discountAmount > 0.005) {
