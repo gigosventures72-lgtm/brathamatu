@@ -5,6 +5,7 @@ namespace App\Services\Referrals;
 use App\Models\Tenant;
 use App\Models\TenantReferral;
 use App\Models\User;
+use App\Services\Agents\AgentService;
 use App\Services\Notifications\NotificationService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -58,6 +59,11 @@ final class ReferralService
     {
         $code = strtoupper(trim((string) $code));
         if ($code === '') {
+            return null;
+        }
+
+        // AGT-* codes belong to referral agents, not tenants.
+        if (app(AgentService::class)->attribute($referred, $code) !== null) {
             return null;
         }
 
@@ -129,12 +135,22 @@ final class ReferralService
      */
     public function publicLookup(string $code): ?array
     {
-        $tenant = Tenant::where('referral_code', strtoupper(trim($code)))->first();
+        $code = strtoupper(trim($code));
+
+        $agent = app(AgentService::class)->findByCode($code);
+        if ($agent !== null && $agent->isActive()) {
+            return [
+                'type' => 'agent',
+                'name' => $agent->user?->name,
+            ];
+        }
+
+        $tenant = Tenant::where('referral_code', $code)->first();
         if ($tenant === null) {
             return null;
         }
 
-        return ['business_name' => $tenant->name];
+        return ['type' => 'tenant', 'business_name' => $tenant->name];
     }
 
     private function notifyReferrer(TenantReferral $referral): void

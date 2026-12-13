@@ -85,6 +85,11 @@ class User extends Authenticatable
         return $this->hasOne(StockTakerProfile::class);
     }
 
+    public function agentProfile(): HasOne
+    {
+        return $this->hasOne(AgentProfile::class);
+    }
+
     public function branchScopes(): HasMany
     {
         return $this->hasMany(UserBranchScope::class);

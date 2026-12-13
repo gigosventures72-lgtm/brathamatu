@@ -25,6 +25,14 @@ import {
   invitePlatformUser,
   assignPlatformRole,
   revokePlatformRole,
+  fetchPlatformAgents,
+  fetchPlatformAgent,
+  createPlatformAgent,
+  updatePlatformAgent,
+  fetchPlatformAgentReferrals,
+  updatePlatformAgentReferral,
+  fetchPlatformAgentPayouts,
+  updatePlatformAgentPayout,
 } from "../api/platformAdmin";
 
 const key = (...parts: unknown[]) => ["platform-admin", ...parts] as const;
@@ -238,5 +246,100 @@ export function usePlatformCatalogueSetupAction() {
       body?: Record<string, unknown>;
     }) => platformCatalogueSetupAction(uuid, action, body),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: key("catalogue-setup-requests") }),
+  });
+}
+
+export function usePlatformAgents(params: { search?: string; status?: string; page?: number }) {
+  return useQuery({
+    queryKey: key("agents", params),
+    queryFn: () => fetchPlatformAgents(params),
+    retry: false,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function usePlatformAgent(uuid: string | null) {
+  return useQuery({
+    queryKey: key("agents", "detail", uuid),
+    queryFn: () => fetchPlatformAgent(uuid as string),
+    enabled: Boolean(uuid),
+    retry: false,
+  });
+}
+
+export function useCreatePlatformAgent() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: createPlatformAgent,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: key("agents") }),
+  });
+}
+
+export function useUpdatePlatformAgent() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      uuid,
+      body,
+    }: {
+      uuid: string;
+      body: Parameters<typeof updatePlatformAgent>[1];
+    }) => updatePlatformAgent(uuid, body),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: key("agents") }),
+  });
+}
+
+export function usePlatformAgentReferrals(params: {
+  search?: string;
+  status?: string;
+  page?: number;
+}) {
+  return useQuery({
+    queryKey: key("agent-referrals", params),
+    queryFn: () => fetchPlatformAgentReferrals(params),
+    retry: false,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useUpdatePlatformAgentReferral() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      uuid,
+      action,
+      amount,
+    }: {
+      uuid: string;
+      action: "reward" | "void";
+      amount?: number;
+    }) => updatePlatformAgentReferral(uuid, action, amount),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: key("agent-referrals") });
+      queryClient.invalidateQueries({ queryKey: key("agents") });
+    },
+  });
+}
+
+export function usePlatformAgentPayouts(params: { search?: string; status?: string; page?: number }) {
+  return useQuery({
+    queryKey: key("agent-payouts", params),
+    queryFn: () => fetchPlatformAgentPayouts(params),
+    retry: false,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useUpdatePlatformAgentPayout() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      uuid,
+      body,
+    }: {
+      uuid: string;
+      body: Parameters<typeof updatePlatformAgentPayout>[1];
+    }) => updatePlatformAgentPayout(uuid, body),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: key("agent-payouts") }),
   });
 }

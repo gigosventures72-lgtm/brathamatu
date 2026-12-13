@@ -100,6 +100,7 @@ function useNavigation() {
       user?.roles.some((role) => role.scope === "platform" && !role.tenant_id),
     );
     const isWorker = Boolean(user?.roles.some((role) => role.scope === "workforce"));
+    const isAgent = Boolean(user?.roles.some((role) => role.scope === "agent"));
     const permissions = new Set(user?.permissions ?? []);
     const can = (permission: string) => permissions.has(permission);
     const canAny = (...required: string[]) => required.some(can);
@@ -273,6 +274,17 @@ function useNavigation() {
           { to: "/marketplace", label: "Marketplace", icon: Store },
           can("tenant.view") && { to: "/platform/tenants", label: "Tenants", icon: Building2 },
           can("tenant.view") && { to: "/platform/referrals", label: "Referrals", icon: Gift },
+          can("agents.manage") && { to: "/platform/agents", label: "Agents", icon: HandCoins },
+          can("agents.manage") && {
+            to: "/platform/agent-referrals",
+            label: "Agent referrals",
+            icon: UserCheck,
+          },
+          can("agents.manage") && {
+            to: "/platform/agent-payouts",
+            label: "Agent payouts",
+            icon: Wallet,
+          },
           can("tenant.view") && {
             to: "/platform/catalogue-setup",
             label: "Catalogue setup",
@@ -587,6 +599,20 @@ function useNavigation() {
       });
     }
 
+    if (isAgent) {
+      sections.push({
+        id: "agent",
+        label: "Agent",
+        items: add([
+          { to: "/agent", label: "Dashboard", icon: LayoutDashboard },
+          { to: "/agent/referrals", label: "Referrals", icon: Gift },
+          { to: "/agent/earnings", label: "Earnings", icon: Coins },
+          { to: "/agent/payouts", label: "Payouts", icon: Wallet },
+          { to: "/agent/profile", label: "Payout details", icon: User },
+        ]),
+      });
+    }
+
     if (isWorker) {
       sections.push({
         id: "workforce",
@@ -626,6 +652,7 @@ function useNavigation() {
       sections: visibleSections,
       isPlatform,
       isWorker,
+      isAgent,
       currentTenant,
       hasStocktakingModule,
       hasPosModule,
@@ -1305,6 +1332,7 @@ export function AppShell({
     sections,
     isPlatform,
     isWorker,
+    isAgent,
     currentTenant,
     hasStocktakingModule,
     hasPosModule,

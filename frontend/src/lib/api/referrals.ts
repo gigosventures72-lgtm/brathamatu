@@ -35,11 +35,17 @@ export async function regenerateTenantReferralCode(
     .parse(await api.post(`/tenants/${tenantId}/referrals/regenerate`));
 }
 
-export const publicReferralLookupSchema = z.object({
-  business_name: z.string(),
-});
+export const publicReferralLookupSchema = z.union([
+  z.object({ type: z.literal("agent"), name: z.string() }),
+  z.object({ type: z.literal("tenant"), business_name: z.string() }),
+]);
 
 export type PublicReferralLookup = z.infer<typeof publicReferralLookupSchema>;
+
+export function referralDisplayName(lookup: PublicReferralLookup | null | undefined): string | null {
+  if (!lookup) return null;
+  return lookup.type === "agent" ? lookup.name : lookup.business_name;
+}
 
 export async function lookupPublicReferral(code: string): Promise<PublicReferralLookup | null> {
   try {

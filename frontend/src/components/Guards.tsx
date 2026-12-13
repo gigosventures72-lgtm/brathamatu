@@ -85,3 +85,14 @@ export function RequireAnyPermission({
 
   return <>{children}</>;
 }
+
+export function RequireAgent({ children }: { children: ReactNode }) {
+  const { data: user, isLoading } = useCurrentUser();
+
+  if (isLoading) return <PageLoader />;
+  if (!user?.roles.some((role) => role.scope === "agent")) {
+    return <GateFailure message="The agent workspace is only available to referral agent accounts." />;
+  }
+
+  return <>{children}</>;
+}

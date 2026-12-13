@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as indexRouteImport } from './routes/index'
+import { Route as agentRouteImport } from './routes/agent'
 import { Route as appRouteImport } from './routes/app'
 import { Route as brathamatuPosRouteImport } from './routes/brathamatu-pos'
 import { Route as changeInitialPasswordRouteImport } from './routes/change-initial-password'
@@ -30,6 +31,11 @@ import { Route as settingsRouteImport } from './routes/settings'
 import { Route as stockTakingRouteImport } from './routes/stock-taking'
 import { Route as supportRouteImport } from './routes/support'
 import { Route as verifyRouteImport } from './routes/verify'
+import { Route as agentEarningsRouteImport } from './routes/agent/earnings'
+import { Route as agentPayoutsRouteImport } from './routes/agent/payouts'
+import { Route as agentProfileRouteImport } from './routes/agent/profile'
+import { Route as agentReferralsRouteImport } from './routes/agent/referrals'
+import { Route as agentRegisterRouteImport } from './routes/agent/register'
 import { Route as brathamatuPosStocktakingIntegrationRouteImport } from './routes/brathamatu-pos/stocktaking-integration'
 import { Route as businessCatalogueRouteImport } from './routes/business/catalogue'
 import { Route as businessImportsRouteImport } from './routes/business/imports'
@@ -44,6 +50,9 @@ import { Route as businessSchedulesRouteImport } from './routes/business/schedul
 import { Route as businessStocktakingRouteImport } from './routes/business/stocktaking'
 import { Route as businessTeamRouteImport } from './routes/business/team'
 import { Route as invitationsAcceptRouteImport } from './routes/invitations/accept'
+import { Route as platformAgentPayoutsRouteImport } from './routes/platform/agent-payouts'
+import { Route as platformAgentReferralsRouteImport } from './routes/platform/agent-referrals'
+import { Route as platformAgentsRouteImport } from './routes/platform/agents'
 import { Route as platformAuditRouteImport } from './routes/platform/audit'
 import { Route as platformCataloguePricingRouteImport } from './routes/platform/catalogue-pricing'
 import { Route as platformCatalogueSetupRouteImport } from './routes/platform/catalogue-setup'
@@ -130,6 +139,11 @@ import { Route as workforceAssignmentsAssignmentIdOperationsRouteImport } from '
 const indexRoute = indexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const agentRoute = agentRouteImport.update({
+  id: '/agent',
+  path: '/agent',
   getParentRoute: () => rootRouteImport,
 } as any)
 const appRoute = appRouteImport.update({
@@ -232,6 +246,31 @@ const verifyRoute = verifyRouteImport.update({
   path: '/verify',
   getParentRoute: () => rootRouteImport,
 } as any)
+const agentEarningsRoute = agentEarningsRouteImport.update({
+  id: '/agent/earnings',
+  path: '/agent/earnings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const agentPayoutsRoute = agentPayoutsRouteImport.update({
+  id: '/agent/payouts',
+  path: '/agent/payouts',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const agentProfileRoute = agentProfileRouteImport.update({
+  id: '/agent/profile',
+  path: '/agent/profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const agentReferralsRoute = agentReferralsRouteImport.update({
+  id: '/agent/referrals',
+  path: '/agent/referrals',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const agentRegisterRoute = agentRegisterRouteImport.update({
+  id: '/agent/register',
+  path: '/agent/register',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const brathamatuPosStocktakingIntegrationRoute =
   brathamatuPosStocktakingIntegrationRouteImport.update({
     id: '/brathamatu-pos/stocktaking-integration',
@@ -301,6 +340,21 @@ const businessTeamRoute = businessTeamRouteImport.update({
 const invitationsAcceptRoute = invitationsAcceptRouteImport.update({
   id: '/invitations/accept',
   path: '/invitations/accept',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const platformAgentPayoutsRoute = platformAgentPayoutsRouteImport.update({
+  id: '/platform/agent-payouts',
+  path: '/platform/agent-payouts',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const platformAgentReferralsRoute = platformAgentReferralsRouteImport.update({
+  id: '/platform/agent-referrals',
+  path: '/platform/agent-referrals',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const platformAgentsRoute = platformAgentsRouteImport.update({
+  id: '/platform/agents',
+  path: '/platform/agents',
   getParentRoute: () => rootRouteImport,
 } as any)
 const platformAuditRoute = platformAuditRouteImport.update({
@@ -741,6 +795,7 @@ const workforceAssignmentsAssignmentIdOperationsRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof indexRoute
+  '/agent': typeof agentRoute
   '/app': typeof appRoute
   '/brathamatu-pos': typeof brathamatuPosRoute
   '/change-initial-password': typeof changeInitialPasswordRoute
@@ -761,6 +816,11 @@ export interface FileRoutesByFullPath {
   '/stock-taking': typeof stockTakingRoute
   '/support': typeof supportRoute
   '/verify': typeof verifyRoute
+  '/agent/earnings': typeof agentEarningsRoute
+  '/agent/payouts': typeof agentPayoutsRoute
+  '/agent/profile': typeof agentProfileRoute
+  '/agent/referrals': typeof agentReferralsRoute
+  '/agent/register': typeof agentRegisterRoute
   '/brathamatu-pos/stocktaking-integration': typeof brathamatuPosStocktakingIntegrationRoute
   '/business/catalogue': typeof businessCatalogueRoute
   '/business/imports': typeof businessImportsRoute
@@ -775,6 +835,9 @@ export interface FileRoutesByFullPath {
   '/business/stocktaking': typeof businessStocktakingRoute
   '/business/team': typeof businessTeamRoute
   '/invitations/accept': typeof invitationsAcceptRoute
+  '/platform/agent-payouts': typeof platformAgentPayoutsRoute
+  '/platform/agent-referrals': typeof platformAgentReferralsRoute
+  '/platform/agents': typeof platformAgentsRoute
   '/platform/audit': typeof platformAuditRoute
   '/platform/catalogue-pricing': typeof platformCataloguePricingRoute
   '/platform/catalogue-setup': typeof platformCatalogueSetupRoute
@@ -860,6 +923,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof indexRoute
+  '/agent': typeof agentRoute
   '/app': typeof appRoute
   '/brathamatu-pos': typeof brathamatuPosRoute
   '/change-initial-password': typeof changeInitialPasswordRoute
@@ -880,6 +944,11 @@ export interface FileRoutesByTo {
   '/stock-taking': typeof stockTakingRoute
   '/support': typeof supportRoute
   '/verify': typeof verifyRoute
+  '/agent/earnings': typeof agentEarningsRoute
+  '/agent/payouts': typeof agentPayoutsRoute
+  '/agent/profile': typeof agentProfileRoute
+  '/agent/referrals': typeof agentReferralsRoute
+  '/agent/register': typeof agentRegisterRoute
   '/brathamatu-pos/stocktaking-integration': typeof brathamatuPosStocktakingIntegrationRoute
   '/business/catalogue': typeof businessCatalogueRoute
   '/business/imports': typeof businessImportsRoute
@@ -894,6 +963,9 @@ export interface FileRoutesByTo {
   '/business/stocktaking': typeof businessStocktakingRoute
   '/business/team': typeof businessTeamRoute
   '/invitations/accept': typeof invitationsAcceptRoute
+  '/platform/agent-payouts': typeof platformAgentPayoutsRoute
+  '/platform/agent-referrals': typeof platformAgentReferralsRoute
+  '/platform/agents': typeof platformAgentsRoute
   '/platform/audit': typeof platformAuditRoute
   '/platform/catalogue-pricing': typeof platformCataloguePricingRoute
   '/platform/catalogue-setup': typeof platformCatalogueSetupRoute
@@ -980,6 +1052,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof indexRoute
+  '/agent': typeof agentRoute
   '/app': typeof appRoute
   '/brathamatu-pos': typeof brathamatuPosRoute
   '/change-initial-password': typeof changeInitialPasswordRoute
@@ -1000,6 +1073,11 @@ export interface FileRoutesById {
   '/stock-taking': typeof stockTakingRoute
   '/support': typeof supportRoute
   '/verify': typeof verifyRoute
+  '/agent/earnings': typeof agentEarningsRoute
+  '/agent/payouts': typeof agentPayoutsRoute
+  '/agent/profile': typeof agentProfileRoute
+  '/agent/referrals': typeof agentReferralsRoute
+  '/agent/register': typeof agentRegisterRoute
   '/brathamatu-pos/stocktaking-integration': typeof brathamatuPosStocktakingIntegrationRoute
   '/business/catalogue': typeof businessCatalogueRoute
   '/business/imports': typeof businessImportsRoute
@@ -1014,6 +1092,9 @@ export interface FileRoutesById {
   '/business/stocktaking': typeof businessStocktakingRoute
   '/business/team': typeof businessTeamRoute
   '/invitations/accept': typeof invitationsAcceptRoute
+  '/platform/agent-payouts': typeof platformAgentPayoutsRoute
+  '/platform/agent-referrals': typeof platformAgentReferralsRoute
+  '/platform/agents': typeof platformAgentsRoute
   '/platform/audit': typeof platformAuditRoute
   '/platform/catalogue-pricing': typeof platformCataloguePricingRoute
   '/platform/catalogue-setup': typeof platformCatalogueSetupRoute
@@ -1101,6 +1182,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/agent'
     | '/app'
     | '/brathamatu-pos'
     | '/change-initial-password'
@@ -1121,6 +1203,11 @@ export interface FileRouteTypes {
     | '/stock-taking'
     | '/support'
     | '/verify'
+    | '/agent/earnings'
+    | '/agent/payouts'
+    | '/agent/profile'
+    | '/agent/referrals'
+    | '/agent/register'
     | '/brathamatu-pos/stocktaking-integration'
     | '/business/catalogue'
     | '/business/imports'
@@ -1135,6 +1222,9 @@ export interface FileRouteTypes {
     | '/business/stocktaking'
     | '/business/team'
     | '/invitations/accept'
+    | '/platform/agent-payouts'
+    | '/platform/agent-referrals'
+    | '/platform/agents'
     | '/platform/audit'
     | '/platform/catalogue-pricing'
     | '/platform/catalogue-setup'
@@ -1220,6 +1310,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/agent'
     | '/app'
     | '/brathamatu-pos'
     | '/change-initial-password'
@@ -1240,6 +1331,11 @@ export interface FileRouteTypes {
     | '/stock-taking'
     | '/support'
     | '/verify'
+    | '/agent/earnings'
+    | '/agent/payouts'
+    | '/agent/profile'
+    | '/agent/referrals'
+    | '/agent/register'
     | '/brathamatu-pos/stocktaking-integration'
     | '/business/catalogue'
     | '/business/imports'
@@ -1254,6 +1350,9 @@ export interface FileRouteTypes {
     | '/business/stocktaking'
     | '/business/team'
     | '/invitations/accept'
+    | '/platform/agent-payouts'
+    | '/platform/agent-referrals'
+    | '/platform/agents'
     | '/platform/audit'
     | '/platform/catalogue-pricing'
     | '/platform/catalogue-setup'
@@ -1339,6 +1438,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/agent'
     | '/app'
     | '/brathamatu-pos'
     | '/change-initial-password'
@@ -1359,6 +1459,11 @@ export interface FileRouteTypes {
     | '/stock-taking'
     | '/support'
     | '/verify'
+    | '/agent/earnings'
+    | '/agent/payouts'
+    | '/agent/profile'
+    | '/agent/referrals'
+    | '/agent/register'
     | '/brathamatu-pos/stocktaking-integration'
     | '/business/catalogue'
     | '/business/imports'
@@ -1373,6 +1478,9 @@ export interface FileRouteTypes {
     | '/business/stocktaking'
     | '/business/team'
     | '/invitations/accept'
+    | '/platform/agent-payouts'
+    | '/platform/agent-referrals'
+    | '/platform/agents'
     | '/platform/audit'
     | '/platform/catalogue-pricing'
     | '/platform/catalogue-setup'
@@ -1459,6 +1567,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   indexRoute: typeof indexRoute
+  agentRoute: typeof agentRoute
   appRoute: typeof appRoute
   brathamatuPosRoute: typeof brathamatuPosRoute
   changeInitialPasswordRoute: typeof changeInitialPasswordRoute
@@ -1479,6 +1588,11 @@ export interface RootRouteChildren {
   stockTakingRoute: typeof stockTakingRoute
   supportRoute: typeof supportRoute
   verifyRoute: typeof verifyRoute
+  agentEarningsRoute: typeof agentEarningsRoute
+  agentPayoutsRoute: typeof agentPayoutsRoute
+  agentProfileRoute: typeof agentProfileRoute
+  agentReferralsRoute: typeof agentReferralsRoute
+  agentRegisterRoute: typeof agentRegisterRoute
   brathamatuPosStocktakingIntegrationRoute: typeof brathamatuPosStocktakingIntegrationRoute
   businessCatalogueRoute: typeof businessCatalogueRoute
   businessImportsRoute: typeof businessImportsRoute
@@ -1493,6 +1607,9 @@ export interface RootRouteChildren {
   businessStocktakingRoute: typeof businessStocktakingRoute
   businessTeamRoute: typeof businessTeamRoute
   invitationsAcceptRoute: typeof invitationsAcceptRoute
+  platformAgentPayoutsRoute: typeof platformAgentPayoutsRoute
+  platformAgentReferralsRoute: typeof platformAgentReferralsRoute
+  platformAgentsRoute: typeof platformAgentsRoute
   platformAuditRoute: typeof platformAuditRoute
   platformCataloguePricingRoute: typeof platformCataloguePricingRoute
   platformCatalogueSetupRoute: typeof platformCatalogueSetupRoute
@@ -1584,6 +1701,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof indexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/agent': {
+      id: '/agent'
+      path: '/agent'
+      fullPath: '/agent'
+      preLoaderRoute: typeof agentRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/app': {
@@ -1726,6 +1850,41 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof verifyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/agent/earnings': {
+      id: '/agent/earnings'
+      path: '/agent/earnings'
+      fullPath: '/agent/earnings'
+      preLoaderRoute: typeof agentEarningsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/agent/payouts': {
+      id: '/agent/payouts'
+      path: '/agent/payouts'
+      fullPath: '/agent/payouts'
+      preLoaderRoute: typeof agentPayoutsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/agent/profile': {
+      id: '/agent/profile'
+      path: '/agent/profile'
+      fullPath: '/agent/profile'
+      preLoaderRoute: typeof agentProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/agent/referrals': {
+      id: '/agent/referrals'
+      path: '/agent/referrals'
+      fullPath: '/agent/referrals'
+      preLoaderRoute: typeof agentReferralsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/agent/register': {
+      id: '/agent/register'
+      path: '/agent/register'
+      fullPath: '/agent/register'
+      preLoaderRoute: typeof agentRegisterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/brathamatu-pos/stocktaking-integration': {
       id: '/brathamatu-pos/stocktaking-integration'
       path: '/brathamatu-pos/stocktaking-integration'
@@ -1822,6 +1981,27 @@ declare module '@tanstack/react-router' {
       path: '/invitations/accept'
       fullPath: '/invitations/accept'
       preLoaderRoute: typeof invitationsAcceptRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/platform/agent-payouts': {
+      id: '/platform/agent-payouts'
+      path: '/platform/agent-payouts'
+      fullPath: '/platform/agent-payouts'
+      preLoaderRoute: typeof platformAgentPayoutsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/platform/agent-referrals': {
+      id: '/platform/agent-referrals'
+      path: '/platform/agent-referrals'
+      fullPath: '/platform/agent-referrals'
+      preLoaderRoute: typeof platformAgentReferralsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/platform/agents': {
+      id: '/platform/agents'
+      path: '/platform/agents'
+      fullPath: '/platform/agents'
+      preLoaderRoute: typeof platformAgentsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/platform/audit': {
@@ -2403,6 +2583,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   indexRoute: indexRoute,
+  agentRoute: agentRoute,
   appRoute: appRoute,
   brathamatuPosRoute: brathamatuPosRoute,
   changeInitialPasswordRoute: changeInitialPasswordRoute,
@@ -2423,6 +2604,11 @@ const rootRouteChildren: RootRouteChildren = {
   stockTakingRoute: stockTakingRoute,
   supportRoute: supportRoute,
   verifyRoute: verifyRoute,
+  agentEarningsRoute: agentEarningsRoute,
+  agentPayoutsRoute: agentPayoutsRoute,
+  agentProfileRoute: agentProfileRoute,
+  agentReferralsRoute: agentReferralsRoute,
+  agentRegisterRoute: agentRegisterRoute,
   brathamatuPosStocktakingIntegrationRoute:
     brathamatuPosStocktakingIntegrationRoute,
   businessCatalogueRoute: businessCatalogueRoute,
@@ -2438,6 +2624,9 @@ const rootRouteChildren: RootRouteChildren = {
   businessStocktakingRoute: businessStocktakingRoute,
   businessTeamRoute: businessTeamRoute,
   invitationsAcceptRoute: invitationsAcceptRoute,
+  platformAgentPayoutsRoute: platformAgentPayoutsRoute,
+  platformAgentReferralsRoute: platformAgentReferralsRoute,
+  platformAgentsRoute: platformAgentsRoute,
   platformAuditRoute: platformAuditRoute,
   platformCataloguePricingRoute: platformCataloguePricingRoute,
   platformCatalogueSetupRoute: platformCatalogueSetupRoute,

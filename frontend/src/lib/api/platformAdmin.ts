@@ -385,3 +385,252 @@ export function platformCatalogueSetupAction(
     .post<unknown>(`/platform/catalogue-setup-requests/${uuid}/${action}`, body)
     .then((data) => catalogueSetupRequestSchema.parse(data));
 }
+
+/* ------------------------------------------------------------------ */
+/* Referral agents                                                     */
+/* ------------------------------------------------------------------ */
+
+export const platformAgentSchema = z.object({
+  uuid: z.string(),
+  user: z.object({ id: z.string(), name: z.string(), email: z.string() }).nullable(),
+  referral_code: z.string(),
+  status: z.string(),
+  commission_type: z.string(),
+  commission_value: z.number(),
+  phone: z.string().nullable(),
+  payout_method: z.string().nullable(),
+  payout_account: z.string().nullable(),
+  notes: z.string().nullable(),
+  referrals_count: z.number(),
+  earnings_total: z.number(),
+  created_at: z.string().nullable(),
+});
+export type PlatformAgent = z.infer<typeof platformAgentSchema>;
+
+export const platformAgentStatsSchema = z.object({
+  total: z.number(),
+  active: z.number(),
+  pending: z.number(),
+  suspended: z.number(),
+  referrals: z.number(),
+  rewarded: z.number(),
+  earnings_payable: z.number(),
+  payouts_requested: z.number(),
+});
+export type PlatformAgentStats = z.infer<typeof platformAgentStatsSchema>;
+
+export interface PlatformAgentPage {
+  agents: PlatformAgent[];
+  stats: PlatformAgentStats;
+  pagination: { current_page: number; per_page: number; total: number; last_page: number };
+}
+
+export async function fetchPlatformAgents(params: {
+  search?: string;
+  status?: string;
+  page?: number;
+}): Promise<PlatformAgentPage> {
+  const { data, meta } = await api.getWithMeta<unknown>(
+    `/platform/agents${qs({ search: params.search, status: params.status, page: params.page })}`,
+  );
+  const extra = meta as Record<string, unknown> | undefined;
+  return {
+    agents: z.array(platformAgentSchema).parse(data),
+    stats: platformAgentStatsSchema.parse(extra?.stats ?? {}),
+    pagination: {
+      current_page: (extra?.current_page as number) ?? 1,
+      per_page: (extra?.per_page as number) ?? 20,
+      total: (extra?.total as number) ?? 0,
+      last_page: (extra?.last_page as number) ?? 1,
+    },
+  };
+}
+
+export function createPlatformAgent(body: {
+  name: string;
+  email: string;
+  password: string;
+  password_confirmation: string;
+  phone?: string;
+  commission_type?: "flat" | "percent";
+  commission_value?: number;
+  notes?: string;
+}): Promise<PlatformAgent> {
+  return api
+    .post<unknown>("/platform/agents", body)
+    .then((data) => platformAgentSchema.parse(data));
+}
+
+export const platformAgentDetailSchema = z.object({
+  profile: platformAgentSchema,
+  share_url: z.string(),
+  referrals: z.array(
+    z.object({
+      uuid: z.string(),
+      business_name: z.string().nullable(),
+      slug: z.string().nullable(),
+      tenant_status: z.string().nullable(),
+      status: z.string(),
+      referral_code: z.string(),
+      earning_amount: z.number().nullable(),
+      earning_status: z.string().nullable(),
+      created_at: z.string().nullable(),
+    }),
+  ),
+  earnings: z.array(
+    z.object({
+      uuid: z.string(),
+      business_name: z.string().nullable(),
+      amount: z.number(),
+      status: z.string(),
+      payout_uuid: z.string().nullable(),
+      created_at: z.string().nullable(),
+    }),
+  ),
+  payouts: z.array(
+    z.object({
+      uuid: z.string(),
+      amount: z.number(),
+      status: z.string(),
+      method: z.string().nullable(),
+      account_details: z.string().nullable(),
+      admin_notes: z.string().nullable(),
+      processed_at: z.string().nullable(),
+      created_at: z.string().nullable(),
+    }),
+  ),
+});
+export type PlatformAgentDetail = z.infer<typeof platformAgentDetailSchema>;
+
+export async function fetchPlatformAgent(uuid: string): Promise<PlatformAgentDetail> {
+  return platformAgentDetailSchema.parse(await api.get(`/platform/agents/${uuid}`));
+}
+
+export function updatePlatformAgent(
+  uuid: string,
+  body: {
+    status?: "pending" | "active" | "suspended";
+    commission_type?: "flat" | "percent";
+    commission_value?: number;
+    phone?: string | null;
+    payout_method?: string | null;
+    payout_account?: string | null;
+    notes?: string | null;
+  },
+): Promise<PlatformAgent> {
+  return api
+    .patch<unknown>(`/platform/agents/${uuid}`, body)
+    .then((data) => platformAgentSchema.parse(data));
+}
+
+export const platformAgentReferralSchema = z.object({
+  uuid: z.string(),
+  referral_code: z.string(),
+  status: z.string(),
+  agent: z.object({ uuid: z.string(), name: z.string().nullable(), email: z.string().nullable() }).nullable(),
+  tenant: z
+    .object({ id: z.string(), name: z.string(), slug: z.string().nullable(), status: z.string().nullable() })
+    .nullable(),
+  earning_amount: z.number().nullable(),
+  earning_status: z.string().nullable(),
+  created_at: z.string().nullable(),
+});
+export type PlatformAgentReferral = z.infer<typeof platformAgentReferralSchema>;
+
+export interface PlatformAgentReferralPage {
+  referrals: PlatformAgentReferral[];
+  pagination: { current_page: number; per_page: number; total: number; last_page: number };
+}
+
+export async function fetchPlatformAgentReferrals(params: {
+  search?: string;
+  status?: string;
+  page?: number;
+}): Promise<PlatformAgentReferralPage> {
+  const { data, meta } = await api.getWithMeta<unknown>(
+    `/platform/agent-referrals${qs({ search: params.search, status: params.status, page: params.page })}`,
+  );
+  const extra = meta as Record<string, unknown> | undefined;
+  return {
+    referrals: z.array(platformAgentReferralSchema).parse(data),
+    pagination: {
+      current_page: (extra?.current_page as number) ?? 1,
+      per_page: (extra?.per_page as number) ?? 20,
+      total: (extra?.total as number) ?? 0,
+      last_page: (extra?.last_page as number) ?? 1,
+    },
+  };
+}
+
+export function updatePlatformAgentReferral(
+  uuid: string,
+  action: "reward" | "void",
+  amount?: number,
+): Promise<{ uuid: string; status: string; earning: { uuid: string; amount: number; status: string } | null }> {
+  return api
+    .patch<unknown>(`/platform/agent-referrals/${uuid}`, { action, ...(amount !== undefined ? { amount } : {}) })
+    .then((data) =>
+      z
+        .object({
+          uuid: z.string(),
+          status: z.string(),
+          earning: z.object({ uuid: z.string(), amount: z.number(), status: z.string() }).nullable(),
+        })
+        .parse(data),
+    );
+}
+
+export const platformAgentPayoutSchema = z.object({
+  uuid: z.string(),
+  amount: z.number(),
+  status: z.string(),
+  method: z.string().nullable(),
+  account_details: z.string().nullable(),
+  admin_notes: z.string().nullable(),
+  processed_at: z.string().nullable(),
+  created_at: z.string().nullable(),
+  agent: z
+    .object({ uuid: z.string(), name: z.string().nullable(), email: z.string().nullable(), referral_code: z.string() })
+    .nullable(),
+  earnings_count: z.number().optional(),
+  processed_by: z.number().nullable().optional(),
+});
+export type PlatformAgentPayout = z.infer<typeof platformAgentPayoutSchema>;
+
+export interface PlatformAgentPayoutPage {
+  payouts: PlatformAgentPayout[];
+  stats: { requested: number; approved: number; paid: number; rejected: number };
+  pagination: { current_page: number; per_page: number; total: number; last_page: number };
+}
+
+export async function fetchPlatformAgentPayouts(params: {
+  search?: string;
+  status?: string;
+  page?: number;
+}): Promise<PlatformAgentPayoutPage> {
+  const { data, meta } = await api.getWithMeta<unknown>(
+    `/platform/agent-payouts${qs({ search: params.search, status: params.status, page: params.page })}`,
+  );
+  const extra = meta as Record<string, unknown> | undefined;
+  return {
+    payouts: z.array(platformAgentPayoutSchema).parse(data),
+    stats: z
+      .object({ requested: z.number(), approved: z.number(), paid: z.number(), rejected: z.number() })
+      .parse(extra?.stats ?? {}),
+    pagination: {
+      current_page: (extra?.current_page as number) ?? 1,
+      per_page: (extra?.per_page as number) ?? 20,
+      total: (extra?.total as number) ?? 0,
+      last_page: (extra?.last_page as number) ?? 1,
+    },
+  };
+}
+
+export function updatePlatformAgentPayout(
+  uuid: string,
+  body: { status: "approved" | "rejected" | "paid"; admin_notes?: string; method?: string; account_details?: string },
+): Promise<PlatformAgentPayout> {
+  return api
+    .patch<unknown>(`/platform/agent-payouts/${uuid}`, body)
+    .then((data) => platformAgentPayoutSchema.parse(data));
+}

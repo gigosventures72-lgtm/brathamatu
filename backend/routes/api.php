@@ -1,6 +1,12 @@
 <?php
 
 use App\Http\Controllers\Api\V1\Account\NotificationController;
+use App\Http\Controllers\Api\V1\Agent\AgentDashboardController;
+use App\Http\Controllers\Api\V1\Agent\AgentEarningController;
+use App\Http\Controllers\Api\V1\Agent\AgentPayoutController;
+use App\Http\Controllers\Api\V1\Agent\AgentProfileController;
+use App\Http\Controllers\Api\V1\Agent\AgentReferralController;
+use App\Http\Controllers\Api\V1\Agent\AgentRegisterController;
 use App\Http\Controllers\Api\V1\Auth\EmailVerificationController;
 use App\Http\Controllers\Api\V1\Auth\GoogleAuthController;
 use App\Http\Controllers\Api\V1\Auth\LoginController;
@@ -51,6 +57,9 @@ use App\Http\Controllers\Api\V1\Platform\Marketing\SeoController;
 use App\Http\Controllers\Api\V1\Platform\Marketing\SocialPostController;
 use App\Http\Controllers\Api\V1\Platform\Marketing\StructuredDataController;
 use App\Http\Controllers\Api\V1\Platform\PayoutController as PlatformPayoutController;
+use App\Http\Controllers\Api\V1\Platform\PlatformAgentController;
+use App\Http\Controllers\Api\V1\Platform\PlatformAgentPayoutController;
+use App\Http\Controllers\Api\V1\Platform\PlatformAgentReferralController;
 use App\Http\Controllers\Api\V1\Platform\PlatformCapabilityController;
 use App\Http\Controllers\Api\V1\Platform\PlatformCatalogueSetupRequestController;
 use App\Http\Controllers\Api\V1\Platform\PlatformConfigurationController;
@@ -172,6 +181,8 @@ Route::prefix('v1')->group(function (): void {
     });
     Route::post('/public/workforce/registration', WorkforceSignupController::class)
         ->middleware('throttle:10,1');
+    Route::post('/agent/register', AgentRegisterController::class)
+        ->middleware('throttle:10,1');
 
     Route::prefix('public/pwa')->middleware('throttle:60,1')->group(function (): void {
         Route::post('/installations', [PwaInstallationController::class, 'store']);
@@ -192,6 +203,16 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/logout', LogoutController::class)->middleware(['auth:sanctum', 'password.changed']);
         Route::post('/forgot-password', [PasswordController::class, 'forgot'])->middleware('throttle:5,1');
         Route::post('/reset-password', [PasswordController::class, 'reset'])->middleware('throttle:5,1');
+    });
+
+    Route::prefix('agent')->middleware(['auth:sanctum', 'password.changed', 'agent'])->group(function (): void {
+        Route::get('/dashboard', AgentDashboardController::class);
+        Route::get('/referrals', [AgentReferralController::class, 'index']);
+        Route::get('/earnings', [AgentEarningController::class, 'index']);
+        Route::get('/payouts', [AgentPayoutController::class, 'index']);
+        Route::post('/payouts', [AgentPayoutController::class, 'store']);
+        Route::get('/profile', [AgentProfileController::class, 'show']);
+        Route::patch('/profile', [AgentProfileController::class, 'update']);
     });
 
     Route::prefix('payments')->middleware('throttle:120,1')->group(function (): void {
@@ -804,6 +825,22 @@ Route::prefix('v1')->group(function (): void {
                 ->middleware('permission:platform.users.manage');
             Route::delete('/users/{user:uuid}/roles/{roleSlug}', [PlatformUserController::class, 'revokeRole'])
                 ->middleware('permission:platform.users.manage');
+            Route::get('/agents', [PlatformAgentController::class, 'index'])
+                ->middleware('permission:agents.manage');
+            Route::post('/agents', [PlatformAgentController::class, 'store'])
+                ->middleware('permission:agents.manage');
+            Route::get('/agents/{agent:uuid}', [PlatformAgentController::class, 'show'])
+                ->middleware('permission:agents.manage');
+            Route::patch('/agents/{agent:uuid}', [PlatformAgentController::class, 'update'])
+                ->middleware('permission:agents.manage');
+            Route::get('/agent-referrals', [PlatformAgentReferralController::class, 'index'])
+                ->middleware('permission:agents.manage');
+            Route::patch('/agent-referrals/{referral:uuid}', [PlatformAgentReferralController::class, 'update'])
+                ->middleware('permission:agents.manage');
+            Route::get('/agent-payouts', [PlatformAgentPayoutController::class, 'index'])
+                ->middleware('permission:agents.manage');
+            Route::patch('/agent-payouts/{payout:uuid}', [PlatformAgentPayoutController::class, 'update'])
+                ->middleware('permission:agents.manage');
             Route::get('/audit-logs', [AuditLogController::class, 'index'])
                 ->middleware('permission:audit.view');
             Route::get('/domains', [DomainManagementController::class, 'index'])

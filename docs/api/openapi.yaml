@@ -7901,6 +7901,158 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
 
+  /agent/register:
+    post:
+      summary: POST /agent/register (auto-documented stub)
+      description: Endpoint registered in routes/api.php; full request/response documentation pending.
+      responses:
+        '200':
+          description: Successful response
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /agent/dashboard:
+    get:
+      summary: GET /agent/dashboard (auto-documented stub)
+      description: Endpoint registered in routes/api.php; full request/response documentation pending.
+      responses:
+        '200':
+          description: Successful response
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /agent/referrals:
+    get:
+      summary: GET /agent/referrals (auto-documented stub)
+      description: Endpoint registered in routes/api.php; full request/response documentation pending.
+      responses:
+        '200':
+          description: Successful response
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /agent/earnings:
+    get:
+      summary: GET /agent/earnings (auto-documented stub)
+      description: Endpoint registered in routes/api.php; full request/response documentation pending.
+      responses:
+        '200':
+          description: Successful response
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /agent/payouts:
+    get:
+      summary: GET /agent/payouts (auto-documented stub)
+      description: Endpoint registered in routes/api.php; full request/response documentation pending.
+      responses:
+        '200':
+          description: Successful response
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+    post:
+      summary: POST /agent/payouts (auto-documented stub)
+      description: Endpoint registered in routes/api.php; full request/response documentation pending.
+      responses:
+        '200':
+          description: Successful response
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /agent/profile:
+    get:
+      summary: GET /agent/profile (auto-documented stub)
+      description: Endpoint registered in routes/api.php; full request/response documentation pending.
+      responses:
+        '200':
+          description: Successful response
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+    patch:
+      summary: PATCH /agent/profile (auto-documented stub)
+      description: Endpoint registered in routes/api.php; full request/response documentation pending.
+      responses:
+        '200':
+          description: Successful response
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /platform/agents:
+    get:
+      summary: GET /platform/agents (auto-documented stub)
+      description: Endpoint registered in routes/api.php; full request/response documentation pending.
+      responses:
+        '200':
+          description: Successful response
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+    post:
+      summary: POST /platform/agents (auto-documented stub)
+      description: Endpoint registered in routes/api.php; full request/response documentation pending.
+      responses:
+        '200':
+          description: Successful response
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /platform/agents/{agent:uuid}:
+    get:
+      summary: GET /platform/agents/{agent:uuid} (auto-documented stub)
+      description: Endpoint registered in routes/api.php; full request/response documentation pending.
+      responses:
+        '200':
+          description: Successful response
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+    patch:
+      summary: PATCH /platform/agents/{agent:uuid} (auto-documented stub)
+      description: Endpoint registered in routes/api.php; full request/response documentation pending.
+      responses:
+        '200':
+          description: Successful response
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /platform/agent-referrals:
+    get:
+      summary: GET /platform/agent-referrals (auto-documented stub)
+      description: Endpoint registered in routes/api.php; full request/response documentation pending.
+      responses:
+        '200':
+          description: Successful response
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /platform/agent-referrals/{referral:uuid}:
+    patch:
+      summary: PATCH /platform/agent-referrals/{referral:uuid} (auto-documented stub)
+      description: Endpoint registered in routes/api.php; full request/response documentation pending.
+      responses:
+        '200':
+          description: Successful response
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /platform/agent-payouts:
+    get:
+      summary: GET /platform/agent-payouts (auto-documented stub)
+      description: Endpoint registered in routes/api.php; full request/response documentation pending.
+      responses:
+        '200':
+          description: Successful response
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /platform/agent-payouts/{payout:uuid}:
+    patch:
+      summary: PATCH /platform/agent-payouts/{payout:uuid} (auto-documented stub)
+      description: Endpoint registered in routes/api.php; full request/response documentation pending.
+      responses:
+        '200':
+          description: Successful response
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
   /platform/roles:
     get:
       summary: GET /platform/roles (auto-documented stub)

@@ -28,6 +28,10 @@ final class DashboardController extends Controller
             ->whereIn('scope', ['workforce'])
             ->pluck('slug')
             ->values();
+        $agentRoles = $user->roles()
+            ->where('scope', 'agent')
+            ->pluck('slug')
+            ->values();
         $tenantRoles = $tenant
             ? $user->roles()->wherePivot('tenant_id', $tenant->id)->pluck('slug')->values()
             : collect();
@@ -63,9 +67,11 @@ final class DashboardController extends Controller
                 $platformRoles->isNotEmpty() => 'platform',
                 $workerRoles->isNotEmpty() => 'workforce',
                 $tenant !== null => 'tenant',
+                $agentRoles->isNotEmpty() => 'agent',
                 default => 'onboarding',
             },
             'platform_roles' => $platformRoles,
+            'agent_roles' => $agentRoles,
             'tenant_roles' => $tenantRoles,
             'worker_roles' => $workerRoles,
             'tenant' => $tenant ? [

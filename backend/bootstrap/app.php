@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\CanonicalHost;
+use App\Http\Middleware\EnsureAgent;
 use App\Http\Middleware\EnsureCapabilityEntitlement;
 use App\Http\Middleware\EnsurePasswordChanged;
 use App\Http\Middleware\EnsurePermission;
@@ -43,6 +44,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'password.changed' => EnsurePasswordChanged::class,
             'permission' => EnsurePermission::class,
             'platform' => EnsurePlatformRole::class,
+            'agent' => EnsureAgent::class,
             'entitlement' => EnsureCapabilityEntitlement::class,
             'module' => EnsureTenantModule::class,
             'workforce' => EnsureWorkforceRole::class,

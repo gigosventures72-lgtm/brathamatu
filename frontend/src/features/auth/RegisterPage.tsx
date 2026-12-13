@@ -5,7 +5,7 @@ import { z } from "zod";
 import { Alert, Button, Field, Select } from "../../components/ui";
 import { IndustryActivitySelector } from "../../components/IndustryActivitySelector";
 import { ApiError, api, hasAuthSession, setStoredTenantId } from "../../lib/api/client";
-import { lookupPublicReferral } from "../../lib/api/referrals";
+import { lookupPublicReferral, referralDisplayName } from "../../lib/api/referrals";
 import { industryTaxonomySchema, userSchema } from "../../lib/api/schemas";
 import { useGoogleSignIn } from "../../lib/auth/hooks";
 import { publicSiteUrl } from "../../lib/publicSite";
@@ -239,7 +239,7 @@ export function RegisterPage() {
     retry: false,
     staleTime: 300_000,
   });
-  const referredBy = referralQuery.data?.business_name ?? null;
+  const referredBy = referralDisplayName(referralQuery.data);
 
   const taxonomyQuery = useQuery({
     queryKey: ["industry-taxonomy"],
@@ -1163,6 +1163,12 @@ export function RegisterPage() {
         Applying as a stock taker?{" "}
         <Link to="/workforce/register" className="font-medium text-ws-gold hover:underline">
           Join the workforce
+        </Link>
+      </p>
+      <p className="mt-2 text-center text-sm text-ws-muted">
+        Want to earn by referring businesses?{" "}
+        <Link to="/agent/register" className="font-medium text-ws-gold hover:underline">
+          Become an agent
         </Link>
       </p>
       <p className="mt-2 text-center text-sm text-ws-muted">
