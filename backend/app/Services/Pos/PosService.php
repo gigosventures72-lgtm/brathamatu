@@ -560,11 +560,11 @@ final class PosService
         }
 
         if (! empty($filters['date_from'])) {
-            $query->whereDate('created_at', '>=', $filters['date_from']);
+            $query->where('created_at', '>=', Carbon::parse($filters['date_from'])->startOfDay());
         }
 
         if (! empty($filters['date_to'])) {
-            $query->whereDate('created_at', '<=', $filters['date_to']);
+            $query->where('created_at', '<', Carbon::parse($filters['date_to'])->addDay()->startOfDay());
         }
 
         return $query->limit(200)->get()->map(fn (PosCashDifference $diff) => $this->cashDifferencePayload($diff))->all();
@@ -612,11 +612,11 @@ final class PosService
             ->orderByDesc('created_at');
 
         if ($dateFrom) {
-            $query->whereDate('created_at', '>=', $dateFrom);
+            $query->where('created_at', '>=', Carbon::parse($dateFrom)->startOfDay());
         }
 
         if ($dateTo) {
-            $query->whereDate('created_at', '<=', $dateTo);
+            $query->where('created_at', '<', Carbon::parse($dateTo)->addDay()->startOfDay());
         }
 
         $differences = $query->get();
@@ -1214,10 +1214,10 @@ final class PosService
             $query->whereHas('activity', fn ($activity) => $activity->where('uuid', $filters['activity_id']));
         }
         if (! empty($filters['from'])) {
-            $query->whereDate('created_at', '>=', $filters['from']);
+            $query->where('created_at', '>=', Carbon::parse($filters['from'])->startOfDay());
         }
         if (! empty($filters['to'])) {
-            $query->whereDate('created_at', '<=', $filters['to']);
+            $query->where('created_at', '<', Carbon::parse($filters['to'])->addDay()->startOfDay());
         }
 
         $sales = $query->limit(100)->get();

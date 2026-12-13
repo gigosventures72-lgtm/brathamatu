@@ -30,7 +30,13 @@ export const getRouter = () => {
       },
     }),
     defaultOptions: {
-      queries: { retry: 1, refetchOnWindowFocus: false },
+      queries: {
+        retry: 1,
+        refetchOnWindowFocus: false,
+        // Serve cached data for 30s so navigating between pages doesn't
+        // refetch every query; mutations still invalidate on write.
+        staleTime: 30_000,
+      },
     },
   });
 
