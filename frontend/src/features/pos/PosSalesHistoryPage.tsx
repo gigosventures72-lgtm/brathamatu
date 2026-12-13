@@ -285,14 +285,25 @@ export function PosSalesHistoryPage() {
         <StatCard
           label="Outstanding credit"
           value={formatMoney(creditStats.outstanding)}
+          hint={`${creditStats.customersOnCredit} customer${creditStats.customersOnCredit === 1 ? "" : "s"} in debt`}
           icon={<HandCoins />}
           loading={customersQuery.isLoading}
+          footer={
+            <Link to="/pos/credit-customers" className="font-medium text-ws-gold hover:underline">
+              View debtors →
+            </Link>
+          }
         />
         <StatCard
           label="Customers on credit"
           value={creditStats.customersOnCredit}
           icon={<UserPlus />}
           loading={customersQuery.isLoading}
+          footer={
+            <Link to="/pos/credit-customers" className="font-medium text-ws-gold hover:underline">
+              View debtors →
+            </Link>
+          }
         />
         <StatCard
           label="Open credit sales"
@@ -606,7 +617,20 @@ export function PosSalesHistoryPage() {
         </div>
 
         <div className="lg:col-span-4">
-          <Card title="Customer balances" description="Who owes what, against their credit limit.">
+          <Card
+            title="Customer balances"
+            description="Who owes what, against their credit limit."
+            actions={
+              customersWithBalance.length > 0 ? (
+                <Link
+                  to="/pos/credit-customers"
+                  className="text-xs font-medium text-ws-gold hover:underline"
+                >
+                  View all debtors →
+                </Link>
+              ) : undefined
+            }
+          >
             {customersQuery.isLoading ? (
               <PageLoader label="Loading customers…" />
             ) : customersWithBalance.length === 0 ? (

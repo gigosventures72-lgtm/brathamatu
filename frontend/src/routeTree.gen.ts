@@ -74,6 +74,7 @@ import { Route as posBackOfficeRouteImport } from './routes/pos/back-office'
 import { Route as posCashDifferencesRouteImport } from './routes/pos/cash-differences'
 import { Route as posConfigurationRouteImport } from './routes/pos/configuration'
 import { Route as posCreditRouteImport } from './routes/pos/credit'
+import { Route as posCreditCustomersRouteImport } from './routes/pos/credit-customers'
 import { Route as posCustomersRouteImport } from './routes/pos/customers'
 import { Route as posDailySummaryRouteImport } from './routes/pos/daily-summary'
 import { Route as posDocumentsRouteImport } from './routes/pos/documents'
@@ -453,6 +454,11 @@ const posCreditRoute = posCreditRouteImport.update({
   path: '/pos/credit',
   getParentRoute: () => rootRouteImport,
 } as any)
+const posCreditCustomersRoute = posCreditCustomersRouteImport.update({
+  id: '/pos/credit-customers',
+  path: '/pos/credit-customers',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const posCustomersRoute = posCustomersRouteImport.update({
   id: '/pos/customers',
   path: '/pos/customers',
@@ -799,6 +805,7 @@ export interface FileRoutesByFullPath {
   '/pos/cash-differences': typeof posCashDifferencesRoute
   '/pos/configuration': typeof posConfigurationRoute
   '/pos/credit': typeof posCreditRoute
+  '/pos/credit-customers': typeof posCreditCustomersRoute
   '/pos/customers': typeof posCustomersRoute
   '/pos/daily-summary': typeof posDailySummaryRoute
   '/pos/documents': typeof posDocumentsRoute
@@ -917,6 +924,7 @@ export interface FileRoutesByTo {
   '/pos/cash-differences': typeof posCashDifferencesRoute
   '/pos/configuration': typeof posConfigurationRoute
   '/pos/credit': typeof posCreditRoute
+  '/pos/credit-customers': typeof posCreditCustomersRoute
   '/pos/customers': typeof posCustomersRoute
   '/pos/daily-summary': typeof posDailySummaryRoute
   '/pos/documents': typeof posDocumentsRoute
@@ -1036,6 +1044,7 @@ export interface FileRoutesById {
   '/pos/cash-differences': typeof posCashDifferencesRoute
   '/pos/configuration': typeof posConfigurationRoute
   '/pos/credit': typeof posCreditRoute
+  '/pos/credit-customers': typeof posCreditCustomersRoute
   '/pos/customers': typeof posCustomersRoute
   '/pos/daily-summary': typeof posDailySummaryRoute
   '/pos/documents': typeof posDocumentsRoute
@@ -1156,6 +1165,7 @@ export interface FileRouteTypes {
     | '/pos/cash-differences'
     | '/pos/configuration'
     | '/pos/credit'
+    | '/pos/credit-customers'
     | '/pos/customers'
     | '/pos/daily-summary'
     | '/pos/documents'
@@ -1274,6 +1284,7 @@ export interface FileRouteTypes {
     | '/pos/cash-differences'
     | '/pos/configuration'
     | '/pos/credit'
+    | '/pos/credit-customers'
     | '/pos/customers'
     | '/pos/daily-summary'
     | '/pos/documents'
@@ -1392,6 +1403,7 @@ export interface FileRouteTypes {
     | '/pos/cash-differences'
     | '/pos/configuration'
     | '/pos/credit'
+    | '/pos/credit-customers'
     | '/pos/customers'
     | '/pos/daily-summary'
     | '/pos/documents'
@@ -1511,6 +1523,7 @@ export interface RootRouteChildren {
   posCashDifferencesRoute: typeof posCashDifferencesRoute
   posConfigurationRoute: typeof posConfigurationRoute
   posCreditRoute: typeof posCreditRoute
+  posCreditCustomersRoute: typeof posCreditCustomersRoute
   posCustomersRoute: typeof posCustomersRoute
   posDailySummaryRoute: typeof posDailySummaryRoute
   posDocumentsRoute: typeof posDocumentsRoute
@@ -2021,6 +2034,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof posCreditRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/pos/credit-customers': {
+      id: '/pos/credit-customers'
+      path: '/pos/credit-customers'
+      fullPath: '/pos/credit-customers'
+      preLoaderRoute: typeof posCreditCustomersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/pos/customers': {
       id: '/pos/customers'
       path: '/pos/customers'
@@ -2448,6 +2468,7 @@ const rootRouteChildren: RootRouteChildren = {
   posCashDifferencesRoute: posCashDifferencesRoute,
   posConfigurationRoute: posConfigurationRoute,
   posCreditRoute: posCreditRoute,
+  posCreditCustomersRoute: posCreditCustomersRoute,
   posCustomersRoute: posCustomersRoute,
   posDailySummaryRoute: posDailySummaryRoute,
   posDocumentsRoute: posDocumentsRoute,
