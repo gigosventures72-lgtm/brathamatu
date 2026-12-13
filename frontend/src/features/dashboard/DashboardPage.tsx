@@ -11,13 +11,10 @@ import {
   LifeBuoy,
   MailPlus,
   Package,
-  Receipt,
   Settings,
   ShoppingBag,
-  ShoppingCart,
   Store,
   Tags,
-  Timer,
   Truck,
   User,
   Users,
@@ -32,7 +29,7 @@ import {
 import { TENANT_STOCKTAKE_VIEW_PERMISSIONS } from "../../lib/auth/permissions";
 import { useAnalytics } from "../../lib/reporting/hooks";
 import { useTenantStocktakeJobs } from "../../lib/stocktake/hooks";
-import { usePosSales, usePosShifts, usePosSummary } from "../../lib/pos/hooks";
+import { usePosSummary } from "../../lib/pos/hooks";
 import { useWorkforceAssignments } from "../../lib/workforce/hooks";
 import {
   formatDate,
@@ -114,12 +111,6 @@ export function DashboardPage() {
   const stocktakeJobs = useTenantStocktakeJobs(canViewStocktake ? tenant?.id : null, {});
   const analytics = useAnalytics(workspace === "tenant" && can("report.view") ? tenant?.id : null);
   const assignments = useWorkforceAssignments(workspace === "workforce" && can("assignment.view"));
-  const today = new Date().toISOString().slice(0, 10);
-  const posSalesToday = usePosSales(canViewPos ? tenant?.id : null, {
-    from: today,
-    to: today,
-  });
-  const posShifts = usePosShifts(canViewPos ? tenant?.id : null);
   const posSummary = usePosSummary(canViewPos ? tenant?.id : null);
   const jobCount = stocktakeJobs.data?.pagination.total ?? 0;
   const setupSteps = setup.data
@@ -322,6 +313,38 @@ export function DashboardPage() {
   const assignmentList = assignments.data ?? [];
   const offered = assignmentList.filter((item) => item.status === "offered").length;
   const accepted = assignmentList.filter((item) => item.status === "accepted").length;
+  const stocktakeSection = canViewStocktake ? (
+    <div key="stocktake" className="grid gap-4 xl:grid-cols-[1fr_1.4fr]">
+      <JobStatusPanel
+        statusCounts={stocktakeJobs.data?.statusCounts ?? {}}
+        total={jobCount}
+        loading={stocktakeJobs.isLoading}
+        to="/business/stocktaking"
+      />
+      <RecentJobsTable
+        jobs={(stocktakeJobs.data?.jobs ?? []).slice(0, 5)}
+        loading={stocktakeJobs.isLoading}
+        viewAllTo="/business/stocktaking"
+        jobLink={(job) => ({
+          to: "/business/stocktaking/$jobId",
+          params: { jobId: job.id },
+        })}
+      />
+    </div>
+  ) : null;
+  const posSection = canViewPos ? (
+    <PosTradingOverview
+      key="pos"
+      data={posSummary.data}
+      isLoading={posSummary.isLoading}
+      isError={posSummary.isError}
+    />
+  ) : null;
+  // Lead with the module the tenant originally registered for.
+  const primarySections = posModuleFirst
+    ? [posSection, stocktakeSection]
+    : [stocktakeSection, posSection];
+
   const stocktakeStat = canViewStocktake ? (
     <StatCard
       key="stocktaking"
@@ -338,52 +361,11 @@ export function DashboardPage() {
       to="/business/stocktaking"
     />
   ) : null;
-  const posStats = canViewPos
-    ? (() => {
-        const todaysSales = posSalesToday.data ?? [];
-        const salesTotal = todaysSales.reduce((sum, sale) => sum + sale.total_amount, 0);
-        const currency = todaysSales[0]?.currency ?? "KES";
-        const openShifts = (posShifts.data ?? []).filter((shift) => shift.status === "open");
-        return [
-          <StatCard
-            key="pos-sales-today"
-            label="Sales today"
-            value={posSalesToday.isLoading ? "—" : salesTotal.toLocaleString("en-KE")}
-            hint={`${todaysSales.length} transaction${todaysSales.length === 1 ? "" : "s"} · ${currency}`}
-            icon={<Receipt />}
-            accent
-            loading={posSalesToday.isLoading}
-            to="/pos/sales"
-          />,
-          <StatCard
-            key="pos-open-shifts"
-            label="Open shifts"
-            value={posShifts.isLoading ? "—" : openShifts.length.toLocaleString("en-KE")}
-            hint={
-              openShifts.length > 0
-                ? `${openShifts[0]?.terminal_name ?? "Till"} trading now`
-                : "No shifts currently open"
-            }
-            icon={<Timer />}
-            loading={posShifts.isLoading}
-            to="/pos/shifts"
-          />,
-          <StatCard
-            key="pos-terminal"
-            label="POS terminal"
-            value={<span className="text-lg">Open till</span>}
-            hint="Process a sale at the terminal"
-            icon={<ShoppingCart />}
-            to="/pos/terminal"
-          />,
-        ];
-      })()
-    : [];
-  // Module stats lead with the module the tenant originally registered for.
-  const tenantStats: ReactNode[] = posModuleFirst
-    ? [...posStats, ...(stocktakeStat ? [stocktakeStat] : [])]
-    : [...(stocktakeStat ? [stocktakeStat] : []), ...posStats];
-  tenantStats.push(
+  // Trading figures (sales today, open shifts, till access) live in the POS
+  // trading overview and header action — the stat row keeps module and
+  // workspace counts only, so each number appears once.
+  const tenantStats: ReactNode[] = [
+    ...(stocktakeStat ? [stocktakeStat] : []),
     <StatCard
       key="discounts-today"
       label="Discounts given today"
@@ -392,9 +374,9 @@ export function DashboardPage() {
         (dashboard?.stats.discounted_sales_today ?? 0) === 1 ? "" : "s"
       } today`}
       icon={<Coins />}
-      to="/pos/sales"
+      to={hasPosModule ? "/pos/sales" : "/business/reports"}
     />,
-  );
+  ];
   if (canViewCatalogue) {
     tenantStats.push(
       <StatCard
@@ -612,33 +594,7 @@ export function DashboardPage() {
             <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">{tenantStats}</div>
           )}
 
-          {canViewPos && (
-            <PosTradingOverview
-              data={posSummary.data}
-              isLoading={posSummary.isLoading}
-              isError={posSummary.isError}
-            />
-          )}
-
-          {canViewStocktake && (
-            <div className="grid gap-4 xl:grid-cols-[1fr_1.4fr]">
-              <JobStatusPanel
-                statusCounts={stocktakeJobs.data?.statusCounts ?? {}}
-                total={jobCount}
-                loading={stocktakeJobs.isLoading}
-                to="/business/stocktaking"
-              />
-              <RecentJobsTable
-                jobs={(stocktakeJobs.data?.jobs ?? []).slice(0, 5)}
-                loading={stocktakeJobs.isLoading}
-                viewAllTo="/business/stocktaking"
-                jobLink={(job) => ({
-                  to: "/business/stocktaking/$jobId",
-                  params: { jobId: job.id },
-                })}
-              />
-            </div>
-          )}
+          {primarySections}
 
           {can("report.view") && (
             <section aria-labelledby="business-analytics" className="space-y-4">
