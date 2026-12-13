@@ -219,9 +219,12 @@ Route::prefix('v1')->group(function (): void {
         ->middleware('throttle:public-events');
 
     // Phase 8 — public article reads
-    Route::get('/public/articles', [PublicArticleController::class, 'index']);
-    Route::get('/public/articles/{slug}', [PublicArticleController::class, 'show']);
-    Route::get('/public/article-categories', [PublicArticleController::class, 'categories']);
+    Route::get('/public/articles', [PublicArticleController::class, 'index'])
+        ->middleware('throttle:60,1');
+    Route::get('/public/articles/{slug}', [PublicArticleController::class, 'show'])
+        ->middleware('throttle:60,1');
+    Route::get('/public/article-categories', [PublicArticleController::class, 'categories'])
+        ->middleware('throttle:60,1');
 
     // Phase 9 — Google OAuth callback (state is single-use and user-bound)
     Route::get('/platform/marketing/integrations/google/callback', GoogleOAuthCallbackController::class)
