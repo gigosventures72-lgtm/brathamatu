@@ -4,6 +4,7 @@ import {
   ArrowLeftRight,
   BarChart3,
   Briefcase,
+  Building2,
   CalendarClock,
   Check,
   ClipboardCheck,
@@ -11,7 +12,9 @@ import {
   CreditCard,
   LifeBuoy,
   MailPlus,
+  MapPin,
   Package,
+  Receipt,
   Settings,
   ShoppingBag,
   Store,
@@ -80,6 +83,16 @@ function ChecklistItem({ done, title, detail }: { done: boolean; title: string; 
 const primaryLink =
   "inline-flex items-center rounded-full bg-ws-gold px-4 py-2 text-sm font-medium text-ws-gold-ink shadow-[inset_0_1px_0_oklch(1_0_0/0.35)] hover:brightness-105";
 
+const setupStepIcons: Record<string, ReactNode> = {
+  "business-profile": <Store />,
+  branches: <Building2 />,
+  locations: <MapPin />,
+  catalogue: <Tags />,
+  "stocktake-readiness": <ClipboardCheck />,
+  operations: <Settings />,
+  "pos-first-sale": <Receipt />,
+};
+
 export function DashboardPage() {
   const { data: user, isLoading } = useCurrentUser();
   const { data: dashboard } = useDashboard();
@@ -127,6 +140,7 @@ export function DashboardPage() {
     ? guidedSetupSteps.flatMap((id) => setup.data.steps.filter((item) => item.id === id))
     : [];
   const completedSetupSteps = setupSteps.filter((step) => step.status === "completed").length;
+  const nextSetupStepId = setupSteps.find((step) => step.status === "pending")?.id ?? null;
   const pendingRequiredSetupSteps = setupSteps.filter(
     (step) => step.required && step.status === "pending",
   );
@@ -626,36 +640,70 @@ export function DashboardPage() {
             </span>
           }
         >
-          <div className="mb-4 h-1.5 overflow-hidden rounded-full bg-ws-raised">
-            <div
-              className="h-full rounded-full bg-ws-gold shadow-ws-glow transition-all"
-              style={{ width: `${(completedSetupSteps / guidedSetupSteps.length) * 100}%` }}
-            />
+          <div
+            className="mb-4 flex gap-1.5"
+            role="progressbar"
+            aria-label="Setup progress"
+            aria-valuemin={0}
+            aria-valuemax={guidedSetupSteps.length}
+            aria-valuenow={completedSetupSteps}
+          >
+            {setupSteps.map((step) => (
+              <span
+                key={step.id}
+                className={`h-1.5 flex-1 rounded-full transition-colors ${
+                  step.status === "completed" ? "bg-ws-gold" : "bg-ws-raised"
+                }`}
+              />
+            ))}
           </div>
           <ol className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {setupSteps.map((step, index) => {
+            {setupSteps.map((step) => {
               const done = step.status === "completed";
+              const isNext = step.id === nextSetupStepId;
               return (
                 <li key={step.id}>
                   <button
                     type="button"
                     disabled={updateSetup.isPending}
                     onClick={() => openSetupStep(step)}
-                    className="flex h-full w-full items-start gap-3 rounded-xl border border-ws-line bg-ws-sunken/50 p-3 text-left transition-all hover:-translate-y-0.5 hover:border-ws-info/30 hover:bg-ws-raised disabled:opacity-60"
+                    className={`flex h-full w-full items-start gap-3 rounded-xl border p-3 text-left transition-all hover:-translate-y-0.5 disabled:opacity-60 ${
+                      isNext
+                        ? "border-ws-info/50 bg-ws-info-soft/60 hover:border-ws-info/70 hover:bg-ws-info-soft"
+                        : "border-ws-line bg-ws-sunken/50 hover:border-ws-info/30 hover:bg-ws-raised"
+                    }`}
                   >
                     <span
-                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl [&_svg]:h-4 [&_svg]:w-4 ${
                         done
-                          ? "bg-ws-gold text-ws-gold-ink"
-                          : "border border-ws-line-strong bg-ws-raised text-ws-muted"
+                          ? "bg-ws-gold-soft text-ws-gold"
+                          : isNext
+                            ? "bg-ws-info-soft text-ws-info"
+                            : "bg-ws-raised text-ws-faint"
                       }`}
+                      aria-hidden
                     >
-                      {done ? "✓" : index + 1}
+                      {done ? (
+                        <Check className="h-4 w-4" strokeWidth={3} />
+                      ) : (
+                        (setupStepIcons[step.id] ?? <ClipboardCheck />)
+                      )}
                     </span>
-                    <span>
-                      <span className="block text-sm font-medium text-ws-text">{step.title}</span>
+                    <span className="min-w-0">
+                      <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <span className="text-sm font-medium text-ws-text">{step.title}</span>
+                        {isNext && (
+                          <span className="text-[10px] font-semibold uppercase tracking-wide text-ws-info">
+                            Up next
+                          </span>
+                        )}
+                      </span>
                       <span className="mt-1 block text-xs text-ws-faint">
-                        {done ? "Complete · review" : "Open this setup step"}
+                        {done
+                          ? "Complete · review"
+                          : isNext
+                            ? "Continue this step"
+                            : `${step.required ? "Required" : "Optional"} · not started`}
                       </span>
                     </span>
                   </button>
