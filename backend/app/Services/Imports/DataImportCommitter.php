@@ -209,13 +209,20 @@ final class DataImportCommitter
      */
     private function customerAttributes(array $values): array
     {
-        return [
+        $attributes = [
             'name' => $values['name'],
             'phone' => $this->blank($values['phone'] ?? null),
             'email' => $this->blank($values['email'] ?? null),
             'loyalty_id' => $this->blank($values['loyalty_id'] ?? null),
             'notes' => $this->blank($values['notes'] ?? null),
         ];
+
+        $rewardMember = $this->blank($values['reward_member'] ?? null);
+        if ($rewardMember !== null) {
+            $attributes['reward_member'] = $this->toBool($rewardMember);
+        }
+
+        return $attributes;
     }
 
     /**
@@ -805,6 +812,11 @@ final class DataImportCommitter
     private function normaliseStatus(string $value): string
     {
         return mb_strtolower(trim($value)) === 'inactive' ? 'inactive' : 'active';
+    }
+
+    private function toBool(string $value): bool
+    {
+        return in_array(mb_strtolower(trim($value)), ['1', 'true', 'yes', 'y', 'member'], true);
     }
 
     private function blank(?string $value): ?string

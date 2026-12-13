@@ -701,6 +701,7 @@ export const posCustomerSchema = z.object({
   email: nullableString,
   address: nullableString,
   loyalty_id: nullableString,
+  reward_member: z.boolean().default(false),
   credit_limit: z.number().nullable().optional(),
   credit_balance: z.number().nullable().optional(),
   active: z.boolean(),
@@ -830,6 +831,7 @@ export const createCustomerInputSchema = z.object({
   email: z.string().email().optional(),
   address: z.string().max(500).optional(),
   loyalty_id: z.string().max(100).optional(),
+  reward_member: z.boolean().optional(),
   credit_limit: z.number().min(0).optional(),
   notes: z.string().max(1000).optional(),
 });
@@ -841,6 +843,7 @@ export const updateCustomerInputSchema = z.object({
   email: z.string().email().optional(),
   address: z.string().max(500).nullable().optional(),
   loyalty_id: z.string().max(100).optional(),
+  reward_member: z.boolean().optional(),
   credit_limit: z.number().min(0).nullable().optional(),
   notes: z.string().max(1000).optional(),
   active: z.boolean().optional(),

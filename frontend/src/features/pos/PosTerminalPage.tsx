@@ -1211,6 +1211,7 @@ export function PosTerminalPage() {
             phone: null,
             email: null,
             loyalty_id: null,
+            reward_member: false,
             active: true,
             notes: null,
             created_at: null,

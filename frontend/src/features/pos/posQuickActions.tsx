@@ -33,6 +33,8 @@ export function NewCustomerForm({ tenantId, onSuccess, onCancel }: QuickActionPr
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
+  const [loyaltyId, setLoyaltyId] = useState("");
+  const [rewardMember, setRewardMember] = useState(false);
   const [creditLimit, setCreditLimit] = useState("");
   const [error, setError] = useState<string | null>(null);
 
@@ -46,6 +48,8 @@ export function NewCustomerForm({ tenantId, onSuccess, onCancel }: QuickActionPr
         name: name.trim(),
         phone: phone.trim() || undefined,
         email: email.trim() || undefined,
+        loyalty_id: loyaltyId.trim() || undefined,
+        reward_member: rewardMember || undefined,
         credit_limit: creditLimitValue,
       },
       {
@@ -53,6 +57,8 @@ export function NewCustomerForm({ tenantId, onSuccess, onCancel }: QuickActionPr
           setName("");
           setPhone("");
           setEmail("");
+          setLoyaltyId("");
+          setRewardMember(false);
           setCreditLimit("");
           onSuccess?.(`Customer "${name.trim()}" added.`);
         },
@@ -87,6 +93,22 @@ export function NewCustomerForm({ tenantId, onSuccess, onCancel }: QuickActionPr
         onChange={(event) => setEmail(event.target.value)}
         placeholder="Enter email address"
       />
+      <Field
+        label="Loyalty / reward ID"
+        name="customer_loyalty_id"
+        value={loyaltyId}
+        onChange={(event) => setLoyaltyId(event.target.value)}
+        placeholder="Optional member or card number"
+      />
+      <label className="flex items-center gap-2 text-sm text-ws-text">
+        <input
+          type="checkbox"
+          checked={rewardMember}
+          onChange={(event) => setRewardMember(event.target.checked)}
+          className="h-4 w-4 rounded border-ws-line-strong"
+        />
+        Enrol in the reward scheme
+      </label>
       <Field
         label="Credit limit"
         name="customer_credit_limit"

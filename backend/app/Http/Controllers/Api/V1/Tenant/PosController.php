@@ -451,6 +451,7 @@ final class PosController extends Controller
             'email' => ['nullable', 'email', 'max:200'],
             'address' => ['nullable', 'string', 'max:500'],
             'loyalty_id' => ['nullable', 'string', 'max:100'],
+            'reward_member' => ['nullable', 'boolean'],
             'credit_limit' => ['nullable', 'numeric', 'min:0'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
@@ -468,6 +469,7 @@ final class PosController extends Controller
             'email' => ['nullable', 'email', 'max:200'],
             'address' => ['nullable', 'string', 'max:500'],
             'loyalty_id' => ['nullable', 'string', 'max:100'],
+            'reward_member' => ['sometimes', 'boolean'],
             'credit_limit' => ['nullable', 'numeric', 'min:0'],
             'notes' => ['nullable', 'string', 'max:1000'],
             'active' => ['sometimes', 'boolean'],

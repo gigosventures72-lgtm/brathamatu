@@ -1220,6 +1220,33 @@ class PosTest extends TestCase
             ->assertJsonPath('data.0.id', $customer['id']);
     }
 
+    public function test_reward_scheme_membership_can_be_granted_and_removed(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner] = $this->tenantWithProduct();
+
+        $customer = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/customers", [
+                'name' => 'Reward Member',
+                'loyalty_id' => 'RWD-001',
+                'reward_member' => true,
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.reward_member', true)
+            ->json('data');
+
+        $this->as($owner, $tenant)
+            ->patchJson("/api/v1/tenants/{$tenant->uuid}/pos/customers/{$customer['id']}", [
+                'reward_member' => false,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.reward_member', false);
+
+        $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/customers/{$customer['id']}")
+            ->assertOk()
+            ->assertJsonPath('data.customer.reward_member', false);
+    }
+
     public function test_sale_return_restores_stock_and_adjusts_cash_reconciliation(): void
     {
         ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variant] = $this->tenantWithProduct();

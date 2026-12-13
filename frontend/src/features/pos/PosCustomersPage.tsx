@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useRouteSearch } from "../../lib/router-search";
-import { ArrowLeft, Search, UserPlus, Users } from "lucide-react";
+import { ArrowLeft, Search, Star, UserPlus, Users } from "lucide-react";
 import {
   Alert,
   Badge,
@@ -90,6 +90,7 @@ export function PosCustomersPage() {
     return {
       total: rows.length,
       active: rows.filter((customer) => customer.active).length,
+      reward: rows.filter((customer) => customer.reward_member).length,
       recent: rows.filter((customer) => {
         if (!customer.created_at) return false;
         const created = new Date(customer.created_at).getTime();
@@ -104,6 +105,7 @@ export function PosCustomersPage() {
       [...rows]
         .filter((customer) => {
           if (showFilter === "active" && !customer.active) return false;
+          if (showFilter === "reward" && !customer.reward_member) return false;
           if (showFilter === "recent" && customer.created_at) {
             const created = new Date(customer.created_at).getTime();
             if (!Number.isFinite(created) || created < monthAgo) return false;
@@ -160,7 +162,7 @@ export function PosCustomersPage() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Total customers"
           value={stats.total}
@@ -174,6 +176,13 @@ export function PosCustomersPage() {
           icon={<Users />}
           loading={customers.isLoading}
           to="/pos/customers?show=active"
+        />
+        <StatCard
+          label="Reward scheme members"
+          value={stats.reward}
+          icon={<Star />}
+          loading={customers.isLoading}
+          to="/pos/customers?show=reward"
         />
         <StatCard
           label="Added in last 30 days"
@@ -206,7 +215,13 @@ export function PosCustomersPage() {
             {showFilter && (
               <div className="mb-3 flex items-center justify-between gap-2 rounded-xl border border-ws-info/30 bg-ws-info-soft px-3 py-2 text-xs text-ws-info">
                 <span>
-                  Showing {showFilter === "active" ? "active" : "recently added"} customers only
+                  Showing{" "}
+                  {showFilter === "active"
+                    ? "active"
+                    : showFilter === "reward"
+                      ? "reward scheme"
+                      : "recently added"}{" "}
+                  customers only
                 </span>
                 <button
                   type="button"
@@ -283,7 +298,10 @@ export function PosCustomersPage() {
                           </button>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-ws-muted">{customer.loyalty_id ?? "—"}</td>
+                      <td className="px-4 py-3 text-ws-muted">
+                        {customer.reward_member && <Badge tone="green">Reward</Badge>}
+                        {customer.loyalty_id ?? "—"}
+                      </td>
                       <td className="px-4 py-3 text-ws-muted">
                         {customer.created_at ? formatDateTime(customer.created_at) : "—"}
                       </td>

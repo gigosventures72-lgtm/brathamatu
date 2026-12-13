@@ -16,6 +16,7 @@ import {
   Printer,
   Receipt,
   Share2,
+  Star,
   User,
   Wallet,
 } from "lucide-react";
@@ -444,6 +445,15 @@ export function PosCustomerProfilePage() {
                     <dd className="text-ws-text">{customer.loyalty_id ?? "—"}</dd>
                   </div>
                 </div>
+                <div className="flex items-start gap-3">
+                  <Star className="mt-0.5 h-4 w-4 shrink-0 text-ws-faint" />
+                  <div>
+                    <dt className="text-xs text-ws-faint">Reward scheme</dt>
+                    <dd className="text-ws-text">
+                      {customer.reward_member ? <Badge tone="green">Member</Badge> : "Not enrolled"}
+                    </dd>
+                  </div>
+                </div>
                 <div className="border-t border-ws-line pt-3">
                   <dt className="text-xs text-ws-faint">Credit limit</dt>
                   <dd className="font-medium text-ws-text">
@@ -528,6 +538,7 @@ function EditCustomerDialog({
   const [email, setEmail] = useState(customer.email ?? "");
   const [address, setAddress] = useState(customer.address ?? "");
   const [loyaltyId, setLoyaltyId] = useState(customer.loyalty_id ?? "");
+  const [rewardMember, setRewardMember] = useState(customer.reward_member === true);
   const [creditLimit, setCreditLimit] = useState(
     customer.credit_limit !== null && customer.credit_limit !== undefined
       ? String(customer.credit_limit)
@@ -559,6 +570,7 @@ function EditCustomerDialog({
           email: email.trim() || undefined,
           address: address.trim() || null,
           loyalty_id: loyaltyId.trim() || undefined,
+          reward_member: rewardMember,
           credit_limit: parsedLimit,
           notes: notes.trim() || undefined,
           ...(canManage ? { active } : {}),
@@ -632,6 +644,15 @@ function EditCustomerDialog({
           onChange={(event) => setNotes(event.target.value)}
           placeholder="Optional notes about this customer…"
         />
+        <label className="flex items-center gap-2 text-sm text-ws-text">
+          <input
+            type="checkbox"
+            checked={rewardMember}
+            onChange={(event) => setRewardMember(event.target.checked)}
+            className="h-4 w-4 rounded border-ws-line-strong"
+          />
+          Enrolled in the reward scheme
+        </label>
         {canManage && (
           <label className="flex items-center gap-2 text-sm text-ws-text">
             <input

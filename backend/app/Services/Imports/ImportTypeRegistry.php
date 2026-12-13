@@ -51,6 +51,7 @@ final class ImportTypeRegistry
                     'phone' => ['label' => 'Phone', 'max' => 50, 'aliases' => ['phone number', 'tel', 'telephone', 'mobile', 'msisdn', 'phone no']],
                     'email' => ['label' => 'Email', 'max' => 200, 'format' => 'email', 'aliases' => ['e-mail', 'email address', 'mail']],
                     'loyalty_id' => ['label' => 'Loyalty ID', 'max' => 100, 'aliases' => ['loyalty', 'loyalty number', 'member id', 'member number', 'card number']],
+                    'reward_member' => ['label' => 'Reward scheme member', 'max' => 10, 'aliases' => ['reward', 'reward member', 'reward scheme', 'scheme member', 'loyalty member']],
                     'notes' => ['label' => 'Notes', 'max' => 1000, 'aliases' => ['comments', 'remarks', 'description']],
                 ],
                 'samples' => [
