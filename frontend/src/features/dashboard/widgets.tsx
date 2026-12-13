@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowUpRight, Lightbulb, TrendingUp } from "lucide-react";
+import { ArrowUpRight, CheckCircle2, Lightbulb, TrendingUp } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import {
   ChartEmpty,
@@ -374,6 +374,114 @@ export function RecentJobsTable({
             </tbody>
           </table>
         </div>
+      )}
+    </Panel>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+
+export type AttentionItem = {
+  key: string;
+  label: string;
+  detail?: string;
+  count: number;
+  to: string;
+  icon: ReactNode;
+  tone?: "warning" | "danger";
+};
+
+/**
+ * Unified "needs attention" feed across modules. `to` accepts the same
+ * `path?query#hash` syntax as StatCard.
+ */
+export function AttentionCenter({
+  items,
+  loading = false,
+}: {
+  items: AttentionItem[];
+  loading?: boolean;
+}) {
+  const visible = items.filter((item) => item.count > 0);
+  const total = visible.reduce((sum, item) => sum + item.count, 0);
+
+  return (
+    <Panel
+      title="Needs attention"
+      description="Actionable items across your workspace"
+      actions={
+        total > 0 ? (
+          <span className="rounded-full border border-ws-warning/30 bg-ws-warning-soft px-3 py-1 text-xs font-medium text-ws-warning">
+            {total} item{total === 1 ? "" : "s"}
+          </span>
+        ) : undefined
+      }
+    >
+      {loading ? (
+        <div className="space-y-3">
+          {Array.from({ length: 3 }).map((_, index) => (
+            <Skeleton key={index} className="h-10 w-full" />
+          ))}
+        </div>
+      ) : visible.length === 0 ? (
+        <div className="flex items-center gap-3 py-3">
+          <span
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-ws-success-soft text-ws-success"
+            aria-hidden
+          >
+            <CheckCircle2 className="h-4 w-4" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-ws-text">All clear</p>
+            <p className="text-xs text-ws-muted">
+              Nothing needs your attention right now — new items will appear here.
+            </p>
+          </div>
+        </div>
+      ) : (
+        <ul className="divide-y divide-ws-line">
+          {visible.map((item) => {
+            const [pathAndQuery, hash] = item.to.split("#");
+            const [path, query] = pathAndQuery.split("?");
+            const search = query
+              ? (Object.fromEntries(new URLSearchParams(query)) as Record<string, string>)
+              : undefined;
+            return (
+              <li key={item.key}>
+                <Link
+                  to={path}
+                  search={search}
+                  hash={hash}
+                  className="group flex items-center gap-3 py-2.5"
+                >
+                  <span
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl [&_svg]:h-4 [&_svg]:w-4 ${
+                      item.tone === "danger"
+                        ? "bg-ws-danger-soft text-ws-danger"
+                        : item.tone === "warning"
+                          ? "bg-ws-warning-soft text-ws-warning"
+                          : "bg-ws-info-soft text-ws-info"
+                    }`}
+                    aria-hidden
+                  >
+                    {item.icon}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium text-ws-text group-hover:text-ws-info">
+                      {item.label}
+                    </span>
+                    {item.detail && (
+                      <span className="block truncate text-xs text-ws-faint">{item.detail}</span>
+                    )}
+                  </span>
+                  <span className="shrink-0 rounded-full bg-ws-raised px-2.5 py-1 font-mono text-xs tabular-nums text-ws-text">
+                    {item.count}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
       )}
     </Panel>
   );

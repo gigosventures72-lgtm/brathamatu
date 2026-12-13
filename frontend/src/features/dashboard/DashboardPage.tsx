@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import {
+  AlertTriangle,
   ArrowLeftRight,
   BarChart3,
   Briefcase,
@@ -30,6 +31,8 @@ import { TENANT_STOCKTAKE_VIEW_PERMISSIONS } from "../../lib/auth/permissions";
 import { useAnalytics } from "../../lib/reporting/hooks";
 import { useTenantStocktakeJobs } from "../../lib/stocktake/hooks";
 import { usePosSummary } from "../../lib/pos/hooks";
+import { useInventorySummary } from "../../lib/inventory/hooks";
+import { useMarketplaceSellerStatus, useSellerListings } from "../../lib/marketplace/hooks";
 import { useWorkforceAssignments } from "../../lib/workforce/hooks";
 import {
   formatDate,
@@ -43,11 +46,13 @@ import { PlatformDashboard } from "./PlatformDashboard";
 import { PosTradingOverview } from "./PosTradingOverview";
 import {
   AnalyticsSection,
+  AttentionCenter,
   JobStatusPanel,
   Panel,
   PanelLink,
   QuickActions,
   RecentJobsTable,
+  type AttentionItem,
   type QuickAction,
 } from "./widgets";
 
@@ -112,6 +117,11 @@ export function DashboardPage() {
   const analytics = useAnalytics(workspace === "tenant" && can("report.view") ? tenant?.id : null);
   const assignments = useWorkforceAssignments(workspace === "workforce" && can("assignment.view"));
   const posSummary = usePosSummary(canViewPos ? tenant?.id : null);
+  const canViewInventory = can("inventory.view");
+  const inventorySummary = useInventorySummary(canViewInventory ? tenant?.id : null);
+  const marketplaceStatus = useMarketplaceSellerStatus(canViewTenant ? tenant?.id : null);
+  const marketplaceActive = marketplaceStatus.data?.active ?? false;
+  const sellerListings = useSellerListings(marketplaceActive ? tenant?.id : null, undefined, 1);
   const jobCount = stocktakeJobs.data?.pagination.total ?? 0;
   const setupSteps = setup.data
     ? guidedSetupSteps.flatMap((id) => setup.data.steps.filter((item) => item.id === id))
@@ -199,6 +209,16 @@ export function DashboardPage() {
             label: "Stock-taking requests",
             description: "Quotes, deposits and results",
             icon: <ClipboardCheck />,
+          },
+        ]
+      : []),
+    ...(marketplaceStatus.data && (marketplaceActive || marketplaceStatus.data.enrollment)
+      ? [
+          {
+            to: "/business/marketplace",
+            label: "Marketplace",
+            description: "Listings, orders and delivery setup",
+            icon: <Store />,
           },
         ]
       : []),
@@ -345,6 +365,101 @@ export function DashboardPage() {
     ? [posSection, stocktakeSection]
     : [stocktakeSection, posSection];
 
+  // Unified attention feed. POS pending approvals are intentionally excluded —
+  // the trading overview's "Pending actions" panel already lists them.
+  const attentionItems: AttentionItem[] = [];
+  if (canViewStocktake) {
+    const counts = stocktakeJobs.data?.statusCounts ?? {};
+    const deposits = (counts.awaiting_deposit ?? 0) + (counts.deposit_pending_verification ?? 0);
+    const quotes = (counts.awaiting_quote_acceptance ?? 0) + (counts.awaiting_balance_payment ?? 0);
+    const needsInfo = counts.needs_tenant_information ?? 0;
+    if (deposits > 0) {
+      attentionItems.push({
+        key: "stocktake-deposits",
+        label: "Stock-taking deposits to pay",
+        detail: "Quotes are released once the deposit is verified",
+        count: deposits,
+        to: "/business/stocktaking?status=awaiting_deposit,deposit_pending_verification",
+        icon: <Coins />,
+        tone: "warning",
+      });
+    }
+    if (quotes > 0) {
+      attentionItems.push({
+        key: "stocktake-quotes",
+        label: "Quotes awaiting your response",
+        detail: "Accept a quote or pay the remaining balance",
+        count: quotes,
+        to: "/business/stocktaking?status=awaiting_quote_acceptance,awaiting_balance_payment",
+        icon: <ClipboardCheck />,
+        tone: "warning",
+      });
+    }
+    if (needsInfo > 0) {
+      attentionItems.push({
+        key: "stocktake-info",
+        label: "Stock-taking needs your input",
+        detail: "The platform requested more information on your requests",
+        count: needsInfo,
+        to: "/business/stocktaking?status=needs_tenant_information",
+        icon: <AlertTriangle />,
+        tone: "danger",
+      });
+    }
+  }
+  if (marketplaceActive) {
+    const openOrders = marketplaceStatus.data?.open_orders_count ?? 0;
+    const listingsPending =
+      (sellerListings.data?.counts?.pending_review ?? 0) +
+      (sellerListings.data?.counts?.pending_payment ?? 0);
+    if (openOrders > 0) {
+      attentionItems.push({
+        key: "marketplace-orders",
+        label: "Marketplace orders to fulfil",
+        detail: "Buyers are waiting on order updates and delivery",
+        count: openOrders,
+        to: "/business/marketplace",
+        icon: <ShoppingBag />,
+        tone: "warning",
+      });
+    }
+    if (listingsPending > 0) {
+      attentionItems.push({
+        key: "marketplace-listings",
+        label: "Listings awaiting review or payment",
+        detail: "Listings go live once approved and paid for",
+        count: listingsPending,
+        to: "/business/marketplace",
+        icon: <Tags />,
+      });
+    }
+  }
+  if (canViewInventory) {
+    const stats = inventorySummary.data?.stats;
+    if ((stats?.expired_batches ?? 0) > 0) {
+      attentionItems.push({
+        key: "inventory-expired",
+        label: "Expired stock batches",
+        detail: "Write off or quarantine expired batches",
+        count: stats?.expired_batches ?? 0,
+        to: "/business/inventory/alerts",
+        icon: <Package />,
+        tone: "danger",
+      });
+    }
+    if ((stats?.expiring_batches ?? 0) > 0) {
+      attentionItems.push({
+        key: "inventory-expiring",
+        label: "Batches expiring soon",
+        detail: "Plan markdowns or transfers before expiry",
+        count: stats?.expiring_batches ?? 0,
+        to: "/business/inventory/alerts",
+        icon: <CalendarClock />,
+        tone: "warning",
+      });
+    }
+  }
+
   const stocktakeStat = canViewStocktake ? (
     <StatCard
       key="stocktaking"
@@ -366,6 +481,18 @@ export function DashboardPage() {
   // workspace counts only, so each number appears once.
   const tenantStats: ReactNode[] = [
     ...(stocktakeStat ? [stocktakeStat] : []),
+    ...(marketplaceActive
+      ? [
+          <StatCard
+            key="marketplace"
+            label="Marketplace orders"
+            value={(marketplaceStatus.data?.open_orders_count ?? 0).toLocaleString("en-KE")}
+            hint={`${marketplaceStatus.data?.listings_count ?? 0} live listings`}
+            icon={<Store />}
+            to="/business/marketplace"
+          />,
+        ]
+      : []),
     <StatCard
       key="discounts-today"
       label="Discounts given today"
@@ -593,6 +720,13 @@ export function DashboardPage() {
           {tenantStats.length > 0 && (
             <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">{tenantStats}</div>
           )}
+
+          <AttentionCenter
+            items={attentionItems}
+            loading={
+              stocktakeJobs.isLoading || inventorySummary.isLoading || marketplaceStatus.isLoading
+            }
+          />
 
           {primarySections}
 
