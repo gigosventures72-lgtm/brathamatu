@@ -1499,17 +1499,17 @@ export function AppShell({
               <img
                 src={posBackdropImage}
                 alt=""
-                className="absolute -right-40 top-40 hidden h-[46rem] w-auto max-w-none rounded-[4rem] object-cover opacity-[0.09] blur-[2px] lg:block"
+                className="absolute -right-40 top-40 hidden h-[46rem] w-auto max-w-none rounded-[4rem] object-cover opacity-[0.2] blur-[1px] lg:block"
               />
             )}
             {hasStocktakingModule && (
               <img
                 src={stocktakingBackdropImage}
                 alt=""
-                className="absolute -left-40 top-[28rem] hidden h-[46rem] w-auto max-w-none rounded-[4rem] object-cover opacity-[0.09] blur-[2px] lg:block"
+                className="absolute -left-40 top-[28rem] hidden h-[46rem] w-auto max-w-none rounded-[4rem] object-cover opacity-[0.2] blur-[1px] lg:block"
               />
             )}
-            <div className="absolute inset-0 bg-gradient-to-b from-ws-bg/60 via-ws-bg/75 to-ws-bg/90" />
+            <div className="absolute inset-0 bg-gradient-to-b from-ws-bg/45 via-ws-bg/60 to-ws-bg/80" />
           </div>
           <header className="ws-chrome sticky top-0 z-40 border-b border-ws-line bg-ws-bg/80 backdrop-blur-xl">
             <div className="flex h-16 items-center gap-3 px-4 sm:px-6 lg:px-8">
