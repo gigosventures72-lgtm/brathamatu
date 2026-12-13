@@ -226,6 +226,13 @@ final class ProductController extends Controller
 
         $this->assertPricingRules($tenant, $data);
 
+        $productLimit = Product::maxPerTenant();
+        if (Product::query()->where('tenant_id', $tenant->id)->count() >= $productLimit) {
+            throw ValidationException::withMessages([
+                'catalogue' => ["This business has reached the catalogue limit of {$productLimit} products."],
+            ]);
+        }
+
         $product = DB::transaction(function () use ($data, $request, $tenant, $units, $versions): Product {
             $category = $this->resolveCategory($tenant, $data['category_id'] ?? null, $data['category'] ?? null);
 

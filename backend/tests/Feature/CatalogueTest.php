@@ -214,6 +214,77 @@ class CatalogueTest extends TestCase
         )->assertStatus(422);
     }
 
+    public function test_product_creation_is_rejected_once_the_catalogue_limit_is_reached(): void
+    {
+        config()->set('catalogue.max_products_per_tenant', 1);
+
+        $tenant = Tenant::create(['name' => 'Acme Retail', 'status' => 'active']);
+        $owner = $this->memberOf($tenant);
+
+        $this->as($owner, $tenant)->postJson("/api/v1/tenants/{$tenant->uuid}/products", [
+            'name' => 'First Product',
+            'sku' => 'P-1',
+        ])->assertCreated();
+
+        $this->as($owner, $tenant)->postJson("/api/v1/tenants/{$tenant->uuid}/products", [
+            'name' => 'Second Product',
+            'sku' => 'P-2',
+        ])->assertStatus(422)
+            ->assertJsonPath('error.code', 'VALIDATION_FAILED')
+            ->assertJsonStructure(['error' => ['details' => ['catalogue']]]);
+
+        $this->assertSame(1, Product::where('tenant_id', $tenant->id)->count());
+    }
+
+    public function test_import_commit_skips_products_beyond_the_catalogue_limit(): void
+    {
+        Queue::fake();
+        Storage::fake('local');
+        config()->set('catalogue.max_products_per_tenant', 2);
+
+        $tenant = Tenant::create(['name' => 'Acme Retail', 'status' => 'active']);
+        $owner = $this->memberOf($tenant);
+
+        // One product already exists, leaving room for exactly one more.
+        $this->as($owner, $tenant)->postJson("/api/v1/tenants/{$tenant->uuid}/products", [
+            'name' => 'Existing Product',
+            'sku' => 'EX-1',
+        ])->assertCreated();
+
+        $csv = implode("\n", [
+            'Product Name,SKU,Unit',
+            'New Product A,NEW-A,piece',
+            'New Product B,NEW-B,piece',
+            'Existing Product,EX-1,piece',
+        ]);
+
+        $this->as($owner, $tenant)->post(
+            "/api/v1/tenants/{$tenant->uuid}/catalogue/imports",
+            ['file' => UploadedFile::fake()->createWithContent('products.csv', $csv), 'partial_policy' => 'partial'],
+            ['Accept' => 'application/json'],
+        )->assertStatus(202);
+
+        $import = CatalogueImport::where('tenant_id', $tenant->id)->firstOrFail();
+        app(CatalogueImportProcessor::class)->process($import);
+
+        $this->as($owner, $tenant)->postJson(
+            "/api/v1/tenants/{$tenant->uuid}/catalogue/imports/{$import->uuid}/commit",
+            ['duplicate_strategy' => 'skip'],
+        )->assertStatus(202);
+
+        $this->runCommitJob($import, $owner, 'skip');
+
+        // Only the first new product fits under the cap; the rest are skipped
+        // while rows matching existing products still update normally.
+        $this->assertSame(2, Product::where('tenant_id', $tenant->id)->count());
+        $this->assertDatabaseHas('products', ['tenant_id' => $tenant->id, 'name' => 'New Product A']);
+        $this->assertDatabaseMissing('products', ['tenant_id' => $tenant->id, 'name' => 'New Product B']);
+        $this->assertDatabaseHas('product_variants', ['sku' => 'EX-1']);
+
+        $version = CatalogueVersion::findOrFail($import->fresh()->committed_version_id);
+        $this->assertStringContainsString('skipped', (string) $version->notes);
+    }
+
     public function test_catalogue_template_and_export_download_excel_workbooks(): void
     {
         $tenant = Tenant::create(['name' => 'Acme Retail', 'status' => 'active']);

@@ -1025,7 +1025,7 @@ function ImportsPanel({ tenantId, canImport }: { tenantId: string; canImport: bo
                   type="file"
                   accept=".csv,.txt,.xlsx"
                   onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-                  hint="CSV or XLSX up to 200 MB — CSV is recommended for very large catalogues. Include a product name and SKU column."
+                  hint="CSV or XLSX up to 200 MB — CSV is recommended for very large catalogues. Include a product name and SKU column. A business can hold up to 30,000 products; rows beyond the limit are skipped on commit."
                 />
                 <Select
                   label="Invalid rows"
@@ -1918,7 +1918,7 @@ export function CataloguePage() {
           <StatCard
             label="Active products"
             value={data.product_count}
-            hint={`${data.categories_count} categories`}
+            hint={`${data.categories_count} categories · limit 30,000`}
           />
           <StatCard
             label="Barcodes"

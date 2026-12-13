@@ -17,6 +17,14 @@ class Product extends Model
 
     protected $guarded = [];
 
+    /**
+     * Maximum number of products a single tenant may hold.
+     */
+    public static function maxPerTenant(): int
+    {
+        return (int) config('catalogue.max_products_per_tenant', 30000);
+    }
+
     protected function casts(): array
     {
         return [

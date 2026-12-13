@@ -490,6 +490,16 @@ final class IntegrationService
             }
         }
 
+        $productLimit = Product::maxPerTenant();
+        $productCount = Product::withoutGlobalScopes()
+            ->where('tenant_id', $connection->tenant_id)
+            ->count();
+        if ($productCount >= $productLimit) {
+            $this->recordConflict($connection, $run, 'products', $sku, 'catalogue_limit_reached', $record);
+
+            return 'conflict';
+        }
+
         DB::transaction(function () use ($connection, $record, $name, $sku): void {
             $category = $this->resolveCategory($connection->tenant_id, $record['category'] ?? null);
 

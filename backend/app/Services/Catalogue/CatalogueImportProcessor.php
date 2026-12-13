@@ -307,6 +307,18 @@ final class CatalogueImportProcessor
         $tenantId = $import->tenant_id;
         $mapping = $import->mapping ?? [];
 
+        // Products are matched on (name, brand) — preload the tenant's existing
+        // keys so the per-tenant catalogue cap can be enforced without a query
+        // per row. MySQL's case-insensitive collation makes the lowercase key
+        // an accurate stand-in for firstOrCreate matching.
+        $productKeys = [];
+        foreach (Product::query()->where('tenant_id', $tenantId)->select('name', 'brand')->cursor() as $existing) {
+            $productKeys[mb_strtolower((string) $existing->name).'|'.mb_strtolower((string) ($existing->brand ?? ''))] = true;
+        }
+        $productTotal = Product::query()->where('tenant_id', $tenantId)->count();
+        $productLimit = Product::maxPerTenant();
+        $skippedProducts = 0;
+
         $catalogue = Catalogue::query()
             ->where('tenant_id', $tenantId)
             ->orderByDesc('id')
@@ -356,10 +368,12 @@ final class CatalogueImportProcessor
         $query->chunkById(500, function ($rows) use (
             &$categoryCache, &$unitCache, &$openingLines, $flushOpeningStock,
             $tenantId, $mapping, $strategy, $actor,
+            &$productKeys, &$productTotal, $productLimit, &$skippedProducts,
         ): void {
             DB::transaction(function () use (
                 $rows, &$categoryCache, &$unitCache, &$openingLines, $flushOpeningStock,
                 $tenantId, $mapping, $strategy, $actor,
+                &$productKeys, &$productTotal, $productLimit, &$skippedProducts,
             ): void {
                 foreach ($rows as $row) {
                     $data = $row->data;
@@ -400,6 +414,14 @@ final class CatalogueImportProcessor
                     $variantName = trim($this->value($data, $mapping, 'variant_name')) ?: null;
                     $description = trim($this->value($data, $mapping, 'description')) ?: null;
 
+                    $productKey = mb_strtolower($name).'|'.mb_strtolower((string) ($brand ?? ''));
+                    $isNewProduct = ! isset($productKeys[$productKey]);
+                    if ($isNewProduct && $productTotal >= $productLimit) {
+                        $skippedProducts++;
+
+                        continue;
+                    }
+
                     $product = Product::firstOrCreate(
                         ['tenant_id' => $tenantId, 'name' => $name, 'brand' => $brand],
                         [
@@ -413,6 +435,11 @@ final class CatalogueImportProcessor
                             'created_by' => $actor?->id,
                         ],
                     );
+
+                    $productKeys[$productKey] = true;
+                    if ($product->wasRecentlyCreated) {
+                        $productTotal++;
+                    }
 
                     if ($strategy === 'update' && ! $product->wasRecentlyCreated) {
                         $product->fill([
@@ -551,7 +578,10 @@ final class CatalogueImportProcessor
             'source' => 'import',
             'import_id' => $import->id,
             'created_by' => $actor?->id,
-            'notes' => "Imported from {$import->original_name}",
+            'notes' => "Imported from {$import->original_name}"
+                .($skippedProducts > 0
+                    ? " — {$skippedProducts} row(s) skipped: catalogue limit of {$productLimit} products reached"
+                    : ''),
         ]);
 
         $catalogue->update([
