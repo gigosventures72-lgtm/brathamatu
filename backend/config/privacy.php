@@ -1,7 +1,9 @@
 <?php
 
 return [
-    // Retention windows in days. Audit logs are immutable and deliberately excluded.
+    // Retention windows in days. Audit logs are immutable: never deleted,
+    // but archived into audit_logs_archive once they pass this window.
+    'audit_archive_days' => (int) env('RETENTION_AUDIT_ARCHIVE_DAYS', 365),
     'notifications_days' => (int) env('RETENTION_NOTIFICATIONS_DAYS', 180),
     'read_notifications_days' => (int) env('RETENTION_READ_NOTIFICATIONS_DAYS', 90),
     'webhook_events_days' => (int) env('RETENTION_WEBHOOK_EVENTS_DAYS', 90),
