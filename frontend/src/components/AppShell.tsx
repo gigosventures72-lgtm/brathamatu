@@ -51,7 +51,6 @@ import {
   SlidersHorizontal,
   Store,
   Tags,
-  Timer,
   Truck,
   User,
   UserCheck,
@@ -208,11 +207,6 @@ function useNavigation() {
           to: "/pos/fraud",
           label: "POS suspicious activity",
           icon: ShieldAlert,
-        },
-        canAny("pos.shift.open", "pos.shift.close") && {
-          to: "/pos/shifts",
-          label: "Shifts",
-          icon: Timer,
         },
         canAny("pos.manage", "pos.reports.view") && {
           to: "/pos/daily-summary",
