@@ -14,10 +14,10 @@ Baseline: OWASP ASVS 5.0.0. Method: full-repo inspection + scripted attack suite
 | SEC-006 | Medium | Password reset did not revoke remember token / clear `must_change_password` | Fixed |
 | SEC-007 | Medium | CSV formula injection in report/lead/import error exports | Fixed — `App\Support\Csv` sanitizer |
 | SEC-008 | Medium | TanStack Query cache not cleared on logout/tenant switch (stale cross-tenant data risk) | Fixed — cache cleared on auth/tenant transitions |
-| SEC-009 | Low | MFA absent for privileged roles | Documented — planned |
-| SEC-010 | Low | No Sanctum token TTL | Documented — planned |
-| SEC-011 | Info | Token in localStorage (web SPA) | Accepted risk, documented |
-| SEC-012 | Info | Shared cPanel hosting limits (no WAF) | Documented infrastructure risk |
+| SEC-009 | Low | MFA absent for privileged roles | Fixed — TOTP opt-in enrolment |
+| SEC-010 | Low | No Sanctum token TTL | Fixed — 30-day expiry + backfill |
+| SEC-011 | Info | Token in localStorage (web SPA) | Fixed — httpOnly cookie session auth |
+| SEC-012 | Info | Shared cPanel hosting limits (no WAF) | Partially fixed — .htaccess hardening; WAF remains infra limit |
 
 ## Evidence highlights
 
@@ -28,6 +28,9 @@ Baseline: OWASP ASVS 5.0.0. Method: full-repo inspection + scripted attack suite
 - **Dependencies:** `composer audit` → "No security vulnerability advisories found" after update; `npm audit` → 0 vulnerabilities.
 - **Electron:** `contextIsolation:true`, `nodeIntegration:false`, `sandbox:true`, `webSecurity:true`; token via `safeStorage` encrypted file (0600); typed IPC via contextBridge.
 - **PWA:** service worker bypasses `/api/*`, `no-store` navigations, offline fallback only.
+- **MFA:** TOTP enrol/confirm/disable + login challenge verified by `MfaAndSessionAuthTest` (7 tests).
+- **Session auth:** stateful login issues session cookie not token; logout invalidates; CSRF 419 verified live.
+- **Daraja callback:** IP allowlist (opt-in env) + final-state replay guard.
 
 ## Areas verified clean (no change needed)
 

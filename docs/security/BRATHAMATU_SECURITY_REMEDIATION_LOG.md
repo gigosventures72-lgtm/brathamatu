@@ -47,10 +47,21 @@ Ordered P0→P3. Each entry: root cause → fix → regression coverage.
 
 ## P3 — Low / planned
 
-- **SEC-009 MFA:** evaluate `laravel/fortify`-compatible or existing package TOTP for platform admins, tenant owners/admins, finance roles. Must not lock out existing users — phased enrolment.
-- **SEC-010 Token TTL:** add expiry to Sanctum personal access tokens with refresh path for desktop installs.
-- **SEC-011 localStorage token:** accepted risk; revisit if XSS sink appears or migrate to Sanctum SPA mode (requires CSRF plan).
-- **SEC-012 Hosting:** document cPanel limits; recommend WAF/reverse-proxy if budget allows.
+### SEC-009 — MFA (TOTP)
+- **Fix:** self-contained RFC 6238 TOTP (`App\Support\Totp`, SHA-1/30s/6-digit, no new dependency). Enrolment/confirm/disable endpoints (`/auth/mfa/*`), login challenge flow (`/auth/mfa/challenge`, 5-min cached challenge, throttled `throttle:login`), 8 single-use bcrypt-hashed recovery codes shown once. Secret stored encrypted (`Crypt`). Management UI on profile page; login page second-factor step. Opt-in for all users (phased enrolment — no lockout).
+- **Regression:** `MfaAndSessionAuthTest` — enrol/confirm/challenge/recovery-single-use/disable, 7 tests.
+
+### SEC-010 — Token TTL
+- **Fix:** `SANCTUM_TOKEN_EXPIRATION=43200` (30 days) — Sanctum enforces `created_at + expiration` at authentication. Migration backfills `expires_at` on pre-existing tokens with a 30-day grace window (avoids mass desktop logout). Session lifetime raised to 1440 min for the cookie-auth SPA.
+- **Regression:** `test_tokens_expire_after_sanctum_configured_ttl`.
+
+### SEC-011 — localStorage token → httpOnly cookie
+- **Fix:** Sanctum SPA mode. `statefulApi()` enabled; first-party requests (Referer/Origin in `SANCTUM_STATEFUL_DOMAINS=communitygroup.co.ke,*.communitygroup.co.ke`) authenticate via the `web` session guard — no bearer token minted for browsers. `LoginIssuer` establishes session + regenerates ID; register/Google exchange same. Logout invalidates session for cookie auth, deletes token for bearer. Frontend: `credentials:'include'`, XSRF-TOKEN cookie → `X-XSRF-TOKEN` header (primed via `/sanctum/csrf-cookie`), non-sensitive session hint replaces token storage; desktop/Electron keeps bearer + safeStorage unchanged. CSRF verified live: stateful POST without token → 419.
+- **Regression:** `test_stateful_login_uses_session_not_token` (cookie auth, logout invalidation).
+
+### SEC-012 — cPanel hardening
+- **Fix:** `public/.htaccess` — `Options -Indexes`, FilesMatch deny for dotfiles (except `.well-known` for AutoSSL), `*.env/*.log/*.sql/*.bak/*.pem/*.key/*.sqlite/*.db` etc. Verified `.env` probes 404.
+- **Residual:** no WAF/network-layer controls on shared hosting — documented infrastructure limit.
 
 ## Deployment requirements
 
