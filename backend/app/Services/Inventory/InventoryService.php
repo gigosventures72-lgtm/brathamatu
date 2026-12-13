@@ -19,6 +19,7 @@ use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 final class InventoryService
@@ -518,27 +519,16 @@ final class InventoryService
         float $signedQuantity,
         CarbonImmutable $occurredAt,
     ): void {
-        $balance = InventoryBalance::query()->firstOrCreate(
-            [
-                'tenant_id' => $tenant->id,
-                'stock_location_id' => $location->id,
-                'variant_id' => $variant->id,
-                'batch_key' => $batchKey,
-            ],
-            [
-                'branch_id' => $location->branch_id,
-                'batch_id' => $batch?->id,
-                'quantity' => 0,
-                'reserved_quantity' => 0,
-            ],
+        InventoryBalance::adjust(
+            $tenant->id,
+            $location->id,
+            $variant->id,
+            $batchKey,
+            $location->branch_id,
+            $batch?->id,
+            $signedQuantity,
+            $occurredAt,
         );
-
-        $balance->quantity = (float) $balance->quantity + $signedQuantity;
-        $balance->last_movement_at = $occurredAt;
-        if ($balance->batch_id === null && $batch !== null) {
-            $balance->batch_id = $batch->id;
-        }
-        $balance->save();
     }
 
     private function batchFor(
@@ -548,18 +538,24 @@ final class InventoryService
         ?string $expiresOn,
         ?string $manufacturedOn,
     ): InventoryBatch {
-        $batch = InventoryBatch::query()->firstOrCreate(
-            [
-                'tenant_id' => $tenant->id,
-                'variant_id' => $variant->id,
-                'batch_number' => $batchNumber,
-            ],
-            [
-                'expires_on' => $this->parseDate($expiresOn, 'expires_on'),
-                'manufactured_on' => $this->parseDate($manufacturedOn, 'manufactured_on'),
-                'status' => 'active',
-            ],
-        );
+        $key = [
+            'tenant_id' => $tenant->id,
+            'variant_id' => $variant->id,
+            'batch_number' => $batchNumber,
+        ];
+
+        $now = now();
+        InventoryBatch::query()->insertOrIgnore($key + [
+            'uuid' => (string) Str::ulid(),
+            'expires_on' => $this->parseDate($expiresOn, 'expires_on'),
+            'manufactured_on' => $this->parseDate($manufacturedOn, 'manufactured_on'),
+            'status' => 'active',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        /** @var InventoryBatch $batch */
+        $batch = InventoryBatch::query()->where($key)->lockForUpdate()->firstOrFail();
 
         if ($batch->expires_on === null && $expiresOn !== null && $expiresOn !== '') {
             $batch->update(['expires_on' => $this->parseDate($expiresOn, 'expires_on')]);

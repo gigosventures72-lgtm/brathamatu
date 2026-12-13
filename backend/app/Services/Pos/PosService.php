@@ -477,42 +477,48 @@ final class PosService
 
     public function closeShift(PosShift $shift, array $data, User $user): array
     {
-        if ($shift->status !== 'open') {
-            throw ValidationException::withMessages(['shift' => ['Shift is not open.']]);
-        }
+        return DB::transaction(function () use ($shift, $data, $user): array {
+            // Lock the shift row so a sale committing mid-close cannot leave
+            // the expected cash computed from stale totals.
+            $shift = PosShift::whereKey($shift->id)->lockForUpdate()->firstOrFail();
 
-        if ($shift->opened_by !== null && $shift->opened_by !== $user->id) {
-            throw ValidationException::withMessages([
-                'shift' => ['Only the cashier who opened this shift can close it.'],
+            if ($shift->status !== 'open') {
+                throw ValidationException::withMessages(['shift' => ['Shift is not open.']]);
+            }
+
+            if ($shift->opened_by !== null && $shift->opened_by !== $user->id) {
+                throw ValidationException::withMessages([
+                    'shift' => ['Only the cashier who opened this shift can close it.'],
+                ]);
+            }
+
+            $actualCash = (float) ($data['actual_cash'] ?? 0);
+            $expectedCash = (float) $shift->opening_float + $shift->totalCashSales() - $shift->totalCashRefunds();
+            $variance = $actualCash - $expectedCash;
+
+            $shift->update([
+                'closed_by' => $user->id,
+                'actual_cash' => $actualCash,
+                'expected_cash' => $expectedCash,
+                'cash_variance' => $variance,
+                'status' => 'closed',
+                'closed_at' => now(),
+                'notes' => $data['notes'] ?? $shift->notes,
             ]);
-        }
 
-        $actualCash = (float) ($data['actual_cash'] ?? 0);
-        $expectedCash = (float) $shift->opening_float + $shift->totalCashSales() - $shift->totalCashRefunds();
-        $variance = $actualCash - $expectedCash;
+            // Record cash difference if there's a variance
+            if (abs($variance) > 0.01) {
+                $this->recordCashDifference($shift, $user, $variance, $expectedCash, $actualCash, $data);
+            }
 
-        $shift->update([
-            'closed_by' => $user->id,
-            'actual_cash' => $actualCash,
-            'expected_cash' => $expectedCash,
-            'cash_variance' => $variance,
-            'status' => 'closed',
-            'closed_at' => now(),
-            'notes' => $data['notes'] ?? $shift->notes,
-        ]);
+            try {
+                $this->fraud->afterShiftClose($shift);
+            } catch (\Throwable $exception) {
+                report($exception);
+            }
 
-        // Record cash difference if there's a variance
-        if (abs($variance) > 0.01) {
-            $this->recordCashDifference($shift, $user, $variance, $expectedCash, $actualCash, $data);
-        }
-
-        try {
-            $this->fraud->afterShiftClose($shift);
-        } catch (\Throwable $exception) {
-            report($exception);
-        }
-
-        return $this->shiftPayload($shift->fresh('sales'));
+            return $this->shiftPayload($shift->fresh('sales'));
+        });
     }
 
     private function recordCashDifference(PosShift $shift, User $user, float $variance, float $expectedCash, float $actualCash, array $data): void
@@ -3344,20 +3350,18 @@ final class PosService
 
         $batchKey = $batchId !== null ? (string) $batchId : '';
 
-        $balance = $location === null ? null : InventoryBalance::firstOrCreate(
-            [
-                'tenant_id' => $tenant->id,
-                'stock_location_id' => $location->id,
-                'variant_id' => $variant->id,
-                'batch_key' => $batchKey,
-            ],
-            [
-                'branch_id' => $location->branch_id,
-                'batch_id' => $batchId,
-                'quantity' => 0,
-                'reserved_quantity' => 0,
-            ],
-        );
+        if ($location !== null) {
+            InventoryBalance::adjust(
+                $tenant->id,
+                $location->id,
+                $variant->id,
+                $batchKey,
+                $location->branch_id,
+                $batchId,
+                $quantity,
+                now(),
+            );
+        }
 
         $movement = InventoryMovement::create([
             'tenant_id' => $tenant->id,
@@ -3375,12 +3379,6 @@ final class PosService
             'metadata' => $metadata,
             'line_count' => 1,
         ]);
-
-        if ($balance) {
-            $balance->quantity = (float) $balance->quantity + $quantity;
-            $balance->last_movement_at = now();
-            $balance->save();
-        }
 
         InventoryMovementLine::create([
             'tenant_id' => $tenant->id,
