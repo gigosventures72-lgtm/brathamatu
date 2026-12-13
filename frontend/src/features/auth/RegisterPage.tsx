@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "r
 import { z } from "zod";
 import { Alert, Button, Field, Select } from "../../components/ui";
 import { IndustryActivitySelector } from "../../components/IndustryActivitySelector";
-import { ApiError, api, getStoredToken, setStoredTenantId } from "../../lib/api/client";
+import { ApiError, api, hasAuthSession, setStoredTenantId } from "../../lib/api/client";
 import { lookupPublicReferral } from "../../lib/api/referrals";
 import { industryTaxonomySchema, userSchema } from "../../lib/api/schemas";
 import { useGoogleSignIn } from "../../lib/auth/hooks";
@@ -211,7 +211,7 @@ export function RegisterPage() {
 
   useEffect(() => {
     if (googleHandoffChecked.current) return;
-    if (sessionStorage.getItem("brathamatu.google_register") !== "1" || !getStoredToken()) return;
+    if (sessionStorage.getItem("brathamatu.google_register") !== "1" || !hasAuthSession()) return;
     googleHandoffChecked.current = true;
     sessionStorage.removeItem("brathamatu.google_register");
 

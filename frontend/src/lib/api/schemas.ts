@@ -31,6 +31,7 @@ export const userSchema = z.object({
   email: z.string().email(),
   email_verified_at: z.string().nullable(),
   must_change_password: z.boolean().default(false),
+  mfa_enabled: z.boolean().default(false),
   portal_type: z.enum(["customer", "supplier"]).nullable().default(null),
   created_at: z.string(),
   roles: z.array(roleSchema).default([]),
@@ -42,10 +43,17 @@ export type User = z.infer<typeof userSchema>;
 
 export const authResponseSchema = z.object({
   user: userSchema,
-  token: z.string(),
+  token: z.string().nullable().default(null),
+  session: z.boolean().default(false),
   verification_test_code: z.string().optional(),
 });
 export type AuthResponse = z.infer<typeof authResponseSchema>;
+
+export const mfaChallengeResponseSchema = z.object({
+  mfa_required: z.literal(true),
+  mfa_token: z.string(),
+});
+export type MfaChallengeResponse = z.infer<typeof mfaChallengeResponseSchema>;
 
 export const healthSchema = z.object({
   status: z.string(),

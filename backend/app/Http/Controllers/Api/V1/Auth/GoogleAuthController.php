@@ -11,6 +11,7 @@ use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -98,12 +99,21 @@ final class GoogleAuthController extends Controller
             );
         }
 
-        $token = $user->createToken('web');
+        $token = null;
+        $session = false;
+        if ($request->hasSession()) {
+            Auth::guard('web')->login($user);
+            $request->session()->regenerate();
+            $session = true;
+        } else {
+            $token = $user->createToken('web');
+        }
         $audit->log('auth.login', $user, actorId: $user->id);
 
         return ApiResponse::success([
             'user' => new UserResource($user),
-            'token' => $token->plainTextToken,
+            'token' => $token?->plainTextToken,
+            'session' => $session,
         ]);
     }
 

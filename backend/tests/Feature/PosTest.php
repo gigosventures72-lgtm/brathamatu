@@ -1542,4 +1542,65 @@ class PosTest extends TestCase
             ->getJson("/api/v1/tenants/{$otherTenant->uuid}/pos/sales/{$sale['id']}")
             ->assertStatus(404);
     }
+
+    public function test_external_sale_price_override_requires_pos_manage(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variant] = $this->tenantWithProduct();
+        $cashier = $this->memberOf($tenant, 'pos-cashier');
+        $manager = $this->memberOf($tenant, 'pos-manager');
+
+        $payload = fn (float $price): array => [
+            'payment_method' => 'cash',
+            'items' => [['variant_id' => $variant, 'quantity' => 1, 'unit_price' => $price]],
+        ];
+
+        // Cashier recording the catalogue price is allowed.
+        $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/external-sales", $payload(120))
+            ->assertCreated()
+            ->assertJsonPath('data.total_amount', 120);
+
+        // Cashier cannot under-record the price to skim revenue.
+        $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/external-sales", $payload(1))
+            ->assertStatus(422);
+
+        // A POS manager may record the actual street price.
+        $this->as($manager, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/external-sales", $payload(90))
+            ->assertCreated()
+            ->assertJsonPath('data.total_amount', 90);
+    }
+
+    public function test_sale_tax_amounts_cannot_exceed_line_or_subtotal(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variant] = $this->tenantWithProduct();
+
+        $terminal = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals", ['name' => 'Till 1'])
+            ->assertCreated()
+            ->json('data');
+
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals/{$terminal['id']}/shifts/open", ['opening_float' => 0])
+            ->assertCreated();
+
+        // Per-line tax cannot exceed the line total (120).
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                'terminal_id' => $terminal['id'],
+                'payment_method' => 'cash',
+                'items' => [['variant_id' => $variant, 'quantity' => 1, 'tax_amount' => 500]],
+            ])
+            ->assertStatus(422);
+
+        // Sale-level tax on an external sale cannot exceed the subtotal.
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/external-sales", [
+                'payment_method' => 'cash',
+                'tax_amount' => 9999,
+                'items' => [['variant_id' => $variant, 'quantity' => 1]],
+            ])
+            ->assertStatus(422);
+    }
 }

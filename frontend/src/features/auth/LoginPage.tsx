@@ -5,7 +5,12 @@ import warehouseImage from "../../assets/auth/warehouse-dusk.webp";
 import { Alert, Button, Field } from "../../components/ui";
 import { ApiError, setStoredTenantId } from "../../lib/api/client";
 import { loginInputSchema } from "../../lib/api/schemas";
-import { useGoogleExchange, useGoogleSignIn, useLogin } from "../../lib/auth/hooks";
+import {
+  useGoogleExchange,
+  useGoogleSignIn,
+  useLogin,
+  useMfaChallenge,
+} from "../../lib/auth/hooks";
 import { isPortalOnlyUser } from "../../lib/auth/permissions";
 import { publicSiteUrl } from "../../lib/publicSite";
 import { clearWorkspaceContext, getWorkspaceContext } from "../../lib/tenant-path";
@@ -31,6 +36,10 @@ export function LoginPage() {
   const [values, setValues] = useState({ email: "", password: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [showPassword, setShowPassword] = useState(false);
+  const [mfaToken, setMfaToken] = useState<string | null>(null);
+  const [mfaCode, setMfaCode] = useState("");
+  const [mfaError, setMfaError] = useState<string | null>(null);
+  const mfaChallenge = useMfaChallenge();
   const [workspace] = useState(() => getWorkspaceContext());
   const [workspaceDenied, setWorkspaceDenied] = useState<string | null>(null);
 
@@ -147,7 +156,15 @@ export function LoginPage() {
     }
     setErrors({});
     login.mutate(parsed.data, {
-      onSuccess: (user) => finishSignIn(user),
+      onSuccess: (result) => {
+        if (result.mfaRequired) {
+          setMfaToken(result.mfaToken);
+          setMfaCode("");
+          setMfaError(null);
+          return;
+        }
+        finishSignIn(result.user);
+      },
       onError: (error) => {
         if (error instanceof ApiError) {
           const fieldErrors: Record<string, string> = {};
@@ -160,6 +177,73 @@ export function LoginPage() {
         }
       },
     });
+  }
+
+  function onMfaSubmit(event: FormEvent) {
+    event.preventDefault();
+    if (!mfaToken) return;
+    setMfaError(null);
+    const desktopDevice =
+      typeof window !== "undefined" && window.brathamatuDesktop?.isDesktop
+        ? window.brathamatuDesktop.device.getInfo()
+        : undefined;
+    mfaChallenge.mutate(
+      {
+        mfa_token: mfaToken,
+        code: mfaCode.trim(),
+        device_name: desktopDevice ? "desktop" : "web",
+        ...(desktopDevice ? { desktop_device: desktopDevice } : {}),
+      },
+      {
+        onSuccess: (user) => finishSignIn(user),
+        onError: (error) => {
+          setMfaError(
+            error instanceof ApiError
+              ? error.message
+              : "Verification failed. Please try again.",
+          );
+        },
+      },
+    );
+  }
+
+  if (mfaToken) {
+    return (
+      <AuthLayout title="Two-factor verification" subtitle="Enter the code from your authenticator app">
+        <form onSubmit={onMfaSubmit} className="space-y-5" noValidate>
+          {mfaError && <Alert kind="error">{mfaError}</Alert>}
+          <Field
+            label="Authentication code"
+            name="mfa_code"
+            required
+            type="text"
+            inputMode="text"
+            autoComplete="one-time-code"
+            placeholder="123456 or recovery code"
+            value={mfaCode}
+            onChange={(e) => setMfaCode(e.target.value)}
+          />
+          <p className="text-xs text-ws-muted">
+            You can also enter one of your saved recovery codes.
+          </p>
+          <Button type="submit" loading={mfaChallenge.isPending} className="h-11 w-full">
+            Verify and sign in
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            className="h-11 w-full"
+            onClick={() => {
+              setMfaToken(null);
+              setMfaCode("");
+              setMfaError(null);
+            }}
+          >
+            Back to sign in
+          </Button>
+        </form>
+      </AuthLayout>
+    );
   }
 
   return (

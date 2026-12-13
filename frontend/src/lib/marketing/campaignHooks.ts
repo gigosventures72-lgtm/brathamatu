@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, getStoredToken } from "../api/client";
+import { api, hasAuthSession } from "../api/client";
 
 export interface CampaignLandingPage {
   id: string;
@@ -117,7 +117,7 @@ export function useCampaigns(filters: { status?: string; channel?: string }) {
     queryKey: [...listKey, filters.status ?? "all", filters.channel ?? "all"],
     queryFn: () =>
       api.get<CampaignListResponse>(`/platform/marketing/campaigns?${query.toString()}`),
-    enabled: getStoredToken() !== null,
+    enabled: hasAuthSession(),
     retry: false,
   });
 }
@@ -126,7 +126,7 @@ export function useCampaign(id: string | null) {
   return useQuery({
     queryKey: [...listKey, "detail", id],
     queryFn: () => api.get<Campaign>(`/platform/marketing/campaigns/${id}`),
-    enabled: id !== null && getStoredToken() !== null,
+    enabled: id !== null && hasAuthSession(),
     retry: false,
   });
 }

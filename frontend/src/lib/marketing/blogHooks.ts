@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, getStoredToken } from "../api/client";
+import { api, hasAuthSession } from "../api/client";
 
 export type BlogStatus = "draft" | "review" | "approved" | "scheduled" | "published" | "archived";
 
@@ -130,7 +130,7 @@ export function useBlogPosts() {
   return useQuery({
     queryKey: ["marketing", "blog", "posts"],
     queryFn: () => api.get<BlogListPayload>("/platform/marketing/posts"),
-    enabled: getStoredToken() !== null,
+    enabled: hasAuthSession(),
     retry: false,
   });
 }
@@ -174,7 +174,7 @@ export function usePostCategories() {
   return useQuery({
     queryKey: ["marketing", "blog", "categories"],
     queryFn: () => api.get<{ categories: PostCategory[] }>("/platform/marketing/post-categories"),
-    enabled: getStoredToken() !== null,
+    enabled: hasAuthSession(),
     retry: false,
   });
 }
@@ -192,7 +192,7 @@ export function usePostTags() {
   return useQuery({
     queryKey: ["marketing", "blog", "tags"],
     queryFn: () => api.get<{ tags: PostTag[] }>("/platform/marketing/post-tags"),
-    enabled: getStoredToken() !== null,
+    enabled: hasAuthSession(),
     retry: false,
   });
 }
@@ -211,7 +211,7 @@ export function useResourceDownloads() {
     queryKey: ["marketing", "blog", "resource-downloads"],
     queryFn: () =>
       api.get<{ resource_downloads: ResourceDownload[] }>("/platform/marketing/resource-downloads"),
-    enabled: getStoredToken() !== null,
+    enabled: hasAuthSession(),
     retry: false,
   });
 }
@@ -258,7 +258,7 @@ export function useEditorialItems() {
     queryKey: ["marketing", "blog", "editorial-items"],
     queryFn: () =>
       api.get<{ editorial_items: EditorialItem[] }>("/platform/marketing/editorial-items"),
-    enabled: getStoredToken() !== null,
+    enabled: hasAuthSession(),
     retry: false,
   });
 }

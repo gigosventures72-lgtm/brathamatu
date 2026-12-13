@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, getStoredToken } from "../api/client";
+import { api, hasAuthSession } from "../api/client";
 
 export interface SeoDiagnosticsSummary {
   pages: number;
@@ -91,7 +91,7 @@ export function useSeoDiagnostics() {
   return useQuery({
     queryKey: ["marketing", "seo", "diagnostics"],
     queryFn: () => api.get<SeoDiagnostics>("/platform/marketing/seo/diagnostics"),
-    enabled: getStoredToken() !== null,
+    enabled: hasAuthSession(),
     retry: false,
   });
 }
@@ -104,7 +104,7 @@ export function useSeoVitals(days: number, path: string) {
       if (path.trim() !== "") query.set("path", path.trim());
       return api.get<SeoVitals>(`/platform/marketing/seo/vitals?${query.toString()}`);
     },
-    enabled: getStoredToken() !== null,
+    enabled: hasAuthSession(),
     retry: false,
   });
 }
@@ -113,7 +113,7 @@ export function useSeoRedirects() {
   return useQuery({
     queryKey: ["marketing", "seo", "redirects"],
     queryFn: () => api.get<{ redirects: SeoRedirect[] }>("/platform/marketing/seo/redirects"),
-    enabled: getStoredToken() !== null,
+    enabled: hasAuthSession(),
     retry: false,
   });
 }

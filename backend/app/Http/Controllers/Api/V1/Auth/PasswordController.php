@@ -62,6 +62,9 @@ final class PasswordController extends Controller
                 'must_change_password' => false,
             ])->save();
             $user->setRememberToken(null);
+            // Revoke every issued API token: a stolen session must not survive
+            // a credential reset. The user signs in again with the new password.
+            $user->tokens()->delete();
             $user->save();
         });
 

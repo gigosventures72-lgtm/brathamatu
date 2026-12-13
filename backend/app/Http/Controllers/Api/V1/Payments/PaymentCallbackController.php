@@ -8,6 +8,8 @@ use App\Services\Pos\PosMpesaService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Symfony\Component\HttpFoundation\IpUtils;
 
 /**
  * Public provider callbacks. A callback is only accepted when its HMAC
@@ -21,6 +23,15 @@ final class PaymentCallbackController extends Controller
 
         // Real Daraja callbacks carry Body.stkCallback and no HMAC signature.
         if (is_array($payload) && isset($payload['Body']['stkCallback'])) {
+            $allowedIps = (array) config('payments.mpesa.callback_allowed_ips', []);
+            if ($allowedIps !== [] && ! IpUtils::checkIp((string) $request->ip(), $allowedIps)) {
+                Log::warning('POS M-Pesa callback rejected: source IP not allowlisted', [
+                    'ip' => $request->ip(),
+                ]);
+
+                return ApiResponse::error('FORBIDDEN', 'Callback source is not allowed.', 403);
+            }
+
             $posMpesa->handleDarajaCallback($payload);
 
             return response()->json(['ResultCode' => 0, 'ResultDesc' => 'Accepted'], 200)

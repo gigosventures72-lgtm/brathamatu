@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { Badge, Card, PageHeader, PageLoader } from "../../components/ui";
 import { useCurrentUser } from "../../lib/auth/hooks";
 import { formatDateTime } from "../../lib/formatting";
+import { MfaSettings } from "./MfaSettings";
 
 export function ProfilePage() {
   const { data: user, isLoading } = useCurrentUser();
@@ -59,6 +60,8 @@ export function ProfilePage() {
           </div>
         )}
       </Card>
+
+      <MfaSettings user={user} />
 
       <Card title="Business access">
         {user.tenants.length === 0 ? (

@@ -54,6 +54,7 @@ final class UserResource extends JsonResource
             'email' => $this->email,
             'email_verified_at' => $this->email_verified_at?->toIso8601String(),
             'must_change_password' => (bool) $this->must_change_password,
+            'mfa_enabled' => $this->mfa_enabled_at !== null,
             'portal_type' => $portalType,
             'created_at' => $this->created_at->toIso8601String(),
             'roles' => $roles

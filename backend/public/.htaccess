@@ -1,3 +1,19 @@
+Options -Indexes
+
+# Deny access to sensitive file types and dotfiles that must never be
+# served from the document root.
+<IfModule mod_authz_core.c>
+    <FilesMatch "(^\.(?!well-known)|\.(env|log|sql|bak|old|swp|swo|ini|sh|yml|yaml|dist|pem|key|sqlite|db|md|json\.bak))$">
+        Require all denied
+    </FilesMatch>
+</IfModule>
+<IfModule !mod_authz_core.c>
+    <FilesMatch "(^\.(?!well-known)|\.(env|log|sql|bak|old|swp|swo|ini|sh|yml|yaml|dist|pem|key|sqlite|db|md))$">
+        Order allow,deny
+        Deny from all
+    </FilesMatch>
+</IfModule>
+
 <IfModule mod_rewrite.c>
     <IfModule mod_negotiation.c>
         Options -MultiViews -Indexes

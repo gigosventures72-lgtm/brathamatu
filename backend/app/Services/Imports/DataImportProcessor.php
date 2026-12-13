@@ -13,6 +13,7 @@ use App\Models\StockLocation;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\Catalogue\TabularFileReader;
+use App\Support\Csv;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 
@@ -148,12 +149,12 @@ final class DataImportProcessor
             ->chunk(500, function ($rows) use ($handle, $fields): void {
                 foreach ($rows as $row) {
                     $data = $row->data ?? [];
-                    fputcsv($handle, [
+                    fputcsv($handle, Csv::row([
                         $row->row_number,
                         $row->status,
                         implode('; ', $row->errors ?? []),
                         ...array_map(fn (string $field): string => (string) ($data[$field] ?? ''), $fields),
-                    ]);
+                    ]));
                 }
             });
 

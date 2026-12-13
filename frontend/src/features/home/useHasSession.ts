@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getStoredToken } from "../../lib/api/client";
+import { hasAuthSession } from "../../lib/api/client";
 
 /**
  * True once hydrated in a browser that holds a BrathaMatu session token.
@@ -10,7 +10,7 @@ export function useHasSession(): boolean {
   const [hasSession, setHasSession] = useState(false);
   useEffect(() => {
     try {
-      setHasSession(Boolean(getStoredToken()));
+      setHasSession(hasAuthSession());
     } catch {
       setHasSession(false);
     }

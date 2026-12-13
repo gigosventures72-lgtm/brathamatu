@@ -5,6 +5,8 @@ use App\Http\Controllers\Api\V1\Auth\EmailVerificationController;
 use App\Http\Controllers\Api\V1\Auth\GoogleAuthController;
 use App\Http\Controllers\Api\V1\Auth\LoginController;
 use App\Http\Controllers\Api\V1\Auth\LogoutController;
+use App\Http\Controllers\Api\V1\Auth\MfaChallengeController;
+use App\Http\Controllers\Api\V1\Auth\MfaController;
 use App\Http\Controllers\Api\V1\Auth\PasswordController;
 use App\Http\Controllers\Api\V1\Auth\RegisterController;
 use App\Http\Controllers\Api\V1\DashboardController;
@@ -186,6 +188,7 @@ Route::prefix('v1')->group(function (): void {
     Route::prefix('auth')->group(function (): void {
         Route::post('/register', RegisterController::class)->middleware('throttle:10,1');
         Route::post('/login', LoginController::class)->middleware('throttle:login');
+        Route::post('/mfa/challenge', MfaChallengeController::class)->middleware('throttle:login');
         Route::post('/logout', LogoutController::class)->middleware(['auth:sanctum', 'password.changed']);
         Route::post('/forgot-password', [PasswordController::class, 'forgot'])->middleware('throttle:5,1');
         Route::post('/reset-password', [PasswordController::class, 'reset'])->middleware('throttle:5,1');
@@ -235,6 +238,11 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/desktop-devices/telemetry', DesktopDeviceTelemetryController::class);
         Route::post('/auth/change-initial-password', [PasswordController::class, 'changeInitial'])
             ->middleware('throttle:5,1');
+
+        // Two-factor authentication management (enrolment, confirmation, disable)
+        Route::post('/auth/mfa/enroll', [MfaController::class, 'enroll'])->middleware('throttle:10,1');
+        Route::post('/auth/mfa/confirm', [MfaController::class, 'confirm'])->middleware('throttle:10,1');
+        Route::post('/auth/mfa/disable', [MfaController::class, 'disable'])->middleware('throttle:10,1');
 
         // Phase 19 — account notifications
         Route::get('/me/notifications', [NotificationController::class, 'index']);

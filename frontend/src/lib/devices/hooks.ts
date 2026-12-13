@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
-import { api, getStoredToken } from "../api/client";
+import { api, hasAuthSession } from "../api/client";
 
 const desktopDeviceSchema = z.object({
   id: z.string(),
@@ -48,7 +48,7 @@ export function useDesktopDevices(page = 1) {
       deviceCollectionSchema.parse(
         await api.get<unknown>(`/platform/desktop-devices?page=${page}`),
       ),
-    enabled: getStoredToken() !== null,
+    enabled: hasAuthSession(),
     retry: false,
   });
 }

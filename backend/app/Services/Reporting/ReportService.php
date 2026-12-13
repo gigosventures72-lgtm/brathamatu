@@ -7,6 +7,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Capabilities\EntitlementService;
+use App\Support\Csv;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -144,7 +145,7 @@ final class ReportService
         foreach ($report['rows'] as $row) {
             fputcsv(
                 $handle,
-                array_map(fn (array $column) => $row[$column['key']] ?? '', $report['columns']),
+                Csv::row(array_map(fn (array $column) => $row[$column['key']] ?? '', $report['columns'])),
                 ',',
                 '"',
                 '\\',

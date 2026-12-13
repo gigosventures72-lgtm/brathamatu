@@ -10,6 +10,7 @@ use App\Models\Marketing\MarketingLead;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Notifications\NotificationService;
+use App\Support\Csv;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Eloquent\Builder;
@@ -561,7 +562,7 @@ final class LeadService
             'Consent marketing', 'Consent transactional',
         ]);
         foreach ($leads as $lead) {
-            fputcsv($handle, [
+            fputcsv($handle, Csv::row([
                 $lead->reference,
                 $lead->created_at?->toIso8601String(),
                 $lead->type,
@@ -584,7 +585,7 @@ final class LeadService
                 $lead->assignedTo?->name,
                 $lead->consent_marketing ? 'yes' : 'no',
                 $lead->consent_transactional ? 'yes' : 'no',
-            ]);
+            ]));
         }
         rewind($handle);
         $csv = stream_get_contents($handle);

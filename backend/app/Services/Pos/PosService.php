@@ -841,6 +841,9 @@ final class PosService
             if ($discount > $lineTotal) {
                 throw ValidationException::withMessages(['items' => ['A line discount cannot exceed its selling amount.']]);
             }
+            if ($tax > $lineTotal) {
+                throw ValidationException::withMessages(['items' => ['A line tax amount cannot exceed its selling amount.']]);
+            }
 
             $subtotal += $lineTotal;
             $taxAmount += $tax;
@@ -1293,6 +1296,14 @@ final class PosService
 
             $cataloguePrice = $this->configuredSellingPrice($variant, $activity);
             $customPrice = $item['unit_price'] ?? null;
+            $priceOverridden = $customPrice !== null && $customPrice !== ''
+                && $cataloguePrice !== null
+                && abs(round((float) $customPrice, 2) - round($cataloguePrice, 2)) > 0.005;
+            if ($priceOverridden && ! $user->hasPermission('pos.manage', $tenant->id)) {
+                throw ValidationException::withMessages([
+                    'items' => ['Changing an item price on an external sale requires POS manager approval. Record the catalogue price or ask a manager to record the sale.'],
+                ]);
+            }
             $unitPrice = $customPrice !== null && $customPrice !== ''
                 ? round((float) $customPrice, 2)
                 : $cataloguePrice;
@@ -1333,6 +1344,9 @@ final class PosService
 
         $subtotal = round($subtotal, 2);
         $discountAmount = round($discountAmount, 2);
+        if ($taxAmount > $subtotal) {
+            throw ValidationException::withMessages(['tax_amount' => ['The tax amount cannot exceed the sale subtotal.']]);
+        }
         $this->assertCanApplyDirectDiscounts($tenant, $user, $discountAmount);
         $totalAmount = round($subtotal + $taxAmount - $discountAmount, 2);
 

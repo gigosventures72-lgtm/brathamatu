@@ -28,6 +28,13 @@ return [
         'certificate_path' => env('MPESA_CERTIFICATE_PATH'),
         'result_url' => env('MPESA_RESULT_URL'),
         'timeout_url' => env('MPESA_TIMEOUT_URL'),
+        // Optional comma-separated IPs/CIDRs allowed to deliver Daraja stk
+        // callbacks. Empty = accept from any source (Daraja publishes no
+        // stable callback IP list, so this is opt-in hardening).
+        'callback_allowed_ips' => array_values(array_filter(array_map(
+            'trim',
+            explode(',', (string) env('MPESA_DARAJA_CALLBACK_IPS', '')),
+        ))),
     ],
 
     'card' => [

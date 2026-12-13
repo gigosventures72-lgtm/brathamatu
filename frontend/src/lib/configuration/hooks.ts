@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
-import { api, getStoredToken } from "../api/client";
+import { api, hasAuthSession } from "../api/client";
 
 const relationSchema = z.object({
   slug: z.string(),
@@ -156,7 +156,7 @@ export function useCapabilities() {
     queryKey: ["control-plane", "capabilities"],
     queryFn: async () =>
       z.array(capabilitySchema).parse(await api.get<unknown>("/platform/capabilities")),
-    enabled: getStoredToken() !== null,
+    enabled: hasAuthSession(),
     retry: false,
   });
 }
@@ -168,7 +168,7 @@ export function useConfigurationPacks() {
       z
         .array(configurationPackSchema)
         .parse(await api.get<unknown>("/platform/configuration-packs")),
-    enabled: getStoredToken() !== null,
+    enabled: hasAuthSession(),
     retry: false,
   });
 }
@@ -180,7 +180,7 @@ export function useConfigurationRules() {
       z
         .array(configurationRuleSchema)
         .parse(await api.get<unknown>("/platform/configuration-rules")),
-    enabled: getStoredToken() !== null,
+    enabled: hasAuthSession(),
     retry: false,
   });
 }
@@ -192,7 +192,7 @@ export function usePendingConfigurationChanges() {
       z
         .array(configurationChangeSchema)
         .parse(await api.get<unknown>("/platform/configuration/changes?status=pending")),
-    enabled: getStoredToken() !== null,
+    enabled: hasAuthSession(),
     retry: false,
     refetchInterval: 30_000,
   });
@@ -208,7 +208,7 @@ export function useConfigurationVersions(tenantId: string | null) {
         .array(configurationVersionSchema)
         .parse(await api.get<unknown>(`/platform/configuration/versions?${query.toString()}`));
     },
-    enabled: getStoredToken() !== null,
+    enabled: hasAuthSession(),
     retry: false,
   });
 }
@@ -218,7 +218,7 @@ export function useFeatureFlags() {
     queryKey: ["control-plane", "feature-flags"],
     queryFn: async () =>
       z.array(featureFlagSchema).parse(await api.get<unknown>("/platform/feature-flags")),
-    enabled: getStoredToken() !== null,
+    enabled: hasAuthSession(),
     retry: false,
   });
 }
@@ -236,7 +236,7 @@ export function useTenantEntitlements(tenantId: string | null) {
         entitlements: z.array(tenantEntitlementSchema).parse(result.entitlements),
       };
     },
-    enabled: Boolean(tenantId) && getStoredToken() !== null,
+    enabled: Boolean(tenantId) && hasAuthSession(),
     retry: false,
   });
 }
@@ -248,7 +248,7 @@ export function useTenantActivities(tenantId: string | null) {
       z
         .array(tenantActivitySchema)
         .parse(await api.get<unknown>(`/platform/tenants/${tenantId}/activities`)),
-    enabled: Boolean(tenantId) && getStoredToken() !== null,
+    enabled: Boolean(tenantId) && hasAuthSession(),
     retry: false,
   });
 }
@@ -265,7 +265,7 @@ export function useEffectiveConfiguration(tenantId: string | null) {
       }>(`/platform/configuration/tenants/${tenantId}/effective`);
       return result;
     },
-    enabled: Boolean(tenantId) && getStoredToken() !== null,
+    enabled: Boolean(tenantId) && hasAuthSession(),
     retry: false,
   });
 }

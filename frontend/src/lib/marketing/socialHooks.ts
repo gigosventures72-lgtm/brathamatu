@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, getStoredToken } from "../api/client";
+import { api, hasAuthSession } from "../api/client";
 
 export interface SocialPostTarget {
   id: string;
@@ -81,7 +81,7 @@ export function useSocialPosts(status?: string) {
       api.get<SocialPostsResponse>(
         `/platform/marketing/social-posts${status ? `?status=${encodeURIComponent(status)}` : ""}`,
       ),
-    enabled: getStoredToken() !== null,
+    enabled: hasAuthSession(),
     retry: false,
   });
 }

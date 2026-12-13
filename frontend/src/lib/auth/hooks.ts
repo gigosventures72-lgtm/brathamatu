@@ -3,7 +3,8 @@ import {
   assertAuthStorageAvailable,
   api,
   clearStoredToken,
-  getStoredToken,
+  hasAuthSession,
+  setSessionHint,
   setStoredTenantId,
   setStoredToken,
   setStoredUserId,
@@ -19,6 +20,7 @@ import {
   invitationPreviewSchema,
   invitationSchema,
   memberSchema,
+  mfaChallengeResponseSchema,
   onboardingProgressSchema,
   paginatedMetaSchema,
   platformOverviewSchema,
@@ -75,7 +77,7 @@ export function useCurrentUser() {
       setStoredUserId(user.id);
       return user;
     },
-    enabled: getStoredToken() !== null,
+    enabled: hasAuthSession(),
     retry: false,
     staleTime: 60_000,
   });
@@ -114,35 +116,108 @@ export function useUpdateTenantOnboarding(tenantId: string | undefined) {
 }
 
 function storeAuthSession(result: {
-  token: string;
+  token: string | null;
+  session?: boolean;
   user: { id: string; current_tenant?: { id: string } | null; tenants: Array<{ id: string }> };
 }) {
-  setStoredToken(result.token);
+  if (result.token) {
+    setStoredToken(result.token);
+    setSessionHint(false);
+  } else {
+    // First-party cookie session: keep only non-sensitive hints locally.
+    setStoredToken(null);
+    setSessionHint(true);
+  }
   setStoredUserId(result.user.id);
   setStoredTenantId(result.user.current_tenant?.id ?? result.user.tenants[0]?.id ?? null);
 }
 
+export type LoginResult =
+  | { mfaRequired: true; mfaToken: string }
+  | { mfaRequired: false; user: User };
+
 export function useLogin() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: LoginInput) => {
+    mutationFn: async (input: LoginInput): Promise<LoginResult> => {
       assertAuthStorageAvailable();
       const desktopDevice =
         typeof window !== "undefined" && window.brathamatuDesktop?.isDesktop
           ? window.brathamatuDesktop.device.getInfo()
           : undefined;
-      const result = authResponseSchema.parse(
-        await api.post("/auth/login", {
-          ...input,
-          device_name: desktopDevice ? "desktop" : "web",
-          ...(desktopDevice ? { desktop_device: desktopDevice } : {}),
-        }),
-      );
+      const payload = (await api.post("/auth/login", {
+        ...input,
+        device_name: desktopDevice ? "desktop" : "web",
+        ...(desktopDevice ? { desktop_device: desktopDevice } : {}),
+      })) as Record<string, unknown>;
+
+      const challenge = mfaChallengeResponseSchema.safeParse(payload);
+      if (challenge.success) {
+        return { mfaRequired: true, mfaToken: challenge.data.mfa_token };
+      }
+
+      const result = authResponseSchema.parse(payload);
+      storeAuthSession(result);
+      return { mfaRequired: false, user: result.user };
+    },
+    onSuccess: (result) => {
+      if (result.mfaRequired) return;
+      // A different account may be signing in on this browser session:
+      // drop every cached query before seeding the new identity.
+      queryClient.clear();
+      queryClient.setQueryData(["me"], result.user);
+    },
+  });
+}
+
+export function useMfaChallenge() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: {
+      mfa_token: string;
+      code: string;
+      device_name?: string;
+      desktop_device?: unknown;
+    }) => {
+      const payload = (await api.post("/auth/mfa/challenge", input)) as Record<string, unknown>;
+      const result = authResponseSchema.parse(payload);
       storeAuthSession(result);
       return result.user;
     },
     onSuccess: (user) => {
+      queryClient.clear();
       queryClient.setQueryData(["me"], user);
+    },
+  });
+}
+
+export function useMfaEnroll() {
+  return useMutation({
+    mutationFn: async () =>
+      api.post<{ secret: string; otpauth_url: string }>("/auth/mfa/enroll"),
+  });
+}
+
+export function useMfaConfirm() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (code: string) =>
+      api.post<{ mfa_enabled: boolean; recovery_codes: string[] }>("/auth/mfa/confirm", {
+        code,
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["me"] });
+    },
+  });
+}
+
+export function useMfaDisable() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { password: string; code: string }) =>
+      api.post<{ mfa_enabled: boolean }>("/auth/mfa/disable", input),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["me"] });
     },
   });
 }
@@ -168,6 +243,9 @@ export function useGoogleExchange() {
       return result.user;
     },
     onSuccess: (user) => {
+      // A different account may be signing in on this browser session:
+      // drop every cached query before seeding the new identity.
+      queryClient.clear();
       queryClient.setQueryData(["me"], user);
     },
   });
@@ -179,9 +257,7 @@ export function useRegister() {
     mutationFn: async (input: RegisterInput) => {
       assertAuthStorageAvailable();
       const result = authResponseSchema.parse(await api.post("/auth/register", input));
-      setStoredToken(result.token);
-      setStoredUserId(result.user.id);
-      setStoredTenantId(result.user.current_tenant?.id ?? null);
+      storeAuthSession(result);
       sessionStorage.setItem("brathamatu.verification_email_sent", "sent");
       if (result.verification_test_code) {
         sessionStorage.setItem("brathamatu.verify.test_code", result.verification_test_code);
@@ -189,6 +265,7 @@ export function useRegister() {
       return result.user;
     },
     onSuccess: (user) => {
+      queryClient.clear();
       queryClient.setQueryData(["me"], user);
     },
   });
@@ -236,7 +313,9 @@ export function useLogout() {
         sessionStorage.removeItem("brathamatu.verification_email_sent");
       }
     },
-    onSuccess: () => {
+    onSettled: () => {
+      // Clear on success AND failure: a failed logout request must not leave
+      // the previous user's cached tenant data in memory.
       queryClient.clear();
     },
   });
@@ -258,7 +337,7 @@ export function useDashboard() {
   return useQuery({
     queryKey: ["dashboard"],
     queryFn: async () => dashboardSchema.parse(await api.get<Dashboard>("/dashboard")),
-    enabled: getStoredToken() !== null,
+    enabled: hasAuthSession(),
     retry: false,
   });
 }
@@ -280,7 +359,7 @@ export function useTenants() {
       const result = await api.get<Tenant[]>("/tenants");
       return result.map((tenant) => tenantSchema.parse(tenant));
     },
-    enabled: getStoredToken() !== null,
+    enabled: hasAuthSession(),
     retry: false,
   });
 }

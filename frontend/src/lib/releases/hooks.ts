@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
-import { api, getStoredToken } from "../api/client";
+import { api, hasAuthSession } from "../api/client";
 
 const releaseArtifactSchema = z.object({
   id: z.string(),
@@ -91,7 +91,7 @@ export function useDesktopReleases() {
     queryKey: ["desktop-releases", "admin"],
     queryFn: async () =>
       desktopReleaseCollectionSchema.parse(await api.get<unknown>("/platform/desktop-releases")),
-    enabled: getStoredToken() !== null,
+    enabled: hasAuthSession(),
     retry: false,
   });
 }

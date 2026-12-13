@@ -2,7 +2,7 @@ import { MutationCache, QueryClient } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { routeTree } from "./routeTree.gen";
-import { ApiError } from "./lib/api/client";
+import { ApiError, onAuthCleared } from "./lib/api/client";
 
 export const getRouter = () => {
   // One client per request: a module-level QueryClient leaks cached data between SSR requests.
@@ -39,6 +39,12 @@ export const getRouter = () => {
       },
     },
   });
+
+  // Wipe the query cache whenever credentials are cleared (logout, 401,
+  // account switch) so cached tenant data can never leak into a new session.
+  if (typeof window !== "undefined") {
+    onAuthCleared(() => queryClient.clear());
+  }
 
   const router = createRouter({
     routeTree,

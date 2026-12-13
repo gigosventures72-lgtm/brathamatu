@@ -1,7 +1,7 @@
 import { useRouter } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { Alert, Button, Field, PageLoader } from "../../components/ui";
-import { ApiError, getStoredToken } from "../../lib/api/client";
+import { ApiError, hasAuthSession } from "../../lib/api/client";
 import {
   useAcceptInvitation,
   useActivateInvitation,
@@ -17,7 +17,7 @@ function currentToken(): string | null {
 
 export function AcceptInvitationPage() {
   const token = currentToken();
-  const authed = Boolean(getStoredToken());
+  const authed = hasAuthSession();
   const router = useRouter();
   const accept = useAcceptInvitation();
   const activate = useActivateInvitation();

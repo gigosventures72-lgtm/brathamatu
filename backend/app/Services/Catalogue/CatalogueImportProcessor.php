@@ -15,6 +15,7 @@ use App\Models\Tenant;
 use App\Models\UnitConversion;
 use App\Models\User;
 use App\Services\Inventory\InventoryService;
+use App\Support\Csv;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -615,7 +616,7 @@ final class CatalogueImportProcessor
                     foreach (array_keys(self::CANONICAL_FIELDS) as $field) {
                         $line[] = $this->value($row->data, $mapping, $field);
                     }
-                    fputcsv($handle, $line, ',', '"', '\\');
+                    fputcsv($handle, Csv::row($line), ',', '"', '\\');
                 }
             });
 

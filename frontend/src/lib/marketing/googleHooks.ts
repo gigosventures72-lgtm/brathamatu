@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, getStoredToken } from "../api/client";
+import { api, hasAuthSession } from "../api/client";
 
 export interface GoogleConnection {
   id: string;
@@ -63,7 +63,7 @@ export function useGoogleIntegration() {
   return useQuery({
     queryKey: statusKey,
     queryFn: () => api.get<GoogleIntegrationStatus>("/platform/marketing/integrations/google"),
-    enabled: getStoredToken() !== null,
+    enabled: hasAuthSession(),
     retry: false,
   });
 }

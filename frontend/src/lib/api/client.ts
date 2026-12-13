@@ -70,8 +70,22 @@ interface ErrorEnvelope {
 }
 
 const TOKEN_KEY = "brathamatu.auth.token";
+const SESSION_HINT_KEY = "brathamatu.auth.session";
 const ACTIVE_TENANT_KEY = "brathamatu.active.tenant";
 const USER_ID_KEY = "brathamatu.auth.user_id";
+
+type AuthClearedListener = () => void;
+const authClearedListeners = new Set<AuthClearedListener>();
+
+/**
+ * Registers a callback fired whenever stored credentials are cleared
+ * (logout, 401, account switch prep). Used to wipe in-memory query caches
+ * so one user's or tenant's data can never surface for the next session.
+ */
+export function onAuthCleared(listener: AuthClearedListener): () => void {
+  authClearedListeners.add(listener);
+  return () => authClearedListeners.delete(listener);
+}
 
 export function getStoredToken(): string | null {
   if (typeof window === "undefined") return null;
@@ -79,6 +93,23 @@ export function getStoredToken(): string | null {
     return window.brathamatuDesktop.auth.getToken();
   }
   return localStorage.getItem(TOKEN_KEY);
+}
+
+/**
+ * Non-sensitive hint that a first-party session cookie may be active. The
+ * cookie itself is httpOnly and never readable here; the real check is the
+ * server's /me response (a stale hint just causes one 401 → cleanup).
+ */
+export function hasAuthSession(): boolean {
+  if (typeof window === "undefined") return false;
+  if (window.brathamatuDesktop) return getStoredToken() !== null;
+  return localStorage.getItem(SESSION_HINT_KEY) === "1";
+}
+
+export function setSessionHint(active: boolean): void {
+  if (typeof localStorage === "undefined") return;
+  if (active) localStorage.setItem(SESSION_HINT_KEY, "1");
+  else localStorage.removeItem(SESSION_HINT_KEY);
 }
 
 export function assertAuthStorageAvailable(): void {
@@ -93,13 +124,15 @@ export function assertAuthStorageAvailable(): void {
   }
 }
 
-export function setStoredToken(token: string): void {
+export function setStoredToken(token: string | null): void {
   if (typeof window === "undefined") return;
   if (typeof window !== "undefined" && window.brathamatuDesktop) {
-    window.brathamatuDesktop.auth.setToken(token);
+    if (token) window.brathamatuDesktop.auth.setToken(token);
+    else window.brathamatuDesktop.auth.clearToken();
     return;
   }
-  localStorage.setItem(TOKEN_KEY, token);
+  if (token) localStorage.setItem(TOKEN_KEY, token);
+  else localStorage.removeItem(TOKEN_KEY);
 }
 
 export function getStoredUserId(): string | null {
@@ -118,10 +151,12 @@ export function clearStoredToken(): void {
   if (typeof window !== "undefined" && window.brathamatuDesktop) {
     window.brathamatuDesktop.auth.clearToken();
     setStoredUserId(null);
-    return;
+  } else {
+    localStorage.removeItem(TOKEN_KEY);
+    setStoredUserId(null);
   }
-  localStorage.removeItem(TOKEN_KEY);
-  setStoredUserId(null);
+  setSessionHint(false);
+  for (const listener of authClearedListeners) listener();
 }
 
 export function getStoredTenantId(): string | null {
@@ -133,6 +168,45 @@ export function setStoredTenantId(tenantId: string | null): void {
   if (typeof localStorage === "undefined") return;
   if (tenantId) localStorage.setItem(ACTIVE_TENANT_KEY, tenantId);
   else localStorage.removeItem(ACTIVE_TENANT_KEY);
+}
+
+function readCookie(name: string): string | null {
+  if (typeof document === "undefined") return null;
+  const match = document.cookie.match(new RegExp(`(?:^|;\\s*)${name}=([^;]+)`));
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
+let csrfPrime: Promise<void> | null = null;
+
+/**
+ * First-party session requests are CSRF-protected. Prime the XSRF-TOKEN
+ * cookie once via Sanctum's csrf-cookie endpoint, then echo it back on
+ * every mutating request.
+ */
+function ensureCsrfToken(): Promise<void> {
+  if (typeof window === "undefined" || window.brathamatuDesktop) {
+    return Promise.resolve();
+  }
+  csrfPrime ??= fetch("/sanctum/csrf-cookie", {
+    method: "GET",
+    credentials: "include",
+    headers: { Accept: "application/json" },
+  })
+    .then(() => undefined)
+    .catch(() => undefined)
+    .finally(() => {
+      // Allow a later retry if the prime request itself failed.
+      setTimeout(() => {
+        csrfPrime = null;
+      }, 30_000);
+    });
+  return csrfPrime;
+}
+
+function xsrfHeader(): Record<string, string> {
+  if (typeof window !== "undefined" && window.brathamatuDesktop) return {};
+  const token = readCookie("XSRF-TOKEN");
+  return token ? { "X-XSRF-TOKEN": token } : {};
 }
 
 function authHeaders(): Record<string, string> {
@@ -175,7 +249,8 @@ async function request<T>(
   dispatchSuccess = true,
   signal?: AbortSignal,
 ): Promise<{ data: T; meta?: Envelope<T>["meta"] }> {
-  const headers = { ...authHeaders(), ...extraHeaders };
+  if (method !== "GET") await ensureCsrfToken();
+  const headers = { ...authHeaders(), ...xsrfHeader(), ...extraHeaders };
   if (body !== undefined) headers["Content-Type"] = "application/json";
 
   let response: Response;
@@ -184,6 +259,7 @@ async function request<T>(
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
+      credentials: "include",
       signal,
     });
   } catch (error) {
@@ -221,12 +297,14 @@ export const api = {
   put: async <T>(path: string, body?: unknown) => (await request<T>("PUT", path, body)).data,
   delete: async <T>(path: string) => (await request<T>("DELETE", path)).data,
   upload: async <T>(path: string, form: FormData) => {
+    await ensureCsrfToken();
     let response: Response;
     try {
       response = await fetch(`/api/v1${path}`, {
         method: "POST",
-        headers: authHeaders(),
+        headers: { ...authHeaders(), ...xsrfHeader() },
         body: form,
+        credentials: "include",
       });
     } catch {
       throw new ApiError(
@@ -245,7 +323,10 @@ export const api = {
   download: async (path: string): Promise<Blob> => {
     let response: Response;
     try {
-      response = await fetch(`/api/v1${path}`, { headers: authHeaders() });
+      response = await fetch(`/api/v1${path}`, {
+        headers: authHeaders(),
+        credentials: "include",
+      });
     } catch {
       throw new ApiError(
         0,

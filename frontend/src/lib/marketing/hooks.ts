@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, getStoredToken } from "../api/client";
+import { api, hasAuthSession } from "../api/client";
 
 export type PageStatus = "draft" | "review" | "approved" | "scheduled" | "published" | "archived";
 export type PageType = "page" | "landing" | "legal" | "system";
@@ -246,7 +246,7 @@ export function useMarketingOverview() {
   return useQuery({
     queryKey: ["marketing", "overview"],
     queryFn: () => api.get<MarketingOverview>("/platform/marketing/overview"),
-    enabled: getStoredToken() !== null,
+    enabled: hasAuthSession(),
     retry: false,
   });
 }

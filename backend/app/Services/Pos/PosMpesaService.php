@@ -106,6 +106,17 @@ final class PosMpesaService
             return ['matched' => false, 'message' => 'No POS tender matches this CheckoutRequestID.'];
         }
 
+        // Idempotent replay guard: a tender already in a final state ignores
+        // repeated callbacks so replays cannot flip or re-stamp the record.
+        if (in_array($tender->status, ['confirmed', 'failed'], true)) {
+            return [
+                'matched' => true,
+                'status' => $tender->status,
+                'duplicate' => true,
+                'message' => 'Callback already processed.',
+            ];
+        }
+
         if ($callback->amount > 0
             && abs($callback->amount - (float) $tender->amount) > 0.005) {
             Log::warning('POS M-Pesa callback amount mismatch', [

@@ -37,6 +37,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(prepend: [ResolveTenantHost::class, ResolveTenantPath::class, CanonicalHost::class]);
         $middleware->web(append: [PublicIndexingHeaders::class]);
         $middleware->api(prepend: [ForceJsonResponse::class, ResolveTenantHost::class]);
+        $middleware->statefulApi();
         $middleware->append(SecurityHeaders::class);
         $middleware->alias([
             'password.changed' => EnsurePasswordChanged::class,

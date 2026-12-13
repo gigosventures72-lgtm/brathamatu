@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, getStoredToken } from "../api/client";
+import { api, hasAuthSession } from "../api/client";
 
 export interface MetaConnection {
   id: string;
@@ -98,7 +98,7 @@ export function useMetaIntegration() {
   return useQuery({
     queryKey: statusKey,
     queryFn: () => api.get<MetaIntegrationStatus>("/platform/marketing/integrations/meta"),
-    enabled: getStoredToken() !== null,
+    enabled: hasAuthSession(),
     retry: false,
   });
 }

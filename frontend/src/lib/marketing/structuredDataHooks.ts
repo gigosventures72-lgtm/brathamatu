@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, getStoredToken } from "../api/client";
+import { api, hasAuthSession } from "../api/client";
 
 export const STRUCTURED_DATA_TYPES = [
   "faq",
@@ -72,7 +72,7 @@ export function usePageStructuredData(pageId: string) {
     queryKey: ["marketing", "structured-data", pageId],
     queryFn: () =>
       api.get<StructuredDataPayload>(`/platform/marketing/pages/${pageId}/structured-data`),
-    enabled: getStoredToken() !== null && pageId !== "",
+    enabled: hasAuthSession() && pageId !== "",
     retry: false,
   });
 }
