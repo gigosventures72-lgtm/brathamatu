@@ -48,7 +48,6 @@ import {
   useUpdateSellerMarketplaceOrder,
   useWithdrawMarketplaceListing,
 } from "../../lib/marketplace/hooks";
-import { AppShell } from "../../components/AppShell";
 
 type Tab = "listings" | "orders" | "delivery";
 
@@ -84,61 +83,59 @@ export function BusinessMarketplacePage() {
   const active = status.data?.active ?? false;
 
   return (
-    <AppShell>
-      <div className="space-y-6">
-        <PageHeader
-          eyebrow="Marketplace"
-          title="Sell on the marketplace"
-          description="Advertise paid listings to every business on BrathaMatu and fulfil marketplace orders."
-        />
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Marketplace"
+        title="Sell on the marketplace"
+        description="Advertise paid listings to every business on BrathaMatu and fulfil marketplace orders."
+      />
 
-        {status.isLoading ? (
-          <PageLoader label="Loading marketplace status…" />
-        ) : status.isError ? (
-          <Alert kind="error">
-            {errorMessage(status.error, "Could not load your marketplace status.")}
-          </Alert>
-        ) : !active ? (
-          <ActivationCard tenantId={tenantId} enrollment={enrollment} />
-        ) : (
-          <>
-            {(status.data?.zones_count ?? 0) === 0 || (status.data?.deliverers_count ?? 0) === 0 ? (
-              <Alert kind="info">
-                Delivery setup incomplete: {status.data?.zones_count ?? 0} zone(s),{" "}
-                {status.data?.deliverers_count ?? 0} deliverer(s). Add them under the Delivery tab.
-              </Alert>
-            ) : null}
+      {status.isLoading ? (
+        <PageLoader label="Loading marketplace status…" />
+      ) : status.isError ? (
+        <Alert kind="error">
+          {errorMessage(status.error, "Could not load your marketplace status.")}
+        </Alert>
+      ) : !active ? (
+        <ActivationCard tenantId={tenantId} enrollment={enrollment} />
+      ) : (
+        <>
+          {(status.data?.zones_count ?? 0) === 0 || (status.data?.deliverers_count ?? 0) === 0 ? (
+            <Alert kind="info">
+              Delivery setup incomplete: {status.data?.zones_count ?? 0} zone(s),{" "}
+              {status.data?.deliverers_count ?? 0} deliverer(s). Add them under the Delivery tab.
+            </Alert>
+          ) : null}
 
-            <div className="flex flex-wrap gap-2">
-              {(
-                [
-                  ["listings", "My listings", Package],
-                  ["orders", "Marketplace orders", Receipt],
-                  ["delivery", "Delivery setup", Bike],
-                ] as Array<[Tab, string, typeof Package]>
-              ).map(([key, label, Icon]) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setTab(key)}
-                  className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-medium transition-colors ${
-                    tab === key
-                      ? "border-ws-gold/50 bg-ws-gold-soft text-ws-gold"
-                      : "border-ws-line bg-ws-surface text-ws-muted hover:text-ws-text"
-                  }`}
-                >
-                  <Icon className="h-4 w-4" /> {label}
-                </button>
-              ))}
-            </div>
+          <div className="flex flex-wrap gap-2">
+            {(
+              [
+                ["listings", "My listings", Package],
+                ["orders", "Marketplace orders", Receipt],
+                ["delivery", "Delivery setup", Bike],
+              ] as Array<[Tab, string, typeof Package]>
+            ).map(([key, label, Icon]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setTab(key)}
+                className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-medium transition-colors ${
+                  tab === key
+                    ? "border-ws-gold/50 bg-ws-gold-soft text-ws-gold"
+                    : "border-ws-line bg-ws-surface text-ws-muted hover:text-ws-text"
+                }`}
+              >
+                <Icon className="h-4 w-4" /> {label}
+              </button>
+            ))}
+          </div>
 
-            {tab === "listings" ? <ListingsPanel tenantId={tenantId} /> : null}
-            {tab === "orders" ? <OrdersPanel tenantId={tenantId} /> : null}
-            {tab === "delivery" ? <DeliveryPanel tenantId={tenantId} /> : null}
-          </>
-        )}
-      </div>
-    </AppShell>
+          {tab === "listings" ? <ListingsPanel tenantId={tenantId} /> : null}
+          {tab === "orders" ? <OrdersPanel tenantId={tenantId} /> : null}
+          {tab === "delivery" ? <DeliveryPanel tenantId={tenantId} /> : null}
+        </>
+      )}
+    </div>
   );
 }
 
