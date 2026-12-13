@@ -54,6 +54,7 @@ import {
   Panel,
   PanelLink,
   QuickActions,
+  QuickBar,
   RecentJobsTable,
   type AttentionItem,
   type QuickAction,
@@ -140,7 +141,7 @@ export function DashboardPage() {
     ? guidedSetupSteps.flatMap((id) => setup.data.steps.filter((item) => item.id === id))
     : [];
   const completedSetupSteps = setupSteps.filter((step) => step.status === "completed").length;
-  const nextSetupStepId = setupSteps.find((step) => step.status === "pending")?.id ?? null;
+  const nextSetupStep = setupSteps.find((step) => step.status === "pending") ?? null;
   const pendingRequiredSetupSteps = setupSteps.filter(
     (step) => step.required && step.status === "pending",
   );
@@ -622,12 +623,24 @@ export function DashboardPage() {
         </Alert>
       )}
 
+      {workspace === "tenant" && tenantActions.length > 0 && <QuickBar actions={tenantActions} />}
+
       {showSetupGuide && (
         <Panel
           title={setupGuideTitle}
           description={setupGuideDescription}
           actions={
-            <span className="flex items-center gap-3">
+            <span className="flex flex-wrap items-center gap-3">
+              {nextSetupStep && (
+                <button
+                  type="button"
+                  disabled={updateSetup.isPending}
+                  onClick={() => openSetupStep(nextSetupStep)}
+                  className={primaryLink}
+                >
+                  Continue setup
+                </button>
+              )}
               <Link
                 to="/business/onboarding"
                 className="text-sm font-medium text-ws-gold underline-offset-4 hover:underline"
@@ -660,7 +673,7 @@ export function DashboardPage() {
           <ol className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {setupSteps.map((step) => {
               const done = step.status === "completed";
-              const isNext = step.id === nextSetupStepId;
+              const isNext = step.id === nextSetupStep?.id;
               return (
                 <li key={step.id}>
                   <button
@@ -791,83 +804,79 @@ export function DashboardPage() {
           )}
 
           {canViewTenant && (
-            <div className="grid gap-4 xl:grid-cols-[1fr_1.4fr]">
-              <Panel
-                title={hasStocktakingModule ? "Stock-taking readiness" : "Business readiness"}
-                actions={
-                  <Badge tone={dashboard?.onboarding.email_verified ? "green" : "amber"}>
-                    {dashboard?.onboarding.email_verified
-                      ? "Account verified"
-                      : "Verification needed"}
-                  </Badge>
-                }
-              >
-                <ul className="space-y-4">
+            <Panel
+              title={hasStocktakingModule ? "Stock-taking readiness" : "Business readiness"}
+              actions={
+                <Badge tone={dashboard?.onboarding.email_verified ? "green" : "amber"}>
+                  {dashboard?.onboarding.email_verified
+                    ? "Account verified"
+                    : "Verification needed"}
+                </Badge>
+              }
+            >
+              <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                <ChecklistItem
+                  done
+                  title="Organisation created"
+                  detail={`${tenant.name} · ${tenant.status}`}
+                />
+                <ChecklistItem
+                  done={dashboard?.onboarding.email_verified ?? false}
+                  title="Email verified"
+                />
+                {canViewBranches && (
                   <ChecklistItem
-                    done
-                    title="Organisation created"
-                    detail={`${tenant.name} · ${tenant.status}`}
+                    done={(dashboard?.stats.branches ?? 0) > 0}
+                    title="Branches and locations"
+                    detail={
+                      (dashboard?.stats.branches ?? 0) > 0
+                        ? `${dashboard?.stats.branches} branches configured`
+                        : "Add at least one counting site"
+                    }
                   />
+                )}
+                {canViewCatalogue && (
                   <ChecklistItem
-                    done={dashboard?.onboarding.email_verified ?? false}
-                    title="Email verified"
+                    done={dashboard?.onboarding.catalogue_ready ?? false}
+                    title="Catalogue products"
+                    detail={
+                      dashboard?.onboarding.catalogue_ready
+                        ? `${dashboard?.stats.catalogue_products ?? 0} active products available`
+                        : "Add or import active products; declarations are request-specific"
+                    }
                   />
-                  {canViewBranches && (
-                    <ChecklistItem
-                      done={(dashboard?.stats.branches ?? 0) > 0}
-                      title="Branches and locations"
-                      detail={
-                        (dashboard?.stats.branches ?? 0) > 0
-                          ? `${dashboard?.stats.branches} branches configured`
-                          : "Add at least one counting site"
-                      }
-                    />
-                  )}
-                  {canViewCatalogue && (
-                    <ChecklistItem
-                      done={dashboard?.onboarding.catalogue_ready ?? false}
-                      title="Catalogue products"
-                      detail={
-                        dashboard?.onboarding.catalogue_ready
-                          ? `${dashboard?.stats.catalogue_products ?? 0} active products available`
-                          : "Add or import active products; declarations are request-specific"
-                      }
-                    />
-                  )}
-                  {canViewStocktake && (
-                    <ChecklistItem
-                      done={jobCount > 0}
-                      title="First stock-taking request"
-                      detail={
-                        jobCount > 0
-                          ? `${jobCount} request${jobCount === 1 ? "" : "s"} created — track quotes and deposits`
-                          : "Create a request to receive a provisional estimate and deposit"
-                      }
-                    />
-                  )}
-                </ul>
-                <div className="mt-5 border-t border-ws-line pt-4">
-                  <p className="mb-2 text-xs text-ws-faint">Your role here</p>
-                  {dashboard?.tenant_roles.length ? (
-                    <div className="flex flex-wrap gap-2">
-                      {dashboard.tenant_roles.map((role) => (
-                        <Badge key={role} tone="green">
-                          {role.replaceAll("-", " ")}
-                        </Badge>
-                      ))}
-                    </div>
-                  ) : (
-                    <EmptyState
-                      title="No tenant role assigned"
-                      description="Ask a business owner to assign your access."
-                    />
-                  )}
-                </div>
-              </Panel>
-              {tenantActions.length > 0 && <QuickActions actions={tenantActions} />}
-            </div>
+                )}
+                {canViewStocktake && (
+                  <ChecklistItem
+                    done={jobCount > 0}
+                    title="First stock-taking request"
+                    detail={
+                      jobCount > 0
+                        ? `${jobCount} request${jobCount === 1 ? "" : "s"} created — track quotes and deposits`
+                        : "Create a request to receive a provisional estimate and deposit"
+                    }
+                  />
+                )}
+              </ul>
+              <div className="mt-5 border-t border-ws-line pt-4">
+                <p className="mb-2 text-xs text-ws-faint">Your role here</p>
+                {dashboard?.tenant_roles.length ? (
+                  <div className="flex flex-wrap gap-2">
+                    {dashboard.tenant_roles.map((role) => (
+                      <Badge key={role} tone="green">
+                        {role.replaceAll("-", " ")}
+                      </Badge>
+                    ))}
+                  </div>
+                ) : (
+                  <EmptyState
+                    title="No tenant role assigned"
+                    description="Ask a business owner to assign your access."
+                  />
+                )}
+              </div>
+            </Panel>
           )}
-          {!canViewTenant && tenantActions.length > 0 && <QuickActions actions={tenantActions} />}
         </>
       )}
 

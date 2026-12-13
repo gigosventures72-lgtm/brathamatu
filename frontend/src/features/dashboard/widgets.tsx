@@ -491,6 +491,34 @@ export function AttentionCenter({
 
 export type QuickAction = { to: string; label: string; description: string; icon: ReactNode };
 
+/** Slim sticky bar of quick-action pills — pins under the 64px app header. */
+export function QuickBar({ actions }: { actions: QuickAction[] }) {
+  if (!actions.length) return null;
+  return (
+    <nav
+      aria-label="Quick actions"
+      className="ws-scroll sticky top-16 z-30 -mx-1 flex gap-2 overflow-x-auto rounded-2xl border border-ws-line bg-ws-bg/85 px-2 py-2 backdrop-blur-xl"
+    >
+      {actions.map((action) => (
+        <Link
+          key={action.to}
+          to={action.to}
+          title={action.description}
+          className="group flex shrink-0 items-center gap-2 rounded-full border border-ws-line-strong bg-ws-surface py-1.5 pl-1.5 pr-3.5 text-xs font-medium text-ws-text transition-colors hover:border-ws-info/40 hover:text-ws-info"
+        >
+          <span
+            className="flex h-7 w-7 items-center justify-center rounded-full bg-ws-gold-soft text-ws-gold [&_svg]:h-3.5 [&_svg]:w-3.5"
+            aria-hidden
+          >
+            {action.icon}
+          </span>
+          {action.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
 export function QuickActions({
   title = "Quick actions",
   actions,
