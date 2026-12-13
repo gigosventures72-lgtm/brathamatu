@@ -1820,6 +1820,7 @@ export function CataloguePage() {
   const canCreate = permissions.includes("catalogue.create");
   const canUpdate = permissions.includes("catalogue.update");
   const canImport = permissions.includes("catalogue.import");
+  const canExport = permissions.includes("catalogue.export");
   const canConfirm = permissions.includes("catalogue.confirm");
   if (!canView) return <Alert kind="error">You do not have access to this catalogue.</Alert>;
 
@@ -1899,10 +1900,12 @@ export function CataloguePage() {
             Manage units
           </Button>
         )}
-        <Button variant="secondary" loading={exporting} onClick={() => void exportCatalogue()}>
-          <Download className="h-4 w-4" aria-hidden="true" />
-          Export catalogue
-        </Button>
+        {canExport && (
+          <Button variant="secondary" loading={exporting} onClick={() => void exportCatalogue()}>
+            <Download className="h-4 w-4" aria-hidden="true" />
+            Export catalogue
+          </Button>
+        )}
         <span className="mx-1 hidden h-6 w-px bg-gray-200 sm:inline-block" aria-hidden="true" />
         {tabs.map((item) => (
           <Button

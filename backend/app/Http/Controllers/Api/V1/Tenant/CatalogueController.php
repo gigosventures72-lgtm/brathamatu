@@ -108,7 +108,7 @@ final class CatalogueController extends Controller
         Tenant $tenant,
         CatalogueSpreadsheet $spreadsheet,
     ): StreamedResponse {
-        $this->assertCan($request, $tenant, 'catalogue.view');
+        $this->assertCan($request, $tenant, 'catalogue.export');
 
         $fields = array_keys(CatalogueImportProcessor::CANONICAL_FIELDS);
         $user = $request->user();

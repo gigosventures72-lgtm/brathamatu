@@ -15,7 +15,7 @@ class RbacSeeder extends Seeder
         'tenant.view', 'tenant.update', 'tenant.users.manage', 'tenant.approve', 'platform.users.manage', 'agents.manage',
         'branch.view', 'branch.create', 'branch.update',
         'catalogue.view', 'catalogue.create', 'catalogue.update', 'catalogue.import', 'catalogue.confirm',
-        'catalogue.snapshot.view',
+        'catalogue.export', 'catalogue.snapshot.view',
         'inventory.view', 'inventory.movement.create', 'inventory.adjust', 'inventory.snapshot.create',
         'stocktake.schedule.manage',
         'stocktake.request.create', 'stocktake.request.submit', 'stocktake.request.cancel',
@@ -112,10 +112,10 @@ class RbacSeeder extends Seeder
 
             // Tenant
             ['business-owner', 'Business Owner', 'tenant', $tenantAll],
-            ['business-admin', 'Business Administrator', 'tenant', ['tenant.view', 'tenant.update', 'tenant.users.manage', 'branch.view', 'branch.create', 'branch.update', 'catalogue.view', 'catalogue.create', 'catalogue.update', 'catalogue.import', 'catalogue.confirm', 'catalogue.snapshot.view', 'inventory.view', 'inventory.movement.create', 'inventory.snapshot.create', 'stocktake.request.create', 'stocktake.request.submit', 'stocktake.request.cancel', 'stocktake.quote.view', 'integration.manage', 'stocktake.quote.accept', 'stocktake.schedule.manage', 'stocktake.results.review', 'stocktake.results.accept', 'stocktake.dispute.create', 'report.view', 'report.export', 'finance.invoice.view', 'finance.payment.record', 'support.request']],
+            ['business-admin', 'Business Administrator', 'tenant', ['tenant.view', 'tenant.update', 'tenant.users.manage', 'branch.view', 'branch.create', 'branch.update', 'catalogue.view', 'catalogue.create', 'catalogue.update', 'catalogue.import', 'catalogue.confirm', 'catalogue.export', 'catalogue.snapshot.view', 'inventory.view', 'inventory.movement.create', 'inventory.snapshot.create', 'stocktake.request.create', 'stocktake.request.submit', 'stocktake.request.cancel', 'stocktake.quote.view', 'integration.manage', 'stocktake.quote.accept', 'stocktake.schedule.manage', 'stocktake.results.review', 'stocktake.results.accept', 'stocktake.dispute.create', 'report.view', 'report.export', 'finance.invoice.view', 'finance.payment.record', 'support.request']],
             ['business-finance-manager', 'Business Finance Manager', 'tenant', ['tenant.view', 'finance.invoice.view', 'finance.payment.record', 'stocktake.quote.view', 'stocktake.quote.accept', 'report.view', 'report.export', 'support.request']],
             ['branch-manager', 'Branch Manager', 'tenant', ['branch.view', 'branch.update', 'catalogue.view', 'stocktake.request.create', 'stocktake.request.submit', 'stocktake.results.review', 'stocktake.count.view', 'report.view', 'inventory.view', 'support.request']],
-            ['inventory-manager', 'Inventory Manager', 'tenant', ['catalogue.view', 'catalogue.create', 'catalogue.update', 'catalogue.import', 'catalogue.confirm', 'catalogue.snapshot.view', 'inventory.view', 'inventory.movement.create', 'inventory.adjust', 'inventory.snapshot.create', 'branch.view', 'stocktake.request.create', 'report.view', 'support.request']],
+            ['inventory-manager', 'Inventory Manager', 'tenant', ['catalogue.view', 'catalogue.create', 'catalogue.update', 'catalogue.import', 'catalogue.confirm', 'catalogue.export', 'catalogue.snapshot.view', 'inventory.view', 'inventory.movement.create', 'inventory.adjust', 'inventory.snapshot.create', 'branch.view', 'stocktake.request.create', 'report.view', 'support.request']],
             ['stock-controller', 'Stock Controller', 'tenant', ['catalogue.view', 'inventory.view', 'inventory.movement.create', 'stocktake.count.view', 'branch.view', 'support.request']],
             ['department-manager', 'Department / Warehouse Manager', 'tenant', ['branch.view', 'catalogue.view', 'stocktake.count.view', 'report.view', 'inventory.view', 'support.request']],
             ['job-requester', 'Job Requester', 'tenant', ['stocktake.request.create', 'stocktake.request.submit', 'catalogue.view', 'branch.view', 'support.request']],

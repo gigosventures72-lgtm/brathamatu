@@ -285,6 +285,23 @@ class CatalogueTest extends TestCase
         $this->assertStringContainsString('skipped', (string) $version->notes);
     }
 
+    public function test_catalogue_export_requires_the_export_permission(): void
+    {
+        $tenant = Tenant::create(['name' => 'Acme Retail', 'status' => 'active']);
+        $owner = $this->memberOf($tenant);
+        $cashier = $this->memberOf($tenant, 'pos-cashier');
+
+        // View-only roles cannot export the catalogue.
+        $this->as($cashier, $tenant)
+            ->get("/api/v1/tenants/{$tenant->uuid}/catalogue/export")
+            ->assertForbidden();
+
+        $this->as($owner, $tenant)
+            ->get("/api/v1/tenants/{$tenant->uuid}/catalogue/export")
+            ->assertOk()
+            ->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    }
+
     public function test_catalogue_template_and_export_download_excel_workbooks(): void
     {
         $tenant = Tenant::create(['name' => 'Acme Retail', 'status' => 'active']);
