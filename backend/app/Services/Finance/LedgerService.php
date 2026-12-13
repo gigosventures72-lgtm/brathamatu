@@ -10,6 +10,7 @@ use App\Models\Refund;
 use App\Models\StocktakeJob;
 use App\Models\StocktakeQuote;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -241,13 +242,16 @@ final class LedgerService
      */
     public function trialBalance(?string $from = null, ?string $to = null, ?int $tenantId = null): array
     {
+        $fromAt = $from === null ? null : Carbon::parse($from)->startOfDay();
+        $toAt = $to === null ? null : Carbon::parse($to)->addDay()->startOfDay();
+
         $query = FinancialJournalLine::query()
             ->join('financial_accounts', 'financial_accounts.id', '=', 'financial_journal_lines.account_id')
             ->join('financial_journals', 'financial_journals.id', '=', 'financial_journal_lines.journal_id')
             ->selectRaw('financial_accounts.id, financial_accounts.code, financial_accounts.name, financial_accounts.type, financial_accounts.normal_balance')
             ->selectRaw('SUM(financial_journal_lines.debit) as debit, SUM(financial_journal_lines.credit) as credit')
-            ->when($from, fn ($q, $from) => $q->whereDate('financial_journals.transaction_date', '>=', $from))
-            ->when($to, fn ($q, $to) => $q->whereDate('financial_journals.transaction_date', '<=', $to))
+            ->when($fromAt, fn ($q, $fromAt) => $q->where('financial_journals.transaction_date', '>=', $fromAt))
+            ->when($toAt, fn ($q, $toAt) => $q->where('financial_journals.transaction_date', '<', $toAt))
             ->when($tenantId, fn ($q, $tenantId) => $q->where('financial_journal_lines.tenant_id', $tenantId))
             ->groupBy('financial_accounts.id', 'financial_accounts.code', 'financial_accounts.name', 'financial_accounts.type', 'financial_accounts.normal_balance')
             ->orderBy('financial_accounts.code');
@@ -282,20 +286,23 @@ final class LedgerService
             default => '1030',
         };
 
+        $fromAt = Carbon::parse($from)->startOfDay();
+        $toAt = Carbon::parse($to)->addDay()->startOfDay();
+
         $total = FinancialJournalLine::query()
             ->join('financial_accounts', 'financial_accounts.id', '=', 'financial_journal_lines.account_id')
             ->join('financial_journals', 'financial_journals.id', '=', 'financial_journal_lines.journal_id')
             ->where('financial_accounts.code', $code)
-            ->whereDate('financial_journals.transaction_date', '>=', $from)
-            ->whereDate('financial_journals.transaction_date', '<=', $to)
+            ->where('financial_journals.transaction_date', '>=', $fromAt)
+            ->where('financial_journals.transaction_date', '<', $toAt)
             ->sum('financial_journal_lines.debit');
 
         $credits = FinancialJournalLine::query()
             ->join('financial_accounts', 'financial_accounts.id', '=', 'financial_journal_lines.account_id')
             ->join('financial_journals', 'financial_journals.id', '=', 'financial_journal_lines.journal_id')
             ->where('financial_accounts.code', $code)
-            ->whereDate('financial_journals.transaction_date', '>=', $from)
-            ->whereDate('financial_journals.transaction_date', '<=', $to)
+            ->where('financial_journals.transaction_date', '>=', $fromAt)
+            ->where('financial_journals.transaction_date', '<', $toAt)
             ->sum('financial_journal_lines.credit');
 
         return round((float) $total - (float) $credits, 2);

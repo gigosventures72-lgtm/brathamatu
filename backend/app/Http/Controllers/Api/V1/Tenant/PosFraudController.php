@@ -166,7 +166,8 @@ final class PosFraudController extends Controller
 
         $summary['today'] = PosFraudIncident::query()
             ->where('tenant_id', $tenant->id)
-            ->whereDate('last_seen_at', today())
+            ->where('last_seen_at', '>=', today())
+            ->where('last_seen_at', '<', today()->addDay())
             ->count();
 
         return $summary;

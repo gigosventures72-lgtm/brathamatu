@@ -10,6 +10,7 @@ use App\Models\Marketing\MarketingLead;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Notifications\NotificationService;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
@@ -293,10 +294,10 @@ final class LeadService
             $query->where('utm_campaign', $filters['campaign']);
         }
         if (! empty($filters['from'])) {
-            $query->whereDate('created_at', '>=', $filters['from']);
+            $query->where('created_at', '>=', CarbonImmutable::parse($filters['from'])->startOfDay());
         }
         if (! empty($filters['to'])) {
-            $query->whereDate('created_at', '<=', $filters['to']);
+            $query->where('created_at', '<', CarbonImmutable::parse($filters['to'])->addDay()->startOfDay());
         }
 
         return $query;

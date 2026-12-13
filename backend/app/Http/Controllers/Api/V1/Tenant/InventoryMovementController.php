@@ -15,6 +15,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -164,6 +165,7 @@ final class InventoryMovementController extends Controller
         $skipped = 0;
         $errors = [];
         $source = $data['source'] ?? 'import';
+        $existingExternalIds = $this->existingExternalIds($tenant, $source, $groups);
         $withCost = $request->user()->hasPermission('catalogue.update', $tenant->id);
 
         foreach ($groups as $group) {
@@ -189,15 +191,13 @@ final class InventoryMovementController extends Controller
                         'message' => 'Rows sharing an external reference must use the same movement type, stock location and date.',
                     ];
                 }
+
                 continue;
             }
 
-            if ($externalId !== '' && InventoryMovement::query()
-                ->where('tenant_id', $tenant->id)
-                ->where('source', $source)
-                ->where('external_id', $externalId)
-                ->exists()) {
+            if ($externalId !== '' && $existingExternalIds->has($externalId)) {
                 $skipped++;
+
                 continue;
             }
 
@@ -207,6 +207,7 @@ final class InventoryMovementController extends Controller
                 foreach ($rowNumbers as $rowNumber) {
                     $errors[] = ['row' => $rowNumber, 'message' => 'Stock location not found: '.($header['stock_location'] ?? '').'.'];
                 }
+
                 continue;
             }
 
@@ -260,6 +261,33 @@ final class InventoryMovementController extends Controller
                 array_slice($created, 0, 50),
             ),
         ], 201);
+    }
+
+    /**
+     * External references already imported for this source, as a flipped
+     * set for O(1) lookups — one query regardless of group count.
+     *
+     * @param  array<int, array<string, mixed>>  $groups
+     * @return Collection<string, int>
+     */
+    private function existingExternalIds(Tenant $tenant, string $source, array $groups): Collection
+    {
+        $externalIds = collect($groups)
+            ->map(fn (array $group): string => trim((string) ($group['header']['external_id'] ?? '')))
+            ->filter(fn (string $externalId): bool => $externalId !== '')
+            ->unique()
+            ->values();
+
+        if ($externalIds->isEmpty()) {
+            return collect();
+        }
+
+        return InventoryMovement::query()
+            ->where('tenant_id', $tenant->id)
+            ->where('source', $source)
+            ->whereIn('external_id', $externalIds->all())
+            ->pluck('external_id')
+            ->flip();
     }
 
     /**

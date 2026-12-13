@@ -8,14 +8,16 @@ use App\Models\FinancialReconciliation;
 use App\Models\Payment;
 use App\Models\Refund;
 use App\Models\StocktakeJob;
+use App\Models\Tenant;
 use App\Services\Audit\AuditLogger;
 use App\Services\Finance\LedgerService;
 use App\Services\Finance\ReconciliationService;
-use App\Services\Finance\SettlementLifecycleService;
 use App\Services\Finance\RefundService;
+use App\Services\Finance\SettlementLifecycleService;
 use App\Services\Payments\PaymentProviderManager;
 use App\Services\Payments\PaymentService;
 use App\Support\ApiResponse;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -26,10 +28,11 @@ final class FinanceController extends Controller
         LedgerService $ledger,
         PaymentService $payments,
         SettlementLifecycleService $settlements,
-    ): JsonResponse
-    {
+    ): JsonResponse {
         $today = now()->toDateString();
         $monthStart = now()->startOfMonth()->toDateString();
+        $todayStart = now()->startOfDay();
+        $monthStartAt = now()->startOfMonth();
 
         $succeeded = Payment::withoutGlobalScope('tenant')->where('status', 'succeeded');
 
@@ -46,8 +49,13 @@ final class FinanceController extends Controller
         $trial = $ledger->trialBalance($monthStart, $today);
 
         return ApiResponse::success([
-            'collected_today' => round((float) (clone $succeeded)->whereDate('succeeded_at', $today)->sum('amount'), 2),
-            'collected_this_month' => round((float) (clone $succeeded)->whereDate('succeeded_at', '>=', $monthStart)->sum('amount'), 2),
+            'collected_today' => round((float) (clone $succeeded)
+                ->where('succeeded_at', '>=', $todayStart)
+                ->where('succeeded_at', '<', $todayStart->copy()->addDay())
+                ->sum('amount'), 2),
+            'collected_this_month' => round((float) (clone $succeeded)
+                ->where('succeeded_at', '>=', $monthStartAt)
+                ->sum('amount'), 2),
             'by_method' => $byMethod,
             'awaiting_verification' => Payment::withoutGlobalScope('tenant')
                 ->whereIn('provider', ['bank', 'manual'])
@@ -168,13 +176,16 @@ final class FinanceController extends Controller
 
         $tenantId = null;
         if (! empty($filters['tenant_id'])) {
-            $tenantId = \App\Models\Tenant::query()->where('uuid', $filters['tenant_id'])->value('id');
+            $tenantId = Tenant::query()->where('uuid', $filters['tenant_id'])->value('id');
         }
+
+        $fromAt = isset($filters['from']) ? Carbon::parse($filters['from'])->startOfDay() : null;
+        $toAt = isset($filters['to']) ? Carbon::parse($filters['to'])->addDay()->startOfDay() : null;
 
         $query = FinancialJournal::query()
             ->with(['lines.account', 'job', 'tenant', 'actor'])
-            ->when($filters['from'] ?? null, fn ($query, $from) => $query->whereDate('transaction_date', '>=', $from))
-            ->when($filters['to'] ?? null, fn ($query, $to) => $query->whereDate('transaction_date', '<=', $to))
+            ->when($fromAt, fn ($query, $fromAt) => $query->where('transaction_date', '>=', $fromAt))
+            ->when($toAt, fn ($query, $toAt) => $query->where('transaction_date', '<', $toAt))
             ->when($tenantId, fn ($query, $tenantId) => $query->where('tenant_id', $tenantId))
             ->when($filters['job_id'] ?? null, fn ($query, $jobId) => $query->whereHas('job', fn ($job) => $job->where('uuid', $jobId)))
             ->orderByDesc('posted_at')

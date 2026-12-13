@@ -11,6 +11,9 @@ use App\Models\Role;
 use App\Models\Tenant;
 use App\Models\TenantActivity;
 use App\Models\User;
+use App\Models\UserActivityScope;
+use App\Models\UserBranchScope;
+use App\Models\UserDepartmentScope;
 use App\Models\UserPermissionOverride;
 use App\Services\Audit\AuditLogger;
 use App\Support\ApiResponse;
@@ -54,8 +57,27 @@ final class TenantMemberController extends Controller
             ? $this->grantedPermissionsFor($tenant, $memberships->pluck('user_id')->all())
             : collect();
 
+        // Batch-load per-member relations once instead of querying per member.
+        $memberUserIds = $memberships->pluck('user_id')->all();
+        $memberRoles = $view === 'active' ? $this->rolesForUsers($tenant, $memberUserIds) : collect();
+        $branchScopes = UserBranchScope::query()
+            ->where('tenant_id', $tenant->id)
+            ->whereIn('user_id', $memberUserIds)
+            ->get()
+            ->groupBy('user_id');
+        $activityScopes = UserActivityScope::query()
+            ->where('tenant_id', $tenant->id)
+            ->whereIn('user_id', $memberUserIds)
+            ->get()
+            ->groupBy('user_id');
+        $departmentScopes = UserDepartmentScope::query()
+            ->where('tenant_id', $tenant->id)
+            ->whereIn('user_id', $memberUserIds)
+            ->get()
+            ->groupBy('user_id');
+
         $members = $memberships
-            ->map(function ($membership) use ($tenant, $branches, $activities, $departments, $view, $archivedByUsers, $archivedRoleNames, $grantedPermissions): array {
+            ->map(function ($membership) use ($branches, $activities, $departments, $view, $archivedByUsers, $archivedRoleNames, $grantedPermissions, $memberRoles, $branchScopes, $activityScopes, $departmentScopes): array {
                 $user = $membership->user;
 
                 return [
@@ -66,11 +88,7 @@ final class TenantMemberController extends Controller
                     'joined_at' => $membership->joined_at?->toIso8601String(),
                     'roles' => $view === 'archived'
                         ? collect($membership->archive_snapshot['roles'] ?? [])->map(fn (string $slug) => ['slug' => $slug, 'name' => $archivedRoleNames->get($slug, $slug)])->values()
-                        : $user->roles()
-                            ->wherePivot('tenant_id', $tenant->id)
-                            ->get()
-                            ->map(fn ($role) => ['slug' => $role->slug, 'name' => $role->name])
-                            ->values(),
+                        : ($memberRoles->get($user->id) ?? collect())->values(),
                     'archived_at' => $membership->archived_at?->toIso8601String(),
                     'archive_reason' => $membership->archive_reason,
                     'archived_by' => $view === 'archived' && $membership->archived_by
@@ -80,9 +98,7 @@ final class TenantMemberController extends Controller
                     'permissions' => $view === 'active'
                         ? ($grantedPermissions->get($user->id, collect())->values()->all())
                         : [],
-                    'branch_scopes' => $user->branchScopes()
-                        ->where('tenant_id', $tenant->id)
-                        ->get()
+                    'branch_scopes' => ($branchScopes->get($user->id) ?? collect())
                         ->map(function ($scope) use ($branches): ?array {
                             $branch = $branches->get($scope->branch_id);
 
@@ -90,9 +106,7 @@ final class TenantMemberController extends Controller
                         })
                         ->filter()
                         ->values(),
-                    'activity_scopes' => $user->activityScopes()
-                        ->where('tenant_id', $tenant->id)
-                        ->get()
+                    'activity_scopes' => ($activityScopes->get($user->id) ?? collect())
                         ->map(function ($scope) use ($activities): ?array {
                             $activity = $activities->get($scope->tenant_activity_id);
 
@@ -100,9 +114,7 @@ final class TenantMemberController extends Controller
                         })
                         ->filter()
                         ->values(),
-                    'department_scopes' => $user->departmentScopes()
-                        ->where('tenant_id', $tenant->id)
-                        ->get()
+                    'department_scopes' => ($departmentScopes->get($user->id) ?? collect())
                         ->map(function ($scope) use ($departments): ?array {
                             $department = $departments->get($scope->department_id);
 
@@ -437,6 +449,33 @@ final class TenantMemberController extends Controller
             ->get()
             ->groupBy('user_id')
             ->map(fn ($overrides) => $overrides->map(fn ($override): string => $override->permission->slug)->unique()->values());
+    }
+
+    /**
+     * Tenant roles per user, keyed by user id — two queries total.
+     *
+     * @param  array<int, int>  $userIds
+     * @return Collection<int, Collection<int, array{slug: string, name: string}>>
+     */
+    private function rolesForUsers(Tenant $tenant, array $userIds): Collection
+    {
+        $pivots = DB::table('user_roles')
+            ->where('tenant_id', $tenant->id)
+            ->whereIn('user_id', $userIds)
+            ->get(['user_id', 'role_id']);
+
+        $roles = Role::query()
+            ->whereIn('id', $pivots->pluck('role_id')->unique()->all())
+            ->get(['id', 'slug', 'name'])
+            ->keyBy('id');
+
+        return $pivots->groupBy('user_id')
+            ->map(fn ($rows) => $rows
+                ->map(fn ($row) => $roles->get($row->role_id))
+                ->filter()
+                ->map(fn (Role $role): array => ['slug' => $role->slug, 'name' => $role->name])
+                ->unique('slug')
+                ->values());
     }
 
     private function memberPayload(Tenant $tenant, User $user): array

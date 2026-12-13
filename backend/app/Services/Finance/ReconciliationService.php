@@ -7,6 +7,7 @@ use App\Models\FinancialReconciliationItem;
 use App\Models\Payment;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -37,10 +38,14 @@ final class ReconciliationService
                 throw ValidationException::withMessages(['period_end' => ['The period end must be after the period start.']]);
             }
 
+            $fromAt = Carbon::parse($from)->startOfDay();
+            $toAt = Carbon::parse($to)->addDay()->startOfDay();
+
             $payments = Payment::withoutGlobalScope('tenant')
                 ->where('method', $provider)
                 ->where('status', 'succeeded')
-                ->whereBetween(DB::raw('DATE(succeeded_at)'), [$from, $to])
+                ->where('succeeded_at', '>=', $fromAt)
+                ->where('succeeded_at', '<', $toAt)
                 ->get()
                 ->keyBy(fn (Payment $payment) => (string) $payment->provider_reference);
 
