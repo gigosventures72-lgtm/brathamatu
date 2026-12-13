@@ -111,6 +111,13 @@ final class TenantController extends Controller
         $this->authorize('update', $tenant);
 
         $data = $request->validated();
+
+        // Tenant lifecycle status is platform-controlled: members may edit
+        // profile fields but must never suspend or reactivate their own tenant.
+        if (! $request->user()->isPlatformAdmin()) {
+            unset($data['status']);
+        }
+
         $moduleSelectionProvided = array_key_exists('module_selection', $data);
         if ($moduleSelectionProvided) {
             $requested = $profiles->normalizeModuleSelection($data['module_selection']);
