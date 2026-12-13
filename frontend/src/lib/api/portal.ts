@@ -118,6 +118,58 @@ export const portalOrderRequestResultSchema = z.object({
 });
 export type PortalOrderRequestResult = z.infer<typeof portalOrderRequestResultSchema>;
 
+const portalReceiptItemSchema = z.object({
+  name: z.string(),
+  sku: nullableString,
+  quantity: z.number(),
+  unit: nullableString,
+  unit_price: z.number(),
+  line_total: z.number(),
+});
+export type PortalReceiptItem = z.infer<typeof portalReceiptItemSchema>;
+
+const portalReceiptPaymentSchema = z.object({
+  method: z.string(),
+  amount: z.number(),
+  reference: nullableString,
+  date: nullableString,
+});
+export type PortalReceiptPayment = z.infer<typeof portalReceiptPaymentSchema>;
+
+const portalReceiptReturnSchema = z.object({
+  reference: z.string(),
+  total: z.number(),
+  date: nullableString,
+});
+export type PortalReceiptReturn = z.infer<typeof portalReceiptReturnSchema>;
+
+export const portalReceiptSchema = z.object({
+  kind: z.string(),
+  id: z.string(),
+  reference: z.string(),
+  order_reference: nullableString,
+  date: nullableString,
+  status: z.string(),
+  description: z.string(),
+  total: z.number(),
+  subtotal: z.number().optional(),
+  tax: z.number().optional(),
+  currency: z.string(),
+  notes: nullableString,
+  items: z.array(portalReceiptItemSchema).default([]),
+  payments: z.array(portalReceiptPaymentSchema).default([]),
+  returns: z.array(portalReceiptReturnSchema).default([]),
+});
+export type PortalReceipt = z.infer<typeof portalReceiptSchema>;
+
+export const portalReceiptsSchema = z.object({
+  type: z.enum(["customer", "supplier"]),
+  tenant: z.object({ id: z.string(), name: z.string() }),
+  subject: z.object({ id: z.string(), name: z.string() }),
+  receipts: z.array(portalReceiptSchema).default([]),
+});
+export type PortalReceipts = z.infer<typeof portalReceiptsSchema>;
+
 export async function grantCustomerPortalAccess(
   tenantId: string,
   customerId: string,
@@ -177,6 +229,10 @@ export async function fetchPortalStatement(tenantId: string) {
   return posCustomerStatementSchema.parse(
     await api.get<unknown>(`/tenants/${tenantId}/portal/statement`),
   );
+}
+
+export async function fetchPortalReceipts(tenantId: string): Promise<PortalReceipts> {
+  return portalReceiptsSchema.parse(await api.get<unknown>(`/tenants/${tenantId}/portal/receipts`));
 }
 
 export async function createPortalOrderRequest(

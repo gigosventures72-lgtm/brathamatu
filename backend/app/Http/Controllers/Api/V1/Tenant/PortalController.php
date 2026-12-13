@@ -86,6 +86,13 @@ final class PortalController extends Controller
         return ApiResponse::success($portal->products($tenant, $filters));
     }
 
+    public function receipts(Request $request, Tenant $tenant, PortalService $portal): JsonResponse
+    {
+        $this->assertAnyCan($request, $tenant, ['portal.customer.access', 'portal.supplier.access']);
+
+        return ApiResponse::success($portal->receipts($tenant, $request->user()));
+    }
+
     public function statement(Request $request, Tenant $tenant, PortalService $portal): JsonResponse
     {
         $this->assertCan($request, $tenant, 'portal.customer.access');

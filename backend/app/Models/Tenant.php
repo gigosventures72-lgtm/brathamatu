@@ -208,6 +208,26 @@ class Tenant extends Model
         return $this->hasMany(PosCashDifference::class);
     }
 
+    public function marketplaceListings(): HasMany
+    {
+        return $this->hasMany(MarketplaceListing::class);
+    }
+
+    public function marketplaceOrders(): HasMany
+    {
+        return $this->hasMany(MarketplaceOrder::class);
+    }
+
+    public function deliveryZones(): HasMany
+    {
+        return $this->hasMany(DeliveryZone::class);
+    }
+
+    public function deliverers(): HasMany
+    {
+        return $this->hasMany(Deliverer::class);
+    }
+
     /**
      * Named for nested route model binding (/tenants/{tenant}/pos/discount-requests/{discountRequest}).
      */

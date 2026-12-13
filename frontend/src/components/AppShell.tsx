@@ -262,6 +262,7 @@ function useNavigation() {
         label: "Platform",
         items: add([
           { to: "/platform", label: "Operations overview", icon: Gauge },
+          { to: "/marketplace", label: "Marketplace", icon: Store },
           can("tenant.view") && { to: "/platform/tenants", label: "Tenants", icon: Building2 },
           can("tenant.view") && { to: "/platform/referrals", label: "Referrals", icon: Gift },
           can("tenant.view") && {
@@ -328,6 +329,11 @@ function useNavigation() {
             icon: UserCheck,
           },
           can("audit.view") && { to: "/platform/audit", label: "Audit trail", icon: FileSearch },
+          can("tenant.view") && {
+            to: "/platform/marketplace",
+            label: "Marketplace",
+            icon: Store,
+          },
           can("platform.users.manage") && {
             to: "/platform/users",
             label: "Platform users",
@@ -409,7 +415,10 @@ function useNavigation() {
         {
           id: "overview",
           label: "Overview",
-          items: add([{ to: "/app", label: "Business dashboard", icon: LayoutDashboard }]),
+          items: add([
+            { to: "/app", label: "Business dashboard", icon: LayoutDashboard },
+            { to: "/marketplace", label: "Marketplace", icon: Store },
+          ]),
         },
         {
           id: "point-of-sale",
@@ -461,6 +470,11 @@ function useNavigation() {
               label: "Import data",
               icon: FileUp,
             },
+            canAny("tenant.update", "pos.manage") && {
+              to: "/business/marketplace",
+              label: "Sell on marketplace",
+              icon: Megaphone,
+            },
           ]),
         },
         {
@@ -507,6 +521,7 @@ function useNavigation() {
         label: "Business",
         items: add([
           { to: "/app", label: "Dashboard", icon: LayoutDashboard },
+          { to: "/marketplace", label: "Marketplace", icon: Store },
           can("branch.view") && {
             to: "/business/locations",
             label: "Branches & locations",
@@ -548,6 +563,11 @@ function useNavigation() {
             label: "Import data",
             icon: FileUp,
           },
+          canAny("tenant.update", "pos.manage") && {
+            to: "/business/marketplace",
+            label: "Sell on marketplace",
+            icon: Megaphone,
+          },
           ...stocktakeNavSecondary(),
           can("report.view") && {
             to: "/business/reports",
@@ -565,6 +585,7 @@ function useNavigation() {
         label: "Workforce",
         items: add([
           { to: "/app", label: "My dashboard", icon: LayoutDashboard },
+          { to: "/marketplace", label: "Marketplace", icon: Store },
           { to: "/workforce/profile", label: "My profile", icon: User },
           can("assignment.view") && {
             to: "/workforce/assignments",

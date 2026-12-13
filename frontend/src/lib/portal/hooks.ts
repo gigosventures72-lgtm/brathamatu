@@ -3,6 +3,7 @@ import {
   createPortalOrderRequest,
   fetchPortalOverview,
   fetchPortalProducts,
+  fetchPortalReceipts,
   fetchPortalStatement,
   grantCustomerPortalAccess,
   grantSupplierPortalAccess,
@@ -31,6 +32,15 @@ export function usePortalProducts(
     enabled: Boolean(tenantId) && enabled,
     retry: false,
     placeholderData: keepPreviousData,
+  });
+}
+
+export function usePortalReceipts(tenantId: string | null | undefined, enabled = true) {
+  return useQuery({
+    queryKey: ["tenants", tenantId, "portal", "receipts"],
+    queryFn: () => fetchPortalReceipts(tenantId as string),
+    enabled: Boolean(tenantId) && enabled,
+    retry: false,
   });
 }
 

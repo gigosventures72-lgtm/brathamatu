@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\V1\DashboardController;
 use App\Http\Controllers\Api\V1\Desktop\DesktopDeviceTelemetryController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\Integrations\WebhookController as IntegrationWebhookController;
+use App\Http\Controllers\Api\V1\MarketplaceController;
 use App\Http\Controllers\Api\V1\Payments\PaymentCallbackController;
 use App\Http\Controllers\Api\V1\Platform\AssignmentController as PlatformAssignmentController;
 use App\Http\Controllers\Api\V1\Platform\AuditLogController;
@@ -54,6 +55,7 @@ use App\Http\Controllers\Api\V1\Platform\PlatformConfigurationController;
 use App\Http\Controllers\Api\V1\Platform\PlatformCountController;
 use App\Http\Controllers\Api\V1\Platform\PlatformEntitlementController;
 use App\Http\Controllers\Api\V1\Platform\PlatformFeatureFlagController;
+use App\Http\Controllers\Api\V1\Platform\PlatformMarketplaceController;
 use App\Http\Controllers\Api\V1\Platform\PlatformReferralController;
 use App\Http\Controllers\Api\V1\Platform\PlatformReportController;
 use App\Http\Controllers\Api\V1\Platform\PlatformTenantController;
@@ -92,6 +94,7 @@ use App\Http\Controllers\Api\V1\Tenant\InventoryMovementController;
 use App\Http\Controllers\Api\V1\Tenant\InventorySnapshotController;
 use App\Http\Controllers\Api\V1\Tenant\InvitationController;
 use App\Http\Controllers\Api\V1\Tenant\JobOperationsController as TenantJobOperationsController;
+use App\Http\Controllers\Api\V1\Tenant\MarketplaceController as TenantMarketplaceController;
 use App\Http\Controllers\Api\V1\Tenant\MixedActivityController;
 use App\Http\Controllers\Api\V1\Tenant\PortalController;
 use App\Http\Controllers\Api\V1\Tenant\PosController;
@@ -480,6 +483,7 @@ Route::prefix('v1')->group(function (): void {
             Route::middleware('permission:portal.customer.access|portal.supplier.access')->group(function (): void {
                 Route::get('/tenants/{tenant:uuid}/portal/overview', [PortalController::class, 'overview']);
                 Route::get('/tenants/{tenant:uuid}/portal/products', [PortalController::class, 'products']);
+                Route::get('/tenants/{tenant:uuid}/portal/receipts', [PortalController::class, 'receipts']);
             });
             Route::middleware('permission:portal.customer.access')->group(function (): void {
                 Route::get('/tenants/{tenant:uuid}/portal/statement', [PortalController::class, 'statement']);
@@ -504,6 +508,34 @@ Route::prefix('v1')->group(function (): void {
             Route::post('/tenants/{tenant:uuid}/pos/fraud-incidents/{fraudIncident:uuid}/acknowledge', [PosFraudController::class, 'acknowledge']);
             Route::post('/tenants/{tenant:uuid}/pos/fraud-incidents/{fraudIncident:uuid}/resolve', [PosFraudController::class, 'resolve']);
             Route::post('/tenants/{tenant:uuid}/pos/fraud-incidents/{fraudIncident:uuid}/dismiss', [PosFraudController::class, 'dismiss']);
+        });
+
+        // Tenant marketplace — seller enrolment, listings, orders and delivery setup
+        Route::prefix('tenants/{tenant:uuid}/marketplace')->group(function (): void {
+            Route::get('/status', [TenantMarketplaceController::class, 'status']);
+            Route::post('/enroll', [TenantMarketplaceController::class, 'requestActivation']);
+            Route::get('/listings', [TenantMarketplaceController::class, 'listings']);
+            Route::post('/listings', [TenantMarketplaceController::class, 'storeListing']);
+            Route::patch('/listings/{marketplaceListing:uuid}', [TenantMarketplaceController::class, 'updateListing']);
+            Route::delete('/listings/{marketplaceListing:uuid}', [TenantMarketplaceController::class, 'withdrawListing']);
+            Route::post('/listings/{marketplaceListing:uuid}/payment', [TenantMarketplaceController::class, 'claimListingPayment']);
+            Route::get('/orders', [TenantMarketplaceController::class, 'orders']);
+            Route::patch('/orders/{marketplaceOrder:uuid}', [TenantMarketplaceController::class, 'updateOrder']);
+            Route::get('/delivery-setup', [TenantMarketplaceController::class, 'deliverySetup']);
+            Route::post('/delivery-zones', [TenantMarketplaceController::class, 'storeZone']);
+            Route::patch('/delivery-zones/{deliveryZone:uuid}', [TenantMarketplaceController::class, 'updateZone']);
+            Route::delete('/delivery-zones/{deliveryZone:uuid}', [TenantMarketplaceController::class, 'destroyZone']);
+            Route::post('/deliverers', [TenantMarketplaceController::class, 'storeDeliverer']);
+            Route::patch('/deliverers/{deliverer:uuid}', [TenantMarketplaceController::class, 'updateDeliverer']);
+            Route::delete('/deliverers/{deliverer:uuid}', [TenantMarketplaceController::class, 'destroyDeliverer']);
+        });
+
+        // Marketplace — browse, purchase and order tracking for every user
+        Route::prefix('marketplace')->group(function (): void {
+            Route::get('/listings', [MarketplaceController::class, 'index']);
+            Route::get('/listings/{marketplaceListing:uuid}', [MarketplaceController::class, 'show']);
+            Route::post('/listings/{marketplaceListing:uuid}/orders', [MarketplaceController::class, 'order']);
+            Route::get('/orders', [MarketplaceController::class, 'myOrders']);
         });
 
         // Phase 18 — external POS/ERP integrations
@@ -737,6 +769,18 @@ Route::prefix('v1')->group(function (): void {
                 ->middleware('permission:tenant.update');
             Route::get('/catalogue-setup-requests/{setupRequest:uuid}/documents/{document:uuid}/download', [PlatformCatalogueSetupRequestController::class, 'document'])
                 ->middleware('permission:tenant.view');
+            Route::get('/marketplace/enrollments', [PlatformMarketplaceController::class, 'enrollments'])
+                ->middleware('permission:tenant.view');
+            Route::post('/marketplace/enrollments/{enrollment:uuid}/review', [PlatformMarketplaceController::class, 'reviewEnrollment'])
+                ->middleware('permission:tenant.update');
+            Route::get('/marketplace/listings', [PlatformMarketplaceController::class, 'listings'])
+                ->middleware('permission:tenant.view');
+            Route::post('/marketplace/listings/{marketplaceListing:uuid}/review', [PlatformMarketplaceController::class, 'reviewListing'])
+                ->middleware('permission:tenant.update');
+            Route::post('/marketplace/listings/{marketplaceListing:uuid}/feature', [PlatformMarketplaceController::class, 'featureListing'])
+                ->middleware('permission:tenant.update');
+            Route::post('/marketplace/listings/{marketplaceListing:uuid}/suspend', [PlatformMarketplaceController::class, 'suspendListing'])
+                ->middleware('permission:tenant.update');
             Route::get('/users', [PlatformUserController::class, 'index'])
                 ->middleware('permission:platform.users.manage');
             Route::get('/roles', [PlatformUserController::class, 'roles'])

@@ -4,6 +4,7 @@ namespace App\Services\Portal;
 
 use App\Models\PosCustomer;
 use App\Models\PosPurchase;
+use App\Models\PosSale;
 use App\Models\PosSupplier;
 use App\Models\ProductVariant;
 use App\Models\Role;
@@ -283,6 +284,106 @@ final class PortalService
         abort_unless($link !== null && $link['type'] === 'customer', 403, 'No customer portal account is linked to your login.');
 
         return $this->pos->customerStatement($tenant, $link['subject']);
+    }
+
+    /**
+     * Receipts and records for the portal-linked customer or supplier.
+     *
+     * @return array<string, mixed>
+     */
+    public function receipts(Tenant $tenant, User $user): array
+    {
+        $link = $this->subjectFor($user, $tenant);
+        abort_unless($link !== null, 403, 'No portal account is linked to your login.');
+
+        if ($link['type'] === 'customer') {
+            /** @var PosCustomer $customer */
+            $customer = $link['subject'];
+
+            $sales = PosSale::query()
+                ->where('tenant_id', $tenant->id)
+                ->where('customer_id', $customer->id)
+                ->whereIn('status', ['completed', 'partially_returned', 'returned'])
+                ->with(['items', 'payments', 'returns'])
+                ->orderByDesc('created_at')
+                ->limit(100)
+                ->get();
+
+            $records = $sales->map(fn (PosSale $sale) => [
+                'kind' => 'sale',
+                'id' => $sale->uuid,
+                'reference' => $sale->receipt_number ?: $sale->reference,
+                'order_reference' => $sale->reference,
+                'date' => $sale->created_at?->toIso8601String(),
+                'status' => $sale->status,
+                'description' => 'Sale receipt',
+                'total' => round((float) $sale->total_amount, 2),
+                'currency' => $sale->currency,
+                'items' => $sale->items->map(fn ($item) => [
+                    'name' => $item->product_name,
+                    'sku' => $item->sku,
+                    'quantity' => (float) $item->quantity,
+                    'unit' => $item->unit,
+                    'unit_price' => (float) $item->unit_price,
+                    'line_total' => (float) $item->line_total,
+                ])->all(),
+                'payments' => $sale->payments->map(fn ($payment) => [
+                    'method' => $payment->method,
+                    'amount' => (float) $payment->amount,
+                    'reference' => $payment->reference,
+                    'date' => $payment->created_at?->toIso8601String(),
+                ])->all(),
+                'returns' => $sale->returns->where('status', 'completed')->map(fn ($return) => [
+                    'reference' => $return->reference,
+                    'total' => round((float) $return->total_amount, 2),
+                    'date' => ($return->returned_at ?? $return->created_at)?->toIso8601String(),
+                ])->values()->all(),
+            ])->all();
+
+            return [
+                'type' => 'customer',
+                'tenant' => ['id' => $tenant->uuid, 'name' => $tenant->name],
+                'subject' => ['id' => $customer->uuid, 'name' => $customer->name],
+                'receipts' => $records,
+            ];
+        }
+
+        /** @var PosSupplier $supplier */
+        $supplier = $link['subject'];
+
+        $purchases = PosPurchase::where('tenant_id', $tenant->id)
+            ->where('supplier_id', $supplier->id)
+            ->with(['items', 'branch'])
+            ->orderByDesc('created_at')
+            ->limit(100)
+            ->get();
+
+        return [
+            'type' => 'supplier',
+            'tenant' => ['id' => $tenant->uuid, 'name' => $tenant->name],
+            'subject' => ['id' => $supplier->uuid, 'name' => $supplier->name],
+            'receipts' => $purchases->map(fn (PosPurchase $purchase) => [
+                'kind' => 'purchase_order',
+                'id' => $purchase->uuid,
+                'reference' => $purchase->reference,
+                'date' => $purchase->created_at?->toIso8601String(),
+                'status' => $purchase->status,
+                'description' => 'Purchase order '.$purchase->reference.($purchase->branch ? ' · '.$purchase->branch->name : ''),
+                'total' => round((float) $purchase->total_amount, 2),
+                'subtotal' => round((float) $purchase->subtotal, 2),
+                'tax' => round((float) $purchase->tax_amount, 2),
+                'currency' => $purchase->currency,
+                'notes' => $purchase->notes,
+                'items' => $purchase->items->map(fn ($item) => [
+                    'name' => $item->product_name,
+                    'sku' => $item->sku,
+                    'quantity' => (float) $item->quantity,
+                    'unit' => $item->unit,
+                    'unit_price' => (float) $item->unit_cost,
+                    'line_total' => (float) $item->line_total,
+                ])->all(),
+            ])->all(),
+        ];
     }
 
     /**

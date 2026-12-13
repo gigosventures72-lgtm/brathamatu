@@ -27,7 +27,7 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->scoped(TenantContext::class, fn ($app) => new TenantContext($app->make('request')));
+        $this->app->scoped(TenantContext::class, fn ($app): TenantContext => new TenantContext($app->make('request')));
 
         $this->app->scoped(MarketingSettings::class);
         $this->app->scoped(PublicMenu::class);

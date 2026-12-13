@@ -37,7 +37,10 @@ export const routes = rootRoute("__root.tsx", [
   route("/platform/domains", "platform/domains.tsx"),
   route("/platform/taxonomy", "platform/taxonomy.tsx"),
   route("/platform/users", "platform/users.tsx"),
+  route("/platform/marketplace", "platform/marketplace.tsx"),
+  route("/marketplace", "marketplace.tsx"),
   route("/business/team", "business/team.tsx"),
+  route("/business/marketplace", "business/marketplace.tsx"),
   route("/business/referrals", "business/referrals.tsx"),
   route("/business/locations", "business/locations.tsx"),
   route("/business/catalogue", "business/catalogue.tsx"),
@@ -121,4 +124,5 @@ export const routes = rootRoute("__root.tsx", [
   route("/portal/shop", "portal/shop.tsx"),
   route("/portal/statement", "portal/statement.tsx"),
   route("/portal/orders", "portal/orders.tsx"),
+  route("/portal/receipts", "portal/receipts.tsx"),
 ]);

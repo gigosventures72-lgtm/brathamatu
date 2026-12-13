@@ -16,6 +16,7 @@ import { Route as changeInitialPasswordRouteImport } from './routes/change-initi
 import { Route as downloadRouteImport } from './routes/download'
 import { Route as forgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as loginRouteImport } from './routes/login'
+import { Route as marketplaceRouteImport } from './routes/marketplace'
 import { Route as notificationsRouteImport } from './routes/notifications'
 import { Route as onboardingRouteImport } from './routes/onboarding'
 import { Route as platformRouteImport } from './routes/platform'
@@ -35,6 +36,7 @@ import { Route as businessImportsRouteImport } from './routes/business/imports'
 import { Route as businessIntegrationsRouteImport } from './routes/business/integrations'
 import { Route as businessInventoryRouteImport } from './routes/business/inventory'
 import { Route as businessLocationsRouteImport } from './routes/business/locations'
+import { Route as businessMarketplaceRouteImport } from './routes/business/marketplace'
 import { Route as businessOnboardingRouteImport } from './routes/business/onboarding'
 import { Route as businessReferralsRouteImport } from './routes/business/referrals'
 import { Route as businessReportsRouteImport } from './routes/business/reports'
@@ -51,6 +53,7 @@ import { Route as platformDomainsRouteImport } from './routes/platform/domains'
 import { Route as platformEmailRouteImport } from './routes/platform/email'
 import { Route as platformFinanceRouteImport } from './routes/platform/finance'
 import { Route as platformMarketingRouteImport } from './routes/platform/marketing'
+import { Route as platformMarketplaceRouteImport } from './routes/platform/marketplace'
 import { Route as platformOperationsRouteImport } from './routes/platform/operations'
 import { Route as platformReferralsRouteImport } from './routes/platform/referrals'
 import { Route as platformReleasesRouteImport } from './routes/platform/releases'
@@ -64,6 +67,7 @@ import { Route as platformTenantsRouteImport } from './routes/platform/tenants'
 import { Route as platformUsersRouteImport } from './routes/platform/users'
 import { Route as platformWorkforceRouteImport } from './routes/platform/workforce'
 import { Route as portalOrdersRouteImport } from './routes/portal/orders'
+import { Route as portalReceiptsRouteImport } from './routes/portal/receipts'
 import { Route as portalShopRouteImport } from './routes/portal/shop'
 import { Route as portalStatementRouteImport } from './routes/portal/statement'
 import { Route as posBackOfficeRouteImport } from './routes/pos/back-office'
@@ -155,6 +159,11 @@ const forgotPasswordRoute = forgotPasswordRouteImport.update({
 const loginRoute = loginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const marketplaceRoute = marketplaceRouteImport.update({
+  id: '/marketplace',
+  path: '/marketplace',
   getParentRoute: () => rootRouteImport,
 } as any)
 const notificationsRoute = notificationsRouteImport.update({
@@ -253,6 +262,11 @@ const businessLocationsRoute = businessLocationsRouteImport.update({
   path: '/business/locations',
   getParentRoute: () => rootRouteImport,
 } as any)
+const businessMarketplaceRoute = businessMarketplaceRouteImport.update({
+  id: '/business/marketplace',
+  path: '/business/marketplace',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const businessOnboardingRoute = businessOnboardingRouteImport.update({
   id: '/business/onboarding',
   path: '/business/onboarding',
@@ -334,6 +348,11 @@ const platformMarketingRoute = platformMarketingRouteImport.update({
   path: '/platform/marketing',
   getParentRoute: () => rootRouteImport,
 } as any)
+const platformMarketplaceRoute = platformMarketplaceRouteImport.update({
+  id: '/platform/marketplace',
+  path: '/platform/marketplace',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const platformOperationsRoute = platformOperationsRouteImport.update({
   id: '/platform/operations',
   path: '/platform/operations',
@@ -397,6 +416,11 @@ const platformWorkforceRoute = platformWorkforceRouteImport.update({
 const portalOrdersRoute = portalOrdersRouteImport.update({
   id: '/portal/orders',
   path: '/portal/orders',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const portalReceiptsRoute = portalReceiptsRouteImport.update({
+  id: '/portal/receipts',
+  path: '/portal/receipts',
   getParentRoute: () => rootRouteImport,
 } as any)
 const portalShopRoute = portalShopRouteImport.update({
@@ -717,6 +741,7 @@ export interface FileRoutesByFullPath {
   '/download': typeof downloadRoute
   '/forgot-password': typeof forgotPasswordRoute
   '/login': typeof loginRoute
+  '/marketplace': typeof marketplaceRoute
   '/notifications': typeof notificationsRoute
   '/onboarding': typeof onboardingRoute
   '/platform': typeof platformRoute
@@ -736,6 +761,7 @@ export interface FileRoutesByFullPath {
   '/business/integrations': typeof businessIntegrationsRoute
   '/business/inventory': typeof businessInventoryRoute
   '/business/locations': typeof businessLocationsRoute
+  '/business/marketplace': typeof businessMarketplaceRoute
   '/business/onboarding': typeof businessOnboardingRoute
   '/business/referrals': typeof businessReferralsRoute
   '/business/reports': typeof businessReportsRoute
@@ -752,6 +778,7 @@ export interface FileRoutesByFullPath {
   '/platform/email': typeof platformEmailRoute
   '/platform/finance': typeof platformFinanceRoute
   '/platform/marketing': typeof platformMarketingRoute
+  '/platform/marketplace': typeof platformMarketplaceRoute
   '/platform/operations': typeof platformOperationsRoute
   '/platform/referrals': typeof platformReferralsRoute
   '/platform/releases': typeof platformReleasesRoute
@@ -765,6 +792,7 @@ export interface FileRoutesByFullPath {
   '/platform/users': typeof platformUsersRoute
   '/platform/workforce': typeof platformWorkforceRoute
   '/portal/orders': typeof portalOrdersRoute
+  '/portal/receipts': typeof portalReceiptsRoute
   '/portal/shop': typeof portalShopRoute
   '/portal/statement': typeof portalStatementRoute
   '/pos/back-office': typeof posBackOfficeRoute
@@ -831,6 +859,7 @@ export interface FileRoutesByTo {
   '/download': typeof downloadRoute
   '/forgot-password': typeof forgotPasswordRoute
   '/login': typeof loginRoute
+  '/marketplace': typeof marketplaceRoute
   '/notifications': typeof notificationsRoute
   '/onboarding': typeof onboardingRoute
   '/platform': typeof platformRoute
@@ -850,6 +879,7 @@ export interface FileRoutesByTo {
   '/business/integrations': typeof businessIntegrationsRoute
   '/business/inventory': typeof businessInventoryRoute
   '/business/locations': typeof businessLocationsRoute
+  '/business/marketplace': typeof businessMarketplaceRoute
   '/business/onboarding': typeof businessOnboardingRoute
   '/business/referrals': typeof businessReferralsRoute
   '/business/reports': typeof businessReportsRoute
@@ -866,6 +896,7 @@ export interface FileRoutesByTo {
   '/platform/email': typeof platformEmailRoute
   '/platform/finance': typeof platformFinanceRoute
   '/platform/marketing': typeof platformMarketingRoute
+  '/platform/marketplace': typeof platformMarketplaceRoute
   '/platform/operations': typeof platformOperationsRoute
   '/platform/referrals': typeof platformReferralsRoute
   '/platform/releases': typeof platformReleasesRoute
@@ -879,6 +910,7 @@ export interface FileRoutesByTo {
   '/platform/users': typeof platformUsersRoute
   '/platform/workforce': typeof platformWorkforceRoute
   '/portal/orders': typeof portalOrdersRoute
+  '/portal/receipts': typeof portalReceiptsRoute
   '/portal/shop': typeof portalShopRoute
   '/portal/statement': typeof portalStatementRoute
   '/pos/back-office': typeof posBackOfficeRoute
@@ -946,6 +978,7 @@ export interface FileRoutesById {
   '/download': typeof downloadRoute
   '/forgot-password': typeof forgotPasswordRoute
   '/login': typeof loginRoute
+  '/marketplace': typeof marketplaceRoute
   '/notifications': typeof notificationsRoute
   '/onboarding': typeof onboardingRoute
   '/platform': typeof platformRoute
@@ -965,6 +998,7 @@ export interface FileRoutesById {
   '/business/integrations': typeof businessIntegrationsRoute
   '/business/inventory': typeof businessInventoryRoute
   '/business/locations': typeof businessLocationsRoute
+  '/business/marketplace': typeof businessMarketplaceRoute
   '/business/onboarding': typeof businessOnboardingRoute
   '/business/referrals': typeof businessReferralsRoute
   '/business/reports': typeof businessReportsRoute
@@ -981,6 +1015,7 @@ export interface FileRoutesById {
   '/platform/email': typeof platformEmailRoute
   '/platform/finance': typeof platformFinanceRoute
   '/platform/marketing': typeof platformMarketingRoute
+  '/platform/marketplace': typeof platformMarketplaceRoute
   '/platform/operations': typeof platformOperationsRoute
   '/platform/referrals': typeof platformReferralsRoute
   '/platform/releases': typeof platformReleasesRoute
@@ -994,6 +1029,7 @@ export interface FileRoutesById {
   '/platform/users': typeof platformUsersRoute
   '/platform/workforce': typeof platformWorkforceRoute
   '/portal/orders': typeof portalOrdersRoute
+  '/portal/receipts': typeof portalReceiptsRoute
   '/portal/shop': typeof portalShopRoute
   '/portal/statement': typeof portalStatementRoute
   '/pos/back-office': typeof posBackOfficeRoute
@@ -1062,6 +1098,7 @@ export interface FileRouteTypes {
     | '/download'
     | '/forgot-password'
     | '/login'
+    | '/marketplace'
     | '/notifications'
     | '/onboarding'
     | '/platform'
@@ -1081,6 +1118,7 @@ export interface FileRouteTypes {
     | '/business/integrations'
     | '/business/inventory'
     | '/business/locations'
+    | '/business/marketplace'
     | '/business/onboarding'
     | '/business/referrals'
     | '/business/reports'
@@ -1097,6 +1135,7 @@ export interface FileRouteTypes {
     | '/platform/email'
     | '/platform/finance'
     | '/platform/marketing'
+    | '/platform/marketplace'
     | '/platform/operations'
     | '/platform/referrals'
     | '/platform/releases'
@@ -1110,6 +1149,7 @@ export interface FileRouteTypes {
     | '/platform/users'
     | '/platform/workforce'
     | '/portal/orders'
+    | '/portal/receipts'
     | '/portal/shop'
     | '/portal/statement'
     | '/pos/back-office'
@@ -1176,6 +1216,7 @@ export interface FileRouteTypes {
     | '/download'
     | '/forgot-password'
     | '/login'
+    | '/marketplace'
     | '/notifications'
     | '/onboarding'
     | '/platform'
@@ -1195,6 +1236,7 @@ export interface FileRouteTypes {
     | '/business/integrations'
     | '/business/inventory'
     | '/business/locations'
+    | '/business/marketplace'
     | '/business/onboarding'
     | '/business/referrals'
     | '/business/reports'
@@ -1211,6 +1253,7 @@ export interface FileRouteTypes {
     | '/platform/email'
     | '/platform/finance'
     | '/platform/marketing'
+    | '/platform/marketplace'
     | '/platform/operations'
     | '/platform/referrals'
     | '/platform/releases'
@@ -1224,6 +1267,7 @@ export interface FileRouteTypes {
     | '/platform/users'
     | '/platform/workforce'
     | '/portal/orders'
+    | '/portal/receipts'
     | '/portal/shop'
     | '/portal/statement'
     | '/pos/back-office'
@@ -1290,6 +1334,7 @@ export interface FileRouteTypes {
     | '/download'
     | '/forgot-password'
     | '/login'
+    | '/marketplace'
     | '/notifications'
     | '/onboarding'
     | '/platform'
@@ -1309,6 +1354,7 @@ export interface FileRouteTypes {
     | '/business/integrations'
     | '/business/inventory'
     | '/business/locations'
+    | '/business/marketplace'
     | '/business/onboarding'
     | '/business/referrals'
     | '/business/reports'
@@ -1325,6 +1371,7 @@ export interface FileRouteTypes {
     | '/platform/email'
     | '/platform/finance'
     | '/platform/marketing'
+    | '/platform/marketplace'
     | '/platform/operations'
     | '/platform/referrals'
     | '/platform/releases'
@@ -1338,6 +1385,7 @@ export interface FileRouteTypes {
     | '/platform/users'
     | '/platform/workforce'
     | '/portal/orders'
+    | '/portal/receipts'
     | '/portal/shop'
     | '/portal/statement'
     | '/pos/back-office'
@@ -1405,6 +1453,7 @@ export interface RootRouteChildren {
   downloadRoute: typeof downloadRoute
   forgotPasswordRoute: typeof forgotPasswordRoute
   loginRoute: typeof loginRoute
+  marketplaceRoute: typeof marketplaceRoute
   notificationsRoute: typeof notificationsRoute
   onboardingRoute: typeof onboardingRoute
   platformRoute: typeof platformRoute
@@ -1424,6 +1473,7 @@ export interface RootRouteChildren {
   businessIntegrationsRoute: typeof businessIntegrationsRoute
   businessInventoryRoute: typeof businessInventoryRoute
   businessLocationsRoute: typeof businessLocationsRoute
+  businessMarketplaceRoute: typeof businessMarketplaceRoute
   businessOnboardingRoute: typeof businessOnboardingRoute
   businessReferralsRoute: typeof businessReferralsRoute
   businessReportsRoute: typeof businessReportsRoute
@@ -1440,6 +1490,7 @@ export interface RootRouteChildren {
   platformEmailRoute: typeof platformEmailRoute
   platformFinanceRoute: typeof platformFinanceRoute
   platformMarketingRoute: typeof platformMarketingRoute
+  platformMarketplaceRoute: typeof platformMarketplaceRoute
   platformOperationsRoute: typeof platformOperationsRoute
   platformReferralsRoute: typeof platformReferralsRoute
   platformReleasesRoute: typeof platformReleasesRoute
@@ -1453,6 +1504,7 @@ export interface RootRouteChildren {
   platformUsersRoute: typeof platformUsersRoute
   platformWorkforceRoute: typeof platformWorkforceRoute
   portalOrdersRoute: typeof portalOrdersRoute
+  portalReceiptsRoute: typeof portalReceiptsRoute
   portalShopRoute: typeof portalShopRoute
   portalStatementRoute: typeof portalStatementRoute
   posBackOfficeRoute: typeof posBackOfficeRoute
@@ -1561,6 +1613,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof loginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/marketplace': {
+      id: '/marketplace'
+      path: '/marketplace'
+      fullPath: '/marketplace'
+      preLoaderRoute: typeof marketplaceRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/notifications': {
@@ -1696,6 +1755,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof businessLocationsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/business/marketplace': {
+      id: '/business/marketplace'
+      path: '/business/marketplace'
+      fullPath: '/business/marketplace'
+      preLoaderRoute: typeof businessMarketplaceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/business/onboarding': {
       id: '/business/onboarding'
       path: '/business/onboarding'
@@ -1808,6 +1874,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof platformMarketingRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/platform/marketplace': {
+      id: '/platform/marketplace'
+      path: '/platform/marketplace'
+      fullPath: '/platform/marketplace'
+      preLoaderRoute: typeof platformMarketplaceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/platform/operations': {
       id: '/platform/operations'
       path: '/platform/operations'
@@ -1897,6 +1970,13 @@ declare module '@tanstack/react-router' {
       path: '/portal/orders'
       fullPath: '/portal/orders'
       preLoaderRoute: typeof portalOrdersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/portal/receipts': {
+      id: '/portal/receipts'
+      path: '/portal/receipts'
+      fullPath: '/portal/receipts'
+      preLoaderRoute: typeof portalReceiptsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/portal/shop': {
@@ -2309,6 +2389,7 @@ const rootRouteChildren: RootRouteChildren = {
   downloadRoute: downloadRoute,
   forgotPasswordRoute: forgotPasswordRoute,
   loginRoute: loginRoute,
+  marketplaceRoute: marketplaceRoute,
   notificationsRoute: notificationsRoute,
   onboardingRoute: onboardingRoute,
   platformRoute: platformRoute,
@@ -2329,6 +2410,7 @@ const rootRouteChildren: RootRouteChildren = {
   businessIntegrationsRoute: businessIntegrationsRoute,
   businessInventoryRoute: businessInventoryRoute,
   businessLocationsRoute: businessLocationsRoute,
+  businessMarketplaceRoute: businessMarketplaceRoute,
   businessOnboardingRoute: businessOnboardingRoute,
   businessReferralsRoute: businessReferralsRoute,
   businessReportsRoute: businessReportsRoute,
@@ -2345,6 +2427,7 @@ const rootRouteChildren: RootRouteChildren = {
   platformEmailRoute: platformEmailRoute,
   platformFinanceRoute: platformFinanceRoute,
   platformMarketingRoute: platformMarketingRoute,
+  platformMarketplaceRoute: platformMarketplaceRoute,
   platformOperationsRoute: platformOperationsRoute,
   platformReferralsRoute: platformReferralsRoute,
   platformReleasesRoute: platformReleasesRoute,
@@ -2358,6 +2441,7 @@ const rootRouteChildren: RootRouteChildren = {
   platformUsersRoute: platformUsersRoute,
   platformWorkforceRoute: platformWorkforceRoute,
   portalOrdersRoute: portalOrdersRoute,
+  portalReceiptsRoute: portalReceiptsRoute,
   portalShopRoute: portalShopRoute,
   portalStatementRoute: portalStatementRoute,
   posBackOfficeRoute: posBackOfficeRoute,

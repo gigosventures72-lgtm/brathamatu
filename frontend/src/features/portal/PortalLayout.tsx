@@ -6,6 +6,7 @@ import {
   LogOut,
   Menu,
   PackageSearch,
+  Receipt,
   Truck,
   X,
 } from "lucide-react";
@@ -25,11 +26,13 @@ const CUSTOMER_NAV: NavItem[] = [
   { to: "/portal", label: "Dashboard", icon: <LayoutDashboard className="h-4 w-4" /> },
   { to: "/portal/shop", label: "Shop", icon: <PackageSearch className="h-4 w-4" /> },
   { to: "/portal/statement", label: "Statement", icon: <FileText className="h-4 w-4" /> },
+  { to: "/portal/receipts", label: "Receipts", icon: <Receipt className="h-4 w-4" /> },
 ];
 
 const SUPPLIER_NAV: NavItem[] = [
   { to: "/portal", label: "Dashboard", icon: <LayoutDashboard className="h-4 w-4" /> },
   { to: "/portal/orders", label: "Orders", icon: <Truck className="h-4 w-4" /> },
+  { to: "/portal/receipts", label: "Receipts", icon: <Receipt className="h-4 w-4" /> },
 ];
 
 /**
