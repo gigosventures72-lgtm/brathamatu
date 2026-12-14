@@ -377,10 +377,22 @@ export function RecordPurchaseForm({
   const createPurchase = useCreatePosPurchase(tenantId);
   const updatePurchase = useUpdatePosPurchase(tenantId);
   const saving = isEdit ? updatePurchase : createPurchase;
-  const suppliers = usePosSuppliers(tenantId);
   const branches = useBranches(tenantId);
 
   const [supplierId, setSupplierId] = useState(purchase?.supplier_id ?? "");
+  const [supplierLabel, setSupplierLabel] = useState(purchase?.supplier ?? "");
+  const [supplierQuery, setSupplierQuery] = useState("");
+  const [debouncedSupplierQuery, setDebouncedSupplierQuery] = useState("");
+  const [supplierOpen, setSupplierOpen] = useState(false);
+  const supplierSearch = usePosSuppliers(tenantId, {
+    search: debouncedSupplierQuery || undefined,
+    per_page: 20,
+  });
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSupplierQuery(supplierQuery.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [supplierQuery]);
   const [branchId, setBranchId] = useState(purchase?.branch_id ?? "");
   const [status, setStatus] = useState<"ordered" | "received" | "cancelled">(
     purchase?.status === "cancelled" ? "cancelled" : purchase ? "ordered" : "received",
@@ -478,20 +490,82 @@ export function RecordPurchaseForm({
         </Alert>
       )}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Select
-          label="Supplier"
-          name="purchase_supplier"
-          value={supplierId}
-          onChange={(event) => setSupplierId(event.target.value)}
-          hint="Optional — leave empty for cash/open-market purchases."
-        >
-          <option value="">No supplier (optional)</option>
-          {(suppliers.data ?? []).map((supplier) => (
-            <option key={supplier.id} value={supplier.id}>
-              {supplier.name}
-            </option>
-          ))}
-        </Select>
+        <div className="space-y-1.5">
+          <label
+            htmlFor="purchase_supplier_search"
+            className="block text-[13px] font-medium text-ws-muted"
+          >
+            Supplier
+          </label>
+          <div className="relative">
+            {supplierId ? (
+              <div className="flex items-center justify-between rounded-lg border border-ws-line-strong bg-ws-surface px-3 py-2 text-sm">
+                <span className="font-medium text-ws-text">{supplierLabel || "Selected supplier"}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSupplierId("");
+                    setSupplierLabel("");
+                    setSupplierQuery("");
+                  }}
+                  className="text-xs text-ws-muted underline hover:text-ws-text"
+                >
+                  Clear
+                </button>
+              </div>
+            ) : (
+              <>
+                <input
+                  id="purchase_supplier_search"
+                  type="search"
+                  value={supplierQuery}
+                  onChange={(event) => {
+                    setSupplierQuery(event.target.value);
+                    setSupplierOpen(true);
+                  }}
+                  onFocus={() => setSupplierOpen(true)}
+                  onBlur={() => window.setTimeout(() => setSupplierOpen(false), 150)}
+                  placeholder="Search suppliers by name, phone or email…"
+                  className="w-full rounded-lg border border-ws-line-strong bg-ws-surface px-3 py-2 text-sm text-ws-text placeholder:text-ws-faint focus:border-ws-info/60 focus:outline-none"
+                />
+                {supplierOpen && (
+                  <div className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-lg border border-ws-line-strong bg-ws-surface shadow-lg">
+                    {(supplierSearch.data?.suppliers ?? []).length === 0 ? (
+                      <p className="px-3 py-2 text-sm text-ws-faint">
+                        {supplierSearch.isLoading ? "Searching…" : "No matching suppliers"}
+                      </p>
+                    ) : (
+                      (supplierSearch.data?.suppliers ?? []).map((supplier) => (
+                        <button
+                          key={supplier.id}
+                          type="button"
+                          onMouseDown={(event) => event.preventDefault()}
+                          onClick={() => {
+                            setSupplierId(supplier.id);
+                            setSupplierLabel(supplier.name);
+                            setSupplierQuery("");
+                            setSupplierOpen(false);
+                          }}
+                          className="block w-full px-3 py-2 text-left text-sm text-ws-text hover:bg-ws-raised"
+                        >
+                          <span className="font-medium">{supplier.name}</span>
+                          {(supplier.phone || supplier.contact_person) && (
+                            <span className="ml-2 text-xs text-ws-faint">
+                              {supplier.phone ?? supplier.contact_person}
+                            </span>
+                          )}
+                        </button>
+                      ))
+                    )}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+          <p className="text-xs text-ws-faint">
+            Optional — leave empty for cash/open-market purchases.
+          </p>
+        </div>
         <Select
           label="Branch"
           name="purchase_branch"

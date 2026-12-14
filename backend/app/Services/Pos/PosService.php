@@ -35,6 +35,7 @@ use App\Models\User;
 use App\Services\Catalogue\ActivityCatalogueService;
 use App\Services\Notifications\NotificationService;
 use App\Services\Operations\ActivityContextResolver;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
@@ -2151,14 +2152,66 @@ final class PosService
         return $this->supplierPayload($supplier);
     }
 
-    public function listSuppliers(Tenant $tenant): array
+    /**
+     * Paginated supplier directory. Large tenants (tens of thousands of
+     * suppliers) must never load the whole table at once.
+     *
+     * @param  array{search?: ?string, filter?: ?string, status?: ?string}  $filters
+     */
+    public function listSuppliers(Tenant $tenant, array $filters = [], int $perPage = 50): LengthAwarePaginator
     {
-        return PosSupplier::where('tenant_id', $tenant->id)
-            ->where('active', true)
-            ->orderBy('name')
-            ->get()
-            ->map(fn (PosSupplier $supplier) => $this->supplierPayload($supplier))
-            ->all();
+        $query = PosSupplier::where('tenant_id', $tenant->id);
+
+        $status = $filters['status'] ?? 'active';
+        if ($status === 'active') {
+            $query->where('active', true);
+        } elseif ($status === 'inactive') {
+            $query->where('active', false);
+        }
+
+        if (($filters['filter'] ?? '') === 'contact') {
+            $query->where(fn ($inner) => $inner
+                ->where(fn ($c) => $c->whereNotNull('contact_person')->where('contact_person', '!=', ''))
+                ->orWhere(fn ($c) => $c->whereNotNull('phone')->where('phone', '!=', '')));
+        }
+
+        $search = trim((string) ($filters['search'] ?? ''));
+        if ($search !== '') {
+            $like = '%'.$search.'%';
+            $query->where(fn ($inner) => $inner
+                ->where('name', 'like', $like)
+                ->orWhere('contact_person', 'like', $like)
+                ->orWhere('phone', 'like', $like)
+                ->orWhere('email', 'like', $like));
+        }
+
+        $paginator = $query->orderBy('name')->paginate($perPage);
+        $paginator->setCollection(
+            $paginator->getCollection()->map(fn (PosSupplier $supplier) => $this->supplierPayload($supplier))
+        );
+
+        return $paginator;
+    }
+
+    /**
+     * Headline counts for the supplier directory, independent of the
+     * current search/filter so the stat cards stay stable while paging.
+     *
+     * @return array{total: int, with_contact: int, inactive: int}
+     */
+    public function supplierStats(Tenant $tenant): array
+    {
+        $base = PosSupplier::where('tenant_id', $tenant->id);
+
+        return [
+            'total' => (clone $base)->where('active', true)->count(),
+            'with_contact' => (clone $base)->where('active', true)
+                ->where(fn ($inner) => $inner
+                    ->where(fn ($c) => $c->whereNotNull('contact_person')->where('contact_person', '!=', ''))
+                    ->orWhere(fn ($c) => $c->whereNotNull('phone')->where('phone', '!=', '')))
+                ->count(),
+            'inactive' => (clone $base)->where('active', false)->count(),
+        ];
     }
 
     public function supplierProfile(Tenant $tenant, PosSupplier $supplier): array

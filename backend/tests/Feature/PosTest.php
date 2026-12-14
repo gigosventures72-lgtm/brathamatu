@@ -845,6 +845,54 @@ class PosTest extends TestCase
             ->assertCreated();
     }
 
+    public function test_supplier_directory_is_paginated_and_searchable(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner] = $this->tenantWithProduct();
+
+        foreach (range(1, 60) as $index) {
+            $this->as($owner, $tenant)
+                ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/suppliers", [
+                    'name' => "Supplier {$index}",
+                    'phone' => "2547000000{$index}",
+                ])
+                ->assertCreated();
+        }
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/suppliers", [
+                'name' => 'Unique Traders Ltd',
+                'phone' => '254799999999',
+            ])
+            ->assertCreated();
+
+        // First page only carries a page worth of rows, never the whole table.
+        $first = $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/suppliers?per_page=50")
+            ->assertOk()
+            ->assertJsonCount(50, 'data')
+            ->assertJsonPath('meta.total', 61)
+            ->assertJsonPath('meta.last_page', 2)
+            ->json('meta');
+        $this->assertSame(61, $first['stats']['total']);
+
+        $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/suppliers?per_page=50&page=2")
+            ->assertOk()
+            ->assertJsonCount(11, 'data');
+
+        // Search narrows across name, contact, phone and email.
+        $hits = $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/suppliers?search=Unique")
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->json('data');
+        $this->assertSame('Unique Traders Ltd', $hits[0]['name']);
+
+        $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/suppliers?search=25470000007")
+            ->assertOk()
+            ->assertJsonCount(1, 'data');
+    }
+
     public function test_cashier_can_redeem_their_own_cash_difference_after_resolving_it(): void
     {
         ['tenant' => $tenant, 'owner' => $owner] = $this->tenantWithProduct();

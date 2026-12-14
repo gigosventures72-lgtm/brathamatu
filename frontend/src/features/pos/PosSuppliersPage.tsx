@@ -5,6 +5,7 @@ import { ArrowLeft, Building2, KeyRound, Search, Truck, UserCheck } from "lucide
 import {
   Alert,
   Badge,
+  Button,
   Card,
   EmptyState,
   PageHeader,
@@ -32,8 +33,14 @@ export function PosSuppliersPage() {
   const [showFilter, setShowFilter] = useState(urlShow);
   const [notice, setNotice] = useState<string | null>(null);
   const [portalSupplier, setPortalSupplier] = useState<PosSupplier | null>(null);
+  const [page, setPage] = useState(1);
 
-  const suppliers = usePosSuppliers(canManage ? tenantId : undefined);
+  const suppliers = usePosSuppliers(canManage ? tenantId : undefined, {
+    search: debouncedSearch || undefined,
+    filter: showFilter === "contact" ? "contact" : undefined,
+    page,
+    per_page: 50,
+  });
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 300);
@@ -44,33 +51,15 @@ export function PosSuppliersPage() {
     setShowFilter(urlShow);
   }, [urlShow]);
 
-  const rows = useMemo(() => suppliers.data ?? [], [suppliers.data]);
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedSearch, showFilter]);
 
-  const stats = useMemo(
-    () => ({
-      total: rows.length,
-      active: rows.filter((supplier) => supplier.active).length,
-      withContact: rows.filter((supplier) => supplier.contact_person || supplier.phone).length,
-    }),
-    [rows],
-  );
+  const rows = useMemo(() => suppliers.data?.suppliers ?? [], [suppliers.data]);
+  const pagination = suppliers.data?.pagination;
+  const stats = suppliers.data?.stats;
 
-  const filtered = useMemo(() => {
-    const query = debouncedSearch.toLowerCase();
-    const sorted = [...rows]
-      .filter((supplier) => {
-        if (showFilter === "active" && !supplier.active) return false;
-        if (showFilter === "contact" && !(supplier.contact_person || supplier.phone)) return false;
-        return true;
-      })
-      .sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""));
-    if (!query) return sorted;
-    return sorted.filter((supplier) =>
-      [supplier.name, supplier.contact_person, supplier.phone, supplier.email]
-        .filter(Boolean)
-        .some((field) => field!.toLowerCase().includes(query)),
-    );
-  }, [rows, debouncedSearch, showFilter]);
+  const filtered = rows;
 
   if (!canManage) {
     return (
@@ -106,21 +95,21 @@ export function PosSuppliersPage() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <StatCard
           label="Total suppliers"
-          value={stats.total}
+          value={stats?.total ?? 0}
           icon={<Truck />}
           loading={suppliers.isLoading}
           to="/pos/suppliers"
         />
         <StatCard
-          label="Active suppliers"
-          value={stats.active}
+          label="Inactive suppliers"
+          value={stats?.inactive ?? 0}
           icon={<UserCheck />}
           loading={suppliers.isLoading}
-          to="/pos/suppliers?show=active"
+          to="/pos/suppliers"
         />
         <StatCard
           label="With contact details"
-          value={stats.withContact}
+          value={stats?.with_contact ?? 0}
           icon={<Building2 />}
           loading={suppliers.isLoading}
           to="/pos/suppliers?show=contact"
@@ -230,6 +219,30 @@ export function PosSuppliersPage() {
                   </tr>
                 ))}
               </Table>
+            )}
+            {pagination && pagination.last_page > 1 && (
+              <div className="mt-4 flex items-center justify-between border-t border-ws-line pt-3 text-sm text-ws-muted">
+                <span>
+                  Page {pagination.current_page} of {pagination.last_page} · {pagination.total}{" "}
+                  suppliers
+                </span>
+                <div className="flex gap-2">
+                  <Button
+                    variant="secondary"
+                    disabled={pagination.current_page <= 1}
+                    onClick={() => setPage((current) => Math.max(1, current - 1))}
+                  >
+                    Previous
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    disabled={pagination.current_page >= pagination.last_page}
+                    onClick={() => setPage((current) => current + 1)}
+                  >
+                    Next
+                  </Button>
+                </div>
+              </div>
             )}
           </Card>
         </div>

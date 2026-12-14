@@ -267,7 +267,20 @@ final class PosController extends Controller
     {
         $this->assertAnyCan($request, $tenant, ['pos.manage']);
 
-        return ApiResponse::success($pos->listSuppliers($tenant));
+        $perPage = min(max((int) $request->integer('per_page', 50), 1), 100);
+        $paginator = $pos->listSuppliers(
+            $tenant,
+            $request->only(['search', 'filter', 'status']),
+            $perPage,
+        );
+
+        return ApiResponse::success($paginator->items(), 200, [
+            'current_page' => $paginator->currentPage(),
+            'per_page' => $paginator->perPage(),
+            'total' => $paginator->total(),
+            'last_page' => $paginator->lastPage(),
+            'stats' => $pos->supplierStats($tenant),
+        ]);
     }
 
     public function posSummary(Request $request, Tenant $tenant, PosService $pos): JsonResponse

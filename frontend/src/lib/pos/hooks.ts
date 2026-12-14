@@ -366,12 +366,16 @@ export function useVoidPosSale(tenantId: string | undefined) {
   });
 }
 
-export function usePosSuppliers(tenantId: string | null | undefined) {
+export function usePosSuppliers(
+  tenantId: string | null | undefined,
+  params?: { search?: string; filter?: string; page?: number; per_page?: number },
+) {
   return useQuery({
-    queryKey: ["tenants", tenantId, "pos", "suppliers"],
-    queryFn: () => fetchPosSuppliers(tenantId as string),
+    queryKey: ["tenants", tenantId, "pos", "suppliers", params],
+    queryFn: () => fetchPosSuppliers(tenantId as string, params),
     enabled: Boolean(tenantId),
     retry: false,
+    placeholderData: keepPreviousData,
   });
 }
 

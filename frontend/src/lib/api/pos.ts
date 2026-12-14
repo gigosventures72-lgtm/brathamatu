@@ -1218,10 +1218,41 @@ export async function recordPosSalePayment(
   );
 }
 
-export async function fetchPosSuppliers(tenantId: string): Promise<PosSupplier[]> {
-  return z
-    .array(posSupplierSchema)
-    .parse(await api.get<unknown>(`/tenants/${tenantId}/pos/suppliers`));
+export interface PosSupplierPage {
+  suppliers: PosSupplier[];
+  pagination: { current_page: number; per_page: number; total: number; last_page: number };
+  stats: { total: number; with_contact: number; inactive: number };
+}
+
+export async function fetchPosSuppliers(
+  tenantId: string,
+  params?: { search?: string; filter?: string; page?: number; per_page?: number },
+): Promise<PosSupplierPage> {
+  const query = new URLSearchParams();
+  if (params?.search) query.set("search", params.search);
+  if (params?.filter) query.set("filter", params.filter);
+  if (params?.page) query.set("page", String(params.page));
+  if (params?.per_page) query.set("per_page", String(params.per_page));
+  const suffix = query.toString() ? `?${query.toString()}` : "";
+  const { data, meta } = await api.getWithMeta<unknown>(
+    `/tenants/${tenantId}/pos/suppliers${suffix}`,
+  );
+  const extra = meta as Record<string, unknown> | undefined;
+  const stats = (extra?.stats ?? {}) as Record<string, number>;
+  return {
+    suppliers: z.array(posSupplierSchema).parse(data),
+    pagination: {
+      current_page: (extra?.current_page as number) ?? 1,
+      per_page: (extra?.per_page as number) ?? 50,
+      total: (extra?.total as number) ?? 0,
+      last_page: (extra?.last_page as number) ?? 1,
+    },
+    stats: {
+      total: stats.total ?? 0,
+      with_contact: stats.with_contact ?? 0,
+      inactive: stats.inactive ?? 0,
+    },
+  };
 }
 
 export async function createPosSupplier(
