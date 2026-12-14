@@ -792,6 +792,13 @@ export const posCustomerStatementSchema = z.object({
   currency: z.string(),
   generated_at: nullableString,
   entries: z.array(posStatementEntrySchema).default([]),
+  period: z
+    .object({
+      from: nullableString.optional(),
+      to: nullableString.optional(),
+      opening_balance: z.number().optional(),
+    })
+    .optional(),
   totals: z.object({
     billed: z.number(),
     paid: z.number(),
@@ -1366,9 +1373,14 @@ export async function fetchPosCustomerProfile(
 export async function fetchPosCustomerStatement(
   tenantId: string,
   customerId: string,
+  range?: { from?: string; to?: string },
 ): Promise<PosCustomerStatement> {
+  const params = new URLSearchParams();
+  if (range?.from) params.set("from", range.from);
+  if (range?.to) params.set("to", range.to);
+  const query = params.size > 0 ? `?${params.toString()}` : "";
   return posCustomerStatementSchema.parse(
-    await api.get<unknown>(`/tenants/${tenantId}/pos/customers/${customerId}/statement`),
+    await api.get<unknown>(`/tenants/${tenantId}/pos/customers/${customerId}/statement${query}`),
   );
 }
 

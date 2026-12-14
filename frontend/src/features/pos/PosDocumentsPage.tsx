@@ -106,6 +106,8 @@ export function PosDocumentsPage() {
   const [activeTab, setActiveTab] = useState<DocKind>("invoice");
   const currentTab = availableTabs.find((tab) => tab.id === activeTab) ?? availableTabs[0];
   const [search, setSearch] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
   const [generating, setGenerating] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -330,46 +332,62 @@ export function PosDocumentsPage() {
   const matches = (...fields: (string | null | undefined)[]) =>
     !term || fields.filter(Boolean).some((field) => field!.toLowerCase().includes(term));
 
+  const fromTime = fromDate ? new Date(`${fromDate}T00:00:00`).getTime() : null;
+  const toTime = toDate ? new Date(`${toDate}T23:59:59.999`).getTime() : null;
+  const inRange = (value: string | null | undefined) => {
+    if (fromTime === null && toTime === null) return true;
+    if (!value) return false;
+    const time = new Date(value).getTime();
+    if (Number.isNaN(time)) return false;
+    return (fromTime === null || time >= fromTime) && (toTime === null || time <= toTime);
+  };
+
   const invoiceRows = useMemo(
     () =>
       (salesQuery.data ?? []).filter(
         (sale) =>
           sale.status !== "voided" &&
+          inRange(sale.created_at) &&
           matches(sale.reference, sale.receipt_number, sale.customer, sale.user),
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [salesQuery.data, term],
+    [salesQuery.data, term, fromTime, toTime],
   );
 
   const purchaseRows = useMemo(
     () => {
       const all = purchasesQuery.data ?? [];
+      const dated = all.filter((p) => inRange(p.created_at));
       if (currentTab?.id === "goods-received") {
-        return all.filter(
+        return dated.filter(
           (p) => p.status === "received" && matches(p.reference, p.supplier, p.user),
         );
       }
-      return all.filter((p) => matches(p.reference, p.supplier, p.user));
+      return dated.filter((p) => matches(p.reference, p.supplier, p.user));
     }, // eslint-disable-next-line react-hooks/exhaustive-deps
-    [purchasesQuery.data, term, currentTab?.id],
+    [purchasesQuery.data, term, fromTime, toTime, currentTab?.id],
   );
 
   const returnRows = useMemo(
     () =>
-      (returnsQuery.data ?? []).filter((ret) =>
-        matches(ret.reference, ret.sale_reference, ret.user),
+      (returnsQuery.data ?? []).filter(
+        (ret) =>
+          inRange(ret.returned_at) &&
+          matches(ret.reference, ret.sale_reference, ret.user),
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [returnsQuery.data, term],
+    [returnsQuery.data, term, fromTime, toTime],
   );
 
   const transferRows = useMemo(
     () =>
-      (transfersQuery.data ?? []).filter((t) =>
-        matches(t.reference, t.from_branch, t.to_branch, t.user),
+      (transfersQuery.data ?? []).filter(
+        (t) =>
+          inRange(t.shipped_at ?? t.received_at ?? t.created_at) &&
+          matches(t.reference, t.from_branch, t.to_branch, t.user),
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [transfersQuery.data, term],
+    [transfersQuery.data, term, fromTime, toTime],
   );
 
   if (isLoading) {
@@ -458,6 +476,36 @@ export function PosDocumentsPage() {
               placeholder="Reference, name, cashier…"
             />
           </div>
+          <div className="w-40">
+            <Field
+              label="From"
+              name="doc_from"
+              type="date"
+              value={fromDate}
+              onChange={(event) => setFromDate(event.target.value)}
+            />
+          </div>
+          <div className="w-40">
+            <Field
+              label="To"
+              name="doc_to"
+              type="date"
+              min={fromDate || undefined}
+              value={toDate}
+              onChange={(event) => setToDate(event.target.value)}
+            />
+          </div>
+          {(fromDate || toDate) && (
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setFromDate("");
+                setToDate("");
+              }}
+            >
+              Clear dates
+            </Button>
+          )}
         </div>
 
         {activeQuery.isLoading ? (

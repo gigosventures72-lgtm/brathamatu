@@ -21,6 +21,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class CatalogueController extends Controller
@@ -110,6 +111,12 @@ final class CatalogueController extends Controller
     ): StreamedResponse {
         $this->assertCan($request, $tenant, 'catalogue.export');
 
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:120'],
+            'status' => ['nullable', Rule::in(['active', 'inactive', 'discontinued'])],
+            'category' => ['nullable', 'string', 'max:120'],
+        ]);
+
         $fields = array_keys(CatalogueImportProcessor::CANONICAL_FIELDS);
         $user = $request->user();
         $withCost = $user->hasPermission('catalogue.update', $tenant->id);
@@ -129,7 +136,7 @@ final class CatalogueController extends Controller
         $path = $spreadsheet->createWorkbook(
             'Catalogue Export',
             $headers,
-            $this->exportRows($tenant, $fields),
+            $this->exportRows($tenant, $fields, $filters),
         );
 
         return $spreadsheet->download($path, 'catalogue-export.xlsx');
@@ -167,15 +174,31 @@ final class CatalogueController extends Controller
 
     /**
      * @param  array<int, string>  $fields
+     * @param  array{search?: string, status?: string, category?: string}  $filters
      * @return \Generator<int, array<int, scalar|null>>
      */
-    private function exportRows(Tenant $tenant, array $fields): \Generator
+    private function exportRows(Tenant $tenant, array $fields, array $filters = []): \Generator
     {
         $lastId = 0;
         do {
             $products = Product::query()
                 ->where('tenant_id', $tenant->id)
                 ->where('id', '>', $lastId)
+                ->when($filters['search'] ?? null, function ($query, $search): void {
+                    $query->where(function ($inner) use ($search): void {
+                        $inner->where('name', 'like', "%{$search}%")
+                            ->orWhere('brand', 'like', "%{$search}%")
+                            ->orWhereHas('variants', fn ($variant) => $variant
+                                ->where('sku', 'like', "%{$search}%")
+                                ->orWhere('name', 'like', "%{$search}%")
+                                ->orWhere('attributes->subcategory', 'like', "%{$search}%"))
+                            ->orWhereHas('variants.barcodes', fn ($barcode) => $barcode->where('barcode', 'like', "%{$search}%"));
+                    });
+                })
+                ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
+                ->when($filters['category'] ?? null, function ($query, $category): void {
+                    $query->whereHas('category', fn ($inner) => $inner->where('uuid', $category)->orWhere('name', $category));
+                })
                 ->with([
                     'category.parent',
                     'variants.baseUnit',

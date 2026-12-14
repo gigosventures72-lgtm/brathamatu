@@ -835,6 +835,69 @@ class PosCreditExternalSalesTest extends TestCase
         $this->assertEquals(200.0, $statement['totals']['paid']);
     }
 
+    public function test_customer_statement_date_range_folds_prior_activity_into_opening_balance(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variantId, 'customer' => $customerId] = $this->tenantWithProductAndCustomer();
+
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/external-sales", [
+                'customer_id' => $customerId,
+                'payment_method' => 'credit',
+                'items' => [['variant_id' => $variantId, 'quantity' => 1]],
+            ])
+            ->assertCreated()
+            ->json('data');
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/external-sales", [
+                'customer_id' => $customerId,
+                'payment_method' => 'credit',
+                'items' => [['variant_id' => $variantId, 'quantity' => 2]],
+            ])
+            ->assertCreated()
+            ->json('data');
+
+        // First invoice is 5 days old; second + payment are today.
+        $oldestSaleId = PosSale::where('customer_id', PosCustomer::where('uuid', $customerId)->value('id'))
+            ->orderBy('id')
+            ->value('id');
+        PosSale::where('id', $oldestSaleId)->update(['created_at' => now()->subDays(5)]);
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/customers/{$customerId}/payments", [
+                'method' => 'mpesa',
+                'amount' => 200,
+            ])
+            ->assertCreated();
+
+        $from = now()->subDay()->toDateString();
+        $to = now()->toDateString();
+
+        // Invalid range rejected.
+        $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/customers/{$customerId}/statement?from={$to}&to={$from}")
+            ->assertStatus(422);
+
+        $statement = $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/customers/{$customerId}/statement?from={$from}&to={$to}")
+            ->assertOk()
+            ->json('data');
+
+        // The 5-day-old invoice is excluded from entries but folded into the
+        // opening balance (120). In-period: second invoice (240) + two payment
+        // portions (120 + 80) → closing balance 160, same as full statement.
+        $this->assertEquals($from, $statement['period']['from']);
+        $this->assertEquals(120.0, $statement['period']['opening_balance']);
+        $this->assertCount(3, $statement['entries']);
+        $this->assertSame('sale', $statement['entries'][0]['type']);
+        $this->assertEquals(360.0, $statement['entries'][0]['balance']);
+        $this->assertSame('payment', $statement['entries'][1]['type']);
+        $this->assertEquals(240.0, $statement['entries'][1]['balance']);
+        $this->assertSame('payment', $statement['entries'][2]['type']);
+        $this->assertEquals(160.0, $statement['entries'][2]['balance']);
+        $this->assertEquals(160.0, $statement['totals']['closing_balance']);
+        $this->assertEquals(240.0, $statement['totals']['billed']);
+        $this->assertEquals(200.0, $statement['totals']['paid']);
+    }
+
     public function test_pos_summary_reports_today_sales_receivables_and_pending(): void
     {
         ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variantId, 'customer' => $customerId] = $this->tenantWithProductAndCustomer();

@@ -531,11 +531,20 @@ export function usePosCustomers(tenantId: string | null | undefined, search?: st
 export function usePosCustomerStatement(
   tenantId: string | null | undefined,
   customerId: string | null | undefined,
+  range?: { from?: string; to?: string },
   enabled = true,
 ) {
   return useQuery({
-    queryKey: ["tenants", tenantId, "pos", "customer-statement", customerId ?? ""],
-    queryFn: () => fetchPosCustomerStatement(tenantId as string, customerId as string),
+    queryKey: [
+      "tenants",
+      tenantId,
+      "pos",
+      "customer-statement",
+      customerId ?? "",
+      range?.from ?? "",
+      range?.to ?? "",
+    ],
+    queryFn: () => fetchPosCustomerStatement(tenantId as string, customerId as string, range),
     enabled: Boolean(tenantId && customerId) && enabled,
     retry: false,
   });

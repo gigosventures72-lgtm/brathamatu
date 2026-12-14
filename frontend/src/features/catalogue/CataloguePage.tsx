@@ -48,6 +48,13 @@ import {
 import { formatDateTime, formatKes } from "../../lib/formatting";
 import { atOrBelowCostPrice, anyVariantBelowCost } from "../../lib/pricing";
 import { CollapsibleForm } from "../../components/ui";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "../../components/ui/dialog";
 import { CatalogueSetupCard } from "./CatalogueSetupCard";
 
 function describeError(error: unknown): string {
@@ -1809,6 +1816,11 @@ export function CataloguePage() {
   }, [urlTab]);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportSearch, setExportSearch] = useState("");
+  const [exportStatus, setExportStatus] = useState("");
+  const [exportCategory, setExportCategory] = useState("");
+  const exportCategories = useProductCategories(tenantId);
   const [productFormSignal, setProductFormSignal] = useState(0);
 
   if (isLoading) return <PageLoader />;
@@ -1841,8 +1853,14 @@ export function CataloguePage() {
     setExporting(true);
     setExportError(null);
     try {
-      const blob = await api.download(`/tenants/${tenantId}/catalogue/export`);
+      const params = new URLSearchParams();
+      if (exportSearch.trim()) params.set("search", exportSearch.trim());
+      if (exportStatus) params.set("status", exportStatus);
+      if (exportCategory) params.set("category", exportCategory);
+      const query = params.size > 0 ? `?${params.toString()}` : "";
+      const blob = await api.download(`/tenants/${tenantId}/catalogue/export${query}`);
       downloadBlob(blob, "catalogue-export.xlsx");
+      setExportOpen(false);
     } catch (err) {
       setExportError(describeError(err));
     } finally {
@@ -1901,7 +1919,7 @@ export function CataloguePage() {
           </Button>
         )}
         {canExport && (
-          <Button variant="secondary" loading={exporting} onClick={() => void exportCatalogue()}>
+          <Button variant="secondary" onClick={() => setExportOpen(true)}>
             <Download className="h-4 w-4" aria-hidden="true" />
             Export catalogue
           </Button>
@@ -1927,7 +1945,60 @@ export function CataloguePage() {
       />
 
       {summary.isError && <Alert kind="error">The catalogue summary could not be loaded.</Alert>}
-      {exportError && <Alert kind="error">{exportError}</Alert>}
+      {exportError && !exportOpen && <Alert kind="error">{exportError}</Alert>}
+
+      <Dialog open={exportOpen} onOpenChange={setExportOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Export catalogue</DialogTitle>
+            <DialogDescription>
+              Download an Excel file of your products. Leave filters empty to export everything.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <Field
+              label="Search"
+              name="export_search"
+              value={exportSearch}
+              onChange={(event) => setExportSearch(event.target.value)}
+              placeholder="Name, brand, SKU or barcode"
+            />
+            <Select
+              label="Status"
+              name="export_status"
+              value={exportStatus}
+              onChange={(event) => setExportStatus(event.target.value)}
+            >
+              <option value="">All statuses</option>
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+              <option value="discontinued">Discontinued</option>
+            </Select>
+            <Select
+              label="Category"
+              name="export_category"
+              value={exportCategory}
+              onChange={(event) => setExportCategory(event.target.value)}
+            >
+              <option value="">All categories</option>
+              {(exportCategories.data ?? []).map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
+            </Select>
+            {exportError && <Alert kind="error">{exportError}</Alert>}
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" onClick={() => setExportOpen(false)}>
+                Cancel
+              </Button>
+              <Button onClick={() => void exportCatalogue()} loading={exporting}>
+                Download Excel
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {data && (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

@@ -714,7 +714,14 @@ function CustomerStatementDialog({
   customer: PosCustomer;
   onClose: () => void;
 }) {
-  const statementQuery = usePosCustomerStatement(tenantId, customer.id);
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
+  const rangeInvalid = Boolean(fromDate && toDate && fromDate > toDate);
+  const range =
+    !rangeInvalid && (fromDate || toDate)
+      ? { from: fromDate || undefined, to: toDate || undefined }
+      : undefined;
+  const statementQuery = usePosCustomerStatement(tenantId, customer.id, range);
   const statement = statementQuery.data;
   const [shareState, setShareState] = useState<string | null>(null);
   const [docError, setDocError] = useState<string | null>(null);
@@ -743,18 +750,37 @@ function CustomerStatementDialog({
           label: "Closing balance",
           value: formatMoney(statement.totals.closing_balance, currency),
         },
-        { label: "Period", value: "All transactions to date" },
+        {
+          label: "Period",
+          value:
+            statement.period?.from || statement.period?.to
+              ? `${statement.period.from ? formatDate(statement.period.from) : "…"} → ${statement.period.to ? formatDate(statement.period.to) : "…"}`
+              : "All transactions to date",
+        },
       ],
       lines: [],
       ledger: {
         headers: ["Date", "Description", "Debit", "Credit", "Balance"],
-        rows: statement.entries.map((entry) => ({
-          date: entry.date ? formatDate(entry.date) : "—",
-          description: entry.description,
-          debit: entry.debit > 0 ? formatMoney(entry.debit, currency) : "",
-          credit: entry.credit > 0 ? formatMoney(entry.credit, currency) : "",
-          balance: formatMoney(entry.balance, currency),
-        })),
+        rows: [
+          ...(statement.period?.from && statement.period.opening_balance
+            ? [
+                {
+                  date: formatDate(statement.period.from),
+                  description: "Opening balance",
+                  debit: "",
+                  credit: "",
+                  balance: formatMoney(statement.period.opening_balance, currency),
+                },
+              ]
+            : []),
+          ...statement.entries.map((entry) => ({
+            date: entry.date ? formatDate(entry.date) : "—",
+            description: entry.description,
+            debit: entry.debit > 0 ? formatMoney(entry.debit, currency) : "",
+            credit: entry.credit > 0 ? formatMoney(entry.credit, currency) : "",
+            balance: formatMoney(entry.balance, currency),
+          })),
+        ],
       },
       totals: [
         { label: "Total billed", value: formatMoney(statement.totals.billed, currency) },
@@ -813,6 +839,32 @@ function CustomerStatementDialog({
             Date-ordered ledger of invoices, returns, refunds and payments with a running balance.
           </DialogDescription>
         </DialogHeader>
+
+        <div className="grid grid-cols-2 gap-3">
+          <Field
+            label="From"
+            name="statement_from"
+            type="date"
+            value={fromDate}
+            onChange={(event) => setFromDate(event.target.value)}
+          />
+          <Field
+            label="To"
+            name="statement_to"
+            type="date"
+            min={fromDate || undefined}
+            value={toDate}
+            onChange={(event) => setToDate(event.target.value)}
+          />
+        </div>
+        {rangeInvalid && (
+          <Alert kind="error">The &quot;from&quot; date must be on or before the &quot;to&quot; date.</Alert>
+        )}
+        {(fromDate || toDate) && !rangeInvalid && (
+          <p className="-mt-1 text-xs text-ws-faint">
+            Balances include all activity before the start date as an opening balance.
+          </p>
+        )}
 
         {statementQuery.isLoading && <PageLoader label="Building statement…" />}
         {statementQuery.isError && (

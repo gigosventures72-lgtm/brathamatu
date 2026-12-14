@@ -363,6 +363,50 @@ class CatalogueTest extends TestCase
         $this->assertStringContainsString('MAIZE-BEANS', $worksheet);
         $this->assertStringContainsString('Cost price', $worksheet);
         $this->assertStringNotContainsString('Other tenant product', $worksheet);
+
+        // Export filters narrow the workbook the same way the list filters do.
+        $this->as($owner, $tenant)->postJson("/api/v1/tenants/{$tenant->uuid}/products", [
+            'name' => 'Discontinued Widget',
+            'sku' => 'WIDGET-OLD',
+            'base_unit' => 'piece',
+            'status' => 'discontinued',
+        ])->assertCreated();
+
+        $filtered = $this->as($owner, $tenant)
+            ->get("/api/v1/tenants/{$tenant->uuid}/catalogue/export?status=discontinued")
+            ->assertOk();
+        $filteredPath = tempnam(sys_get_temp_dir(), 'catalogue-filtered-');
+        $this->assertNotFalse($filteredPath);
+        file_put_contents($filteredPath, $filtered->streamedContent());
+        $filteredArchive = new ZipArchive;
+        $this->assertSame(true, $filteredArchive->open($filteredPath));
+        $filteredSheet = $filteredArchive->getFromName('xl/worksheets/sheet1.xml');
+        $filteredArchive->close();
+        unlink($filteredPath);
+
+        $this->assertIsString($filteredSheet);
+        $this->assertStringContainsString('Discontinued Widget', $filteredSheet);
+        $this->assertStringNotContainsString('Maize &amp; Beans', $filteredSheet);
+
+        $searched = $this->as($owner, $tenant)
+            ->get("/api/v1/tenants/{$tenant->uuid}/catalogue/export?search=WIDGET-OLD")
+            ->assertOk();
+        $searchedPath = tempnam(sys_get_temp_dir(), 'catalogue-searched-');
+        $this->assertNotFalse($searchedPath);
+        file_put_contents($searchedPath, $searched->streamedContent());
+        $searchedArchive = new ZipArchive;
+        $this->assertSame(true, $searchedArchive->open($searchedPath));
+        $searchedSheet = $searchedArchive->getFromName('xl/worksheets/sheet1.xml');
+        $searchedArchive->close();
+        unlink($searchedPath);
+
+        $this->assertIsString($searchedSheet);
+        $this->assertStringContainsString('WIDGET-OLD', $searchedSheet);
+        $this->assertStringNotContainsString('MAIZE-BEANS', $searchedSheet);
+
+        $this->as($owner, $tenant)
+            ->get("/api/v1/tenants/{$tenant->uuid}/catalogue/export?status=bogus")
+            ->assertStatus(422);
     }
 
     public function test_duplicate_rows_can_be_updated_on_a_second_import(): void

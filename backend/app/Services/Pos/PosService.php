@@ -2903,7 +2903,7 @@ final class PosService
      *
      * @return array<string, mixed>
      */
-    public function customerStatement(Tenant $tenant, PosCustomer $customer): array
+    public function customerStatement(Tenant $tenant, PosCustomer $customer, ?string $from = null, ?string $to = null): array
     {
         abort_unless($customer->tenant_id === $tenant->id, 404);
 
@@ -2990,7 +2990,26 @@ final class PosService
             return $byDate !== 0 ? $byDate : $a['order'] <=> $b['order'];
         });
 
-        $balance = 0.0;
+        // Optional date range: entries before `from` fold into an opening
+        // balance so the running balance stays accurate, and entries after
+        // `to` are excluded entirely.
+        $fromDate = $from !== null ? Carbon::parse($from)->startOfDay() : null;
+        $toDate = $to !== null ? Carbon::parse($to)->endOfDay() : null;
+        $openingBalance = 0.0;
+        if ($fromDate !== null || $toDate !== null) {
+            $entries = array_values(array_filter($entries, function (array $entry) use ($fromDate, $toDate, &$openingBalance): bool {
+                $entryDate = Carbon::parse((string) $entry['date']);
+                if ($fromDate !== null && $entryDate->lt($fromDate)) {
+                    $openingBalance = round($openingBalance + $entry['debit'] - $entry['credit'], 2);
+
+                    return false;
+                }
+
+                return $toDate === null || $entryDate->lte($toDate);
+            }));
+        }
+
+        $balance = $openingBalance;
         $billed = 0.0;
         $paid = 0.0;
         $returned = 0.0;
@@ -3020,6 +3039,11 @@ final class PosService
             'currency' => $sales->first()?->currency ?? 'KES',
             'generated_at' => now()->toIso8601String(),
             'entries' => $ledger,
+            'period' => [
+                'from' => $from,
+                'to' => $to,
+                'opening_balance' => $openingBalance,
+            ],
             'totals' => [
                 'billed' => $billed,
                 'paid' => $paid,
