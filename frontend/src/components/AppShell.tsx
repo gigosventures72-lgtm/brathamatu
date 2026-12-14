@@ -473,6 +473,11 @@ function useNavigation() {
               label: "Team members",
               icon: Users,
             },
+            can("tenant.audit.view") && {
+              to: "/business/audit",
+              label: "Activity log",
+              icon: FileSearch,
+            },
             can("tenant.view") && {
               to: "/business/referrals",
               label: "Referrals",
@@ -582,6 +587,11 @@ function useNavigation() {
             icon: Megaphone,
           },
           ...stocktakeNavSecondary(),
+          can("tenant.audit.view") && {
+            to: "/business/audit",
+            label: "Activity log",
+            icon: FileSearch,
+          },
           can("report.view") && {
             to: "/business/reports",
             label: "Reports & analytics",

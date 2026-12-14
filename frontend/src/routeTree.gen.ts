@@ -37,6 +37,7 @@ import { Route as agentProfileRouteImport } from './routes/agent/profile'
 import { Route as agentReferralsRouteImport } from './routes/agent/referrals'
 import { Route as agentRegisterRouteImport } from './routes/agent/register'
 import { Route as brathamatuPosStocktakingIntegrationRouteImport } from './routes/brathamatu-pos/stocktaking-integration'
+import { Route as businessAuditRouteImport } from './routes/business/audit'
 import { Route as businessCatalogueRouteImport } from './routes/business/catalogue'
 import { Route as businessImportsRouteImport } from './routes/business/imports'
 import { Route as businessIntegrationsRouteImport } from './routes/business/integrations'
@@ -277,6 +278,11 @@ const brathamatuPosStocktakingIntegrationRoute =
     path: '/brathamatu-pos/stocktaking-integration',
     getParentRoute: () => rootRouteImport,
   } as any)
+const businessAuditRoute = businessAuditRouteImport.update({
+  id: '/business/audit',
+  path: '/business/audit',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const businessCatalogueRoute = businessCatalogueRouteImport.update({
   id: '/business/catalogue',
   path: '/business/catalogue',
@@ -822,6 +828,7 @@ export interface FileRoutesByFullPath {
   '/agent/referrals': typeof agentReferralsRoute
   '/agent/register': typeof agentRegisterRoute
   '/brathamatu-pos/stocktaking-integration': typeof brathamatuPosStocktakingIntegrationRoute
+  '/business/audit': typeof businessAuditRoute
   '/business/catalogue': typeof businessCatalogueRoute
   '/business/imports': typeof businessImportsRoute
   '/business/integrations': typeof businessIntegrationsRoute
@@ -950,6 +957,7 @@ export interface FileRoutesByTo {
   '/agent/referrals': typeof agentReferralsRoute
   '/agent/register': typeof agentRegisterRoute
   '/brathamatu-pos/stocktaking-integration': typeof brathamatuPosStocktakingIntegrationRoute
+  '/business/audit': typeof businessAuditRoute
   '/business/catalogue': typeof businessCatalogueRoute
   '/business/imports': typeof businessImportsRoute
   '/business/integrations': typeof businessIntegrationsRoute
@@ -1079,6 +1087,7 @@ export interface FileRoutesById {
   '/agent/referrals': typeof agentReferralsRoute
   '/agent/register': typeof agentRegisterRoute
   '/brathamatu-pos/stocktaking-integration': typeof brathamatuPosStocktakingIntegrationRoute
+  '/business/audit': typeof businessAuditRoute
   '/business/catalogue': typeof businessCatalogueRoute
   '/business/imports': typeof businessImportsRoute
   '/business/integrations': typeof businessIntegrationsRoute
@@ -1209,6 +1218,7 @@ export interface FileRouteTypes {
     | '/agent/referrals'
     | '/agent/register'
     | '/brathamatu-pos/stocktaking-integration'
+    | '/business/audit'
     | '/business/catalogue'
     | '/business/imports'
     | '/business/integrations'
@@ -1337,6 +1347,7 @@ export interface FileRouteTypes {
     | '/agent/referrals'
     | '/agent/register'
     | '/brathamatu-pos/stocktaking-integration'
+    | '/business/audit'
     | '/business/catalogue'
     | '/business/imports'
     | '/business/integrations'
@@ -1465,6 +1476,7 @@ export interface FileRouteTypes {
     | '/agent/referrals'
     | '/agent/register'
     | '/brathamatu-pos/stocktaking-integration'
+    | '/business/audit'
     | '/business/catalogue'
     | '/business/imports'
     | '/business/integrations'
@@ -1594,6 +1606,7 @@ export interface RootRouteChildren {
   agentReferralsRoute: typeof agentReferralsRoute
   agentRegisterRoute: typeof agentRegisterRoute
   brathamatuPosStocktakingIntegrationRoute: typeof brathamatuPosStocktakingIntegrationRoute
+  businessAuditRoute: typeof businessAuditRoute
   businessCatalogueRoute: typeof businessCatalogueRoute
   businessImportsRoute: typeof businessImportsRoute
   businessIntegrationsRoute: typeof businessIntegrationsRoute
@@ -1890,6 +1903,13 @@ declare module '@tanstack/react-router' {
       path: '/brathamatu-pos/stocktaking-integration'
       fullPath: '/brathamatu-pos/stocktaking-integration'
       preLoaderRoute: typeof brathamatuPosStocktakingIntegrationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/business/audit': {
+      id: '/business/audit'
+      path: '/business/audit'
+      fullPath: '/business/audit'
+      preLoaderRoute: typeof businessAuditRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/business/catalogue': {
@@ -2611,6 +2631,7 @@ const rootRouteChildren: RootRouteChildren = {
   agentRegisterRoute: agentRegisterRoute,
   brathamatuPosStocktakingIntegrationRoute:
     brathamatuPosStocktakingIntegrationRoute,
+  businessAuditRoute: businessAuditRoute,
   businessCatalogueRoute: businessCatalogueRoute,
   businessImportsRoute: businessImportsRoute,
   businessIntegrationsRoute: businessIntegrationsRoute,

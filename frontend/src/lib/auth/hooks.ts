@@ -465,6 +465,37 @@ export function useAuditLogs(params: { action?: string; page?: number }) {
   });
 }
 
+export function useTenantAuditLogs(
+  tenantId: string | undefined,
+  params: { action?: string; actor?: string; from?: string; to?: string; page?: number },
+) {
+  return useQuery({
+    queryKey: ["tenants", tenantId, "audit-logs", params],
+    queryFn: async () => {
+      const query = new URLSearchParams();
+      if (params.action) query.set("action", params.action);
+      if (params.actor) query.set("actor", params.actor);
+      if (params.from) query.set("from", params.from);
+      if (params.to) query.set("to", params.to);
+      if (params.page) query.set("page", String(params.page));
+      const { data, meta } = await api.getWithMeta<AuditLog[]>(
+        `/tenants/${tenantId}/audit-logs?${query.toString()}`,
+      );
+      return {
+        logs: data.map((log) => auditLogSchema.parse(log)),
+        pagination: paginatedMetaSchema.parse({
+          current_page: meta?.current_page ?? 1,
+          per_page: meta?.per_page ?? 25,
+          total: meta?.total ?? data.length,
+          last_page: meta?.last_page ?? 1,
+        }),
+      };
+    },
+    enabled: Boolean(tenantId),
+    retry: false,
+  });
+}
+
 export function useSendVerification() {
   return useMutation({
     mutationFn: async () => {

@@ -44,6 +44,7 @@ export const routes = rootRoute("__root.tsx", [
   route("/platform/marketplace", "platform/marketplace.tsx"),
   route("/marketplace", "marketplace.tsx"),
   route("/business/team", "business/team.tsx"),
+  route("/business/audit", "business/audit.tsx"),
   route("/business/marketplace", "business/marketplace.tsx"),
   route("/business/referrals", "business/referrals.tsx"),
   route("/business/locations", "business/locations.tsx"),

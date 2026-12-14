@@ -29,7 +29,7 @@ class RbacSeeder extends Seeder
         'pos.sales.create', 'pos.refund.create', 'pos.shift.open', 'pos.shift.close', 'pos.manage',
         'pos.discount.approve', 'pos.discount.create',
         'report.view', 'report.export',
-        'audit.view', 'settings.manage', 'integration.manage', 'pricing.manage',
+        'audit.view', 'tenant.audit.view', 'settings.manage', 'integration.manage', 'pricing.manage',
         'cms.view', 'cms.edit', 'cms.review', 'cms.publish', 'media.manage', 'seo.manage',
         'blog.manage',
         'integrations.google.manage', 'integrations.meta.manage',
@@ -147,6 +147,19 @@ class RbacSeeder extends Seeder
             $role = Role::firstOrCreate(['slug' => $slug], ['name' => $name, 'scope' => $scope]);
             $ids = Permission::whereIn('slug', $perms)->pluck('id');
             $role->permissions()->sync($ids);
+        }
+
+        // Every tenant workspace role may view its own business audit trail.
+        $auditPermission = Permission::where('slug', 'tenant.audit.view')->first();
+        if ($auditPermission !== null) {
+            Role::whereIn('slug', [
+                'business-owner', 'business-admin', 'business-finance-manager',
+                'branch-manager', 'inventory-manager', 'stock-controller',
+                'department-manager', 'job-requester', 'results-reviewer',
+                'tenant-auditor', 'pos-manager', 'pos-cashier', 'tenant-read-only',
+            ])->get()->each(function (Role $role) use ($auditPermission): void {
+                $role->permissions()->syncWithoutDetaching([$auditPermission->id]);
+            });
         }
     }
 }

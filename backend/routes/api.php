@@ -123,6 +123,7 @@ use App\Http\Controllers\Api\V1\Tenant\StocktakeJobController;
 use App\Http\Controllers\Api\V1\Tenant\StockZoneController;
 use App\Http\Controllers\Api\V1\Tenant\SupportTicketController;
 use App\Http\Controllers\Api\V1\Tenant\TenantActivityController;
+use App\Http\Controllers\Api\V1\Tenant\TenantAuditLogController;
 use App\Http\Controllers\Api\V1\Tenant\TenantController;
 use App\Http\Controllers\Api\V1\Tenant\TenantCountController;
 use App\Http\Controllers\Api\V1\Tenant\TenantDomainController;
@@ -316,6 +317,7 @@ Route::prefix('v1')->group(function (): void {
         Route::delete('/tenants/{tenant:uuid}/activities/{activity:uuid}/terminals/{terminal}', [MixedActivityController::class, 'unassignTerminal']);
         Route::put('/tenants/{tenant:uuid}/activities/{activity:uuid}/catalogue-policy', [MixedActivityController::class, 'cataloguePolicy']);
         Route::post('/tenants/{tenant:uuid}/activity-conflicts/{conflict:uuid}/resolve', [MixedActivityController::class, 'resolveConflict']);
+        Route::get('/tenants/{tenant:uuid}/audit-logs', [TenantAuditLogController::class, 'index']);
         Route::get('/tenants/{tenant:uuid}/members', [TenantMemberController::class, 'index']);
         Route::patch('/tenants/{tenant:uuid}/members/{user:uuid}', [TenantMemberController::class, 'update']);
         Route::delete('/tenants/{tenant:uuid}/members/{user:uuid}', [TenantMemberController::class, 'destroy']);
