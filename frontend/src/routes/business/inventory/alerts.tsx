@@ -1,18 +1,11 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { requireAuth } from "@/app/routeGuards";
-import { AppShell } from "@/components/AppShell";
-import { RequireTenant } from "@/components/Guards";
-import { InventoryAlertsPage } from "@/features/inventory/InventoryAlertsPage";
 
-// Client-only: guards and pages read the stored session from the browser.
+// Alerts now live inside the Inventory page tab; keep this route as a redirect.
 export const Route = createFileRoute("/business/inventory/alerts")({
   ssr: false,
-  beforeLoad: requireAuth,
-  component: () => (
-    <AppShell>
-      <RequireTenant>
-        <InventoryAlertsPage />
-      </RequireTenant>
-    </AppShell>
-  ),
+  beforeLoad: () => {
+    requireAuth();
+    throw redirect({ to: "/business/inventory", search: { tab: "alerts" }, replace: true });
+  },
 });

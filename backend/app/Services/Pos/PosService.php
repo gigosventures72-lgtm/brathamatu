@@ -1525,6 +1525,46 @@ final class PosService
     }
 
     /**
+     * Alert tenant admins whenever a completed sale is voided, so stock
+     * restoration and revenue reversal are never silent.
+     */
+    private function notifyVoidSaleAdmins(Tenant $tenant, PosSale $sale, User $user, ?string $reason): void
+    {
+        $admins = User::query()
+            ->whereHas('memberships', fn ($query) => $query
+                ->where('tenant_id', $tenant->id)
+                ->where('status', 'active'))
+            ->whereHas('roles', fn ($query) => $query
+                ->where('user_roles.tenant_id', $tenant->id)
+                ->whereIn('roles.slug', ['business-owner', 'business-admin', 'pos-manager']))
+            ->get();
+
+        if ($admins->isEmpty()) {
+            return;
+        }
+
+        $this->notifications->notify(
+            $admins,
+            'pos_alerts',
+            "Sale voided — {$sale->reference}",
+            "{$user->name} voided sale {$sale->reference} for "
+                .number_format((float) $sale->total_amount, 2)
+                .($reason ? " — reason: {$reason}." : '.'),
+            [
+                'event' => 'pos_sale_voided',
+                'sale_id' => $sale->uuid,
+                'sale_reference' => $sale->reference,
+                'receipt_number' => $sale->receipt_number,
+                'total_amount' => (float) $sale->total_amount,
+                'currency' => $sale->currency,
+                'voided_by' => $user->name,
+                'reason' => $reason,
+            ],
+            $tenant->id,
+        );
+    }
+
+    /**
      * Collect money owed on a credit sale. Cash collections are attributed to
      * the tenant's currently open shift so drawer reconciliation stays correct.
      * Payments may exceed the sale balance — the surplus becomes credit on the
@@ -3093,6 +3133,8 @@ final class PosService
             }
 
             $sale->update(['status' => 'voided']);
+
+            $this->notifyVoidSaleAdmins($tenant, $sale, $user, $reason);
 
             PosReceipt::create([
                 'tenant_id' => $tenant->id,

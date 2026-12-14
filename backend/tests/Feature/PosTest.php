@@ -805,6 +805,11 @@ class PosTest extends TestCase
             'sale_id' => PosSale::where('uuid', $sale['id'])->value('id'),
             'type' => 'void',
         ]);
+        $this->assertDatabaseHas('notifications', [
+            'tenant_id' => $tenant->id,
+            'user_id' => $owner->id,
+            'type' => 'pos_alerts',
+        ]);
 
         $this->as($owner, $tenant)
             ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/shifts/{$shift['id']}/reconciliation")

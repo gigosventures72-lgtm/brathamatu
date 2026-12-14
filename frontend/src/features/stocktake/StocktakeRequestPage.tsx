@@ -660,8 +660,8 @@ export function StocktakeRequestPage({ mode }: { mode: "create" | "edit" }) {
                   </Button>
                 </div>
                 <p className="text-xs text-gray-500">
-                  Submitting locks the request for review. BrathaMatu may ask for clarification and
-                  will issue a quote.
+                  This request will be sent to BrathaMatu for review. Submitting locks the request —
+                  BrathaMatu may ask for clarification and will issue a quote.
                 </p>
               </>
             )}

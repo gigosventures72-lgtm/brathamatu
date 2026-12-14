@@ -504,11 +504,6 @@ function useNavigation() {
               label: "Reports & analytics",
               icon: BarChart3,
             },
-            can("inventory.view") && {
-              to: "/business/inventory/alerts",
-              label: "Inventory alerts",
-              icon: Bell,
-            },
           ]),
         },
         {
@@ -554,11 +549,6 @@ function useNavigation() {
             to: "/business/inventory",
             label: "Inventory",
             icon: Package,
-          },
-          can("inventory.view") && {
-            to: "/business/inventory/alerts",
-            label: "Inventory alerts",
-            icon: Bell,
           },
           can("integration.manage") && {
             to: "/business/integrations",
@@ -1664,11 +1654,13 @@ export function AppShell({
                 <Link
                   to="/notifications"
                   aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
-                  className="relative flex h-8 w-8 items-center justify-center rounded-full text-ws-muted hover:bg-ws-raised hover:text-ws-text"
+                  className={`relative flex h-8 w-8 items-center justify-center rounded-full transition hover:bg-ws-raised ${
+                    unread > 0 ? "text-red-500" : "text-ws-muted hover:text-ws-text"
+                  }`}
                 >
                   <Bell className="h-4 w-4" />
                   {unread > 0 && (
-                    <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-ws-gold px-1 text-[9px] font-bold text-ws-gold-ink shadow-ws-glow">
+                    <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white shadow-ws-glow">
                       {unread > 99 ? "99+" : unread}
                     </span>
                   )}

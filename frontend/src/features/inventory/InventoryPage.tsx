@@ -49,8 +49,9 @@ import {
 } from "../../lib/auth/hooks";
 import { formatDateTime, formatKes } from "../../lib/formatting";
 import { CollapsibleForm } from "../../components/ui";
+import { InventoryAlertsContent } from "./InventoryAlertsPage";
 
-type Tab = "overview" | "balances" | "movements" | "snapshots" | "tracking";
+type Tab = "overview" | "balances" | "movements" | "snapshots" | "tracking" | "alerts";
 
 function describeError(error: unknown): string {
   if (error instanceof ApiError) {
@@ -204,7 +205,7 @@ function OverviewPanel({
           label="Expiry watch"
           value={stats.expiring_batches}
           hint={`${stats.expired_batches} expired · ${stats.serials_in_stock} serials in stock`}
-          to="/business/inventory/alerts"
+          to="/business/inventory?tab=alerts"
         />
       </div>
 
@@ -1903,7 +1904,7 @@ export function InventoryPage() {
   const searchParams = useRouteSearch();
   const urlTab = typeof searchParams.tab === "string" ? searchParams.tab : "";
   const [tab, setTab] = useState<Tab>(() =>
-    (["overview", "balances", "movements", "snapshots", "tracking"] as const).includes(
+    (["overview", "balances", "movements", "snapshots", "tracking", "alerts"] as const).includes(
       urlTab as Tab,
     )
       ? (urlTab as Tab)
@@ -1912,7 +1913,7 @@ export function InventoryPage() {
 
   useEffect(() => {
     if (
-      (["overview", "balances", "movements", "snapshots", "tracking"] as const).includes(
+      (["overview", "balances", "movements", "snapshots", "tracking", "alerts"] as const).includes(
         urlTab as Tab,
       )
     ) {
@@ -1939,6 +1940,7 @@ export function InventoryPage() {
     { key: "movements", label: "Movements" },
     { key: "snapshots", label: "Cut-offs & snapshots" },
     { key: "tracking", label: "Batches & serials" },
+    { key: "alerts", label: "Alerts" },
   ];
 
   return (
@@ -1992,6 +1994,7 @@ export function InventoryPage() {
         </>
       )}
       {tab === "tracking" && <TrackingPanel tenantId={tenantId} />}
+      {tab === "alerts" && <InventoryAlertsContent />}
     </div>
   );
 }

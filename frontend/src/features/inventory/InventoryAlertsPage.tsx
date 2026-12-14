@@ -67,7 +67,7 @@ function alertTone(category: AlertCategory | null): "gray" | "green" | "red" | "
   return "gray";
 }
 
-export function InventoryAlertsPage() {
+export function InventoryAlertsContent() {
   const { data: user, isLoading } = useCurrentUser();
   const tenantId = user?.current_tenant?.id;
   const isPosTenant = user?.current_tenant?.operating_mode === "brathamatu_pos";
@@ -190,11 +190,6 @@ export function InventoryAlertsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Inventory alerts"
-        description="Stock that is out, below reorder level, or close to expiry — backed by live inventory balances."
-      />
-
       <Card
         title="Stock alerts"
         actions={
@@ -415,6 +410,18 @@ export function InventoryAlertsPage() {
           </>
         )}
       </Card>
+    </div>
+  );
+}
+
+export function InventoryAlertsPage() {
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Inventory alerts"
+        description="Stock that is out, below reorder level, or close to expiry — backed by live inventory balances."
+      />
+      <InventoryAlertsContent />
     </div>
   );
 }

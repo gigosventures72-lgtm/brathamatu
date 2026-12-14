@@ -459,7 +459,7 @@ export function DashboardPage() {
         label: "Expired stock batches",
         detail: "Write off or quarantine expired batches",
         count: stats?.expired_batches ?? 0,
-        to: "/business/inventory/alerts",
+        to: "/business/inventory?tab=alerts",
         icon: <Package />,
         tone: "danger",
       });
@@ -470,7 +470,7 @@ export function DashboardPage() {
         label: "Batches expiring soon",
         detail: "Plan markdowns or transfers before expiry",
         count: stats?.expiring_batches ?? 0,
-        to: "/business/inventory/alerts",
+        to: "/business/inventory?tab=alerts",
         icon: <CalendarClock />,
         tone: "warning",
       });
