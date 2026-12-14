@@ -70,6 +70,7 @@ import {
   type PosActivityList,
   type PosFraudFilters,
   type PosProductSearch,
+  type RecordCustomerPaymentInput,
   type RecordSalePaymentInput,
   type SaveDiscountPolicyInput,
   type UpdateCustomerInput,
@@ -332,7 +333,7 @@ export function useRecordPosCustomerPayment(tenantId: string | undefined) {
   const queryClient = useQueryClient();
   return useMutation({
     meta: { successMessage: "Payment recorded" },
-    mutationFn: (vars: { customerId: string; input: RecordSalePaymentInput }) =>
+    mutationFn: (vars: { customerId: string; input: RecordCustomerPaymentInput }) =>
       recordPosCustomerPayment(tenantId as string, vars.customerId, vars.input),
     onSuccess: () => {
       void queryClient.invalidateQueries({

@@ -634,6 +634,123 @@ class PosCreditExternalSalesTest extends TestCase
         $this->assertEquals(500.0, (float) $payment->amount);
     }
 
+    public function test_mixed_customer_payment_splits_tenders_and_keeps_method_details(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variantId, 'customer' => $customerId] = $this->tenantWithProductAndCustomer();
+        $this->openTill($tenant, $owner);
+
+        $sale = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/external-sales", [
+                'customer_id' => $customerId,
+                'payment_method' => 'credit',
+                'items' => [['variant_id' => $variantId, 'quantity' => 2]],
+            ])
+            ->assertCreated()
+            ->json('data');
+        $this->assertEquals(240.0, $sale['balance_due']);
+
+        // Mixed tender: 100 cash + 140 M-Pesa settles the 240 invoice.
+        $result = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/customers/{$customerId}/payments", [
+                'payments' => [
+                    ['method' => 'cash', 'amount' => 100, 'reference' => 'CASH-1'],
+                    ['method' => 'mpesa', 'amount' => 140, 'reference' => 'QGH7X2', 'phone' => '0712345678'],
+                ],
+            ])
+            ->assertCreated()
+            ->json('data');
+
+        // Each tender allocates separately: cash 100 + M-Pesa 140 on the sale.
+        $this->assertCount(2, $result['allocated']);
+        $this->assertSame($sale['id'], $result['allocated'][0]['sale_id']);
+        $this->assertEquals(100.0, $result['allocated'][0]['amount']);
+        $this->assertSame($sale['id'], $result['allocated'][1]['sale_id']);
+        $this->assertEquals(140.0, $result['allocated'][1]['amount']);
+        $this->assertEquals(0.0, $result['unallocated']);
+        $this->assertEquals(0.0, $result['balance']);
+
+        $payments = PosSalePayment::where('sale_id', PosSale::where('uuid', $sale['id'])->value('id'))
+            ->where('collection_type', 'credit_collection')
+            ->orderBy('amount')
+            ->get();
+        $this->assertCount(2, $payments);
+        $cash = $payments->firstWhere('method', 'cash');
+        $mpesa = $payments->firstWhere('method', 'mpesa');
+        $this->assertEquals(100.0, (float) $cash->amount);
+        $this->assertSame('CASH-1', $cash->reference);
+        $this->assertNotNull($cash->shift_id);
+        $this->assertEquals(140.0, (float) $mpesa->amount);
+        $this->assertSame('QGH7X2', $mpesa->reference);
+        $this->assertSame('0712345678', $mpesa->phone);
+
+        $saleAfter = $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/sales/{$sale['id']}")
+            ->assertOk()
+            ->json('data');
+        $this->assertSame('paid', $saleAfter['payment_status']);
+
+        // Validation: mixed list needs 2+ tenders with distinct methods.
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/customers/{$customerId}/payments", [
+                'payments' => [['method' => 'cash', 'amount' => 50]],
+            ])
+            ->assertStatus(422);
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/customers/{$customerId}/payments", [
+                'payments' => [
+                    ['method' => 'cash', 'amount' => 30],
+                    ['method' => 'cash', 'amount' => 20],
+                ],
+            ])
+            ->assertStatus(422);
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/customers/{$customerId}/payments", [
+                'payments' => [
+                    ['method' => 'cash', 'amount' => 30],
+                    ['method' => 'mpesa', 'amount' => 0],
+                ],
+            ])
+            ->assertStatus(422);
+    }
+
+    public function test_mixed_customer_payment_surplus_becomes_unallocated_credit(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variantId, 'customer' => $customerId] = $this->tenantWithProductAndCustomer();
+        $this->openTill($tenant, $owner);
+
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/external-sales", [
+                'customer_id' => $customerId,
+                'payment_method' => 'credit',
+                'items' => [['variant_id' => $variantId, 'quantity' => 1]],
+            ])
+            ->assertCreated();
+
+        // 200 collected against a 120 invoice: 120 allocated, 80 surplus as
+        // unallocated credit — split across two tenders with no shift needed
+        // for the M-Pesa portion but required for cash.
+        $result = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/customers/{$customerId}/payments", [
+                'payments' => [
+                    ['method' => 'card', 'amount' => 120, 'reference' => 'CARD-9'],
+                    ['method' => 'mpesa', 'amount' => 80, 'phone' => '0722000111'],
+                ],
+            ])
+            ->assertCreated()
+            ->json('data');
+
+        $this->assertEquals(120.0, array_sum(array_column($result['allocated'], 'amount')));
+        $this->assertEquals(80.0, $result['unallocated']);
+        $this->assertEquals(-80.0, $result['balance']);
+
+        $surplus = PosSalePayment::whereNull('sale_id')
+            ->where('customer_id', PosCustomer::where('uuid', $customerId)->value('id'))
+            ->firstOrFail();
+        $this->assertSame('mpesa', $surplus->method);
+        $this->assertEquals(80.0, (float) $surplus->amount);
+        $this->assertSame('0722000111', $surplus->phone);
+    }
+
     public function test_customer_statement_is_date_ordered_with_running_balance(): void
     {
         ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variantId, 'customer' => $customerId] = $this->tenantWithProductAndCustomer();

@@ -714,10 +714,16 @@ export function RecordCustomerPaymentDialog({
 }) {
   const recordPayment = useRecordPosCustomerPayment(tenantId);
   const [selectedId, setSelectedId] = useState(customer?.id ?? "");
-  const [method, setMethod] = useState<"cash" | "mpesa" | "card">("cash");
+  const [method, setMethod] = useState<"cash" | "mpesa" | "card" | "mixed">("cash");
   const [amount, setAmount] = useState("");
   const [reference, setReference] = useState("");
   const [phone, setPhone] = useState("");
+  const [split, setSplit] = useState<
+    Array<{ method: "cash" | "mpesa" | "card"; amount: string; reference: string; phone: string }>
+  >([
+    { method: "cash", amount: "", reference: "", phone: "" },
+    { method: "mpesa", amount: "", reference: "", phone: "" },
+  ]);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
 
@@ -736,15 +742,53 @@ export function RecordCustomerPaymentDialog({
       setError("Enter a payment amount greater than zero.");
       return;
     }
+
+    let input:
+      | { method: "cash" | "mpesa" | "card"; amount: number; reference?: string; phone?: string }
+      | {
+          payments: Array<{
+            method: "cash" | "mpesa" | "card";
+            amount: number;
+            reference?: string;
+            phone?: string;
+          }>;
+        };
+    if (method === "mixed") {
+      const tenders = split.map((row) => ({
+        method: row.method,
+        amount: Math.round(Number(row.amount || 0) * 100) / 100,
+        reference: row.reference.trim() || undefined,
+        phone: row.method === "mpesa" ? row.phone.trim() || undefined : undefined,
+      }));
+      if (tenders.some((tender) => !Number.isFinite(tender.amount) || tender.amount <= 0)) {
+        setError("Enter an amount greater than zero for every split tender.");
+        return;
+      }
+      if (new Set(tenders.map((tender) => tender.method)).size !== tenders.length) {
+        setError("Each split tender must use a different payment method.");
+        return;
+      }
+      const splitTotal = tenders.reduce((sum, tender) => sum + tender.amount, 0);
+      if (Math.abs(splitTotal - value) > 0.005) {
+        setError(
+          `Split tenders total ${formatMoney(splitTotal, currency)} — they must equal the payment amount ${formatMoney(value, currency)}.`,
+        );
+        return;
+      }
+      input = { payments: tenders };
+    } else {
+      input = {
+        method,
+        amount: Math.round(value * 100) / 100,
+        reference: reference.trim() || undefined,
+        phone: method === "mpesa" ? phone.trim() || undefined : undefined,
+      };
+    }
+
     recordPayment.mutate(
       {
         customerId: activeCustomer.id,
-        input: {
-          method,
-          amount: Math.round(value * 100) / 100,
-          reference: reference.trim() || undefined,
-          phone: method === "mpesa" ? phone.trim() || undefined : undefined,
-        },
+        input,
       },
       {
         onSuccess: (data) => {
@@ -806,11 +850,12 @@ export function RecordCustomerPaymentDialog({
         <Select
           label="Method"
           value={method}
-          onChange={(event) => setMethod(event.target.value as "cash" | "mpesa" | "card")}
+          onChange={(event) => setMethod(event.target.value as typeof method)}
         >
           <option value="cash">Cash</option>
           <option value="mpesa">M-Pesa</option>
           <option value="card">Card</option>
+          <option value="mixed">Mixed (split tender)</option>
         </Select>
         <Field
           label="Amount"
@@ -822,26 +867,139 @@ export function RecordCustomerPaymentDialog({
           onChange={(event) => setAmount(event.target.value)}
           placeholder="0.00"
         />
-        {method === "mpesa" && (
-          <Field
-            label="M-Pesa phone"
-            name="customer_payment_phone"
-            value={phone}
-            onChange={(event) => setPhone(event.target.value)}
-            placeholder="07XX XXX XXX"
-          />
-        )}
-        <Field
-          label="Reference"
-          name="customer_payment_reference"
-          value={reference}
-          onChange={(event) => setReference(event.target.value)}
-          placeholder="Receipt / transaction ref (optional)"
-        />
-        {method === "cash" && (
-          <p className="text-xs text-ws-faint">
-            Cash collections are recorded against your currently open shift.
-          </p>
+        {method === "mixed" ? (
+          <div className="space-y-3 rounded-xl border border-ws-line p-3">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-bold uppercase tracking-wide text-ws-muted">
+                Split tender
+              </p>
+              <Button
+                variant="secondary"
+                disabled={split.length >= 3}
+                onClick={() =>
+                  setSplit((current) => [
+                    ...current,
+                    { method: "card", amount: "", reference: "", phone: "" },
+                  ])
+                }
+              >
+                Add method
+              </Button>
+            </div>
+            {split.map((row, index) => (
+              <div
+                key={index}
+                className="grid grid-cols-1 items-end gap-2 rounded-lg border border-ws-line p-2 sm:grid-cols-2"
+              >
+                <Select
+                  label={`Method ${index + 1}`}
+                  name={`split_method_${index}`}
+                  value={row.method}
+                  onChange={(event) =>
+                    setSplit((current) =>
+                      current.map((item, position) =>
+                        position === index
+                          ? {
+                              ...item,
+                              method: event.target.value as typeof row.method,
+                              phone: event.target.value === "mpesa" ? item.phone : "",
+                            }
+                          : item,
+                      ),
+                    )
+                  }
+                >
+                  <option value="cash">Cash</option>
+                  <option value="mpesa">M-Pesa</option>
+                  <option value="card">Card</option>
+                </Select>
+                <Field
+                  label={`Amount ${index + 1}`}
+                  name={`split_amount_${index}`}
+                  type="number"
+                  min={0}
+                  step="any"
+                  value={row.amount}
+                  onChange={(event) =>
+                    setSplit((current) =>
+                      current.map((item, position) =>
+                        position === index ? { ...item, amount: event.target.value } : item,
+                      ),
+                    )
+                  }
+                />
+                <Field
+                  label={`Reference ${index + 1}`}
+                  name={`split_reference_${index}`}
+                  value={row.reference}
+                  onChange={(event) =>
+                    setSplit((current) =>
+                      current.map((item, position) =>
+                        position === index ? { ...item, reference: event.target.value } : item,
+                      ),
+                    )
+                  }
+                  placeholder="Optional"
+                />
+                {row.method === "mpesa" && (
+                  <Field
+                    label={`M-Pesa phone ${index + 1}`}
+                    name={`split_phone_${index}`}
+                    value={row.phone}
+                    onChange={(event) =>
+                      setSplit((current) =>
+                        current.map((item, position) =>
+                          position === index ? { ...item, phone: event.target.value } : item,
+                        ),
+                      )
+                    }
+                    placeholder="07XX XXX XXX"
+                  />
+                )}
+                <Button
+                  variant="ghost"
+                  disabled={split.length <= 2}
+                  onClick={() =>
+                    setSplit((current) => current.filter((_, position) => position !== index))
+                  }
+                >
+                  Remove
+                </Button>
+              </div>
+            ))}
+            <p className="text-xs text-ws-faint">
+              Split total:{" "}
+              {formatMoney(
+                split.reduce((sum, row) => sum + (Number(row.amount) || 0), 0),
+                currency,
+              )}{" "}
+              of {formatMoney(Number(amount) || 0, currency)}.
+            </p>
+          </div>
+        ) : (
+          <>
+            {method === "mpesa" && (
+              <Field
+                label="M-Pesa phone"
+                name="customer_payment_phone"
+                value={phone}
+                onChange={(event) => setPhone(event.target.value)}
+                placeholder="07XX XXX XXX"
+              />
+            )}
+            <Field
+              label="Reference"
+              name="customer_payment_reference"
+              value={reference}
+              onChange={(event) => setReference(event.target.value)}
+              placeholder="Receipt / transaction ref (optional)"
+            />
+            {method === "cash" && (
+              <p className="text-xs text-ws-faint">
+                Cash collections are recorded against your currently open shift.
+              </p>
+            )}
+          </>
         )}
 
         <div className="flex justify-end gap-2">

@@ -604,6 +604,27 @@ export const recordSalePaymentInputSchema = z.object({
 });
 export type RecordSalePaymentInput = z.infer<typeof recordSalePaymentInputSchema>;
 
+export const customerPaymentTenderSchema = z.object({
+  method: z.enum(["cash", "mpesa", "card"]),
+  amount: z.number().positive("Each tender amount must be greater than zero"),
+  reference: z.string().max(100).optional(),
+  phone: z.string().max(30).optional(),
+});
+export type CustomerPaymentTender = z.infer<typeof customerPaymentTenderSchema>;
+
+export const recordCustomerPaymentInputSchema = z
+  .object({
+    method: z.enum(["cash", "mpesa", "card"]).optional(),
+    amount: z.number().positive().optional(),
+    reference: z.string().max(100).optional(),
+    phone: z.string().max(30).optional(),
+    payments: z.array(customerPaymentTenderSchema).min(2).max(3).optional(),
+  })
+  .refine((value) => (value.payments?.length ? true : Boolean(value.method && value.amount)), {
+    message: "Provide a payment method and amount, or a split payment list.",
+  });
+export type RecordCustomerPaymentInput = z.infer<typeof recordCustomerPaymentInputSchema>;
+
 export const createSupplierInputSchema = z.object({
   name: z.string().min(1, "Supplier name is required").max(200),
   contact_person: z.string().max(200).optional(),
@@ -1354,9 +1375,9 @@ export async function fetchPosCustomerStatement(
 export async function recordPosCustomerPayment(
   tenantId: string,
   customerId: string,
-  input: RecordSalePaymentInput,
+  input: RecordCustomerPaymentInput,
 ): Promise<PosCustomerPaymentResult> {
-  recordSalePaymentInputSchema.parse(input);
+  recordCustomerPaymentInputSchema.parse(input);
   return posCustomerPaymentResultSchema.parse(
     await api.post<unknown>(`/tenants/${tenantId}/pos/customers/${customerId}/payments`, input),
   );

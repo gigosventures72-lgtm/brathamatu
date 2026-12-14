@@ -1578,25 +1578,65 @@ final class PosService
     {
         abort_unless($customer->tenant_id === $tenant->id, 404);
 
-        $amount = round((float) $data['amount'], 2);
-        if ($amount <= 0) {
-            throw ValidationException::withMessages(['amount' => ['Payment amount must be greater than zero.']]);
+        // A collection can be a single tender or a mixed split (cash + M-Pesa
+        // + card). Each tender is allocated independently so every payment row
+        // keeps its own method, reference and phone for reconciliation.
+        $tenders = [];
+        if (! empty($data['payments']) && is_array($data['payments'])) {
+            foreach ($data['payments'] as $payment) {
+                $tenders[] = [
+                    'method' => (string) ($payment['method'] ?? ''),
+                    'amount' => round((float) ($payment['amount'] ?? 0), 2),
+                    'reference' => $payment['reference'] ?? null,
+                    'phone' => $payment['phone'] ?? null,
+                ];
+            }
+        } else {
+            $tenders[] = [
+                'method' => (string) ($data['method'] ?? ''),
+                'amount' => round((float) ($data['amount'] ?? 0), 2),
+                'reference' => $data['reference'] ?? null,
+                'phone' => $data['phone'] ?? null,
+            ];
         }
 
-        $method = (string) $data['method'];
-        if ($method === 'cash' && $this->latestOpenShift($tenant) === null) {
+        foreach ($tenders as $tender) {
+            if (! in_array($tender['method'], ['cash', 'mpesa', 'card'], true)) {
+                throw ValidationException::withMessages(['payments' => ['Each payment needs a cash, M-Pesa or card method.']]);
+            }
+            if ($tender['amount'] <= 0) {
+                throw ValidationException::withMessages(['payments' => ['Each payment amount must be greater than zero.']]);
+            }
+        }
+
+        if (collect($tenders)->contains(fn (array $tender): bool => $tender['method'] === 'cash')
+            && $this->latestOpenShift($tenant) === null) {
             throw ValidationException::withMessages([
                 'shift' => ['Open a shift before recording a cash collection.'],
             ]);
         }
 
-        return DB::transaction(function () use ($tenant, $customer, $data, $user, $method, $amount): array {
-            $result = $this->allocateCustomerPayment($tenant, $customer, null, $amount, $method, $data, $user);
+        return DB::transaction(function () use ($tenant, $customer, $tenders, $user): array {
+            $allocated = [];
+            $unallocated = 0.0;
+            foreach ($tenders as $tender) {
+                $result = $this->allocateCustomerPayment(
+                    $tenant,
+                    $customer,
+                    null,
+                    $tender['amount'],
+                    $tender['method'],
+                    $tender,
+                    $user,
+                );
+                $allocated = array_merge($allocated, $result['allocated']);
+                $unallocated = round($unallocated + $result['unallocated'], 2);
+            }
 
             return [
                 'customer_id' => $customer->uuid,
-                'allocated' => $result['allocated'],
-                'unallocated' => $result['unallocated'],
+                'allocated' => $allocated,
+                'unallocated' => $unallocated,
                 'balance' => $this->customerCreditBalance($customer->fresh()),
             ];
         });

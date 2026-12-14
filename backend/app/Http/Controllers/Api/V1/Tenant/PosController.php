@@ -502,10 +502,15 @@ final class PosController extends Controller
         $this->assertAnyCan($request, $tenant, ['pos.sales.create', 'pos.manage']);
         abort_unless($customer->tenant_id === $tenant->id, 404);
         $data = $request->validate([
-            'method' => ['required', 'string', 'in:cash,mpesa,card'],
-            'amount' => ['required', 'numeric', 'gt:0'],
+            'method' => ['required_without:payments', 'string', 'in:cash,mpesa,card'],
+            'amount' => ['required_without:payments', 'numeric', 'gt:0'],
             'reference' => ['nullable', 'string', 'max:100'],
             'phone' => ['nullable', 'string', 'max:30'],
+            'payments' => ['nullable', 'array', 'min:2', 'max:3'],
+            'payments.*.method' => ['required', 'string', 'in:cash,mpesa,card', 'distinct'],
+            'payments.*.amount' => ['required', 'numeric', 'gt:0'],
+            'payments.*.reference' => ['nullable', 'string', 'max:100'],
+            'payments.*.phone' => ['nullable', 'string', 'max:30'],
         ]);
 
         return ApiResponse::success($pos->recordCustomerPayment($tenant, $customer, $data, $request->user()), 201);
