@@ -462,7 +462,9 @@ final class PosController extends Controller
 
     public function updateCustomer(Request $request, Tenant $tenant, PosCustomer $customer, PosService $pos): JsonResponse
     {
-        $this->assertAnyCan($request, $tenant, ['pos.manage']);
+        // Customer records (contact details, credit limit, active status) are
+        // tenant-admin data — POS managers and cashiers cannot edit them.
+        $this->assertAnyCan($request, $tenant, ['tenant.users.manage']);
         abort_unless($customer->tenant_id === $tenant->id, 404);
         $data = $request->validate([
             'name' => ['sometimes', 'string', 'max:200'],

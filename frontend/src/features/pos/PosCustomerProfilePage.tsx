@@ -92,6 +92,8 @@ export function PosCustomerProfilePage() {
   const permissions = user?.permissions ?? [];
   const canSell = permissions.includes("pos.sales.create") || permissions.includes("pos.manage");
   const canManage = permissions.includes("pos.manage");
+  // Editing customer details and the credit limit is a tenant-admin action.
+  const canAdminister = permissions.includes("tenant.users.manage");
 
   const [saleDialogOpen, setSaleDialogOpen] = useState(false);
   const [collectSale, setCollectSale] = useState<PosSale | null>(null);
@@ -172,15 +174,15 @@ export function PosCustomerProfilePage() {
             >
               <ArrowLeft className="h-4 w-4" /> Customers
             </Link>
+            {canAdminister && (
+              <Button variant="secondary" onClick={() => setEditOpen(true)}>
+                <Pencil className="h-4 w-4" /> Edit details
+              </Button>
+            )}
             {canManage && (
-              <>
-                <Button variant="secondary" onClick={() => setEditOpen(true)}>
-                  <Pencil className="h-4 w-4" /> Edit details
-                </Button>
-                <Button variant="secondary" onClick={() => setPortalOpen(true)}>
-                  <KeyRound className="h-4 w-4" /> Portal access
-                </Button>
-              </>
+              <Button variant="secondary" onClick={() => setPortalOpen(true)}>
+                <KeyRound className="h-4 w-4" /> Portal access
+              </Button>
             )}
             {canSell && (
               <>
@@ -518,7 +520,7 @@ export function PosCustomerProfilePage() {
         <EditCustomerDialog
           tenantId={tenantId}
           customer={customer}
-          canManage={canManage}
+          canManage={canAdminister}
           onClose={() => setEditOpen(false)}
         />
       )}

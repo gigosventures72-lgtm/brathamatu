@@ -1286,10 +1286,12 @@ class PosTest extends TestCase
             ->assertJsonPath('data.customer_number', $customer['customer_number']);
     }
 
-    public function test_cashiers_can_add_customers_but_only_managers_can_edit_them(): void
+    public function test_cashiers_can_add_customers_but_only_tenant_admins_can_edit_them(): void
     {
         ['tenant' => $tenant, 'owner' => $owner] = $this->tenantWithProduct();
         $cashier = $this->memberOf($tenant, 'pos-cashier');
+        $posManager = $this->memberOf($tenant, 'pos-manager');
+        $admin = $this->memberOf($tenant, 'business-admin');
 
         $customer = $this->as($cashier, $tenant)
             ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/customers", [
@@ -1299,21 +1301,27 @@ class PosTest extends TestCase
             ->assertCreated()
             ->json('data');
 
-        $this->as($cashier, $tenant)
-            ->patchJson("/api/v1/tenants/{$tenant->uuid}/pos/customers/{$customer['id']}", [
-                'name' => 'Edited By Cashier',
-                'credit_limit' => 5000,
-            ])
-            ->assertForbidden();
+        // Neither cashiers nor POS managers may edit customer records.
+        foreach ([$cashier, $posManager] as $user) {
+            $this->as($user, $tenant)
+                ->patchJson("/api/v1/tenants/{$tenant->uuid}/pos/customers/{$customer['id']}", [
+                    'name' => 'Edited By Staff',
+                    'credit_limit' => 5000,
+                ])
+                ->assertForbidden();
+        }
 
-        $this->as($owner, $tenant)
-            ->patchJson("/api/v1/tenants/{$tenant->uuid}/pos/customers/{$customer['id']}", [
-                'name' => 'Edited By Admin',
-                'credit_limit' => 5000,
-            ])
-            ->assertOk()
-            ->assertJsonPath('data.name', 'Edited By Admin')
-            ->assertJsonPath('data.credit_limit', 5000);
+        // The tenant admin (business owner or delegate) can.
+        foreach ([$owner, $admin] as $user) {
+            $this->as($user, $tenant)
+                ->patchJson("/api/v1/tenants/{$tenant->uuid}/pos/customers/{$customer['id']}", [
+                    'name' => 'Edited By Admin',
+                    'credit_limit' => 5000,
+                ])
+                ->assertOk()
+                ->assertJsonPath('data.name', 'Edited By Admin')
+                ->assertJsonPath('data.credit_limit', 5000);
+        }
     }
 
     public function test_sale_return_restores_stock_and_adjusts_cash_reconciliation(): void

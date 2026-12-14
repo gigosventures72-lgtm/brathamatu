@@ -35,7 +35,8 @@ export function PosCustomersPage() {
   const tenantId = user?.current_tenant?.id;
   const permissions = user?.permissions ?? [];
   const canView = permissions.includes("pos.sales.create") || permissions.includes("pos.manage");
-  const canManage = permissions.includes("pos.manage");
+  // Customer edits and credit limits are tenant-admin actions.
+  const canAdminister = permissions.includes("tenant.users.manage");
 
   const searchParams = useRouteSearch();
   const urlShow = typeof searchParams.show === "string" ? searchParams.show : "";
@@ -47,7 +48,7 @@ export function PosCustomersPage() {
   const [creditLimit, setCreditLimit] = useState("");
   const [limitError, setLimitError] = useState<string | null>(null);
 
-  const updateCustomer = useUpdatePosCustomer(canManage ? tenantId : undefined);
+  const updateCustomer = useUpdatePosCustomer(canAdminister ? tenantId : undefined);
 
   function openLimitEditor(customer: PosCustomer) {
     setEditingCustomer(customer);
@@ -293,7 +294,7 @@ export function PosCustomersPage() {
                                 : "—"}
                           </span>
                         )}
-                        {canManage && (
+                        {canAdminister && (
                           <button
                             type="button"
                             onClick={() => openLimitEditor(customer)}
