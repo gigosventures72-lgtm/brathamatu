@@ -2745,8 +2745,9 @@ final class PosService
         ]);
 
         // Assign the permanent tracking number once the row id is known.
-        // The id is globally unique, so "C-000123" is unique per tenant too.
-        $customer->customer_number = 'C-'.str_pad((string) $customer->id, 6, '0', STR_PAD_LEFT);
+        // The id is globally unique, so "C-00123" is unique for every
+        // customer across all tenants; ids past 99999 just get longer.
+        $customer->customer_number = 'C-'.str_pad((string) $customer->id, 5, '0', STR_PAD_LEFT);
         $customer->save();
 
         return $this->customerPayload($customer, 0.0);

@@ -1259,7 +1259,7 @@ class PosTest extends TestCase
             ->assertCreated()
             ->json('data');
 
-        $this->assertMatchesRegularExpression('/^C-\d{6}$/', $customer['customer_number']);
+        $this->assertMatchesRegularExpression('/^C-\d{5,}$/', $customer['customer_number']);
 
         // The number survives contact-detail edits and stays searchable.
         $this->as($owner, $tenant)
