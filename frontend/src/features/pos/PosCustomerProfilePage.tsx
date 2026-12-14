@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   CalendarClock,
   Download,
+  Eye,
   FileText,
   HandCoins,
   Hash,
@@ -725,6 +726,7 @@ function CustomerStatementDialog({
   const statement = statementQuery.data;
   const [shareState, setShareState] = useState<string | null>(null);
   const [docError, setDocError] = useState<string | null>(null);
+  const [preview, setPreview] = useState<{ title: string; html: string } | null>(null);
 
   const brandingQuery = useQuery({
     queryKey: ["tenants", tenantId, "settings", "branding"],
@@ -910,6 +912,24 @@ function CustomerStatementDialog({
           <Button variant="ghost" onClick={onClose}>
             Close
           </Button>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              const built = buildDoc();
+              if (!built) {
+                setDocError("Statement is still loading — try again in a moment.");
+                return;
+              }
+              setPreview({
+                title: `${built.doc.kind} ${built.doc.reference}`,
+                html: built.html,
+              });
+            }}
+            disabled={!statement}
+          >
+            <Eye className="h-4 w-4" aria-hidden="true" />
+            Preview
+          </Button>
           <Button variant="secondary" onClick={() => withDoc("share")} disabled={!statement}>
             Share
           </Button>
@@ -925,6 +945,60 @@ function CustomerStatementDialog({
           </Button>
         </div>
       </DialogContent>
+      <Dialog open={preview !== null} onOpenChange={(next) => !next && setPreview(null)}>
+        <DialogContent className="flex h-[90vh] max-w-4xl flex-col">
+          <DialogHeader>
+            <DialogTitle>{preview?.title ?? "Statement preview"}</DialogTitle>
+            <DialogDescription>
+              Review the statement, then print, download or share it.
+            </DialogDescription>
+          </DialogHeader>
+          {preview && (
+            <>
+              <iframe
+                title={preview.title}
+                sandbox=""
+                srcDoc={preview.html}
+                className="min-h-0 w-full flex-1 rounded-lg border border-ws-line bg-white"
+              />
+              <div className="flex flex-wrap justify-end gap-2 pt-3">
+                <Button variant="ghost" onClick={() => setPreview(null)}>
+                  Close
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setPreview(null);
+                    withDoc("share");
+                  }}
+                >
+                  <Share2 className="h-4 w-4" aria-hidden="true" />
+                  Share
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setPreview(null);
+                    withDoc("download");
+                  }}
+                >
+                  <Download className="h-4 w-4" aria-hidden="true" />
+                  Download
+                </Button>
+                <Button
+                  onClick={() => {
+                    setPreview(null);
+                    withDoc("print");
+                  }}
+                >
+                  <Printer className="h-4 w-4" aria-hidden="true" />
+                  Print / PDF
+                </Button>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </Dialog>
   );
 }
@@ -939,6 +1013,7 @@ export function SaleReceiptActions({
   tenantName: string;
 }) {
   const [error, setError] = useState<string | null>(null);
+  const [previewHtml, setPreviewHtml] = useState<string | null>(null);
   const receiptNumber = sale.receipt?.receipt_number ?? sale.receipt_number;
   const brandingQuery = useQuery({
     queryKey: ["tenants", tenantId, "settings", "branding"],
@@ -987,36 +1062,95 @@ export function SaleReceiptActions({
     "inline-flex h-7 w-7 items-center justify-center rounded-md text-ws-muted transition hover:bg-ws-raised hover:text-ws-text";
 
   return (
-    <div className="flex items-center gap-0.5">
-      <span className="mr-1 font-mono text-xs text-ws-muted">{receiptNumber}</span>
-      <button
-        type="button"
-        className={iconButton}
-        title="Print receipt"
-        aria-label={`Print receipt ${receiptNumber}`}
-        onClick={() => run("print")}
-      >
-        <Printer className="h-3.5 w-3.5" />
-      </button>
-      <button
-        type="button"
-        className={iconButton}
-        title="Download receipt"
-        aria-label={`Download receipt ${receiptNumber}`}
-        onClick={() => run("download")}
-      >
-        <Download className="h-3.5 w-3.5" />
-      </button>
-      <button
-        type="button"
-        className={iconButton}
-        title="Share receipt"
-        aria-label={`Share receipt ${receiptNumber}`}
-        onClick={() => run("share")}
-      >
-        <Share2 className="h-3.5 w-3.5" />
-      </button>
-      {error && <span className="ml-1 text-xs text-ws-danger">{error}</span>}
-    </div>
+    <>
+      <div className="flex items-center gap-0.5">
+        <span className="mr-1 font-mono text-xs text-ws-muted">{receiptNumber}</span>
+        <button
+          type="button"
+          className={iconButton}
+          title="Preview receipt"
+          aria-label={`Preview receipt ${receiptNumber}`}
+          onClick={() => {
+            setError(null);
+            const html = receiptHtml();
+            if (html === null) {
+              setError("Receipt is still loading — try again.");
+            } else {
+              setPreviewHtml(html);
+            }
+          }}
+        >
+          <Eye className="h-3.5 w-3.5" />
+        </button>
+        <button
+          type="button"
+          className={iconButton}
+          title="Print receipt"
+          aria-label={`Print receipt ${receiptNumber}`}
+          onClick={() => run("print")}
+        >
+          <Printer className="h-3.5 w-3.5" />
+        </button>
+        <button
+          type="button"
+          className={iconButton}
+          title="Download receipt"
+          aria-label={`Download receipt ${receiptNumber}`}
+          onClick={() => run("download")}
+        >
+          <Download className="h-3.5 w-3.5" />
+        </button>
+        <button
+          type="button"
+          className={iconButton}
+          title="Share receipt"
+          aria-label={`Share receipt ${receiptNumber}`}
+          onClick={() => run("share")}
+        >
+          <Share2 className="h-3.5 w-3.5" />
+        </button>
+        {error && <span className="ml-1 text-xs text-ws-danger">{error}</span>}
+      </div>
+      <Dialog open={previewHtml !== null} onOpenChange={(next) => !next && setPreviewHtml(null)}>
+        <DialogContent className="flex h-[90vh] max-w-2xl flex-col">
+          <DialogHeader>
+            <DialogTitle>Receipt {receiptNumber}</DialogTitle>
+            <DialogDescription>Review the receipt before printing or sharing it.</DialogDescription>
+          </DialogHeader>
+          {previewHtml && (
+            <iframe
+              title={`Receipt ${receiptNumber}`}
+              sandbox=""
+              srcDoc={previewHtml}
+              className="min-h-0 w-full flex-1 rounded-lg border border-ws-line bg-white"
+            />
+          )}
+          <div className="flex justify-end gap-2 pt-3">
+            <Button variant="ghost" onClick={() => setPreviewHtml(null)}>
+              Close
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setPreviewHtml(null);
+                run("download");
+              }}
+            >
+              <Download className="h-4 w-4" aria-hidden="true" />
+              Download
+            </Button>
+            <Button
+              onClick={() => {
+                setPreviewHtml(null);
+                run("print");
+              }}
+            >
+              <Printer className="h-4 w-4" aria-hidden="true" />
+              Print
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

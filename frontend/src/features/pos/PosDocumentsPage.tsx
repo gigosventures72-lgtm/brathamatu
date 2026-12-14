@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Download, Printer, Share2 } from "lucide-react";
+import { Download, Eye, Printer, Share2 } from "lucide-react";
 import {
   Alert,
   Badge,
@@ -11,6 +11,13 @@ import {
   PageHeader,
   PageLoader,
 } from "../../components/ui";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "../../components/ui/dialog";
 import { ApiError } from "../../lib/api/client";
 import {
   fetchPosSale,
@@ -109,6 +116,13 @@ export function PosDocumentsPage() {
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [generating, setGenerating] = useState<string | null>(null);
+  const [preview, setPreview] = useState<{
+    title: string;
+    html: string;
+    fileName: string;
+    shareText: string;
+  } | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -190,6 +204,56 @@ export function PosDocumentsPage() {
     }
   }
 
+  function emitDocument(
+    action: DocAction,
+    doc: { title: string; html: string; fileName: string; shareText: string },
+  ) {
+    if (action === "print") {
+      const win = printDocumentHtml(doc.title, doc.html);
+      if (!win) {
+        setError("Pop-ups are blocked. Allow pop-ups to print documents.");
+      }
+    } else if (action === "download") {
+      downloadDocumentHtml(doc.fileName, doc.html);
+    } else {
+      void shareDocumentHtml(doc.title, doc.html, doc.shareText, doc.fileName).then(
+        (result) => {
+          if (result === "copied") {
+            setNotice("Sharing is not supported here — document details copied to clipboard.");
+          } else if (result === "downloaded") {
+            setNotice("Sharing is not supported here — document downloaded instead.");
+          } else if (result === "failed") {
+            setError("Could not share the document. Try downloading it instead.");
+          }
+        },
+      );
+    }
+  }
+
+  async function openPreview(kind: DocKind, record: DocRecord) {
+    setPreviewLoading(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const doc = await docFor(kind, record);
+      const title = `${doc.kind} ${doc.reference}`;
+      setPreview({
+        title,
+        html: docHtml(doc),
+        fileName: documentFileName(doc),
+        shareText: `${title} — ${doc.partyName}`,
+      });
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : "Could not generate the document. Please try again.",
+      );
+    } finally {
+      setPreviewLoading(false);
+    }
+  }
+
   async function runDocAction(kind: DocKind, record: DocRecord, action: DocAction) {
     const key = `${kind}-${record.id}-${action}`;
     setGenerating(key);
@@ -197,31 +261,13 @@ export function PosDocumentsPage() {
     setNotice(null);
     try {
       const doc = await docFor(kind, record);
-      const html = docHtml(doc);
       const title = `${doc.kind} ${doc.reference}`;
-      const fileName = documentFileName(doc);
-      if (action === "print") {
-        const win = printDocumentHtml(title, html);
-        if (!win) {
-          setError("Pop-ups are blocked. Allow pop-ups to print documents.");
-        }
-      } else if (action === "download") {
-        downloadDocumentHtml(fileName, html);
-      } else {
-        const result = await shareDocumentHtml(
-          title,
-          html,
-          `${title} — ${doc.partyName}`,
-          fileName,
-        );
-        if (result === "copied") {
-          setNotice("Sharing is not supported here — document details copied to clipboard.");
-        } else if (result === "downloaded") {
-          setNotice("Sharing is not supported here — document downloaded instead.");
-        } else if (result === "failed") {
-          setError("Could not share the document. Try downloading it instead.");
-        }
-      }
+      emitDocument(action, {
+        title,
+        html: docHtml(doc),
+        fileName: documentFileName(doc),
+        shareText: `${title} — ${doc.partyName}`,
+      });
     } catch (err) {
       setError(
         err instanceof ApiError
@@ -520,10 +566,56 @@ export function PosDocumentsPage() {
             returns={returnRows}
             transfers={transferRows}
             generating={generating}
+            previewLoading={previewLoading}
             onAction={(kind, record, action) => void runDocAction(kind, record, action)}
+            onPreview={(kind, record) => void openPreview(kind, record)}
           />
         )}
       </Card>
+
+      <Dialog open={preview !== null} onOpenChange={(next) => !next && setPreview(null)}>
+        <DialogContent className="flex h-[90vh] max-w-4xl flex-col">
+          <DialogHeader>
+            <DialogTitle>{preview?.title ?? "Document preview"}</DialogTitle>
+            <DialogDescription>
+              Review the document, then print, download or share it.
+            </DialogDescription>
+          </DialogHeader>
+          {preview && (
+            <>
+              <iframe
+                title={preview.title}
+                sandbox=""
+                srcDoc={preview.html}
+                className="min-h-0 w-full flex-1 rounded-lg border border-slate-200 bg-white"
+              />
+              <div className="flex flex-wrap justify-end gap-2 pt-3">
+                <Button variant="ghost" onClick={() => setPreview(null)}>
+                  Close
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() => emitDocument("share", preview)}
+                >
+                  <Share2 className="h-4 w-4" aria-hidden="true" />
+                  Share
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() => emitDocument("download", preview)}
+                >
+                  <Download className="h-4 w-4" aria-hidden="true" />
+                  Download
+                </Button>
+                <Button onClick={() => emitDocument("print", preview)}>
+                  <Printer className="h-4 w-4" aria-hidden="true" />
+                  Print / PDF
+                </Button>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -531,11 +623,15 @@ export function PosDocumentsPage() {
 function DocActionButtons({
   recordKey,
   generating,
+  previewLoading,
   onAction,
+  onPreview,
 }: {
   recordKey: string;
   generating: string | null;
+  previewLoading: boolean;
   onAction: (action: DocAction) => void;
+  onPreview: () => void;
 }) {
   const busy = generating?.startsWith(recordKey) ?? false;
   const actions: { action: DocAction; label: string; icon: typeof Printer }[] = [
@@ -545,6 +641,17 @@ function DocActionButtons({
   ];
   return (
     <div className="flex items-center gap-1">
+      <Button
+        variant="secondary"
+        className="h-8 px-2 text-xs"
+        title="Preview"
+        aria-label="Preview"
+        loading={previewLoading}
+        onClick={onPreview}
+      >
+        <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+        <span className="hidden sm:inline">Preview</span>
+      </Button>
       {actions.map(({ action, label, icon: Icon }) => (
         <Button
           key={action}
@@ -571,7 +678,9 @@ function DocRows({
   returns,
   transfers,
   generating,
+  previewLoading,
   onAction,
+  onPreview,
 }: {
   kind: DocKind;
   sales: PosSale[];
@@ -579,7 +688,9 @@ function DocRows({
   returns: PosReturn[];
   transfers: PosTransfer[];
   generating: string | null;
+  previewLoading: boolean;
   onAction: (kind: DocKind, record: DocRecord, action: DocAction) => void;
+  onPreview: (kind: DocKind, record: DocRecord) => void;
 }) {
   const act = (record: DocRecord) => (action: DocAction) => onAction(kind, record, action);
   const recordKey = (record: DocRecord) => `${kind}-${record.id}`;
@@ -611,7 +722,9 @@ function DocRows({
             <DocActionButtons
               recordKey={recordKey(sale)}
               generating={generating}
+              previewLoading={previewLoading}
               onAction={act(sale)}
+              onPreview={() => onPreview(kind, sale)}
             />
           </li>
         ))}
@@ -650,7 +763,9 @@ function DocRows({
             <DocActionButtons
               recordKey={recordKey(purchase)}
               generating={generating}
+              previewLoading={previewLoading}
               onAction={act(purchase)}
+              onPreview={() => onPreview(kind, purchase)}
             />
           </li>
         ))}
@@ -689,7 +804,9 @@ function DocRows({
             <DocActionButtons
               recordKey={recordKey(ret)}
               generating={generating}
+              previewLoading={previewLoading}
               onAction={act(ret)}
+              onPreview={() => onPreview(kind, ret)}
             />
           </li>
         ))}
@@ -719,7 +836,9 @@ function DocRows({
           <DocActionButtons
             recordKey={recordKey(transfer)}
             generating={generating}
+            previewLoading={previewLoading}
             onAction={act(transfer)}
+            onPreview={() => onPreview(kind, transfer)}
           />
         </li>
       ))}
