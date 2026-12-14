@@ -60,7 +60,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ApiError } from "../lib/api/client";
 import { useCurrentUser, useLogout, useSwitchTenant } from "../lib/auth/hooks";
 import { TENANT_STOCKTAKE_VIEW_PERMISSIONS } from "../lib/auth/permissions";
@@ -727,12 +727,13 @@ function findActive(sections: NavSection[], pathname: string) {
 
 /* ------------------------------------------------------------------ */
 
-function NavItem({
+const NavItem = memo(function NavItem({
   item,
   pathname,
   search,
   claimedByQuery,
   collapsed,
+  badge,
   onNavigate,
 }: {
   item: NavLink;
@@ -742,6 +743,7 @@ function NavItem({
       keeps plain items from double-highlighting filtered views. */
   claimedByQuery: boolean;
   collapsed: boolean;
+  badge?: number;
   onNavigate?: () => void;
 }) {
   const Icon = item.icon;
@@ -751,7 +753,7 @@ function NavItem({
   const active = pathMatch && queryMatch && !(claimedByQuery && !toQuery);
   const className = `group/nav relative flex items-center gap-3 rounded-xl px-3 py-2 text-[13.5px] transition-all duration-150 hover:translate-x-0.5 ${
     active
-      ? "bg-ws-gold-soft text-ws-gold shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--ws-gold)_28%,transparent)]"
+      ? "bg-ws-gold-soft font-medium text-ws-gold shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--ws-gold)_28%,transparent)]"
       : "text-ws-muted hover:bg-ws-raised hover:text-ws-text"
   } ${collapsed ? "justify-center px-0" : ""}`;
 
@@ -760,22 +762,35 @@ function NavItem({
       {active && !collapsed && (
         <span
           aria-hidden
-          className="absolute -left-3 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-ws-gold shadow-ws-glow"
+          className="nav-bar absolute -left-3 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-ws-gold shadow-ws-glow"
         />
       )}
-      <Icon
-        className={`h-[18px] w-[18px] shrink-0 ${active ? "text-ws-gold" : "text-ws-faint group-hover/nav:text-ws-text"}`}
-        strokeWidth={1.75}
-      />
+      <span
+        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors duration-150 ${
+          active
+            ? "bg-ws-gold/15 text-ws-gold"
+            : "text-ws-faint group-hover/nav:bg-ws-line/60 group-hover/nav:text-ws-text"
+        }`}
+      >
+        <Icon className="h-[17px] w-[17px]" strokeWidth={1.75} />
+      </span>
       {collapsed ? (
         <span className="pointer-events-none absolute left-full top-1/2 z-50 ml-3 -translate-y-1/2 whitespace-nowrap rounded-lg border border-ws-line-strong bg-ws-raised px-2.5 py-1.5 text-xs text-ws-text opacity-0 shadow-ws-pop transition-opacity group-hover/nav:opacity-100 group-focus-visible/nav:opacity-100">
           {item.label}
+          {badge ? ` · ${badge} new` : ""}
         </span>
       ) : (
-        <span className="truncate">{item.label}</span>
+        <span className="flex min-w-0 flex-1 items-center gap-2">
+          <span className="truncate">{item.label}</span>
+          {badge ? (
+            <span className="ml-auto flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-ws-gold px-1.5 text-[10px] font-semibold text-ws-gold-ink">
+              {badge > 99 ? "99+" : badge}
+            </span>
+          ) : null}
+        </span>
       )}
       {item.external && !collapsed && (
-        <ExternalLink className="ml-auto h-3.5 w-3.5 text-ws-faint" />
+        <ExternalLink className="ml-auto h-3.5 w-3.5 shrink-0 text-ws-faint" />
       )}
     </>
   );
@@ -808,7 +823,7 @@ function NavItem({
       {content}
     </Link>
   );
-}
+});
 
 function BrandLockup({ collapsed }: { collapsed: boolean }) {
   return (
@@ -833,6 +848,8 @@ function BrandLockup({ collapsed }: { collapsed: boolean }) {
   );
 }
 
+const SIDEBAR_SECTIONS_KEY = "brathamatu.sidebar.sections";
+
 export function Sidebar({
   sections,
   pathname,
@@ -840,6 +857,7 @@ export function Sidebar({
   onToggle,
   onNavigate,
   mobile = false,
+  badges,
 }: {
   sections: NavSection[];
   pathname: string;
@@ -847,32 +865,96 @@ export function Sidebar({
   onToggle?: () => void;
   onNavigate?: () => void;
   mobile?: boolean;
+  /** Optional unread-count chips keyed by nav target (e.g. "/notifications"). */
+  badges?: Record<string, number>;
 }) {
   const [query, setQuery] = useState("");
   const [closed, setClosed] = useState<Record<string, boolean>>({});
   const search = useRouterState({ select: (state) => state.location.search });
-  const q = query.trim().toLowerCase();
-  const queryItems = sections.flatMap((section) =>
-    section.items.filter((item) => item.to.includes("?")),
-  );
-  const claimedBy = (item: NavLink) =>
-    !item.to.includes("?") &&
-    queryItems.some((candidate) => {
-      const [candidatePath, candidateQuery] = candidate.to.split("?");
-      return (
-        candidatePath === navPath(item.to) &&
-        candidateQuery !== undefined &&
-        navQueryMatches(candidateQuery, search)
-      );
+  const filterRef = useRef<HTMLInputElement>(null);
+
+  // "/" focuses the menu filter from anywhere (unless typing in a field).
+  useEffect(() => {
+    if (collapsed || mobile) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+      if (target?.isContentEditable) return;
+      event.preventDefault();
+      filterRef.current?.focus();
+      filterRef.current?.select();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [collapsed, mobile]);
+
+  // Restore collapsed sections once mounted (SSR-safe: workspace routes are
+  // client-rendered, but keep the read in an effect regardless).
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(SIDEBAR_SECTIONS_KEY);
+      if (raw) setClosed(JSON.parse(raw) as Record<string, boolean>);
+    } catch {
+      /* corrupted preference — start expanded */
+    }
+  }, []);
+
+  function toggleSection(id: string) {
+    setClosed((value) => {
+      const next = { ...value, [id]: !value[id] };
+      try {
+        localStorage.setItem(SIDEBAR_SECTIONS_KEY, JSON.stringify(next));
+      } catch {
+        /* storage unavailable — state still applies for this session */
+      }
+      return next;
     });
-  const filtered = sections
-    .map((section) => ({
-      ...section,
-      items: q
-        ? section.items.filter((item) => item.label.toLowerCase().includes(q))
-        : section.items,
-    }))
-    .filter((section) => section.items.length > 0);
+  }
+
+  const q = query.trim().toLowerCase();
+
+  // Paths that currently have an active query-string sibling — computed once
+  // per render instead of once per nav item (URLSearchParams parsing was
+  // previously repeated for every item on every pathname/search change).
+  const claimedQueryPaths = useMemo(() => {
+    const paths = new Set<string>();
+    for (const section of sections) {
+      for (const item of section.items) {
+        const [itemPath, itemQuery] = item.to.split("?");
+        if (itemQuery && navQueryMatches(itemQuery, search)) paths.add(navPath(itemPath));
+      }
+    }
+    return paths;
+  }, [sections, search]);
+
+  // Sections containing the current page — used to mark collapsed rails and
+  // keep the active area discoverable even when its section is folded away.
+  const activeSectionIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const section of sections) {
+      for (const item of section.items) {
+        if (!item.external && isActivePath(pathname, navPath(item.to))) {
+          ids.add(section.id);
+          break;
+        }
+      }
+    }
+    return ids;
+  }, [sections, pathname]);
+
+  const filtered = useMemo(
+    () =>
+      sections
+        .map((section) => ({
+          ...section,
+          items: q
+            ? section.items.filter((item) => item.label.toLowerCase().includes(q))
+            : section.items,
+        }))
+        .filter((section) => section.items.length > 0),
+    [sections, q],
+  );
 
   return (
     <div className="flex h-full flex-col">
@@ -894,15 +976,27 @@ export function Sidebar({
 
       {!collapsed && (
         <div className="px-4 pb-2">
-          <label className="flex items-center gap-2 rounded-xl border border-ws-line bg-ws-sunken px-3 py-2 text-sm text-ws-muted focus-within:border-ws-gold/50">
+          <label className="flex items-center gap-2 rounded-xl border border-ws-line bg-ws-sunken px-3 py-2 text-sm text-ws-muted transition-colors focus-within:border-ws-gold/50">
             <Search className="h-4 w-4 shrink-0 text-ws-faint" />
             <span className="sr-only">Filter menu</span>
             <input
+              ref={filterRef}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  setQuery("");
+                  filterRef.current?.blur();
+                }
+              }}
               placeholder="Find a page…"
               className="w-full !bg-transparent text-sm text-ws-text outline-none placeholder:text-ws-faint"
             />
+            {!query && (
+              <kbd className="shrink-0 rounded-md border border-ws-line-strong px-1.5 py-0.5 text-[10px] text-ws-faint">
+                /
+              </kbd>
+            )}
           </label>
         </div>
       )}
@@ -913,22 +1007,31 @@ export function Sidebar({
       >
         {filtered.map((section) => {
           const isClosed = !q && closed[section.id];
+          const holdsActive = activeSectionIds.has(section.id);
           return (
             <div key={section.id} className="pt-3">
               {collapsed ? (
-                <div className="mx-auto mb-2 h-px w-6 bg-ws-line" aria-hidden />
+                <div className="relative mx-auto mb-2 flex h-3 w-6 items-center justify-center" aria-hidden>
+                  <span className="h-px w-6 bg-ws-line" />
+                  {holdsActive && (
+                    <span className="absolute right-0 h-1.5 w-1.5 rounded-full bg-ws-gold shadow-ws-glow" />
+                  )}
+                </div>
               ) : (
                 <button
                   type="button"
-                  onClick={() =>
-                    setClosed((value) => ({ ...value, [section.id]: !value[section.id] }))
-                  }
+                  onClick={() => toggleSection(section.id)}
                   aria-expanded={!isClosed}
-                  className="flex w-full items-center justify-between px-3 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-ws-faint hover:text-ws-muted"
+                  className="group/section flex w-full items-center justify-between px-3 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-ws-faint hover:text-ws-muted"
                 >
-                  {section.label}
+                  <span className="flex items-center gap-1.5">
+                    {section.label}
+                    {holdsActive && isClosed && (
+                      <span className="h-1.5 w-1.5 rounded-full bg-ws-gold" aria-label="Contains current page" />
+                    )}
+                  </span>
                   <ChevronDown
-                    className={`h-3.5 w-3.5 transition-transform ${isClosed ? "-rotate-90" : ""}`}
+                    className={`h-3.5 w-3.5 transition-transform duration-200 ${isClosed ? "-rotate-90" : ""}`}
                   />
                 </button>
               )}
@@ -940,8 +1043,9 @@ export function Sidebar({
                       item={item}
                       pathname={pathname}
                       search={search}
-                      claimedByQuery={claimedBy(item)}
+                      claimedByQuery={!item.to.includes("?") && claimedQueryPaths.has(navPath(item.to))}
                       collapsed={collapsed}
+                      badge={badges?.[item.to]}
                       onNavigate={onNavigate}
                     />
                   ))}
@@ -1486,6 +1590,10 @@ export function AppShell({
   );
   const active = findActive(sections, pathname);
   const pageTitle = active?.item.label ?? (pathname === "/app" ? "Dashboard" : "Workspace");
+  const sidebarBadges = useMemo(
+    () => (unread > 0 ? { "/notifications": unread } : undefined),
+    [unread],
+  );
 
   function toggleCollapsed() {
     setCollapsed((value) => {
@@ -1521,6 +1629,7 @@ export function AppShell({
                 pathname={pathname}
                 collapsed={false}
                 mobile
+                badges={sidebarBadges}
                 onNavigate={() => setMobileOpen(false)}
               />
             </DialogContent>
@@ -1545,6 +1654,7 @@ export function AppShell({
             sections={sections}
             pathname={pathname}
             collapsed={collapsed}
+            badges={sidebarBadges}
             onToggle={toggleCollapsed}
           />
         </aside>
@@ -1575,6 +1685,7 @@ export function AppShell({
                 pathname={pathname}
                 collapsed={false}
                 mobile
+                badges={sidebarBadges}
                 onNavigate={() => setMobileOpen(false)}
               />
             </aside>

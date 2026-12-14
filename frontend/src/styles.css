@@ -406,6 +406,17 @@
   }
 }
 
+@keyframes bm-nav-bar {
+  from {
+    opacity: 0;
+    transform: translateY(-50%) scaleY(0.3);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(-50%) scaleY(1);
+  }
+}
+
 .page-enter {
   animation: bm-page-in 0.38s cubic-bezier(0.22, 0.8, 0.3, 1) both;
 }
@@ -427,6 +438,11 @@
   animation: bm-badge-pulse 2.4s ease-in-out infinite;
 }
 
+.nav-bar {
+  animation: bm-nav-bar 0.18s cubic-bezier(0.22, 0.8, 0.3, 1) both;
+  transform-origin: center;
+}
+
 /* Staggered card/grid reveals — children cascade in on mount. */
 .stagger > * {
   animation: bm-page-in 0.4s cubic-bezier(0.22, 0.8, 0.3, 1) both;
@@ -446,6 +462,7 @@
   .fade-in,
   .drawer-in,
   .badge-pulse,
+  .nav-bar,
   .stagger > * {
     animation: none;
   }
