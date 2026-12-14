@@ -821,12 +821,14 @@ export function usePosDiscountRequests(
   tenantId: string | null | undefined,
   filters: { status?: string; scope?: string; terminal_id?: string } = {},
   enabled = true,
+  refetchInterval?: number,
 ) {
   return useQuery({
     queryKey: ["tenants", tenantId, "pos", "discount-requests", filters],
     queryFn: () => fetchPosDiscountRequests(tenantId as string, filters),
     enabled: Boolean(tenantId && enabled),
     retry: false,
+    refetchInterval,
   });
 }
 

@@ -328,6 +328,9 @@ export function PosDiscountDialog({
                       loading={approveRequest.isPending}
                       onClick={() =>
                         approveRequest.mutate(request.id, {
+                          // Approving applies the discount straight away and
+                          // returns to the terminal with it on the checkout.
+                          onSuccess: (approved) => applyRequest(approved),
                           onError: (err) =>
                             setError(
                               err instanceof ApiError

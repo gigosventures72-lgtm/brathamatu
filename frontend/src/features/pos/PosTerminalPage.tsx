@@ -55,6 +55,7 @@ import {
   usePosActivities,
   usePosCustomers,
   usePosDiscountAllowance,
+  usePosDiscountRequests,
   usePosLoyalty,
   usePosProducts,
   usePosShifts,
@@ -589,6 +590,14 @@ export function PosTerminalPage() {
     posEnabled && Boolean(activeTerminal?.id),
   );
   const discountAllowance = discountAllowanceQuery.data;
+  // Watch this terminal's discount requests so an approval — whether it lands
+  // here or on the Back office page — applies itself to the open checkout.
+  const terminalDiscountRequestsQuery = usePosDiscountRequests(
+    tenantId,
+    { terminal_id: activeTerminal?.id ?? "" },
+    posEnabled && Boolean(activeTerminal?.id),
+    15000,
+  );
   const loyaltyQuery = usePosLoyalty(tenantId);
   // The backend allows one authorised discount per checkout: the allowance is
   // held only while an approved request awaits its sale. The request that
@@ -601,6 +610,41 @@ export function PosTerminalPage() {
     cart.length > 0 &&
     (canGiveDiscount || appliedDiscount !== null) &&
     (!discountAllowanceBlocked || appliedDiscount !== null);
+
+  // Approved discount requests apply themselves to the open checkout — the
+  // cashier never has to reopen the discount dialog to pick them up. Requests
+  // the cashier explicitly removed stay dismissed for this session.
+  const dismissedDiscountIds = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (appliedDiscount !== null || cart.length === 0) return;
+    const usable = (terminalDiscountRequestsQuery.data ?? []).find(
+      (request) =>
+        request.status === "approved" &&
+        request.consumed_at === null &&
+        (!request.expires_at || new Date(request.expires_at).getTime() > Date.now()) &&
+        !dismissedDiscountIds.current.has(request.id),
+    );
+    if (!usable) return;
+    setAppliedDiscount({
+      id: usable.id,
+      amount: usable.approved_amount ?? usable.discount_amount,
+      scope: usable.scope === "line" ? "line" : "sale",
+      discount_type: usable.discount_type === "percentage" ? "percentage" : "fixed",
+      value: usable.value,
+      variant_id: usable.variant_id,
+      label:
+        usable.scope === "line"
+          ? `Line discount on ${usable.variant_name ?? "item"}`
+          : "Sale discount",
+    });
+  }, [terminalDiscountRequestsQuery.data, appliedDiscount, cart.length]);
+
+  function removeAppliedDiscount() {
+    if (appliedDiscount) {
+      dismissedDiscountIds.current.add(appliedDiscount.id);
+    }
+    setAppliedDiscount(null);
+  }
   const total =
     subtotal + taxTotal - discountTotal - saleDiscountAmount - approvedDiscountTotal;
   // Loyalty redemption: reward members spend points as a checkout discount.
@@ -2685,7 +2729,7 @@ export function PosTerminalPage() {
                     <button
                       type="button"
                       className="shrink-0 rounded-full border border-amber-300 px-2 py-0.5"
-                      onClick={() => setAppliedDiscount(null)}
+                      onClick={removeAppliedDiscount}
                     >
                       Remove
                     </button>
@@ -2937,7 +2981,7 @@ export function PosTerminalPage() {
                     )}
                   </div>
                   {effectiveAppliedDiscount ? (
-                    <Button variant="secondary" onClick={() => setAppliedDiscount(null)}>
+                    <Button variant="secondary" onClick={removeAppliedDiscount}>
                       Remove
                     </Button>
                   ) : (
@@ -3385,7 +3429,7 @@ export function PosTerminalPage() {
         onOpenChange={setShowDiscountDialog}
         applied={freshAppliedDiscount}
         onApply={setAppliedDiscount}
-        onRemoveApplied={() => setAppliedDiscount(null)}
+        onRemoveApplied={removeAppliedDiscount}
         allowanceExhausted={discountAllowanceBlocked}
       />
 
