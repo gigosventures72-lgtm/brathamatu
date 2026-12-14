@@ -133,7 +133,7 @@ export function PosFraudPage() {
         description="Automatic alerts for suspicious till activity — discounts, refunds, cash variances, price overrides and after-hours access."
       />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="stagger grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Open incidents"
           value={summary?.open ?? 0}

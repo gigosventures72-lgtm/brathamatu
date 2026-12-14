@@ -822,7 +822,7 @@ function ImportDetail({ tenantId, importId }: { tenantId: string; importId: stri
           </Alert>
         )}
 
-        <div className="grid gap-3 sm:grid-cols-4">
+        <div className="stagger grid gap-3 sm:grid-cols-4">
           <StatCard label="Rows" value={item.total_rows} to="#preview" />
           <StatCard label="Valid" value={item.valid_rows} to="#preview" />
           <StatCard label="Duplicates" value={item.duplicate_rows} to="#preview" />

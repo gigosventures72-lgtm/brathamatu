@@ -174,7 +174,7 @@ function OverviewPanel({
 
   return (
     <div className="space-y-5">
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Quantity on hand"
           value={quantity(stats.total_quantity)}

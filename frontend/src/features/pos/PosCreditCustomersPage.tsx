@@ -90,7 +90,7 @@ export function PosCreditCustomersPanel() {
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+      <div className="stagger grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
             <StatCard
               label="Outstanding credit"
               value={formatMoney(statsNumber("outstanding"))}

@@ -819,7 +819,7 @@ export function DashboardPage() {
       {workspace === "tenant" && tenant && (
         <>
           {tenantStats.length > 0 && (
-            <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">{tenantStats}</div>
+            <div className="stagger grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">{tenantStats}</div>
           )}
 
           <AttentionCenter
@@ -922,7 +922,7 @@ export function DashboardPage() {
 
       {workspace === "workforce" && (
         <>
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+          <div className="stagger grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
             <StatCard
               label="Assignment offers"
               value={can("assignment.view") ? offered : "—"}

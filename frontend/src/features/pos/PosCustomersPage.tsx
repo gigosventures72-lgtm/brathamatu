@@ -183,7 +183,7 @@ export function PosCustomersPage() {
         <PosCreditCustomersPanel />
       ) : (
         <>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="stagger grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Total customers"
           value={stats?.total ?? 0}

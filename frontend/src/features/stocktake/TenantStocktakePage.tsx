@@ -79,7 +79,7 @@ function TenantStocktakeRequests() {
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <StatCard
           label="Drafts"
           value={buckets?.drafts ?? 0}

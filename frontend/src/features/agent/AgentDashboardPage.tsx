@@ -55,7 +55,7 @@ export function AgentDashboardPage() {
         </Alert>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="stagger grid gap-4 lg:grid-cols-3">
         <div className="ws-card space-y-4 p-5 lg:col-span-1">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold text-ws-text">Your referral link</h2>
@@ -96,7 +96,7 @@ export function AgentDashboardPage() {
         </div>
 
         <div className="space-y-4 lg:col-span-2">
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+          <div className="stagger grid grid-cols-2 gap-4 sm:grid-cols-3">
             <StatCard label="Total referrals" value={stats.total_referrals} />
             <StatCard label="Rewarded" value={stats.rewarded_referrals} />
             <StatCard

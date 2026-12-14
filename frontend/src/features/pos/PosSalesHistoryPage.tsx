@@ -287,7 +287,7 @@ export function PosSalesHistoryPage() {
         }
       />
 
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-6">
+      <div className="stagger grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-6">
         <StatCard
           label="Sales value"
           value={formatMoney(salesStats.total)}
@@ -350,7 +350,7 @@ export function PosSalesHistoryPage() {
           </Button>
         }
       >
-        <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
+        <div className="stagger mb-4 grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
           <Field
             label="Search"
             type="search"

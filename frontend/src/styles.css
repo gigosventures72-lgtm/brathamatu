@@ -427,12 +427,26 @@
   animation: bm-badge-pulse 2.4s ease-in-out infinite;
 }
 
+/* Staggered card/grid reveals — children cascade in on mount. */
+.stagger > * {
+  animation: bm-page-in 0.4s cubic-bezier(0.22, 0.8, 0.3, 1) both;
+}
+.stagger > *:nth-child(2) { animation-delay: 50ms; }
+.stagger > *:nth-child(3) { animation-delay: 100ms; }
+.stagger > *:nth-child(4) { animation-delay: 150ms; }
+.stagger > *:nth-child(5) { animation-delay: 200ms; }
+.stagger > *:nth-child(6) { animation-delay: 250ms; }
+.stagger > *:nth-child(7) { animation-delay: 300ms; }
+.stagger > *:nth-child(8) { animation-delay: 350ms; }
+.stagger > *:nth-child(n + 9) { animation-delay: 400ms; }
+
 @media (prefers-reduced-motion: reduce) {
   .page-enter,
   .pop-in,
   .fade-in,
   .drawer-in,
-  .badge-pulse {
+  .badge-pulse,
+  .stagger > * {
     animation: none;
   }
 }
@@ -471,6 +485,11 @@
 
 body:has(.ws) {
   background-color: var(--ws-bg);
+}
+
+::selection {
+  background: color-mix(in oklch, var(--ws-gold) 26%, transparent);
+  color: var(--ws-text);
 }
 
 .pos-kiosk-page {

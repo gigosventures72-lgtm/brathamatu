@@ -101,7 +101,7 @@ export function MarketingOverviewPage() {
         description="Public website content, publishing workflow and media assets for the BrathaMatu brand."
       />
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="stagger grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Pages"
           value={formatNumber(data?.pages.total ?? 0)}

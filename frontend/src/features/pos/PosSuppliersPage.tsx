@@ -92,7 +92,7 @@ export function PosSuppliersPage() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="stagger grid grid-cols-1 gap-4 sm:grid-cols-3">
         <StatCard
           label="Total suppliers"
           value={stats?.total ?? 0}

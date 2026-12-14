@@ -80,7 +80,7 @@ function CustomerDashboard({ data }: { data: Extract<PortalOverview, { type: "cu
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="stagger grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard
           label="Amount owed"
           value={formatMoney(stats.balance)}
@@ -211,7 +211,7 @@ function SupplierDashboard({ data }: { data: Extract<PortalOverview, { type: "su
         </Link>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="stagger grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard
           label="Total orders"
           value={String(data.stats.total_purchases)}

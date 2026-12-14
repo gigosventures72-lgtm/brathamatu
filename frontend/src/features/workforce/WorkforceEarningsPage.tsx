@@ -52,7 +52,7 @@ export function WorkforceEarningsPage() {
 
       {isError && <Alert kind="error">Earnings could not be loaded.</Alert>}
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="stagger grid gap-4 sm:grid-cols-3">
         <StatCard
           label="Accrued"
           value={formatMoney(totals.accrued ?? 0, currency)}

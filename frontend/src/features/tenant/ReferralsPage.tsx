@@ -100,7 +100,7 @@ export function ReferralsPage() {
       {notice ? <Alert kind="success">{notice}</Alert> : null}
       {error ? <Alert kind="error">{error}</Alert> : null}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="stagger grid grid-cols-1 gap-4 sm:grid-cols-3">
         <StatCard
           label="Total referrals"
           value={data.stats.total}
