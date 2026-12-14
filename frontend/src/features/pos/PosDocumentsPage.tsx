@@ -149,6 +149,7 @@ export function PosDocumentsPage() {
     const detail = await fetchPosSale(tenantId as string, sale.id);
     return {
       kind: "TAX INVOICE",
+      duplicate: true,
       reference: detail.reference,
       subtitle: detail.receipt?.receipt_number ?? detail.receipt_number ?? null,
       date: detail.created_at ? formatDateTime(detail.created_at) : null,

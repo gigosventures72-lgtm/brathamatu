@@ -40,7 +40,9 @@ export function buildReceiptHtml(
   sale: PosSale,
   branding: TenantBranding | null | undefined,
   tenantName: string,
+  options?: { duplicate?: boolean },
 ): string {
+  const duplicate = options?.duplicate === true;
   const brandColor = escapeHtml(branding?.primary_color ?? "#111111");
   const logo = branding?.logo_url
     ? `<img class="logo" src="${escapeHtml(branding.logo_url)}" alt="${escapeHtml(branding.receipt_title ?? "")} logo">`
@@ -123,11 +125,16 @@ export function buildReceiptHtml(
         .etims-qr{display:flex;justify-content:center;margin:8px 0}
         .etims-note{font-size:10px}
         .powered{margin-top:16px;font-size:11px;letter-spacing:.05em;color:${brandColor}}
+        .duplicate-banner{display:inline-block;margin:6px auto 0;padding:3px 14px;border:2px solid #b91c1c;border-radius:6px;color:#b91c1c;font-weight:700;font-size:13px;letter-spacing:.12em}
+        .watermark{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:10}
+        .watermark span{transform:rotate(-32deg);font-size:64px;font-weight:800;letter-spacing:.18em;color:rgba(185,28,28,.10);white-space:nowrap;text-transform:uppercase}
         button{display:block;margin:20px auto;padding:10px 18px}
-        @media print{body{margin:0 auto}button{display:none}}
+        @media print{body{margin:0 auto}button{display:none}.watermark span{color:rgba(185,28,28,.14)}}
       </style></head><body>
+      ${duplicate ? `<div class="watermark" aria-hidden="true"><span>DUPLICATE COPY</span></div>` : ""}
       ${logo}
       <h1>${escapeHtml(branding?.receipt_title || tenantName || "BrathaMatu POS")}</h1>
+      ${duplicate ? `<p><span class="duplicate-banner">DUPLICATE COPY</span></p>` : ""}
       ${etimsEnabled ? `<p class="muted" style="font-weight:700;letter-spacing:.06em">TAX INVOICE</p>` : ""}
       ${branding?.header_text ? `<p>${escapeHtml(branding.header_text)}</p>` : ""}
       <hr class="brand-rule">

@@ -1027,7 +1027,7 @@ export function SaleReceiptActions({
 
   function receiptHtml(): string | null {
     if (!brandingQuery.data && brandingQuery.isPending) return null;
-    return buildReceiptHtml(sale, brandingQuery.data, tenantName);
+    return buildReceiptHtml(sale, brandingQuery.data, tenantName, { duplicate: true });
   }
 
   function run(action: "print" | "download" | "share") {

@@ -51,6 +51,8 @@ export interface BrandedDocument {
   currency: string;
   /** Narrow thermal width (default) vs wider A4-ish layout. */
   wide?: boolean;
+  /** Render a "DUPLICATE COPY" watermark — set for reprints of completed documents. */
+  duplicate?: boolean;
 }
 
 export function escapeHtml(value: string): string {
@@ -147,11 +149,16 @@ export function buildDocumentHtml(
   .notes{margin-top:14px;padding:10px;border:1px dashed #bbb;font-size:12px;color:#444}
   .status{display:inline-block;border:1px solid #999;border-radius:999px;padding:2px 10px;font-size:11px;text-transform:uppercase;letter-spacing:.06em}
   .powered{margin-top:18px;font-size:11px;letter-spacing:.05em;color:${brandColor}}
+  .duplicate-banner{display:inline-block;margin:6px auto 0;padding:3px 14px;border:2px solid #b91c1c;border-radius:6px;color:#b91c1c;font-weight:700;font-size:13px;letter-spacing:.12em}
+  .watermark{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:10}
+  .watermark span{transform:rotate(-32deg);font-size:64px;font-weight:800;letter-spacing:.18em;color:rgba(185,28,28,.10);white-space:nowrap;text-transform:uppercase}
   button{display:block;margin:20px auto;padding:10px 18px}
-  @media print{body{margin:0 auto}button{display:none}}
+  @media print{body{margin:0 auto}button{display:none}.watermark span{color:rgba(185,28,28,.14)}}
 </style></head><body>
+${doc.duplicate ? `<div class="watermark" aria-hidden="true"><span>DUPLICATE COPY</span></div>` : ""}
 ${logo}
 <h1>${escapeHtml(branding?.receipt_title || tenantName || "BrathaMatu")}</h1>
+${doc.duplicate ? `<p><span class="duplicate-banner">DUPLICATE COPY</span></p>` : ""}
 ${branding?.header_text ? `<p>${escapeHtml(branding.header_text)}</p>` : ""}
 <hr class="brand-rule">
 ${branding?.business_address ? `<p class="muted">${escapeHtml(branding.business_address)}</p>` : ""}
