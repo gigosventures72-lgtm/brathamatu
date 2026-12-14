@@ -1509,6 +1509,11 @@ export function AppShell({
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const notifications = useNotifications();
   const unread = notifications.data?.unread_count ?? 0;
+  // Must stay above the early returns below — hooks cannot be conditional.
+  const sidebarBadges = useMemo(
+    () => (unread > 0 ? { "/notifications": unread } : undefined),
+    [unread],
+  );
 
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -1590,10 +1595,6 @@ export function AppShell({
   );
   const active = findActive(sections, pathname);
   const pageTitle = active?.item.label ?? (pathname === "/app" ? "Dashboard" : "Workspace");
-  const sidebarBadges = useMemo(
-    () => (unread > 0 ? { "/notifications": unread } : undefined),
-    [unread],
-  );
 
   function toggleCollapsed() {
     setCollapsed((value) => {
