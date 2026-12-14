@@ -1,5 +1,12 @@
 import { Children, isValidElement, useEffect, useId, useRef, useState } from "react";
 import { Link, useRouter } from "@tanstack/react-router";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Info,
+  XCircle,
+  type LucideIcon,
+} from "lucide-react";
 import type {
   ButtonHTMLAttributes,
   InputHTMLAttributes,
@@ -21,7 +28,7 @@ export function Button({
   loading?: boolean;
 }) {
   const base =
-    "inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-medium transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ws-gold active:translate-y-px disabled:cursor-not-allowed disabled:opacity-55 sm:py-2";
+    "inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-medium transition-all duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ws-gold disabled:cursor-not-allowed disabled:opacity-55 sm:py-2";
   const variants = {
     primary:
       "bg-ws-gold text-ws-gold-ink shadow-[inset_0_1px_0_oklch(1_0_0/0.35),0_6px_20px_-8px_color-mix(in_oklch,var(--ws-gold)_60%,transparent)] hover:brightness-105",
@@ -116,7 +123,7 @@ export function Spinner({ className = "h-5 w-5" }: { className?: string }) {
 }
 
 const controlClass =
-  "block w-full rounded-xl border bg-ws-sunken px-3.5 py-2.5 text-sm text-ws-text shadow-[inset_0_1px_2px_oklch(0.2_0.02_168/0.06)] transition-colors placeholder:text-ws-faint hover:border-ws-line-strong focus:border-ws-info/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25 disabled:opacity-60";
+  "block w-full rounded-xl border bg-ws-sunken px-3.5 py-2.5 text-sm text-ws-text shadow-[inset_0_1px_2px_oklch(0.2_0.02_168/0.06)] transition-[border-color,box-shadow] duration-150 placeholder:text-ws-faint hover:border-ws-line-strong focus:border-ws-info/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25 disabled:opacity-60";
 
 export function Field({
   label,
@@ -267,9 +274,9 @@ export function IconTile({
   return (
     <span
       aria-hidden
-      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
+      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-colors [&_svg]:transition-transform [&_svg]:duration-200 ${
         tone === "gold"
-          ? "border-ws-gold/30 bg-ws-gold-soft text-ws-gold"
+          ? "border-ws-gold/30 bg-gradient-to-br from-ws-gold-soft to-transparent text-ws-gold group-hover:-rotate-3"
           : "border-ws-line-strong bg-ws-raised text-ws-muted"
       } [&_svg]:h-4 [&_svg]:w-4`}
     >
@@ -408,14 +415,14 @@ export function Table({
 
   return (
     <div className="ws-card ws-scroll overflow-x-auto">
-      <table className="min-w-full text-sm [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-ws-raised/50 [&_td]:text-ws-text/90">
+      <table className="min-w-full text-sm [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-ws-raised/60 [&_td]:text-ws-text/90">
         <thead>
-          <tr className="border-b border-ws-line">
+          <tr className="border-b border-ws-line bg-ws-sunken/50">
             {headers.map((header, index) => (
               <th
                 key={index}
                 scope="col"
-                className="whitespace-nowrap px-4 py-3 text-left text-xs font-medium text-ws-muted"
+                className="whitespace-nowrap px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-ws-faint"
               >
                 {header}
               </th>
@@ -429,6 +436,22 @@ export function Table({
   );
 }
 
+const alertStyles = {
+  error: {
+    box: "border-ws-danger/30 bg-ws-danger-soft text-red-800",
+    Icon: XCircle,
+  },
+  warning: {
+    box: "border-ws-warning/30 bg-ws-warning-soft text-ws-warning",
+    Icon: AlertTriangle,
+  },
+  success: {
+    box: "border-ws-success/30 bg-ws-success-soft text-green-800",
+    Icon: CheckCircle2,
+  },
+  info: { box: "border-ws-info/30 bg-ws-info-soft text-blue-800", Icon: Info },
+} satisfies Record<string, { box: string; Icon: LucideIcon }>;
+
 export function Alert({
   kind = "error",
   children,
@@ -436,18 +459,14 @@ export function Alert({
   kind?: "error" | "warning" | "success" | "info";
   children: ReactNode;
 }) {
-  const styles = {
-    error: "border-ws-danger/30 bg-ws-danger-soft text-red-800",
-    warning: "border-ws-warning/30 bg-ws-warning-soft text-ws-warning",
-    success: "border-ws-success/30 bg-ws-success-soft text-green-800",
-    info: "border-ws-info/30 bg-ws-info-soft text-blue-800",
-  };
+  const { box, Icon } = alertStyles[kind];
   return (
     <div
       role={kind === "error" ? "alert" : "status"}
-      className={`rounded-xl border px-4 py-3 text-sm ${styles[kind]}`}
+      className={`flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm ${box}`}
     >
-      {children}
+      <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+      <div className="min-w-0">{children}</div>
     </div>
   );
 }
@@ -509,9 +528,22 @@ export function Badge({
   );
 }
 
-export function EmptyState({ title, description }: { title: string; description?: string }) {
+export function EmptyState({
+  title,
+  description,
+  icon,
+}: {
+  title: string;
+  description?: string;
+  icon?: ReactNode;
+}) {
   return (
-    <div className="rounded-2xl border border-dashed border-ws-line-strong bg-ws-sunken/40 px-6 py-10 text-center">
+    <div className="rounded-3xl border border-dashed border-ws-line-strong bg-gradient-to-b from-ws-sunken/60 to-transparent px-6 py-12 text-center">
+      {icon && (
+        <span className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-2xl border border-ws-line-strong bg-ws-surface text-ws-faint [&_svg]:h-5 [&_svg]:w-5">
+          {icon}
+        </span>
+      )}
       <p className="text-sm font-medium text-ws-text">{title}</p>
       {description && <p className="mx-auto mt-1 max-w-md text-sm text-ws-muted">{description}</p>}
     </div>
@@ -521,7 +553,10 @@ export function EmptyState({ title, description }: { title: string; description?
 export function PageLoader({ label = "Loading…" }: { label?: string }) {
   return (
     <div className="flex items-center justify-center gap-3 py-16 text-ws-muted" role="status">
-      <Spinner className="h-5 w-5 text-ws-gold" />
+      <span className="relative flex h-6 w-6 items-center justify-center">
+        <span className="absolute inset-0 rounded-full border-2 border-ws-gold/20" />
+        <span className="h-6 w-6 animate-spin rounded-full border-2 border-transparent border-t-ws-gold" />
+      </span>
       <span className="text-sm">{label}</span>
     </div>
   );

@@ -232,6 +232,11 @@ function useNavigation() {
           label: "Customers with debts",
           icon: HandCoins,
         },
+        canAny("pos.sales.create", "pos.manage") && {
+          to: "/pos/customers?show=reward",
+          label: "Loyalty program",
+          icon: Gift,
+        },
         can("pos.manage") && {
           to: "/pos/suppliers",
           label: "Suppliers",
@@ -682,10 +687,23 @@ function HeaderConnectionStatus() {
   );
 }
 
+function navPath(to: string) {
+  return to.split("?")[0].split("#")[0];
+}
+
+function navQueryMatches(query: string, search: Record<string, unknown>): boolean {
+  const params = new URLSearchParams(query);
+  for (const [key, value] of params) {
+    if (String(search[key] ?? "") !== value) return false;
+  }
+  return true;
+}
+
 function isActivePath(pathname: string, to: string) {
-  if (to === "/app" || to === "/platform" || to === "/pos" || to === "/platform/marketing")
-    return pathname === to;
-  return pathname === to || pathname.startsWith(`${to}/`);
+  const path = navPath(to);
+  if (path === "/app" || path === "/platform" || path === "/pos" || path === "/platform/marketing")
+    return pathname === path;
+  return pathname === path || pathname.startsWith(`${path}/`);
 }
 
 function isStocktakingModulePath(pathname: string) {
@@ -704,8 +722,9 @@ function findActive(sections: NavSection[], pathname: string) {
   for (const section of sections) {
     for (const item of section.items) {
       if (item.external) continue;
-      const match = pathname === item.to || pathname.startsWith(`${item.to}/`);
-      if (match && (!best || item.to.length > best.item.to.length)) best = { section, item };
+      const path = navPath(item.to);
+      const match = pathname === path || pathname.startsWith(`${path}/`);
+      if (match && (!best || path.length > navPath(best.item.to).length)) best = { section, item };
     }
   }
   return best;
@@ -716,17 +735,26 @@ function findActive(sections: NavSection[], pathname: string) {
 function NavItem({
   item,
   pathname,
+  search,
+  claimedByQuery,
   collapsed,
   onNavigate,
 }: {
   item: NavLink;
   pathname: string;
+  search: Record<string, unknown>;
+  /** True when a query-string sibling at the same path currently matches —
+      keeps plain items from double-highlighting filtered views. */
+  claimedByQuery: boolean;
   collapsed: boolean;
   onNavigate?: () => void;
 }) {
   const Icon = item.icon;
-  const active = !item.external && isActivePath(pathname, item.to);
-  const className = `group/nav relative flex items-center gap-3 rounded-xl px-3 py-2 text-[13.5px] transition-all duration-150 ${
+  const [toPath, toQuery] = item.to.split("?");
+  const pathMatch = !item.external && isActivePath(pathname, toPath);
+  const queryMatch = !toQuery || navQueryMatches(toQuery, search);
+  const active = pathMatch && queryMatch && !(claimedByQuery && !toQuery);
+  const className = `group/nav relative flex items-center gap-3 rounded-xl px-3 py-2 text-[13.5px] transition-all duration-150 hover:translate-x-0.5 ${
     active
       ? "bg-ws-gold-soft text-ws-gold shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--ws-gold)_28%,transparent)]"
       : "text-ws-muted hover:bg-ws-raised hover:text-ws-text"
@@ -770,9 +798,13 @@ function NavItem({
       </a>
     );
   }
+  const linkSearch = toQuery
+    ? (Object.fromEntries(new URLSearchParams(toQuery)) as Record<string, string>)
+    : undefined;
   return (
     <Link
-      to={item.to}
+      to={toPath}
+      search={linkSearch}
       className={className}
       onClick={onNavigate}
       aria-label={collapsed ? item.label : undefined}
@@ -823,7 +855,21 @@ export function Sidebar({
 }) {
   const [query, setQuery] = useState("");
   const [closed, setClosed] = useState<Record<string, boolean>>({});
+  const search = useRouterState({ select: (state) => state.location.search });
   const q = query.trim().toLowerCase();
+  const queryItems = sections.flatMap((section) =>
+    section.items.filter((item) => item.to.includes("?")),
+  );
+  const claimedBy = (item: NavLink) =>
+    !item.to.includes("?") &&
+    queryItems.some((candidate) => {
+      const [candidatePath, candidateQuery] = candidate.to.split("?");
+      return (
+        candidatePath === navPath(item.to) &&
+        candidateQuery !== undefined &&
+        navQueryMatches(candidateQuery, search)
+      );
+    });
   const filtered = sections
     .map((section) => ({
       ...section,
@@ -898,6 +944,8 @@ export function Sidebar({
                       key={`${section.id}-${item.to}`}
                       item={item}
                       pathname={pathname}
+                      search={search}
+                      claimedByQuery={claimedBy(item)}
                       collapsed={collapsed}
                       onNavigate={onNavigate}
                     />
@@ -954,19 +1002,25 @@ function CommandSearch({ sections, onClose }: { sections: NavSection[]; onClose:
 
   function go(to: string) {
     onClose();
-    router.navigate({ to });
+    const [path, query] = to.split("?");
+    router.navigate({
+      to: path,
+      search: query
+        ? (Object.fromEntries(new URLSearchParams(query)) as Record<string, string>)
+        : undefined,
+    });
   }
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-start justify-center bg-ws-bg/70 px-4 pt-[12vh] backdrop-blur-sm"
+      className="fade-in fixed inset-0 z-[60] flex items-start justify-center bg-ws-bg/70 px-4 pt-[12vh] backdrop-blur-sm"
       onClick={onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Search pages"
-        className="ws-card w-full max-w-lg overflow-hidden shadow-ws-pop"
+        className="ws-card pop-in w-full max-w-lg overflow-hidden shadow-ws-pop"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-center gap-3 border-b border-ws-line px-4">
@@ -1088,7 +1142,7 @@ function ProfileMenu({
       {open && (
         <div
           role="menu"
-          className="ws-card absolute right-0 top-full z-50 mt-2 w-64 p-2 shadow-ws-pop"
+          className="ws-card pop-in origin-top-right absolute right-0 top-full z-50 mt-2 w-64 p-2 shadow-ws-pop"
         >
           <div className="border-b border-ws-line px-3 pb-3 pt-2">
             <p className="truncate text-sm font-medium text-ws-text">{name}</p>
@@ -1218,7 +1272,7 @@ function StocktakeUpgradeBanner({
 
   return (
     <aside
-      className="relative mx-4 mt-4 flex flex-col gap-3 overflow-hidden rounded-2xl border border-ws-gold/25 bg-ws-gold-soft px-5 py-4 sm:mx-6 sm:flex-row sm:items-center sm:justify-between lg:mx-8"
+      className="rise relative mx-4 mt-4 flex flex-col gap-3 overflow-hidden rounded-2xl border border-ws-gold/25 bg-ws-gold-soft px-5 py-4 sm:mx-6 sm:flex-row sm:items-center sm:justify-between lg:mx-8"
       aria-label="Add professional stock-taking"
     >
       <span
@@ -1276,7 +1330,7 @@ function PosUpgradeBanner({ tenantId }: { tenantId: string }) {
 
   return (
     <aside
-      className="relative mx-4 mt-4 flex flex-col gap-3 overflow-hidden rounded-2xl border border-ws-gold/25 bg-ws-gold-soft px-5 py-4 sm:mx-6 sm:flex-row sm:items-center sm:justify-between lg:mx-8"
+      className="rise relative mx-4 mt-4 flex flex-col gap-3 overflow-hidden rounded-2xl border border-ws-gold/25 bg-ws-gold-soft px-5 py-4 sm:mx-6 sm:flex-row sm:items-center sm:justify-between lg:mx-8"
       aria-label="BrathaMatu POS upgrade"
     >
       <span
@@ -1511,7 +1565,7 @@ export function AppShell({
             />
             <aside
               id="app-navigation-drawer"
-              className="ws-chrome absolute inset-y-0 left-0 w-[284px] max-w-[85vw] border-r border-ws-line bg-ws-sunken shadow-ws-pop"
+              className="ws-chrome drawer-in absolute inset-y-0 left-0 w-[284px] max-w-[85vw] border-r border-ws-line bg-ws-sunken shadow-ws-pop"
             >
               <button
                 type="button"
@@ -1552,7 +1606,7 @@ export function AppShell({
             )}
             <div className="absolute inset-0 bg-gradient-to-b from-ws-bg/45 via-ws-bg/60 to-ws-bg/80" />
           </div>
-          <header className="ws-chrome sticky top-0 z-40 border-b border-ws-line bg-ws-bg/80 backdrop-blur-xl">
+          <header className="ws-chrome sticky top-0 z-40 border-b border-ws-line bg-ws-bg/80 backdrop-blur-2xl">
             <div className="flex h-16 items-center gap-3 px-4 sm:px-6 lg:px-8">
               <button
                 type="button"
@@ -1563,7 +1617,7 @@ export function AppShell({
                 <Menu className="h-4 w-4" />
               </button>
 
-              <div className="min-w-0 flex-1">
+              <div key={pathname} className="page-enter min-w-0 flex-1">
                 <nav
                   aria-label="Breadcrumb"
                   className="hidden items-center gap-1.5 text-[11px] text-ws-faint sm:flex"
@@ -1660,7 +1714,7 @@ export function AppShell({
                 >
                   <Bell className="h-4 w-4" />
                   {unread > 0 && (
-                    <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white shadow-ws-glow">
+                    <span className="badge-pulse absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white shadow-ws-glow">
                       {unread > 99 ? "99+" : unread}
                     </span>
                   )}
@@ -1703,7 +1757,12 @@ export function AppShell({
           )}
 
           <main className="relative flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-            <div className="mx-auto w-full max-w-[1440px]">{children}</div>
+            <div
+              key={pathname}
+              className="page-enter mx-auto w-full max-w-[1440px]"
+            >
+              {children}
+            </div>
             <footer className="mx-auto mt-10 w-full max-w-[1440px] border-t border-ws-line pt-4 text-center text-[11px] tracking-wide text-ws-faint">
               Powered by BrathaMatu Technologies
             </footer>
