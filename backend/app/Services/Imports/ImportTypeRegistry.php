@@ -44,7 +44,7 @@ final class ImportTypeRegistry
             'customers' => [
                 'label' => 'Customers',
                 'description' => 'Import your customer directory — names, phones, emails and loyalty IDs for POS sales and receipts.',
-                'permission' => 'pos.sales.create',
+                'permission' => 'pos.manage',
                 'dedupe' => ['phone', 'name'],
                 'fields' => [
                     'name' => ['label' => 'Customer name', 'required' => true, 'max' => 200, 'aliases' => ['customer', 'customer name', 'client', 'client name', 'buyer', 'full name']],

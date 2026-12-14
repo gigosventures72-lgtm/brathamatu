@@ -139,6 +139,8 @@ final class StocktakeRequestService
      */
     public function estimate(Tenant $tenant, array $data): array
     {
+        $this->assertStocktakingModule($tenant);
+
         $readiness = $this->catalogueReadiness($tenant);
         $scope = $this->scopeSummary($tenant, $data);
         $skus = $this->countSkus($tenant, $data, $readiness);
@@ -202,6 +204,8 @@ final class StocktakeRequestService
      */
     public function create(Tenant $tenant, User $actor, array $data): StocktakeJob
     {
+        $this->assertStocktakingModule($tenant);
+
         $readiness = $this->catalogueReadiness($tenant);
         if (! $readiness['ready']) {
             throw ValidationException::withMessages([
@@ -284,6 +288,7 @@ final class StocktakeRequestService
      */
     public function update(StocktakeJob $job, array $data): StocktakeJob
     {
+        $this->assertStocktakingModule($job->tenant);
         $allowed = [
             'title', 'description', 'job_type', 'priority', 'business_criticality', 'count_method',
             'expected_duration_minutes', 'preferred_start_at', 'deadline_at', 'product_scope',
@@ -453,6 +458,15 @@ final class StocktakeRequestService
         }
 
         return 'All stock locations';
+    }
+
+    private function assertStocktakingModule(Tenant $tenant): void
+    {
+        abort_unless(
+            $tenant->hasRequestedModule('stocktaking'),
+            403,
+            'The stock-taking module is not enabled for this business.'
+        );
     }
 
     private function reference(): string

@@ -165,7 +165,6 @@ function useNavigation() {
           canAny(
             "stocktake.schedule.manage",
             "stocktake.request.create",
-            "catalogue.view",
             "tenant.update",
           ) && {
             to: "/business/stocktaking/configuration",
@@ -248,7 +247,7 @@ function useNavigation() {
           label: "Stock transfers",
           icon: ArrowLeftRight,
         },
-        canAny("pos.manage", "pos.sales.create") && {
+        can("pos.manage") && {
           to: "/business/imports",
           label: "Import data",
           icon: FileUp,
@@ -479,7 +478,7 @@ function useNavigation() {
               label: "Referrals",
               icon: Gift,
             },
-            canAny("pos.manage", "pos.sales.create", "tenant.users.manage", "branch.create") && {
+            canAny("pos.manage", "tenant.users.manage", "branch.create") && {
               to: "/business/imports",
               label: "Import data",
               icon: FileUp,
@@ -572,7 +571,7 @@ function useNavigation() {
             label: "Referrals",
             icon: Gift,
           },
-          canAny("pos.manage", "pos.sales.create", "tenant.users.manage", "branch.create") && {
+          canAny("pos.manage", "tenant.users.manage", "branch.create") && {
             to: "/business/imports",
             label: "Import data",
             icon: FileUp,
@@ -1181,20 +1180,37 @@ function StocktakingModuleLocked({ tenantName }: { tenantName: string }) {
         <h1 className="text-lg font-semibold text-ws-text">Stocktaking is not included</h1>
         <p className="mt-2 text-sm text-ws-muted">
           {tenantName} was registered for POS only, so stock-taking jobs, counts, reviews and
-          schedules are not available in this workspace.
+          schedules are not available in this workspace. Stock-taking is available as a paid
+          add-on — ask your administrator to request it.
         </p>
-        <Link
-          to="/app"
-          className="mt-4 inline-flex rounded-full bg-ws-gold px-4 py-2 text-sm font-medium text-ws-gold-ink hover:brightness-105"
-        >
-          Back to dashboard
-        </Link>
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+          <Link
+            to="/app"
+            className="inline-flex rounded-full bg-ws-gold px-4 py-2 text-sm font-medium text-ws-gold-ink hover:brightness-105"
+          >
+            Back to dashboard
+          </Link>
+          <a
+            href={publicSiteUrl("/stock-taking")}
+            target="_blank"
+            rel="noreferrer"
+            className="text-sm font-medium text-ws-gold underline-offset-4 hover:underline"
+          >
+            See how stock-taking works
+          </a>
+        </div>
       </div>
     </div>
   );
 }
 
-function StocktakeUpgradeBanner({ tenantId }: { tenantId: string }) {
+function StocktakeUpgradeBanner({
+  tenantId,
+  canManage,
+}: {
+  tenantId: string;
+  canManage: boolean;
+}) {
   const storageKey = `brathamatu.stocktake-upgrade-banner.dismissed:${tenantId}`;
   const [dismissed, setDismissed] = useState(() => localStorage.getItem(storageKey) === "true");
 
@@ -1214,17 +1230,20 @@ function StocktakeUpgradeBanner({ tenantId }: { tenantId: string }) {
           Add professional stock-taking to your POS workspace.
         </p>
         <p className="mt-1 text-sm text-ws-muted">
-          Request verified stock counts, approve quotes and reconcile variances — stock-taking
-          appears as its own module alongside Point of sale.
+          {canManage
+            ? "Request verified stock counts, approve quotes and reconcile variances — stock-taking appears as its own module alongside Point of sale."
+            : "Verified stock counts, quote approvals and variance reconciliation are available as an add-on. Ask your administrator to enable stock-taking."}
         </p>
       </div>
       <div className="relative flex shrink-0 flex-wrap items-center gap-3">
-        <Link
-          to="/settings"
-          className="rounded-full bg-ws-gold px-4 py-2 text-sm font-medium text-ws-gold-ink hover:brightness-105"
-        >
-          Request stock-taking
-        </Link>
+        {canManage && (
+          <Link
+            to="/settings"
+            className="rounded-full bg-ws-gold px-4 py-2 text-sm font-medium text-ws-gold-ink hover:brightness-105"
+          >
+            Request stock-taking
+          </Link>
+        )}
         <a
           href={publicSiteUrl("/stock-taking")}
           target="_blank"
@@ -1669,10 +1688,11 @@ export function AppShell({
             </div>
           </header>
 
-          {canManageSettings && currentTenant && !hasStocktakingModule && (
+          {currentTenant && !hasStocktakingModule && (
             <StocktakeUpgradeBanner
               key={`stocktake-${currentTenant.id}`}
               tenantId={currentTenant.id}
+              canManage={canManageSettings}
             />
           )}
 

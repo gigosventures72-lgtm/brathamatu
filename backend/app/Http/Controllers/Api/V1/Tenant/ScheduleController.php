@@ -26,6 +26,7 @@ final class ScheduleController extends Controller
     public function store(Request $request, Tenant $tenant, ScheduleService $schedules): JsonResponse
     {
         $this->assertAnyCan($request, $tenant, ['stocktake.schedule.manage']);
+        abort_unless($tenant->hasRequestedModule('stocktaking'), 403, 'The stock-taking module is not enabled for this business.');
 
         return ApiResponse::success($schedules->create($tenant, $request->all(), $request->user()), 201);
     }
@@ -41,6 +42,7 @@ final class ScheduleController extends Controller
     public function update(Request $request, Tenant $tenant, StocktakeSchedule $schedule, ScheduleService $schedules): JsonResponse
     {
         $this->assertAnyCan($request, $tenant, ['stocktake.schedule.manage']);
+        abort_unless($tenant->hasRequestedModule('stocktaking'), 403, 'The stock-taking module is not enabled for this business.');
         abort_unless($schedule->tenant_id === $tenant->id, 404);
 
         return ApiResponse::success($schedules->update($schedule, $request->all(), $request->user()));
@@ -49,6 +51,7 @@ final class ScheduleController extends Controller
     public function generate(Request $request, Tenant $tenant, StocktakeSchedule $schedule, ScheduleService $schedules): JsonResponse
     {
         $this->assertAnyCan($request, $tenant, ['stocktake.schedule.manage']);
+        abort_unless($tenant->hasRequestedModule('stocktaking'), 403, 'The stock-taking module is not enabled for this business.');
         abort_unless($schedule->tenant_id === $tenant->id, 404);
 
         $count = (int) $request->input('count', 3);
@@ -59,6 +62,7 @@ final class ScheduleController extends Controller
     public function trigger(Request $request, Tenant $tenant, StocktakeSchedule $schedule, ScheduleService $schedules): JsonResponse
     {
         $this->assertAnyCan($request, $tenant, ['stocktake.schedule.manage']);
+        abort_unless($tenant->hasRequestedModule('stocktaking'), 403, 'The stock-taking module is not enabled for this business.');
         abort_unless($schedule->tenant_id === $tenant->id, 404);
 
         return ApiResponse::success($schedules->triggerOnDemand($schedule, $request->user()), 201);
@@ -67,6 +71,7 @@ final class ScheduleController extends Controller
     public function skipOccurrence(Request $request, Tenant $tenant, ScheduleOccurrence $occurrence, ScheduleService $schedules): JsonResponse
     {
         $this->assertAnyCan($request, $tenant, ['stocktake.schedule.manage']);
+        abort_unless($tenant->hasRequestedModule('stocktaking'), 403, 'The stock-taking module is not enabled for this business.');
         abort_unless($occurrence->tenant_id === $tenant->id, 404);
 
         $data = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:500']]);

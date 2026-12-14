@@ -51,6 +51,15 @@ export function StocktakeConfigurationPage() {
     link.permissions.some((permission) => permissions.includes(permission)),
   );
 
+  const canConfigure = [
+    "stocktake.schedule.manage",
+    "stocktake.request.create",
+    "tenant.update",
+  ].some((permission) => permissions.includes(permission));
+  if (!canConfigure) {
+    return <Alert kind="error">You do not have permission to configure stock-taking.</Alert>;
+  }
+
   return (
     <div className="space-y-6">
       <PageHeader

@@ -48,6 +48,7 @@ final class PosStocktakeController extends Controller
     public function commissionStocktake(Request $request, Tenant $tenant, PosStocktakeService $service): JsonResponse
     {
         $this->assertAnyCan($request, $tenant, ['stocktake.request.create', 'pos.manage']);
+        abort_unless($tenant->hasRequestedModule('stocktaking'), 403, 'The stock-taking module is not enabled for this business.');
         $data = $request->validate([
             'title' => ['required', 'string', 'max:200'],
             'mode' => ['sometimes', 'string', 'in:reminder,proposed'],

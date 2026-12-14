@@ -600,4 +600,37 @@ class StocktakeJobTest extends TestCase
             ->assertOk()
             ->assertJsonCount(2, 'data');
     }
+
+    public function test_stocktaking_requests_are_blocked_without_the_module(): void
+    {
+        $tenant = Tenant::create(['name' => 'Pos Only Shop', 'status' => 'active', 'requested_modules' => ['pos']]);
+        $owner = $this->memberOf($tenant);
+
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/stocktake-jobs/estimate", [
+                'job_type' => 'full',
+                'priority' => 'normal',
+            ])
+            ->assertForbidden();
+
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/stocktake-jobs", [
+                'title' => 'Count everything',
+                'job_type' => 'full',
+            ])
+            ->assertForbidden();
+
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/schedules", [
+                'name' => 'Monthly count',
+                'frequency' => 'monthly',
+            ])
+            ->assertForbidden();
+
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/stocktake/commission", [
+                'title' => 'Commissioned count',
+            ])
+            ->assertForbidden();
+    }
 }

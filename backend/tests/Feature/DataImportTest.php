@@ -92,14 +92,17 @@ class DataImportTest extends TestCase
             array_column($ownerTypes, 'type'),
         );
 
-        // A cashier cannot import suppliers or staff.
-        $cashierTypes = $this->as($cashier, $tenant)
+        // Cashiers cannot import anything — suppliers, customers or staff.
+        $this->as($cashier, $tenant)
             ->getJson("/api/v1/tenants/{$tenant->uuid}/imports/types")
-            ->assertOk()
-            ->json('data');
+            ->assertForbidden();
 
-        $this->assertNotContains('suppliers', array_column($cashierTypes, 'type'));
-        $this->assertNotContains('staff', array_column($cashierTypes, 'type'));
+        $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/imports", [
+                'type' => 'customers',
+                'file' => UploadedFile::fake()->createWithContent('c.csv', "Customer Name\nTest\n"),
+            ], ['Accept' => 'application/json'])
+            ->assertForbidden();
     }
 
     public function test_supplier_import_validates_dedupes_and_commits(): void
