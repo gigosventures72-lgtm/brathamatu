@@ -654,7 +654,7 @@ class PosDiscountTest extends TestCase
         $this->as($cashier, $tenant)
             ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/discount-requests", $this->requestPayload($context['terminal'], $context['variant'], ['value' => 5]))
             ->assertUnprocessable()
-            ->assertJsonPath('error.details.discount_request_id.0', 'Only one discounted sale is permitted per cashier shift. A discount has already been used in this shift.');
+            ->assertJsonPath('error.details.discount_request_id.0', 'A discount is already authorised and awaiting checkout. Complete that sale or let the approval expire before requesting another discount.');
 
         $this->as($cashier, $tenant)
             ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/discount-allowance?terminal_id={$context['terminal']->uuid}")
@@ -685,10 +685,10 @@ class PosDiscountTest extends TestCase
         $this->as($manager, $tenant)
             ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/discount-requests/{$second['id']}/approve")
             ->assertUnprocessable()
-            ->assertJsonPath('error.details.discount_request_id.0', 'Only one discounted sale is permitted per cashier shift. A discount has already been used in this shift.');
+            ->assertJsonPath('error.details.discount_request_id.0', 'A discount is already authorised and awaiting checkout. Complete that sale or let the approval expire before requesting another discount.');
     }
 
-    public function test_consumed_discount_keeps_the_allowance_used_for_the_shift(): void
+    public function test_consumed_discount_releases_the_allowance_for_the_next_checkout(): void
     {
         $context = $this->posTenant();
         ['tenant' => $tenant, 'cashier' => $cashier, 'manager' => $manager] = $context;
@@ -709,15 +709,23 @@ class PosDiscountTest extends TestCase
             ))
             ->assertCreated();
 
-        $this->as($cashier, $tenant)
+        // The allowance is per checkout: once the authorised discount was
+        // consumed by the completed sale, the next checkout may discount again.
+        $next = $this->as($cashier, $tenant)
             ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/discount-requests", $this->requestPayload($context['terminal'], $context['variant'], ['value' => 5]))
-            ->assertUnprocessable();
+            ->assertCreated()
+            ->json('data');
+        $this->as($manager, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/discount-requests/{$next['id']}/approve")
+            ->assertOk();
 
+        // ...and that new approval now holds the allowance for its own checkout.
         $this->as($cashier, $tenant)
             ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/discount-allowance?terminal_id={$context['terminal']->uuid}")
             ->assertOk()
             ->assertJsonPath('data.used', true)
-            ->assertJsonPath('data.request_id', $request['id']);
+            ->assertJsonPath('data.allowed', false)
+            ->assertJsonPath('data.request_id', $next['id']);
     }
 
     public function test_cancelled_discount_releases_the_allowance(): void
@@ -820,7 +828,7 @@ class PosDiscountTest extends TestCase
             ->assertCreated();
     }
 
-    public function test_direct_line_discount_consumes_the_allowance_and_blocks_requests(): void
+    public function test_direct_discounts_do_not_block_later_checkouts(): void
     {
         $context = $this->posTenant();
         ['tenant' => $tenant, 'cashier' => $cashier] = $context;
@@ -834,9 +842,11 @@ class PosDiscountTest extends TestCase
             ])
             ->assertCreated();
 
+        // A completed discounted sale belongs to its own checkout — it must not
+        // block a discount request or another discounted sale in the shift.
         $this->as($cashier, $tenant)
             ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/discount-requests", $this->requestPayload($context['terminal'], $context['variant'], ['value' => 5]))
-            ->assertUnprocessable();
+            ->assertCreated();
 
         $this->as($cashier, $tenant)
             ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
@@ -845,8 +855,7 @@ class PosDiscountTest extends TestCase
                 'cash_tendered' => 1000,
                 'items' => [['variant_id' => $context['variant'], 'quantity' => 1, 'discount_amount' => 10]],
             ])
-            ->assertUnprocessable()
-            ->assertJsonPath('error.details.discount_request_id.0', 'Only one discounted sale is permitted per cashier shift. A discount has already been used in this shift.');
+            ->assertCreated();
     }
 
     public function test_direct_line_and_sale_discounts_combine_on_one_checkout(): void

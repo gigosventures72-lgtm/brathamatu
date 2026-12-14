@@ -24,7 +24,7 @@ final class DiscountService
 {
     public const APPROVAL_TTL_MINUTES = 30;
 
-    public const ALLOWANCE_MESSAGE = 'Only one discounted sale is permitted per cashier shift. A discount has already been used in this shift.';
+    public const ALLOWANCE_MESSAGE = 'A discount is already authorised and awaiting checkout. Complete that sale or let the approval expire before requesting another discount.';
 
     public function __construct(
         private readonly ActivityContextResolver $activityContext,
@@ -390,7 +390,12 @@ final class DiscountService
     }
 
     /**
-     * Authoritative one-discount-per-cashier-shift check.
+     * Authoritative one-discount-per-checkout check.
+     *
+     * The allowance is scoped to the checkout, not the shift: it is only held
+     * while an approved discount request is still awaiting its sale. Once the
+     * request is consumed (or cancelled/expired) the next checkout may carry
+     * its own discount.
      *
      * The caller must hold a `lockForUpdate` on the shift row so concurrent
      * carts cannot both consume the allowance.
@@ -453,14 +458,13 @@ final class DiscountService
     }
 
     /**
-     * Returns the record that consumed the cashier's discount allowance for the
-     * shift, or null when the allowance is still available.
+     * Returns the approved discount request still awaiting its checkout, or
+     * null when the allowance is available for a new checkout.
      *
-     * An approved (authorised but not yet sold) or consumed discount request
-     * counts, as does any completed sale in the shift carrying a discount —
-     * including discounts applied outside the request workflow.
+     * Consumed requests belong to completed sales and never hold the allowance;
+     * neither do completed sales carrying direct (non-request) discounts.
      *
-     * @return array{request_uuid?: string, sale_reference?: string}|null
+     * @return array{request_uuid?: string}|null
      */
     private function discountAllowanceUsage(
         Tenant $tenant,
@@ -473,7 +477,7 @@ final class DiscountService
             ->where('tenant_id', $tenant->id)
             ->where('terminal_id', $shift->terminal_id)
             ->where('requested_by', $user->id)
-            ->whereIn('status', ['approved', 'consumed'])
+            ->where('status', 'approved')
             ->where(function ($query) use ($shift): void {
                 $query->where('shift_id', $shift->id);
                 if ($shift->opened_at !== null) {
@@ -486,42 +490,24 @@ final class DiscountService
             })
             ->where(function ($query): void {
                 // Expired approvals can no longer be applied and must not hold
-                // the allowance hostage; consumed requests always count.
-                $query->where('status', 'consumed')
-                    ->orWhereNull('expires_at')
+                // the allowance hostage.
+                $query->whereNull('expires_at')
                     ->orWhere('expires_at', '>', now());
             })
             ->when($excludeRequestId !== null, fn ($query) => $query->where('id', '!=', $excludeRequestId))
             ->orderByDesc('created_at');
 
-        $sales = PosSale::query()
-            ->where('tenant_id', $tenant->id)
-            ->where('shift_id', $shift->id)
-            ->where('user_id', $user->id)
-            ->where('discount_amount', '>', 0)
-            ->orderByDesc('created_at');
-
         if ($lock) {
             $requests->lockForUpdate();
-            $sales->lockForUpdate();
         }
 
         $request = $requests->first();
-        $sale = $sales->first();
 
-        if ($request === null && $sale === null) {
+        if ($request === null) {
             return null;
         }
 
-        $usage = [];
-        if ($request !== null) {
-            $usage['request_uuid'] = $request->uuid;
-        }
-        if ($sale !== null) {
-            $usage['sale_reference'] = $sale->reference;
-        }
-
-        return $usage;
+        return ['request_uuid' => $request->uuid];
     }
 
     /**

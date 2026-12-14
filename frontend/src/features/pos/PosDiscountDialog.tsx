@@ -71,7 +71,7 @@ interface PosDiscountDialogProps {
   applied: AppliedDiscount | null;
   onApply: (discount: AppliedDiscount) => void;
   onRemoveApplied: () => void;
-  /** True when the cashier already used their one discount this shift. */
+  /** True when an approved discount is already awaiting its checkout. */
   allowanceExhausted?: boolean;
 }
 
@@ -204,7 +204,7 @@ export function PosDiscountDialog({
         {notice && <Alert kind="info">{notice}</Alert>}
         {allowanceExhausted && (
           <Alert kind="info">
-            Discount limit reached. Only one discounted sale is permitted per cashier shift.
+            A discount is already authorised for an open checkout. Complete that sale first, or wait for the approval to expire.
           </Alert>
         )}
 

@@ -50,7 +50,7 @@ describe("PosDiscountDialog discount allowance", () => {
 
     expect(screen.getByRole("button", { name: "Request discount" })).toBeEnabled();
     expect(
-      screen.queryByText(/Only one discounted sale is permitted per cashier shift/),
+      screen.queryByText(/already authorised for an open checkout/),
     ).not.toBeInTheDocument();
   });
 
@@ -58,7 +58,7 @@ describe("PosDiscountDialog discount allowance", () => {
     renderDialog(true);
 
     expect(
-      screen.getByText(/Only one discounted sale is permitted per cashier shift/),
+      screen.getByText(/already authorised for an open checkout/),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Request discount" })).toBeDisabled();
   });

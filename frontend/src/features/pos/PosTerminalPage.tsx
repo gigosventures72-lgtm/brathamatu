@@ -122,7 +122,7 @@ interface HeldOrder {
 }
 
 const DISCOUNT_LIMIT_MESSAGE =
-  "Discount limit reached. Only one discounted sale is permitted per cashier shift.";
+  "A discount is already authorised for an open checkout. Complete that sale first, or wait for the approval to expire.";
 
 function money(value: number, currency = "KES"): string {
   return `${currency} ${value.toLocaleString("en-KE", {
@@ -578,9 +578,10 @@ export function PosTerminalPage() {
     posEnabled && Boolean(activeTerminal?.id),
   );
   const discountAllowance = discountAllowanceQuery.data;
-  // The backend allows one authorised discount per cashier per shift. The
-  // request that produced this cart's applied discount is exempt so a resumed
-  // held sale keeps working; every other cart is blocked.
+  // The backend allows one authorised discount per checkout: the allowance is
+  // held only while an approved request awaits its sale. The request that
+  // produced this cart's applied discount is exempt so a resumed held sale
+  // keeps working; every other cart is blocked until it completes.
   const discountAllowanceBlocked = Boolean(
     discountAllowance?.used && discountAllowance.request_id !== freshAppliedDiscount?.id,
   );
