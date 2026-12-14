@@ -402,9 +402,13 @@ export const posCashDifferenceSchema = z.object({
   variance: z.number(),
   reason: z.string().nullable().optional(),
   explanation: z.string().nullable().optional(),
-  status: z.enum(["pending", "approved", "rejected"]),
+  status: z.enum(["pending", "approved", "rejected", "redeemed"]),
   approved_by: z.string().nullable().optional(),
   approved_at: nullableString,
+  resolution_method: z.string().nullable().optional(),
+  resolution_note: z.string().nullable().optional(),
+  redeemed_by: z.string().nullable().optional(),
+  redeemed_at: nullableString,
   created_at: nullableString,
 });
 export type PosCashDifference = z.infer<typeof posCashDifferenceSchema>;
@@ -421,6 +425,7 @@ export const posCashierPerformanceSchema = z.object({
   pending_count: z.number(),
   approved_count: z.number(),
   rejected_count: z.number(),
+  redeemed_count: z.number().optional(),
   last_difference_at: nullableString,
 });
 export type PosCashierPerformance = z.infer<typeof posCashierPerformanceSchema>;
@@ -1267,7 +1272,7 @@ export async function fetchPosCashDifferences(
   filters?: {
     user_id?: string;
     type?: "overage" | "shortage";
-    status?: "pending" | "approved" | "rejected";
+    status?: "pending" | "approved" | "rejected" | "redeemed";
     date_from?: string;
     date_to?: string;
   },
@@ -1302,6 +1307,19 @@ export async function rejectPosCashDifference(
     await api.post<unknown>(`/tenants/${tenantId}/pos/cash-differences/${differenceId}/reject`, {
       reason,
     }),
+  );
+}
+
+export async function redeemPosCashDifference(
+  tenantId: string,
+  differenceId: string,
+  payload: { resolution_method: string; resolution_note: string },
+): Promise<PosCashDifference> {
+  return posCashDifferenceSchema.parse(
+    await api.post<unknown>(
+      `/tenants/${tenantId}/pos/cash-differences/${differenceId}/redeem`,
+      payload,
+    ),
   );
 }
 

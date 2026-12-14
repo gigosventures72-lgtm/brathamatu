@@ -500,6 +500,7 @@ Route::prefix('v1')->group(function (): void {
             Route::get('/tenants/{tenant:uuid}/pos/cash-differences', [PosController::class, 'cashDifferences']);
             Route::post('/tenants/{tenant:uuid}/pos/cash-differences/{cashDifference:uuid}/approve', [PosController::class, 'approveCashDifference']);
             Route::post('/tenants/{tenant:uuid}/pos/cash-differences/{cashDifference:uuid}/reject', [PosController::class, 'rejectCashDifference']);
+            Route::post('/tenants/{tenant:uuid}/pos/cash-differences/{cashDifference:uuid}/redeem', [PosController::class, 'redeemCashDifference']);
             Route::get('/tenants/{tenant:uuid}/pos/cashier-performance', [PosController::class, 'cashierPerformance']);
             Route::get('/tenants/{tenant:uuid}/pos/purchases', [PosController::class, 'purchases']);
             Route::post('/tenants/{tenant:uuid}/pos/purchases', [PosController::class, 'storePurchase']);

@@ -845,6 +845,98 @@ class PosTest extends TestCase
             ->assertCreated();
     }
 
+    public function test_cashier_can_redeem_their_own_cash_difference_after_resolving_it(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner] = $this->tenantWithProduct();
+        $cashier = $this->memberOf($tenant, 'pos-cashier');
+        $otherCashier = $this->memberOf($tenant, 'pos-cashier');
+
+        $terminalA = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals", ['name' => 'Till A'])
+            ->assertCreated()
+            ->json('data');
+        $terminalB = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals", ['name' => 'Till B'])
+            ->assertCreated()
+            ->json('data');
+
+        // Owner's shift closes short — creates the owner's difference.
+        $ownerShift = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals/{$terminalA['id']}/shifts/open", [
+                'opening_float' => 500,
+            ])
+            ->assertCreated()
+            ->json('data');
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/shifts/{$ownerShift['id']}/close", [
+                'actual_cash' => 480,
+                'variance_reason' => 'miscount',
+            ])
+            ->assertOk();
+
+        // Cashier's shift closes short — creates the cashier's difference.
+        $cashierShift = $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals/{$terminalB['id']}/shifts/open", [
+                'opening_float' => 500,
+            ])
+            ->assertCreated()
+            ->json('data');
+        $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/shifts/{$cashierShift['id']}/close", [
+                'actual_cash' => 490,
+                'variance_reason' => 'miscount',
+            ])
+            ->assertOk();
+
+        // The cashier only sees their own difference.
+        $mine = $this->as($cashier, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/cash-differences")
+            ->assertOk()
+            ->json('data');
+        $this->assertCount(1, $mine);
+        $this->assertSame(10.0, (float) $mine[0]['amount']);
+        $differenceId = $mine[0]['id'];
+
+        // Another cashier cannot redeem it.
+        $this->as($otherCashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/cash-differences/{$differenceId}/redeem", [
+                'resolution_method' => 'repaid',
+                'resolution_note' => 'Not mine.',
+            ])
+            ->assertUnprocessable();
+
+        // The owner still sees both differences.
+        $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/cash-differences")
+            ->assertOk()
+            ->assertJsonCount(2, 'data');
+
+        // The cashier redeems their own once the cause is resolved.
+        $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/cash-differences/{$differenceId}/redeem", [
+                'resolution_method' => 'repaid',
+                'resolution_note' => 'Repaid KES 10 to the till from my own pocket.',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'redeemed')
+            ->assertJsonPath('data.resolution_method', 'repaid')
+            ->assertJsonPath('data.resolution_note', 'Repaid KES 10 to the till from my own pocket.');
+
+        $this->assertDatabaseHas('pos_cash_differences', [
+            'uuid' => $differenceId,
+            'status' => 'redeemed',
+            'resolution_method' => 'repaid',
+        ]);
+
+        // A redeemed difference cannot be redeemed again.
+        $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/cash-differences/{$differenceId}/redeem", [
+                'resolution_method' => 'other',
+                'resolution_note' => 'Again.',
+            ])
+            ->assertUnprocessable();
+    }
+
     public function test_completed_sale_can_be_voided_and_restores_stock(): void
     {
         ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variant] = $this->tenantWithProduct();

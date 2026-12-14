@@ -4,6 +4,7 @@ import { useRouteSearch } from "../../lib/router-search";
 import {
   AlertTriangle,
   ArrowLeft,
+  CheckCheck,
   CheckCircle,
   Eye,
   Filter,
@@ -38,27 +39,40 @@ import {
   useApprovePosCashDifference,
   usePosCashDifferences,
   usePosCashierPerformance,
+  useRedeemPosCashDifference,
   useRejectPosCashDifference,
 } from "../../lib/pos/hooks";
 import type { PosCashDifference } from "../../lib/api/pos";
+
+const RESOLUTION_METHODS = [
+  { value: "repaid", label: "Repaid the loss" },
+  { value: "lost_and_found", label: "Lost & found recovery" },
+  { value: "manager_write_off", label: "Manager write-off" },
+  { value: "other", label: "Other" },
+] as const;
 
 export function PosCashDifferencesPage() {
   const { data: user, isLoading: userLoading } = useCurrentUser();
   const tenantId = user?.current_tenant?.id;
   const canManage = user?.permissions.includes("pos.manage") ?? false;
+  const canViewAll =
+    canManage || (user?.permissions.includes("pos.reports.view") ?? false);
 
   const searchParams = useRouteSearch();
   const urlStatus = typeof searchParams.status === "string" ? searchParams.status : "";
   const urlType = typeof searchParams.type === "string" ? searchParams.type : "";
   const [filters, setFilters] = useState({
     type: (urlType || "") as "" | "overage" | "shortage",
-    status: (urlStatus || "") as "" | "pending" | "approved" | "rejected",
+    status: (urlStatus || "") as "" | "pending" | "approved" | "rejected" | "redeemed",
     date_from: "",
     date_to: "",
   });
   const [selectedDifference, setSelectedDifference] = useState<PosCashDifference | null>(null);
   const [viewingDifference, setViewingDifference] = useState<PosCashDifference | null>(null);
   const [rejectReason, setRejectReason] = useState("");
+  const [redeemingDifference, setRedeemingDifference] = useState<PosCashDifference | null>(null);
+  const [resolutionMethod, setResolutionMethod] = useState<string>("repaid");
+  const [resolutionNote, setResolutionNote] = useState("");
 
   const differences = usePosCashDifferences(tenantId ?? null, {
     type: filters.type || undefined,
@@ -68,13 +82,14 @@ export function PosCashDifferencesPage() {
   });
 
   const performance = usePosCashierPerformance(
-    tenantId ?? null,
+    canViewAll ? (tenantId ?? null) : null,
     filters.date_from || undefined,
     filters.date_to || undefined,
   );
 
   const approve = useApprovePosCashDifference(tenantId ?? undefined);
   const reject = useRejectPosCashDifference(tenantId ?? undefined);
+  const redeem = useRedeemPosCashDifference(tenantId ?? undefined);
 
   useEffect(() => {
     setFilters((current) => ({
@@ -156,6 +171,7 @@ export function PosCashDifferencesPage() {
         />
       </div>
 
+      {canViewAll && (
       <Card title="Cashier performance" icon={<Users />}>
         {performance.isLoading ? (
           <PageLoader label="Loading performance…" />
@@ -201,6 +217,7 @@ export function PosCashDifferencesPage() {
           </Table>
         )}
       </Card>
+      )}
 
       <Card title="Cash differences" icon={<Filter />}>
         <div className="mb-4 flex flex-wrap gap-3">
@@ -222,6 +239,7 @@ export function PosCashDifferencesPage() {
             <option value="pending">Pending</option>
             <option value="approved">Approved</option>
             <option value="rejected">Rejected</option>
+            <option value="redeemed">Redeemed</option>
           </select>
           <input
             type="date"
@@ -280,11 +298,13 @@ export function PosCashDifferencesPage() {
                 <td className="px-4 py-3">
                   <Badge
                     tone={
-                      diff.status === "approved"
-                        ? "green"
-                        : diff.status === "rejected"
-                          ? "red"
-                          : "amber"
+                      diff.status === "redeemed"
+                        ? "blue"
+                        : diff.status === "approved"
+                          ? "green"
+                          : diff.status === "rejected"
+                            ? "red"
+                            : "amber"
                     }
                   >
                     {diff.status}
@@ -299,6 +319,19 @@ export function PosCashDifferencesPage() {
                     >
                       <Eye className="h-4 w-4" />
                     </Button>
+                    {(diff.status === "pending" || diff.status === "approved") &&
+                      (canManage || diff.user_id === user?.id) && (
+                        <Button
+                          variant="secondary"
+                          onClick={() => {
+                            setRedeemingDifference(diff);
+                            setResolutionMethod("repaid");
+                            setResolutionNote("");
+                          }}
+                        >
+                          <CheckCheck className="h-4 w-4" /> Redeem
+                        </Button>
+                      )}
                     {diff.status === "pending" && canManage && (
                       <>
                         <Button
@@ -358,11 +391,13 @@ export function PosCashDifferencesPage() {
                   <p className="text-ws-faint">Status</p>
                   <Badge
                     tone={
-                      viewingDifference.status === "approved"
-                        ? "green"
-                        : viewingDifference.status === "rejected"
-                          ? "red"
-                          : "amber"
+                      viewingDifference.status === "redeemed"
+                        ? "blue"
+                        : viewingDifference.status === "approved"
+                          ? "green"
+                          : viewingDifference.status === "rejected"
+                            ? "red"
+                            : "amber"
                     }
                   >
                     {viewingDifference.status}
@@ -403,6 +438,28 @@ export function PosCashDifferencesPage() {
                   {viewingDifference.explanation ?? "—"}
                 </p>
               </div>
+              {viewingDifference.status === "redeemed" && (
+                <div className="rounded-lg border border-ws-info/25 bg-ws-info-soft p-3">
+                  <p className="text-ws-faint">Resolution</p>
+                  <p className="font-medium text-ws-text">
+                    {RESOLUTION_METHODS.find((m) => m.value === viewingDifference.resolution_method)
+                      ?.label ?? viewingDifference.resolution_method ?? "—"}
+                  </p>
+                  {viewingDifference.resolution_note && (
+                    <p className="mt-1 whitespace-pre-wrap text-ws-text">
+                      {viewingDifference.resolution_note}
+                    </p>
+                  )}
+                  {viewingDifference.redeemed_by && (
+                    <p className="mt-1 text-xs text-ws-faint">
+                      Redeemed by {viewingDifference.redeemed_by}
+                      {viewingDifference.redeemed_at
+                        ? ` · ${formatDateTime(viewingDifference.redeemed_at)}`
+                        : ""}
+                    </p>
+                  )}
+                </div>
+              )}
               {viewingDifference.approved_by && (
                 <p className="text-xs text-ws-faint">
                   {viewingDifference.status === "approved" ? "Approved" : "Reviewed"} by{" "}
@@ -465,6 +522,83 @@ export function PosCashDifferencesPage() {
                   loading={reject.isPending}
                 >
                   Reject
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {redeemingDifference && (
+        <Dialog open onOpenChange={(next) => !next && setRedeemingDifference(null)}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle>Redeem cash difference</DialogTitle>
+              <DialogDescription>
+                Confirm the cause has been resolved — e.g. the loss was repaid or the money was
+                found.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div className="rounded-lg bg-ws-sunken p-3 text-sm">
+                <p className="font-medium text-ws-text">{redeemingDifference.user_name}</p>
+                <p className="text-ws-muted">
+                  {redeemingDifference.type} of {formatMoney(redeemingDifference.amount, "KES")}
+                </p>
+              </div>
+              <Field label="Resolution" name="resolution_method" required>
+                <select
+                  id="resolution_method"
+                  name="resolution_method"
+                  value={resolutionMethod}
+                  onChange={(e) => setResolutionMethod(e.target.value)}
+                  className="w-full rounded-lg border border-ws-line-strong bg-ws-surface px-3 py-2 text-sm text-ws-text"
+                >
+                  {RESOLUTION_METHODS.map((method) => (
+                    <option key={method.value} value={method.value}>
+                      {method.label}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="resolution_note"
+                  className="block text-[13px] font-medium text-ws-muted ws-required"
+                >
+                  Details
+                </label>
+                <textarea
+                  id="resolution_note"
+                  name="resolution_note"
+                  value={resolutionNote}
+                  onChange={(e) => setResolutionNote(e.target.value)}
+                  placeholder="e.g. Repay KES 200 to the till from my own pocket on 24/12"
+                  rows={3}
+                  className="w-full rounded-lg border border-ws-line-strong bg-ws-surface px-3 py-2 text-sm text-ws-text"
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button variant="secondary" onClick={() => setRedeemingDifference(null)}>
+                  Cancel
+                </Button>
+                <Button
+                  onClick={() => {
+                    redeem.mutate(
+                      {
+                        differenceId: redeemingDifference.id,
+                        resolution_method: resolutionMethod,
+                        resolution_note: resolutionNote,
+                      },
+                      {
+                        onSuccess: () => setRedeemingDifference(null),
+                      },
+                    );
+                  }}
+                  loading={redeem.isPending}
+                  disabled={resolutionNote.trim().length === 0}
+                >
+                  Redeem
                 </Button>
               </div>
             </div>

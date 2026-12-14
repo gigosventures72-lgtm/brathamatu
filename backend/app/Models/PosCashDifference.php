@@ -21,6 +21,7 @@ class PosCashDifference extends Model
             'actual_amount' => 'decimal:2',
             'variance' => 'decimal:2',
             'approved_at' => 'datetime',
+            'redeemed_at' => 'datetime',
         ];
     }
 
@@ -42,5 +43,10 @@ class PosCashDifference extends Model
     public function approvedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    public function redeemedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'redeemed_by');
     }
 }

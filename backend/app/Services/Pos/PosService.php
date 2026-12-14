@@ -565,7 +565,7 @@ final class PosService
     public function listCashDifferences(Tenant $tenant, array $filters = []): array
     {
         $query = PosCashDifference::where('tenant_id', $tenant->id)
-            ->with(['shift.terminal', 'user', 'approvedBy'])
+            ->with(['shift.terminal', 'user', 'approvedBy', 'redeemedBy'])
             ->orderByDesc('created_at');
 
         if (! empty($filters['user_id'])) {
@@ -626,6 +626,37 @@ final class PosService
         return $this->cashDifferencePayload($difference->fresh());
     }
 
+    /**
+     * Mark a shortage/overage as settled once the cause has been resolved —
+     * e.g. the cashier repaid the loss, lost-and-found money was recovered,
+     * or a manager wrote it off. The cashier who incurred the difference can
+     * redeem their own; managers can redeem any.
+     *
+     * @param  array{resolution_method?: ?string, resolution_note?: ?string}  $data
+     */
+    public function redeemCashDifference(Tenant $tenant, PosCashDifference $difference, User $user, array $data = []): array
+    {
+        $this->assertTenant($tenant, $difference);
+
+        if (! in_array($difference->status, ['pending', 'approved'], true)) {
+            throw ValidationException::withMessages(['status' => ['Only pending or approved cash differences can be redeemed.']]);
+        }
+
+        if ($difference->user_id !== $user->id && ! $user->hasPermission('pos.manage', $tenant->id)) {
+            throw ValidationException::withMessages(['difference' => ['You can only redeem your own cash differences.']]);
+        }
+
+        $difference->update([
+            'status' => 'redeemed',
+            'resolution_method' => $data['resolution_method'] ?? null,
+            'resolution_note' => $data['resolution_note'] ?? null,
+            'redeemed_by' => $user->id,
+            'redeemed_at' => now(),
+        ]);
+
+        return $this->cashDifferencePayload($difference->fresh(['redeemedBy']));
+    }
+
     public function cashierPerformance(Tenant $tenant, ?string $dateFrom = null, ?string $dateTo = null): array
     {
         $query = PosCashDifference::where('tenant_id', $tenant->id)
@@ -661,6 +692,7 @@ final class PosService
                     'pending_count' => $userDifferences->where('status', 'pending')->count(),
                     'approved_count' => $userDifferences->where('status', 'approved')->count(),
                     'rejected_count' => $userDifferences->where('status', 'rejected')->count(),
+                    'redeemed_count' => $userDifferences->where('status', 'redeemed')->count(),
                     'last_difference_at' => $userDifferences->first()->created_at?->toIso8601String(),
                 ];
             })
@@ -687,6 +719,10 @@ final class PosService
             'status' => $difference->status,
             'approved_by' => $difference->approvedBy?->name,
             'approved_at' => $difference->approved_at?->toIso8601String(),
+            'resolution_method' => $difference->resolution_method,
+            'resolution_note' => $difference->resolution_note,
+            'redeemed_by' => $difference->redeemedBy?->name,
+            'redeemed_at' => $difference->redeemed_at?->toIso8601String(),
             'created_at' => $difference->created_at?->toIso8601String(),
         ];
     }

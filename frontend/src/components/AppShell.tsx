@@ -212,7 +212,7 @@ function useNavigation() {
           label: "Daily summary",
           icon: Calendar,
         },
-        canAny("pos.manage", "pos.reports.view") && {
+        canAny("pos.manage", "pos.reports.view", "pos.shift.close") && {
           to: "/pos/cash-differences",
           label: "Cash differences",
           icon: AlertTriangle,

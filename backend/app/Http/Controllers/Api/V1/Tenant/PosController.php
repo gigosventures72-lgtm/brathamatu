@@ -17,6 +17,7 @@ use App\Services\Pos\PosService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 final class PosController extends Controller
 {
@@ -286,10 +287,29 @@ final class PosController extends Controller
 
     public function cashDifferences(Request $request, Tenant $tenant, PosService $pos): JsonResponse
     {
-        $this->assertAnyCan($request, $tenant, ['pos.manage', 'pos.reports.view']);
+        $this->assertAnyCan($request, $tenant, ['pos.manage', 'pos.reports.view', 'pos.shift.close']);
         $filters = $request->only(['user_id', 'type', 'status', 'date_from', 'date_to']);
 
+        // Cashiers only ever see their own differences; managers and
+        // reporters see the whole tenant.
+        $canViewAll = $request->user()->hasPermission('pos.manage', $tenant->id)
+            || $request->user()->hasPermission('pos.reports.view', $tenant->id);
+        if (! $canViewAll) {
+            $filters['user_id'] = $request->user()->id;
+        }
+
         return ApiResponse::success($pos->listCashDifferences($tenant, $filters));
+    }
+
+    public function redeemCashDifference(Request $request, Tenant $tenant, PosCashDifference $cashDifference, PosService $pos): JsonResponse
+    {
+        $this->assertAnyCan($request, $tenant, ['pos.manage', 'pos.shift.close']);
+        $data = $request->validate([
+            'resolution_method' => ['required', 'string', Rule::in(['repaid', 'lost_and_found', 'manager_write_off', 'other'])],
+            'resolution_note' => ['required', 'string', 'max:1000'],
+        ]);
+
+        return ApiResponse::success($pos->redeemCashDifference($tenant, $cashDifference, $request->user(), $data));
     }
 
     public function approveCashDifference(Request $request, Tenant $tenant, PosCashDifference $cashDifference, PosService $pos): JsonResponse

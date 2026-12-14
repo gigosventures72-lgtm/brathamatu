@@ -46,6 +46,7 @@ import {
   receivePosTransfer,
   recordPosCustomerPayment,
   recordPosSalePayment,
+  redeemPosCashDifference,
   rejectPosCashDifference,
   rejectPosDiscountRequest,
   reconcilePosShift,
@@ -441,7 +442,7 @@ export function usePosCashDifferences(
   filters?: {
     user_id?: string;
     type?: "overage" | "shortage";
-    status?: "pending" | "approved" | "rejected";
+    status?: "pending" | "approved" | "rejected" | "redeemed";
     date_from?: string;
     date_to?: string;
   },
@@ -475,6 +476,29 @@ export function useRejectPosCashDifference(tenantId: string | undefined) {
   return useMutation({
     mutationFn: ({ differenceId, reason }: { differenceId: string; reason: string }) =>
       rejectPosCashDifference(tenantId as string, differenceId, reason),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: ["tenants", tenantId, "pos", "cash-differences"],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["tenants", tenantId, "pos", "cashier-performance"],
+      });
+    },
+  });
+}
+
+export function useRedeemPosCashDifference(tenantId: string | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      differenceId,
+      resolution_method,
+      resolution_note,
+    }: {
+      differenceId: string;
+      resolution_method: string;
+      resolution_note: string;
+    }) => redeemPosCashDifference(tenantId as string, differenceId, { resolution_method, resolution_note }),
     onSuccess: () => {
       void queryClient.invalidateQueries({
         queryKey: ["tenants", tenantId, "pos", "cash-differences"],
