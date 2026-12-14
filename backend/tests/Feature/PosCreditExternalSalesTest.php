@@ -404,19 +404,46 @@ class PosCreditExternalSalesTest extends TestCase
     {
         ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variantId, 'customer' => $customerId] = $this->tenantWithProductAndCustomer();
 
-        $sale = $this->as($owner, $tenant)
+        // Due dates must be in the future — today and past dates are rejected.
+        $this->as($owner, $tenant)
             ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/external-sales", [
                 'customer_id' => $customerId,
                 'payment_method' => 'credit',
                 'credit_due_date' => now()->subDays(10)->toDateString(),
+                'items' => [['variant_id' => $variantId, 'quantity' => 1]],
+            ])
+            ->assertStatus(422);
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/external-sales", [
+                'customer_id' => $customerId,
+                'payment_method' => 'credit',
+                'credit_due_date' => now()->toDateString(),
+                'items' => [['variant_id' => $variantId, 'quantity' => 1]],
+            ])
+            ->assertStatus(422);
+
+        $dueDate = now()->addDays(30)->toDateString();
+        $sale = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/external-sales", [
+                'customer_id' => $customerId,
+                'payment_method' => 'credit',
+                'credit_due_date' => $dueDate,
                 'items' => [['variant_id' => $variantId, 'quantity' => 2]],
             ])
             ->assertCreated()
-            ->assertJsonPath('data.is_overdue', true)
-            ->assertJsonPath('data.overdue_days', 10)
+            ->assertJsonPath('data.is_overdue', false)
+            ->assertJsonPath('data.due_date', $dueDate)
             ->json('data');
 
-        $this->assertSame(now()->subDays(10)->toDateString(), $sale['due_date']);
+        // Age the invoice directly to verify overdue tracking still works.
+        PosSale::where('uuid', $sale['id'])->update(['credit_due_date' => now()->subDays(10)->toDateString()]);
+        $aged = $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/sales/{$sale['id']}")
+            ->assertOk()
+            ->json('data');
+        $this->assertTrue($aged['is_overdue']);
+        $this->assertSame(10, $aged['overdue_days']);
+        $this->assertSame(now()->subDays(10)->toDateString(), $aged['due_date']);
     }
 
     public function test_customer_profile_returns_stats_sales_and_payments(): void

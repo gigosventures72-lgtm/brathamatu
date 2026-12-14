@@ -69,6 +69,17 @@ export function NewCreditSaleDialog({
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
 
+  const localDateString = (offsetDays: number) => {
+    const date = new Date();
+    date.setDate(date.getDate() + offsetDays);
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  };
+  const todayString = localDateString(0);
+  const minDueDate = localDateString(1);
+
   const productsQuery = usePosProducts(
     open ? tenantId : undefined,
     { search: debouncedSearch || undefined, perPage: 20 },
@@ -168,6 +179,10 @@ export function NewCreditSaleDialog({
     }
     if (paymentMode === "part" && (paid <= 0 || paid >= total)) {
       setError("The paid amount must be more than zero and less than the total.");
+      return;
+    }
+    if (creditDueDate && creditDueDate <= todayString) {
+      setError("Payment due date must be a future date.");
       return;
     }
 
@@ -293,9 +308,10 @@ export function NewCreditSaleDialog({
               label="Payment due date"
               name="credit_due_date"
               type="date"
+              min={minDueDate}
               value={creditDueDate}
               onChange={(event) => setCreditDueDate(event.target.value)}
-              hint="Optional — defaults to 30 days after the sale for overdue tracking."
+              hint="Must be a future date — defaults to 30 days after the sale for overdue tracking."
             />
           )}
         </div>

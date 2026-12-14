@@ -205,7 +205,7 @@ final class PosController extends Controller
         $data = $request->validate([
             'sold_at' => ['nullable', 'date'],
             'channel' => ['nullable', 'string', 'max:60'],
-            'credit_due_date' => ['nullable', 'date'],
+            'credit_due_date' => ['nullable', 'date', 'after:today'],
             'branch_id' => ['nullable', 'string', 'max:64'],
             'activity_id' => ['nullable', 'string', 'max:64'],
             'customer_id' => ['nullable', 'string', 'max:64'],
