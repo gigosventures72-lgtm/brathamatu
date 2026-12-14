@@ -1045,4 +1045,36 @@ class PosDiscountTest extends TestCase
         $this->assertEquals(30.0, $stats['discounts_given_today']);
         $this->assertSame(1, $stats['discounted_sales_today']);
     }
+
+    public function test_expired_pending_request_leaves_the_waiting_queue(): void
+    {
+        $context = $this->posTenant();
+        ['tenant' => $tenant, 'cashier' => $cashier, 'manager' => $manager] = $context;
+
+        $request = $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/discount-requests", $this->requestPayload($context['terminal'], $context['variant'], ['value' => 15]))
+            ->assertCreated()
+            ->assertJsonPath('data.status', 'pending')
+            ->json('data');
+
+        PosDiscountRequest::where('uuid', $request['id'])->update(['expires_at' => now()->subMinute()]);
+
+        // Listing the queue lazily expires it, so it no longer shows as pending.
+        $this->as($manager, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/discount-requests?status=pending")
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        $this->assertSame('expired', PosDiscountRequest::where('uuid', $request['id'])->value('status'));
+
+        // It remains visible as expired history but can no longer be actioned.
+        $this->as($manager, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/discount-requests?status=expired")
+            ->assertOk()
+            ->assertJsonCount(1, 'data');
+
+        $this->as($manager, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/discount-requests/{$request['id']}/approve")
+            ->assertUnprocessable();
+    }
 }

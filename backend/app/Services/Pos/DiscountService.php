@@ -658,6 +658,16 @@ final class DiscountService
         $canReview = $user->hasPermission('pos.discount.approve', $tenant->id)
             || $user->hasPermission('pos.manage', $tenant->id);
 
+        // Expire stale pending requests so they leave the waiting queue instead
+        // of lingering as un-actionable rows. Review attempts already flip the
+        // status lazily via assertPending(); this keeps list views consistent.
+        PosDiscountRequest::query()
+            ->where('tenant_id', $tenant->id)
+            ->where('status', 'pending')
+            ->whereNotNull('expires_at')
+            ->where('expires_at', '<=', now())
+            ->update(['status' => 'expired']);
+
         $query = PosDiscountRequest::query()
             ->where('tenant_id', $tenant->id)
             ->with(['policy', 'variant.product', 'terminal', 'activity', 'requester', 'approver', 'sale'])
