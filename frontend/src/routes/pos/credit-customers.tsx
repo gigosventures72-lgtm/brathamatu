@@ -1,10 +1,15 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { requireAuth } from "@/app/routeGuards";
-import { PosCreditCustomersPage } from "@/features/pos/PosCreditCustomersPage";
 
-// Client-only: guards and pages read the stored session from the browser.
+// Debtors now live inside the Customers page as a tab; keep this route as a redirect.
 export const Route = createFileRoute("/pos/credit-customers")({
   ssr: false,
-  beforeLoad: requireAuth,
-  component: PosCreditCustomersPage,
+  beforeLoad: () => {
+    requireAuth();
+    throw redirect({
+      to: "/pos/customers",
+      search: { tab: "debts" },
+      replace: true,
+    });
+  },
 });

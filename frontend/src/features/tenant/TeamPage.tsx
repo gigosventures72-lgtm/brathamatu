@@ -348,7 +348,8 @@ function MemberEditor({
           Allow giving discounts at POS
         </label>
         <p className="mt-1 text-xs text-gray-500">
-          Optional — grant this only to cashiers who may apply discounts without a manager.
+          Optional — grant this only to cashiers who may apply discounts without a manager. Their
+          discounts are capped by the per-item limit set under POS → Discounts.
         </p>
       </div>
 

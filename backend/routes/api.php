@@ -537,6 +537,8 @@ Route::prefix('v1')->group(function (): void {
             Route::get('/tenants/{tenant:uuid}/pos/discount-policies', [PosDiscountController::class, 'policies']);
             Route::post('/tenants/{tenant:uuid}/pos/discount-policies', [PosDiscountController::class, 'storePolicy']);
             Route::patch('/tenants/{tenant:uuid}/pos/discount-policies/{discountPolicy:uuid}', [PosDiscountController::class, 'updatePolicy']);
+            Route::get('/tenants/{tenant:uuid}/pos/discount-limits', [PosDiscountController::class, 'discountLimits']);
+            Route::put('/tenants/{tenant:uuid}/pos/discount-limits', [PosDiscountController::class, 'updateDiscountLimits']);
             Route::get('/tenants/{tenant:uuid}/pos/discount-allowance', [PosDiscountController::class, 'allowance']);
             Route::get('/tenants/{tenant:uuid}/pos/discount-requests', [PosDiscountController::class, 'requests']);
             Route::post('/tenants/{tenant:uuid}/pos/discount-requests', [PosDiscountController::class, 'store']);

@@ -12,6 +12,7 @@ use App\Models\ProductCategory;
 use App\Models\ProductVariant;
 use App\Models\Tenant;
 use App\Models\TenantActivity;
+use App\Models\TenantSetting;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Catalogue\ActivityCatalogueService;
@@ -25,6 +26,8 @@ final class DiscountService
     public const APPROVAL_TTL_MINUTES = 30;
 
     public const ALLOWANCE_MESSAGE = 'A discount is already authorised and awaiting checkout. Complete that sale or let the approval expire before requesting another discount.';
+
+    public const DISCOUNT_LIMITS_KEY = 'pos.discount_limits';
 
     public function __construct(
         private readonly ActivityContextResolver $activityContext,
@@ -514,6 +517,53 @@ final class DiscountService
      * @param  array<string, mixed>  $data
      * @return array{0: float, 1: array<string, float>}
      */
+    /**
+     * Tenant-wide cap (percent of each item's line total) applied to direct
+     * line and sale discounts entered by staff who hold only the
+     * `pos.discount.create` grant. Null means no cap is configured.
+     */
+    public function directItemLimitPercent(Tenant $tenant): ?float
+    {
+        $value = TenantSetting::query()
+            ->where('tenant_id', $tenant->id)
+            ->where('key', self::DISCOUNT_LIMITS_KEY)
+            ->first()?->value ?? [];
+
+        $percent = $value['item_limit_percent'] ?? null;
+
+        return $percent === null ? null : (float) $percent;
+    }
+
+    /**
+     * @return array{item_limit_percent: ?float}
+     */
+    public function updateDirectItemLimit(Tenant $tenant, User $user, ?float $percent): array
+    {
+        $value = [
+            'item_limit_percent' => $percent === null ? null : round($percent, 2),
+        ];
+
+        $setting = TenantSetting::query()->firstOrNew([
+            'tenant_id' => $tenant->id,
+            'key' => self::DISCOUNT_LIMITS_KEY,
+        ]);
+        $before = $setting->value ?? [];
+        $setting->value = $value;
+        $setting->save();
+
+        $this->audit->log(
+            'pos.discount_limits.updated',
+            $setting,
+            null,
+            $before ?: null,
+            $value,
+            $tenant->id,
+            $user->id,
+        );
+
+        return $value;
+    }
+
     public function calculateBasis(
         Tenant $tenant,
         ?TenantActivity $activity,

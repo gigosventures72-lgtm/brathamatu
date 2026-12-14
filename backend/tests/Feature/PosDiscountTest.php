@@ -923,6 +923,95 @@ class PosDiscountTest extends TestCase
             ->assertCreated();
     }
 
+    public function test_direct_discount_limit_caps_the_discount_permission_tier(): void
+    {
+        $context = $this->posTenant();
+        ['tenant' => $tenant, 'owner' => $owner, 'cashier' => $cashier, 'manager' => $manager] = $context;
+
+        // No limit configured yet — the discount permission is uncapped.
+        $this->as($cashier, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/discount-limits")
+            ->assertOk()
+            ->assertJsonPath('data.item_limit_percent', null);
+
+        // Only pos.manage may change the tenant-wide limit.
+        $this->as($cashier, $tenant)
+            ->putJson("/api/v1/tenants/{$tenant->uuid}/pos/discount-limits", ['item_limit_percent' => 10])
+            ->assertForbidden();
+
+        $this->as($owner, $tenant)
+            ->putJson("/api/v1/tenants/{$tenant->uuid}/pos/discount-limits", ['item_limit_percent' => 10])
+            ->assertOk()
+            ->assertJsonPath('data.item_limit_percent', 10);
+
+        // Cart line is 2 × 150 = 300, so the per-item cap allows KES 30.
+        $response = $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                'terminal_id' => $context['terminal']->uuid,
+                'payment_method' => 'cash',
+                'cash_tendered' => 1000,
+                'items' => [['variant_id' => $context['variant'], 'quantity' => 2, 'discount_amount' => 50]],
+            ])
+            ->assertUnprocessable();
+        $this->assertStringContainsString('10% per-item limit', (string) $response->json('error.details.items.0'));
+
+        // Exactly at the cap is allowed.
+        $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                'terminal_id' => $context['terminal']->uuid,
+                'payment_method' => 'cash',
+                'cash_tendered' => 1000,
+                'items' => [['variant_id' => $context['variant'], 'quantity' => 2, 'discount_amount' => 30]],
+            ])
+            ->assertCreated();
+
+        // A whole-sale discount above 10% of the subtotal is rejected too.
+        $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", $this->salePayload(
+                $context['terminal'],
+                $context['variant'],
+                ['sale_discount_amount' => 40],
+            ))
+            ->assertUnprocessable()
+            ->assertJsonPath('error.details.sale_discount_amount.0', 'The sale discount exceeds the 10% per-item limit. Ask a manager to approve a larger discount.');
+
+        // Line discount plus the sale discount's proportional share must stay
+        // under the cap per item: 20 line + 10% × 300 sale share = 50 > 30.
+        $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                'terminal_id' => $context['terminal']->uuid,
+                'payment_method' => 'cash',
+                'cash_tendered' => 1000,
+                'sale_discount_amount' => 30,
+                'items' => [['variant_id' => $context['variant'], 'quantity' => 2, 'discount_amount' => 20]],
+            ])
+            ->assertUnprocessable();
+
+        // Managers and approvers are trusted — the cap does not apply to them.
+        $this->as($manager, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", $this->salePayload(
+                $context['terminal'],
+                $context['variant'],
+                ['sale_discount_amount' => 100],
+            ))
+            ->assertCreated();
+
+        // Clearing the limit restores uncapped direct discounts.
+        $this->as($owner, $tenant)
+            ->putJson("/api/v1/tenants/{$tenant->uuid}/pos/discount-limits", ['item_limit_percent' => null])
+            ->assertOk()
+            ->assertJsonPath('data.item_limit_percent', null);
+
+        $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                'terminal_id' => $context['terminal']->uuid,
+                'payment_method' => 'cash',
+                'cash_tendered' => 1000,
+                'items' => [['variant_id' => $context['variant'], 'quantity' => 2, 'discount_amount' => 50]],
+            ])
+            ->assertCreated();
+    }
+
     public function test_discount_authorised_in_a_previous_shift_cannot_be_applied(): void
     {
         $context = $this->posTenant();

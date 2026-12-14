@@ -9,7 +9,6 @@ import {
   Card,
   EmptyState,
   Field,
-  PageHeader,
   PageLoader,
   Select,
   StatCard,
@@ -21,8 +20,6 @@ import type { PosCustomer } from "../../lib/api/pos";
 import { formatDate, formatMoney } from "../../lib/formatting";
 import { usePosCustomers } from "../../lib/pos/hooks";
 import { RecordCustomerPaymentDialog } from "./PosCreditDialogs";
-import { AppShell } from "../../components/AppShell";
-import { RequireTenant } from "../../components/Guards";
 
 function balanceOf(customer: PosCustomer): number {
   return customer.credit_balance ?? 0;
@@ -43,7 +40,7 @@ function limitUsage(customer: PosCustomer): number | null {
   return (balanceOf(customer) / limit) * 100;
 }
 
-export function PosCreditCustomersPage() {
+export function PosCreditCustomersPanel() {
   const { data: user } = useCurrentUser();
   const tenantId = user?.current_tenant?.id;
   const canCollect =
@@ -88,51 +85,37 @@ export function PosCreditCustomersPage() {
   const statsNumber = (key: string) => Number(stats[key] ?? 0);
 
   if (customersQuery.isLoading) {
-    return (
-      <AppShell>
-        <RequireTenant>
-          <PageLoader label="Loading customers…" />
-        </RequireTenant>
-      </AppShell>
-    );
+    return <PageLoader label="Loading customers…" />;
   }
 
   return (
-    <AppShell>
-      <RequireTenant>
-        <div className="space-y-6">
-          <PageHeader
-            eyebrow="Point of sale"
-            title="Customers with debts"
-            description="Everyone who owes your business money — balances, credit limits and quick collection actions."
-          />
-
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+    <div className="space-y-6">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
             <StatCard
               label="Outstanding credit"
               value={formatMoney(statsNumber("outstanding"))}
               hint={`${statsNumber("debtors")} customer${statsNumber("debtors") === 1 ? "" : "s"} in debt`}
               icon={<HandCoins />}
-              to="/pos/credit-customers#debtors"
+              to="/pos/customers?tab=debts#debtors"
             />
             <StatCard
               label="Over their credit limit"
               value={statsNumber("over_limit")}
               hint="Balance above the set limit"
               accent={statsNumber("over_limit") > 0}
-              to="/pos/credit-customers?overlimit=1#debtors"
+              to="/pos/customers?tab=debts&overlimit=1#debtors"
             />
             <StatCard
               label="No credit limit set"
               value={statsNumber("no_limit")}
               hint="Balance with no limit on file"
-              to="/pos/credit-customers#debtors"
+              to="/pos/customers?tab=debts#debtors"
             />
             <StatCard
               label="Largest debt"
               value={formatMoney(Number(stats.largest_balance ?? 0))}
               hint={typeof stats.largest_name === "string" ? stats.largest_name : "—"}
-              to="/pos/credit-customers#debtors"
+              to="/pos/customers?tab=debts#debtors"
             />
           </div>
 
@@ -298,17 +281,15 @@ export function PosCreditCustomersPage() {
               )}
             </Card>
           </div>
-        </div>
 
-        {canCollect && collecting && (
-          <RecordCustomerPaymentDialog
-            tenantId={tenantId}
-            customer={collecting}
-            currency="KES"
-            onClose={() => setCollecting(null)}
-          />
-        )}
-      </RequireTenant>
-    </AppShell>
+          {canCollect && collecting && (
+            <RecordCustomerPaymentDialog
+              tenantId={tenantId}
+              customer={collecting}
+              currency="KES"
+              onClose={() => setCollecting(null)}
+            />
+          )}
+        </div>
   );
 }

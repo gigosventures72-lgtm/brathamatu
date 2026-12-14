@@ -105,7 +105,7 @@ export function PosTradingOverview({
           hint={receivables ? `${money(receivables.total_outstanding)} outstanding` : undefined}
           icon={<HandCoins />}
           loading={isLoading}
-          to="/pos/credit-customers"
+          to="/pos/customers?tab=debts"
         />
         <StatCard
           label="Pending orders"

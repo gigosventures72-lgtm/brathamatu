@@ -119,14 +119,14 @@ final class TenantController extends Controller
         }
 
         $moduleSelectionProvided = array_key_exists('module_selection', $data);
+        $existingModules = $tenant->requestedModules();
         if ($moduleSelectionProvided) {
             $requested = $profiles->normalizeModuleSelection($data['module_selection']);
-            $existing = $tenant->requested_modules ?? [];
             // Keep the tenant's original module first so the workspace keeps
             // the module order they registered with when modules are added.
             $data['requested_modules'] = array_values(array_unique(array_merge(
-                array_values(array_intersect($existing, $requested)),
-                array_values(array_diff($requested, $existing)),
+                array_values(array_intersect($existingModules, $requested)),
+                array_values(array_diff($requested, $existingModules)),
             )));
             unset($data['module_selection']);
         }
@@ -159,6 +159,20 @@ final class TenantController extends Controller
                 ]);
             }
             $data['requested_modules'] = array_values(array_unique([...$effectiveModules, 'pos']));
+        }
+
+        // Modules are upgrade-only: a tenant may add modules but can never drop
+        // one they already have — downgrades go through the platform team. This
+        // runs after operating-mode resolution so the more specific POS-mode
+        // error keeps precedence when it applies.
+        $finalModules = $data['requested_modules'] ?? $tenant->requestedModules();
+        $removedModules = array_values(array_diff($existingModules, $finalModules));
+        if ($removedModules !== []) {
+            throw ValidationException::withMessages([
+                'module_selection' => [
+                    'Modules can only be added, not removed. Contact BrathaMatu support to downgrade your plan.',
+                ],
+            ]);
         }
 
         $before = $tenant->only(array_keys($data));

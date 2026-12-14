@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Alert, Badge, Button, Card, Field, Select, Table } from "../../components/ui";
 import { ApiError } from "../../lib/api/client";
 import { useCurrentUser } from "../../lib/auth/hooks";
@@ -6,15 +6,89 @@ import { formatDateTime, formatMoney } from "../../lib/formatting";
 import {
   useApprovePosDiscountRequest,
   useCreatePosDiscountPolicy,
+  usePosDiscountLimits,
   usePosDiscountPolicies,
   usePosDiscountRequests,
   useRejectPosDiscountRequest,
+  useUpdatePosDiscountLimits,
   useUpdatePosDiscountPolicy,
 } from "../../lib/pos/hooks";
 import { useTenantRoles } from "../../lib/auth/hooks";
 
 function errorText(error: unknown, fallback: string): string {
   return error instanceof ApiError ? error.message : fallback;
+}
+
+function DiscountLimitsCard({ tenantId }: { tenantId: string | undefined }) {
+  const limits = usePosDiscountLimits(tenantId);
+  const updateLimits = useUpdatePosDiscountLimits(tenantId);
+  const [value, setValue] = useState("");
+  const [dirty, setDirty] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!dirty && limits.data) {
+      setValue(
+        limits.data.item_limit_percent === null ? "" : String(limits.data.item_limit_percent),
+      );
+    }
+  }, [limits.data, dirty]);
+
+  function save() {
+    setError(null);
+    const trimmed = value.trim();
+    if (trimmed === "") {
+      updateLimits.mutate(null, {
+        onSuccess: () => setDirty(false),
+        onError: (err) => setError(errorText(err, "Could not update the discount limit.")),
+      });
+      return;
+    }
+    const parsed = Number(trimmed);
+    if (!Number.isFinite(parsed) || parsed < 0 || parsed > 100) {
+      setError("Enter a percentage between 0 and 100, or leave blank for no limit.");
+      return;
+    }
+    updateLimits.mutate(parsed, {
+      onSuccess: () => setDirty(false),
+      onError: (err) => setError(errorText(err, "Could not update the discount limit.")),
+    });
+  }
+
+  return (
+    <Card
+      title="Direct discount limit"
+      description="The maximum discount staff can give at the till without approval."
+    >
+      <div className="space-y-4">
+        {error && <Alert kind="error">{error}</Alert>}
+        <Field
+          label="Maximum discount per item (%)"
+          type="number"
+          min={0}
+          max={100}
+          step="0.01"
+          value={value}
+          onChange={(event) => {
+            setValue(event.target.value);
+            setDirty(true);
+          }}
+          placeholder="No limit"
+          hint="Applies per item to line discounts and to whole-sale discounts as a share of the subtotal. Staff with only the discount permission are capped; managers and approvers are not. Larger discounts still go through approval."
+        />
+        <div className="flex items-center gap-2">
+          <Button onClick={save} loading={updateLimits.isPending} disabled={!dirty && !limits.isLoading}>
+            Save limit
+          </Button>
+          {limits.data?.item_limit_percent != null && (
+            <span className="text-xs text-gray-500">
+              Currently {limits.data.item_limit_percent}%
+            </span>
+          )}
+        </div>
+      </div>
+    </Card>
+  );
 }
 
 export function PosDiscountsPanel({ tenantId }: { tenantId: string | undefined }) {
@@ -68,6 +142,7 @@ export function PosDiscountsPanel({ tenantId }: { tenantId: string | undefined }
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
       <div className="space-y-6 lg:col-span-5">
+        {canManagePos && <DiscountLimitsCard tenantId={tenantId} />}
         {canManagePos && (
           <Card title="New discount policy">
             <div className="space-y-4">

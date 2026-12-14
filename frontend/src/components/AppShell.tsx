@@ -228,11 +228,6 @@ function useNavigation() {
           icon: Users,
         },
         canAny("pos.sales.create", "pos.manage") && {
-          to: "/pos/credit-customers",
-          label: "Customers with debts",
-          icon: HandCoins,
-        },
-        canAny("pos.sales.create", "pos.manage") && {
           to: "/pos/loyalty",
           label: "Loyalty program",
           icon: Gift,

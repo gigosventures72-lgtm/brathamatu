@@ -179,6 +179,29 @@ class TenantModuleAccessTest extends TestCase
         $this->assertSame(['pos'], $tenant->fresh()->requested_modules);
     }
 
+    public function test_tenant_cannot_downgrade_modules_only_upgrade_is_allowed(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner] = $this->workspace(['pos', 'stocktaking']);
+
+        // Dropping stocktaking while keeping POS is a downgrade — blocked.
+        $this->as($owner, $tenant)
+            ->patchJson("/api/v1/tenants/{$tenant->uuid}", ['module_selection' => 'pos'])
+            ->assertUnprocessable()
+            ->assertJsonPath(
+                'error.details.module_selection.0',
+                'Modules can only be added, not removed. Contact BrathaMatu support to downgrade your plan.',
+            );
+
+        $this->assertSame(['pos', 'stocktaking'], $tenant->fresh()->requested_modules);
+
+        // Re-submitting the same modules is harmless and still succeeds.
+        $this->as($owner, $tenant)
+            ->patchJson("/api/v1/tenants/{$tenant->uuid}", ['module_selection' => 'both'])
+            ->assertOk();
+
+        $this->assertSame(['pos', 'stocktaking'], $tenant->fresh()->requested_modules);
+    }
+
     public function test_pos_only_tenant_reports_and_analytics_hide_stocktaking(): void
     {
         ['tenant' => $tenant, 'owner' => $owner] = $this->workspace(['pos']);

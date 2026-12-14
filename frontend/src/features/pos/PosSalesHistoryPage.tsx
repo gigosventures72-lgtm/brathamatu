@@ -308,9 +308,9 @@ export function PosSalesHistoryPage() {
           hint={`${creditStats.customersOnCredit} customer${creditStats.customersOnCredit === 1 ? "" : "s"} in debt`}
           icon={<HandCoins />}
           loading={customersQuery.isLoading}
-          to="/pos/credit-customers"
+          to="/pos/customers?tab=debts"
           footer={
-            <Link to="/pos/credit-customers" className="font-medium text-ws-gold hover:underline">
+            <Link to="/pos/customers" search={{ tab: "debts" }} className="font-medium text-ws-gold hover:underline">
               View debtors →
             </Link>
           }
@@ -320,9 +320,9 @@ export function PosSalesHistoryPage() {
           value={creditStats.customersOnCredit}
           icon={<UserPlus />}
           loading={customersQuery.isLoading}
-          to="/pos/credit-customers"
+          to="/pos/customers?tab=debts"
           footer={
-            <Link to="/pos/credit-customers" className="font-medium text-ws-gold hover:underline">
+            <Link to="/pos/customers" search={{ tab: "debts" }} className="font-medium text-ws-gold hover:underline">
               View debtors →
             </Link>
           }
@@ -650,7 +650,8 @@ export function PosSalesHistoryPage() {
             actions={
               customersWithBalance.length > 0 ? (
                 <Link
-                  to="/pos/credit-customers"
+                  to="/pos/customers"
+                  search={{ tab: "debts" }}
                   className="text-xs font-medium text-ws-gold hover:underline"
                 >
                   View all debtors →

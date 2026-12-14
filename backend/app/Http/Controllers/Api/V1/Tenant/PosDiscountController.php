@@ -50,6 +50,30 @@ final class PosDiscountController extends Controller
         );
     }
 
+    public function discountLimits(Request $request, Tenant $tenant, DiscountService $discounts): JsonResponse
+    {
+        $this->assertAnyCan($request, $tenant, ['pos.sales.create', 'pos.manage', 'pos.discount.approve', 'pos.discount.create']);
+
+        return ApiResponse::success([
+            'item_limit_percent' => $discounts->directItemLimitPercent($tenant),
+        ]);
+    }
+
+    public function updateDiscountLimits(Request $request, Tenant $tenant, DiscountService $discounts): JsonResponse
+    {
+        $this->assertCan($request, $tenant, 'pos.manage');
+        $data = $request->validate([
+            'item_limit_percent' => ['present', 'nullable', 'numeric', 'min:0', 'max:100'],
+        ]);
+        $percent = $data['item_limit_percent'] === null || $data['item_limit_percent'] === ''
+            ? null
+            : (float) $data['item_limit_percent'];
+
+        return ApiResponse::success(
+            $discounts->updateDirectItemLimit($tenant, $request->user(), $percent),
+        );
+    }
+
     public function allowance(Request $request, Tenant $tenant, DiscountService $discounts): JsonResponse
     {
         $this->assertAnyCan($request, $tenant, ['pos.sales.create', 'pos.manage', 'pos.discount.create', 'pos.discount.approve']);

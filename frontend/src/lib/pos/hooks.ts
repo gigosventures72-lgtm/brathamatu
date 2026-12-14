@@ -26,6 +26,7 @@ import {
   fetchPosActivities,
   fetchPosDailySummary,
   fetchPosDiscountAllowance,
+  fetchPosDiscountLimits,
   fetchPosDiscountPolicies,
   fetchPosDiscountRequests,
   fetchPosFraudIncidents,
@@ -52,6 +53,7 @@ import {
   reconcilePosShift,
   resolvePosFraudIncident,
   updatePosCustomer,
+  updatePosDiscountLimits,
   updatePosDiscountPolicy,
   updatePosPurchase,
   updatePosSupplier,
@@ -796,6 +798,9 @@ function invalidateDiscountQueries(
   void queryClient.invalidateQueries({
     queryKey: ["tenants", tenantId, "pos", "discount-allowance"],
   });
+  void queryClient.invalidateQueries({
+    queryKey: ["tenants", tenantId, "pos", "discount-limits"],
+  });
   void queryClient.invalidateQueries({ queryKey: ["tenants", tenantId, "pos", "sales"] });
 }
 
@@ -822,6 +827,27 @@ export function usePosDiscountRequests(
     queryFn: () => fetchPosDiscountRequests(tenantId as string, filters),
     enabled: Boolean(tenantId && enabled),
     retry: false,
+  });
+}
+
+export function usePosDiscountLimits(tenantId: string | null | undefined, enabled = true) {
+  return useQuery({
+    queryKey: ["tenants", tenantId, "pos", "discount-limits"],
+    queryFn: () => fetchPosDiscountLimits(tenantId as string),
+    enabled: Boolean(tenantId && enabled),
+    retry: false,
+  });
+}
+
+export function useUpdatePosDiscountLimits(tenantId: string | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (itemLimitPercent: number | null) =>
+      updatePosDiscountLimits(tenantId as string, itemLimitPercent),
+    onSuccess: () =>
+      void queryClient.invalidateQueries({
+        queryKey: ["tenants", tenantId, "pos", "discount-limits"],
+      }),
   });
 }
 

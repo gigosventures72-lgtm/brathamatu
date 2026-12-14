@@ -945,7 +945,7 @@ final class PosService
         // Client-supplied line discounts bypass the approval workflow, so they
         // require the discount permission. Approved discount requests are
         // authorised upstream and handled below.
-        $this->assertCanApplyDirectDiscounts($tenant, $user, $discountAmount);
+        $this->assertCanApplyDirectDiscounts($tenant, $user, $discountAmount, $lines, $saleDiscount, $subtotal);
 
         $discountRequest = null;
         $discountReason = null;
@@ -1183,8 +1183,14 @@ final class PosService
     /**
      * @return array{0: string, 1: ?float, 2: float, 3: list<array{method: string, amount: float, reference: ?string}>}
      */
-    private function assertCanApplyDirectDiscounts(Tenant $tenant, User $user, float $discountAmount): void
-    {
+    private function assertCanApplyDirectDiscounts(
+        Tenant $tenant,
+        User $user,
+        float $discountAmount,
+        array $lines = [],
+        float $saleDiscount = 0.0,
+        float $subtotal = 0.0,
+    ): void {
         if ($discountAmount <= 0.005) {
             return;
         }
@@ -1197,6 +1203,46 @@ final class PosService
             throw ValidationException::withMessages([
                 'items' => ['You need permission to give discounts. Ask a manager or request approval.'],
             ]);
+        }
+
+        // Staff relying only on the optional pos.discount.create grant are
+        // capped by the tenant-wide per-item limit. Approvers and managers are
+        // trusted and may discount without the cap (or via approved requests).
+        $trusted = $user->isPlatformAdmin()
+            || $user->hasPermission('pos.discount.approve', $tenant->id)
+            || $user->hasPermission('pos.manage', $tenant->id);
+        if ($trusted) {
+            return;
+        }
+
+        $limit = $this->discounts->directItemLimitPercent($tenant);
+        if ($limit === null || $limit >= 100.0) {
+            return;
+        }
+
+        // A whole-sale discount is spread across the cart proportionally, so
+        // each item's effective discount is its line discount plus its share of
+        // the sale discount — that combined amount must stay under the cap.
+        $saleShare = $subtotal > 0.005 ? $saleDiscount / $subtotal : 0.0;
+        if ($saleShare * 100 > $limit + 0.005) {
+            throw ValidationException::withMessages([
+                'sale_discount_amount' => ["The sale discount exceeds the {$limit}% per-item limit. Ask a manager to approve a larger discount."],
+            ]);
+        }
+
+        foreach ($lines as $line) {
+            $lineTotal = (float) $line['line_total'];
+            if ($lineTotal <= 0.005) {
+                continue;
+            }
+            $effective = (float) ($line['discount_amount'] ?? 0)
+                + $saleShare * $lineTotal;
+            $max = round($lineTotal * $limit / 100, 2);
+            if ($effective > $max + 0.005) {
+                throw ValidationException::withMessages([
+                    'items' => ["The discount on {$line['product_name']} exceeds the {$limit}% per-item limit. Ask a manager to approve a larger discount."],
+                ]);
+            }
         }
     }
 
@@ -1461,7 +1507,7 @@ final class PosService
         if ($taxAmount > $subtotal) {
             throw ValidationException::withMessages(['tax_amount' => ['The tax amount cannot exceed the sale subtotal.']]);
         }
-        $this->assertCanApplyDirectDiscounts($tenant, $user, $discountAmount);
+        $this->assertCanApplyDirectDiscounts($tenant, $user, $discountAmount, $lines, 0.0, $subtotal);
         $totalAmount = round($subtotal + $taxAmount - $discountAmount, 2);
 
         [$paymentMethod, $cashTendered, $cashChange, $payments] = $this->resolveSalePayments($data, $totalAmount);

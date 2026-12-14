@@ -27,6 +27,9 @@ import { formatDateTime, formatMoney } from "../../lib/formatting";
 import type { PosCustomer } from "../../lib/api/pos";
 import { usePosCustomers, useUpdatePosCustomer } from "../../lib/pos/hooks";
 import { NewCustomerForm } from "./posQuickActions";
+import { PosCreditCustomersPanel } from "./PosCreditCustomersPage";
+
+type CustomersTab = "directory" | "debts";
 
 export function PosCustomersPage() {
   const { data: user } = useCurrentUser();
@@ -38,6 +41,8 @@ export function PosCustomersPage() {
 
   const searchParams = useRouteSearch();
   const urlShow = typeof searchParams.show === "string" ? searchParams.show : "";
+  const urlTab = typeof searchParams.tab === "string" ? searchParams.tab : "";
+  const [tab, setTab] = useState<CustomersTab>(urlTab === "debts" ? "debts" : "directory");
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [showFilter, setShowFilter] = useState(urlShow);
@@ -111,6 +116,10 @@ export function PosCustomersPage() {
     setShowFilter(urlShow);
   }, [urlShow]);
 
+  useEffect(() => {
+    setTab(urlTab === "debts" ? "debts" : "directory");
+  }, [urlTab]);
+
   if (!canView) {
     return (
       <div className="space-y-6">
@@ -142,6 +151,38 @@ export function PosCustomersPage() {
         }
       />
 
+      <div
+        className="flex flex-wrap gap-2 border-b border-ws-line pb-2"
+        role="tablist"
+        aria-label="Customer sections"
+      >
+        {(
+          [
+            { key: "directory", label: "Directory" },
+            { key: "debts", label: "Customers with debts" },
+          ] as { key: CustomersTab; label: string }[]
+        ).map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            role="tab"
+            aria-selected={tab === item.key}
+            onClick={() => setTab(item.key)}
+            className={`rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
+              tab === item.key
+                ? "bg-brand-700 text-white"
+                : "text-ws-muted hover:bg-ws-raised hover:text-ws-text"
+            }`}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "debts" ? (
+        <PosCreditCustomersPanel />
+      ) : (
+        <>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Total customers"
@@ -386,6 +427,8 @@ export function PosCustomersPage() {
           </div>
         </DialogContent>
       </Dialog>
+        </>
+      )}
     </div>
   );
 }

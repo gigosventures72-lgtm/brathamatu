@@ -1033,6 +1033,11 @@ export const posDiscountAllowanceSchema = z.object({
 });
 export type PosDiscountAllowance = z.infer<typeof posDiscountAllowanceSchema>;
 
+export const posDiscountLimitsSchema = z.object({
+  item_limit_percent: z.number().nullable(),
+});
+export type PosDiscountLimits = z.infer<typeof posDiscountLimitsSchema>;
+
 export const createDiscountRequestInputSchema = z.object({
   terminal_id: z.string().min(1),
   activity_id: z.string().min(1).optional(),
@@ -1655,6 +1660,23 @@ export async function updatePosDiscountPolicy(
 ): Promise<PosDiscountPolicy> {
   return posDiscountPolicySchema.parse(
     await api.patch<unknown>(`/tenants/${tenantId}/pos/discount-policies/${policyId}`, input),
+  );
+}
+
+export async function fetchPosDiscountLimits(tenantId: string): Promise<PosDiscountLimits> {
+  return posDiscountLimitsSchema.parse(
+    await api.get<unknown>(`/tenants/${tenantId}/pos/discount-limits`),
+  );
+}
+
+export async function updatePosDiscountLimits(
+  tenantId: string,
+  itemLimitPercent: number | null,
+): Promise<PosDiscountLimits> {
+  return posDiscountLimitsSchema.parse(
+    await api.put<unknown>(`/tenants/${tenantId}/pos/discount-limits`, {
+      item_limit_percent: itemLimitPercent,
+    }),
   );
 }
 
