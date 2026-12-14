@@ -28,8 +28,6 @@ import type { PosCustomer } from "../../lib/api/pos";
 import { usePosCustomers, useUpdatePosCustomer } from "../../lib/pos/hooks";
 import { NewCustomerForm } from "./posQuickActions";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 export function PosCustomersPage() {
   const { data: user } = useCurrentUser();
   const tenantId = user?.current_tenant?.id;
@@ -47,8 +45,22 @@ export function PosCustomersPage() {
   const [editingCustomer, setEditingCustomer] = useState<PosCustomer | null>(null);
   const [creditLimit, setCreditLimit] = useState("");
   const [limitError, setLimitError] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
 
   const updateCustomer = useUpdatePosCustomer(canAdminister ? tenantId : undefined);
+
+  const serverFilter =
+    showFilter === "active" || showFilter === "reward" || showFilter === "recent"
+      ? showFilter
+      : undefined;
+
+  const customers = usePosCustomers(canView ? tenantId : undefined, {
+    search: debouncedSearch || undefined,
+    filter: serverFilter,
+    sort: "newest",
+    page,
+    per_page: 50,
+  });
 
   function openLimitEditor(customer: PosCustomer) {
     setEditingCustomer(customer);
@@ -81,47 +93,14 @@ export function PosCustomersPage() {
     );
   }
 
-  const customers = usePosCustomers(canView ? tenantId : undefined, debouncedSearch || undefined);
+  const rows = useMemo(() => customers.data?.customers ?? [], [customers.data]);
+  const pagination = customers.data?.pagination;
+  const stats = customers.data?.stats;
+  const sorted = rows;
 
-  const rows = useMemo(() => customers.data ?? [], [customers.data]);
-
-  const stats = useMemo(() => {
-    const now = Date.now();
-    const monthAgo = now - 30 * DAY_MS;
-    return {
-      total: rows.length,
-      active: rows.filter((customer) => customer.active).length,
-      reward: rows.filter((customer) => customer.reward_member).length,
-      recent: rows.filter((customer) => {
-        if (!customer.created_at) return false;
-        const created = new Date(customer.created_at).getTime();
-        return Number.isFinite(created) && created >= monthAgo;
-      }).length,
-    };
-  }, [rows]);
-
-  const monthAgo = useMemo(() => Date.now() - 30 * DAY_MS, []);
-  const sorted = useMemo(
-    () =>
-      [...rows]
-        .filter((customer) => {
-          if (showFilter === "active" && !customer.active) return false;
-          if (showFilter === "reward" && !customer.reward_member) return false;
-          if (showFilter === "recent" && customer.created_at) {
-            const created = new Date(customer.created_at).getTime();
-            if (!Number.isFinite(created) || created < monthAgo) return false;
-          } else if (showFilter === "recent") {
-            return false;
-          }
-          return true;
-        })
-        .sort((a, b) => {
-          const aTime = a.created_at ? new Date(a.created_at).getTime() : 0;
-          const bTime = b.created_at ? new Date(b.created_at).getTime() : 0;
-          return bTime - aTime;
-        }),
-    [rows, showFilter, monthAgo],
-  );
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedSearch, showFilter]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 300);
@@ -166,28 +145,28 @@ export function PosCustomersPage() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Total customers"
-          value={stats.total}
+          value={stats?.total ?? 0}
           icon={<Users />}
           loading={customers.isLoading}
           to="/pos/customers"
         />
         <StatCard
           label="Active customers"
-          value={stats.active}
+          value={stats?.active ?? 0}
           icon={<Users />}
           loading={customers.isLoading}
           to="/pos/customers?show=active"
         />
         <StatCard
           label="Reward scheme members"
-          value={stats.reward}
+          value={stats?.reward ?? 0}
           icon={<Star />}
           loading={customers.isLoading}
           to="/pos/customers?show=reward"
         />
         <StatCard
           label="Added in last 30 days"
-          value={stats.recent}
+          value={stats?.recent ?? 0}
           icon={<UserPlus />}
           loading={customers.isLoading}
           to="/pos/customers?show=recent"
@@ -320,6 +299,30 @@ export function PosCustomersPage() {
                   );
                 })}
               </Table>
+            )}
+            {pagination && pagination.last_page > 1 && (
+              <div className="mt-4 flex items-center justify-between border-t border-ws-line pt-3 text-sm text-ws-muted">
+                <span>
+                  Page {pagination.current_page} of {pagination.last_page} · {pagination.total}{" "}
+                  customers
+                </span>
+                <div className="flex gap-2">
+                  <Button
+                    variant="secondary"
+                    disabled={pagination.current_page <= 1}
+                    onClick={() => setPage((current) => Math.max(1, current - 1))}
+                  >
+                    Previous
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    disabled={pagination.current_page >= pagination.last_page}
+                    onClick={() => setPage((current) => current + 1)}
+                  >
+                    Next
+                  </Button>
+                </div>
+              </div>
             )}
           </Card>
         </div>

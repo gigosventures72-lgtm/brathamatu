@@ -2926,8 +2926,27 @@ final class PosService
             ->all();
     }
 
-    public function listCustomers(Tenant $tenant, array $filters = []): array
+    /**
+     * Paginated customer directory. Tenants can hold tens of thousands of
+     * customers, so the full set is never loaded at once — search, filters
+     * and sorts run in the database (or over the bounded debtor set).
+     *
+     * @param  array{search?: ?string, filter?: ?string, sort?: ?string, over_limit?: mixed, page?: mixed}  $filters
+     * @return array{paginator: LengthAwarePaginator, stats: array<string, int|float|string|null>}
+     */
+    public function listCustomers(Tenant $tenant, array $filters = [], int $perPage = 50): array
     {
+        $stats = $this->customerStats($tenant);
+
+        if (($filters['filter'] ?? '') === 'debtors') {
+            $result = $this->listDebtorCustomers($tenant, $filters, $perPage);
+
+            return [
+                'paginator' => $result['paginator'],
+                'stats' => [...$stats, ...$result['stats']],
+            ];
+        }
+
         $query = PosCustomer::where('tenant_id', $tenant->id)->orderBy('name');
 
         if (! empty($filters['search'])) {
@@ -2939,12 +2958,126 @@ final class PosService
                 ->orWhere('customer_number', 'like', $search));
         }
 
-        $customers = $query->limit(200)->get();
+        match ($filters['filter'] ?? '') {
+            'active' => $query->where('active', true),
+            'reward' => $query->where('reward_member', true),
+            'recent' => $query->where('created_at', '>=', now()->subDays(30)),
+            default => null,
+        };
+
+        match ($filters['sort'] ?? 'name') {
+            'newest' => $query->reorder()->orderByDesc('created_at'),
+            'oldest' => $query->reorder()->orderBy('created_at'),
+            default => null,
+        };
+
+        $paginator = $query->paginate($perPage);
+        $customers = $paginator->getCollection();
+        $balances = $this->customerCreditBalances($tenant, $customers);
+        $paginator->setCollection(
+            $customers->map(fn (PosCustomer $customer) => $this->customerPayload($customer, $balances[$customer->id] ?? 0.0))
+        );
+
+        return ['paginator' => $paginator, 'stats' => $stats];
+    }
+
+    /**
+     * Headline counts for the customer directory, independent of the
+     * current search/filter so the stat cards stay stable while paging.
+     *
+     * @return array{total: int, active: int, reward: int, recent: int}
+     */
+    public function customerStats(Tenant $tenant): array
+    {
+        $base = PosCustomer::where('tenant_id', $tenant->id);
+
+        return [
+            'total' => (clone $base)->count(),
+            'active' => (clone $base)->where('active', true)->count(),
+            'reward' => (clone $base)->where('reward_member', true)->count(),
+            'recent' => (clone $base)->where('created_at', '>=', now()->subDays(30))->count(),
+        ];
+    }
+
+    /**
+     * Customers with an outstanding credit balance. The candidate set is
+     * bounded to customers who actually have credit sales, so balances are
+     * only computed for likely debtors — never the whole customer table.
+     *
+     * @param  array{search?: ?string, sort?: ?string, over_limit?: mixed, page?: mixed}  $filters
+     * @return array{paginator: LengthAwarePaginator, stats: array{outstanding: float, debtors: int, over_limit: int, no_limit: int, largest_balance: float, largest_name: ?string}}
+     */
+    private function listDebtorCustomers(Tenant $tenant, array $filters, int $perPage): array
+    {
+        $candidateIds = PosSale::query()
+            ->where('tenant_id', $tenant->id)
+            ->whereIn('status', ['completed', 'partially_returned'])
+            ->whereNotNull('customer_id')
+            ->distinct()
+            ->pluck('customer_id');
+
+        $customers = PosCustomer::where('tenant_id', $tenant->id)
+            ->whereIn('id', $candidateIds)
+            ->get();
         $balances = $this->customerCreditBalances($tenant, $customers);
 
-        return $customers
-            ->map(fn (PosCustomer $customer) => $this->customerPayload($customer, $balances[$customer->id] ?? 0.0))
+        $debtors = $customers
+            ->map(fn (PosCustomer $customer) => [
+                'customer' => $customer,
+                'balance' => $balances[$customer->id] ?? 0.0,
+            ])
+            ->filter(fn (array $row) => $row['balance'] > 0.004)
+            ->values();
+
+        $largest = $debtors->sortByDesc(fn (array $row) => $row['balance'])->first();
+
+        $stats = [
+            'outstanding' => round((float) $debtors->sum('balance'), 2),
+            'debtors' => $debtors->count(),
+            'over_limit' => $debtors->filter(fn (array $row) => $row['customer']->credit_limit !== null
+                && $row['balance'] > (float) $row['customer']->credit_limit + 0.004)->count(),
+            'no_limit' => $debtors->filter(fn (array $row) => $row['customer']->credit_limit === null)->count(),
+            'largest_balance' => $largest['balance'] ?? 0.0,
+            'largest_name' => $largest['customer']->name ?? null,
+        ];
+
+        if (! empty($filters['over_limit'])) {
+            $debtors = $debtors
+                ->filter(fn (array $row) => $row['customer']->credit_limit !== null
+                    && $row['balance'] > (float) $row['customer']->credit_limit + 0.004)
+                ->values();
+        }
+
+        $search = trim((string) ($filters['search'] ?? ''));
+        if ($search !== '') {
+            $term = mb_strtolower($search);
+            $debtors = $debtors
+                ->filter(fn (array $row) => str_contains(mb_strtolower((string) $row['customer']->name), $term)
+                    || str_contains(mb_strtolower((string) $row['customer']->phone), $term)
+                    || str_contains(mb_strtolower((string) $row['customer']->email), $term)
+                    || str_contains(mb_strtolower((string) $row['customer']->customer_number), $term))
+                ->values();
+        }
+
+        $debtors = match ($filters['sort'] ?? 'balance') {
+            'name' => $debtors->sortBy(fn (array $row) => mb_strtolower((string) $row['customer']->name))->values(),
+            'oldest' => $debtors->sortBy(fn (array $row) => $row['customer']->created_at?->getTimestamp() ?? 0)->values(),
+            default => $debtors->sortByDesc(fn (array $row) => $row['balance'])->values(),
+        };
+
+        $page = max(1, (int) ($filters['page'] ?? 1));
+        $items = $debtors
+            ->forPage($page, $perPage)
+            ->map(fn (array $row) => $this->customerPayload($row['customer'], $row['balance']))
+            ->values()
             ->all();
+
+        return [
+            'paginator' => new \Illuminate\Pagination\LengthAwarePaginator($items, $debtors->count(), $perPage, $page, [
+                'path' => \Illuminate\Pagination\LengthAwarePaginator::resolveCurrentPath(),
+            ]),
+            'stats' => $stats,
+        ];
     }
 
     public function createCustomer(Tenant $tenant, array $data): array

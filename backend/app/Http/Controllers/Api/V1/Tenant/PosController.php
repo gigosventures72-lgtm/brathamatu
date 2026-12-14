@@ -473,7 +473,21 @@ final class PosController extends Controller
     {
         $this->assertAnyCan($request, $tenant, ['pos.sales.create', 'pos.manage']);
 
-        return ApiResponse::success($pos->listCustomers($tenant, $request->only(['search'])));
+        $perPage = min(max((int) $request->integer('per_page', 50), 1), 100);
+        $result = $pos->listCustomers(
+            $tenant,
+            $request->only(['search', 'filter', 'sort', 'over_limit', 'page']),
+            $perPage,
+        );
+        $paginator = $result['paginator'];
+
+        return ApiResponse::success($paginator->items(), 200, [
+            'current_page' => $paginator->currentPage(),
+            'per_page' => $paginator->perPage(),
+            'total' => $paginator->total(),
+            'last_page' => $paginator->lastPage(),
+            'stats' => $result['stats'],
+        ]);
     }
 
     public function storeCustomer(Request $request, Tenant $tenant, PosService $pos): JsonResponse

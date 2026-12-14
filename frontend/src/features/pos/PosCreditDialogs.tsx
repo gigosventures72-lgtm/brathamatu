@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Search, Trash2 } from "lucide-react";
 import { Alert, Button, Field, Select, Table } from "../../components/ui";
 import {
@@ -24,6 +24,123 @@ function errorText(error: unknown, fallback: string): string {
   return error instanceof ApiError ? error.message : fallback;
 }
 
+/**
+ * Searchable customer picker backed by the paginated customers endpoint —
+ * safe for tenants with tens of thousands of customer records.
+ */
+function CustomerCombobox({
+  tenantId,
+  customer,
+  onSelect,
+  label,
+  hint,
+  required,
+  placeholder = "Search by name, phone, email or customer number…",
+}: {
+  tenantId: string | undefined;
+  customer: PosCustomer | null;
+  onSelect: (customer: PosCustomer | null) => void;
+  label: string;
+  hint?: string;
+  required?: boolean;
+  placeholder?: string;
+}) {
+  const [query, setQuery] = useState("");
+  const [debounced, setDebounced] = useState("");
+  const [open, setOpen] = useState(false);
+  const search = usePosCustomers(tenantId, {
+    search: debounced || undefined,
+    per_page: 20,
+  });
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebounced(query.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [query]);
+
+  const results = search.data?.customers ?? [];
+
+  return (
+    <div className="space-y-1.5">
+      <label className="block text-[13px] font-medium text-ws-muted">
+        {label}
+        {required ? <span className="text-ws-danger"> *</span> : null}
+      </label>
+      {customer ? (
+        <div className="flex items-center justify-between rounded-lg border border-ws-line-strong bg-ws-surface px-3 py-2 text-sm">
+          <span className="font-medium text-ws-text">
+            {customer.name}
+            {(customer.credit_balance ?? 0) > 0.004 ? (
+              <span className="ml-2 text-xs font-normal text-ws-danger">
+                owes {formatMoney(customer.credit_balance ?? 0)}
+              </span>
+            ) : null}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              onSelect(null);
+              setQuery("");
+            }}
+            className="text-xs text-ws-muted underline hover:text-ws-text"
+          >
+            Clear
+          </button>
+        </div>
+      ) : (
+        <div className="relative">
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setOpen(true);
+            }}
+            onFocus={() => setOpen(true)}
+            onBlur={() => window.setTimeout(() => setOpen(false), 150)}
+            placeholder={placeholder}
+            className="w-full rounded-lg border border-ws-line-strong bg-ws-surface px-3 py-2 text-sm text-ws-text placeholder:text-ws-faint focus:border-ws-info/60 focus:outline-none"
+          />
+          {open && (
+            <div className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-lg border border-ws-line-strong bg-ws-surface shadow-lg">
+              {results.length === 0 ? (
+                <p className="px-3 py-2 text-sm text-ws-faint">
+                  {search.isLoading ? "Searching…" : "No matching customers"}
+                </p>
+              ) : (
+                results.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => {
+                      onSelect(item);
+                      setQuery("");
+                      setOpen(false);
+                    }}
+                    className="block w-full px-3 py-2 text-left text-sm text-ws-text hover:bg-ws-raised"
+                  >
+                    <span className="font-medium">{item.name}</span>
+                    <span className="ml-2 text-xs text-ws-faint">
+                      {[item.customer_number, item.phone, item.email].filter(Boolean).join(" · ")}
+                    </span>
+                    {(item.credit_balance ?? 0) > 0.004 ? (
+                      <span className="ml-2 text-xs text-ws-danger">
+                        owes {formatMoney(item.credit_balance ?? 0)}
+                      </span>
+                    ) : null}
+                  </button>
+                ))
+              )}
+            </div>
+          )}
+        </div>
+      )}
+      {hint ? <p className="text-xs text-ws-faint">{hint}</p> : null}
+    </div>
+  );
+}
+
 interface CartLine {
   key: string;
   variant_id: string;
@@ -42,17 +159,17 @@ export function NewCreditSaleDialog({
   tenantId,
   open,
   onOpenChange,
-  defaultCustomerId,
+  defaultCustomer,
 }: {
   tenantId: string | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  defaultCustomerId?: string;
+  defaultCustomer?: PosCustomer | null;
 }) {
   const createSale = useCreatePosExternalSale(tenantId);
-  const customersQuery = usePosCustomers(tenantId, undefined);
 
-  const [customerId, setCustomerId] = useState(defaultCustomerId ?? "");
+  const [customer, setCustomer] = useState<PosCustomer | null>(defaultCustomer ?? null);
+  const customerId = customer?.id ?? "";
   const [channel, setChannel] = useState("");
   const [externalReference, setExternalReference] = useState("");
   const [soldAt, setSoldAt] = useState("");
@@ -86,8 +203,6 @@ export function NewCreditSaleDialog({
     open && debouncedSearch.trim().length > 0,
   );
 
-  const customers = customersQuery.data ?? [];
-
   const subtotal = useMemo(
     () => lines.reduce((sum, line) => sum + line.quantity * line.unit_price, 0),
     [lines],
@@ -109,7 +224,7 @@ export function NewCreditSaleDialog({
         ? Math.round((total - paid) * 100) / 100
         : 0;
 
-  const selectedCustomer = customers.find((customer) => customer.id === customerId);
+  const selectedCustomer = customer;
 
   function addVariant(product: PosProduct, variantId: string) {
     const variant = product.variants.find((item) => item.id === variantId);
@@ -144,7 +259,7 @@ export function NewCreditSaleDialog({
   }
 
   function reset() {
-    setCustomerId(defaultCustomerId ?? "");
+    setCustomer(defaultCustomer ?? null);
     setChannel("");
     setExternalReference("");
     setSoldAt("");
@@ -259,25 +374,16 @@ export function NewCreditSaleDialog({
         {error && <Alert kind="error">{error}</Alert>}
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <Select
+          <CustomerCombobox
+            tenantId={tenantId}
+            customer={customer}
+            onSelect={setCustomer}
             label="Customer"
-            value={customerId}
-            onChange={(event) => setCustomerId(event.target.value)}
             required={creditPortion > 0}
             hint={
               creditPortion > 0 ? "Required when any part of the sale is on credit." : undefined
             }
-          >
-            <option value="">Walk-in / no customer</option>
-            {customers.map((customer) => (
-              <option key={customer.id} value={customer.id}>
-                {customer.name}
-                {(customer.credit_balance ?? 0) > 0
-                  ? ` · owes ${formatMoney(customer.credit_balance ?? 0)}`
-                  : ""}
-              </option>
-            ))}
-          </Select>
+          />
           <Select
             label="Sales channel"
             value={channel}
@@ -718,20 +824,17 @@ export function CollectPaymentDialog({
 export function RecordCustomerPaymentDialog({
   tenantId,
   customer,
-  customers,
   currency = "KES",
   onClose,
 }: {
   tenantId: string | undefined;
   /** Fixed customer (profile page). Omit to let the user pick one. */
   customer?: PosCustomer | null;
-  /** Customer options shown when no fixed customer is provided. */
-  customers?: PosCustomer[];
   currency?: string;
   onClose: () => void;
 }) {
   const recordPayment = useRecordPosCustomerPayment(tenantId);
-  const [selectedId, setSelectedId] = useState(customer?.id ?? "");
+  const [pickedCustomer, setPickedCustomer] = useState<PosCustomer | null>(null);
   const [method, setMethod] = useState<"cash" | "mpesa" | "card" | "mixed">("cash");
   const [amount, setAmount] = useState("");
   const [reference, setReference] = useState("");
@@ -745,8 +848,7 @@ export function RecordCustomerPaymentDialog({
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
 
-  const activeCustomer =
-    customer ?? (customers ?? []).find((item) => item.id === selectedId) ?? null;
+  const activeCustomer = customer ?? pickedCustomer;
 
   function submit() {
     if (!activeCustomer) {
@@ -845,24 +947,16 @@ export function RecordCustomerPaymentDialog({
         {result && <Alert kind="success">{result}</Alert>}
 
         {!customer && (
-          <Select
-            label="Customer"
-            value={selectedId}
-            onChange={(event) => {
-              setSelectedId(event.target.value);
+          <CustomerCombobox
+            tenantId={tenantId}
+            customer={pickedCustomer}
+            onSelect={(item) => {
+              setPickedCustomer(item);
               setResult(null);
             }}
-          >
-            <option value="">Select a customer…</option>
-            {(customers ?? []).map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-                {(item.credit_balance ?? 0) > 0.004
-                  ? ` — owes ${formatMoney(item.credit_balance ?? 0, currency)}`
-                  : ""}
-              </option>
-            ))}
-          </Select>
+            label="Customer"
+            required
+          />
         )}
 
         <Select

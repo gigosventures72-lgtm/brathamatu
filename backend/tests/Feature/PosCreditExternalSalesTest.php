@@ -107,6 +107,48 @@ class PosCreditExternalSalesTest extends TestCase
         return $terminal;
     }
 
+    public function test_debtors_filter_returns_only_customers_with_outstanding_balance(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variantId, 'customer' => $customerId] = $this->tenantWithProductAndCustomer();
+
+        $paid = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/customers", ['name' => 'Paid Customer'])
+            ->assertCreated()
+            ->json('data');
+
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/external-sales", [
+                'customer_id' => $customerId,
+                'payment_method' => 'credit',
+                'items' => [['variant_id' => $variantId, 'quantity' => 2]],
+            ])
+            ->assertCreated();
+
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/external-sales", [
+                'customer_id' => $paid['id'],
+                'payment_method' => 'cash',
+                'items' => [['variant_id' => $variantId, 'quantity' => 1]],
+            ])
+            ->assertCreated();
+
+        $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/customers?filter=debtors")
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $customerId)
+            ->assertJsonPath('meta.stats.debtors', 1)
+            ->assertJsonPath('meta.stats.outstanding', 240)
+            ->assertJsonPath('meta.stats.total', 2);
+
+        // Search narrows the debtor set; stats stay global.
+        $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/customers?filter=debtors&search=Nobody")
+            ->assertOk()
+            ->assertJsonCount(0, 'data')
+            ->assertJsonPath('meta.stats.debtors', 1);
+    }
+
     public function test_pos_terminal_rejects_credit_sales(): void
     {
         ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variantId, 'customer' => $customerId] = $this->tenantWithProductAndCustomer();

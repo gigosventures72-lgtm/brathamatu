@@ -51,59 +51,41 @@ export function PosCreditCustomersPage() {
     user?.permissions.includes("pos.manage") ||
     false;
 
-  const customersQuery = usePosCustomers(tenantId);
   const searchParams = useRouteSearch();
   const urlOverLimit = searchParams.overlimit === "1" || searchParams.overlimit === "true";
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [sort, setSort] = useState<"balance" | "name" | "oldest">("balance");
   const [overLimitOnly, setOverLimitOnly] = useState(urlOverLimit);
   const [collecting, setCollecting] = useState<PosCustomer | null>(null);
+  const [page, setPage] = useState(1);
+
+  const customersQuery = usePosCustomers(tenantId, {
+    filter: "debtors",
+    search: debouncedSearch || undefined,
+    sort,
+    over_limit: overLimitOnly,
+    page,
+    per_page: 50,
+  });
 
   useEffect(() => {
     setOverLimitOnly(urlOverLimit);
   }, [urlOverLimit]);
 
-  const debtors = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    let list = (customersQuery.data ?? []).filter((customer) => balanceOf(customer) > 0.004);
-    if (overLimitOnly) {
-      list = list.filter((customer) => {
-        const limit = limitOf(customer);
-        return limit !== null && balanceOf(customer) > limit + 0.004;
-      });
-    }
-    if (term) {
-      list = list.filter((customer) =>
-        [customer.name, customer.phone, customer.email, customer.address]
-          .filter(Boolean)
-          .some((field) => field!.toLowerCase().includes(term)),
-      );
-    }
-    const sorted = [...list];
-    if (sort === "name") {
-      sorted.sort((a, b) => a.name.localeCompare(b.name));
-    } else if (sort === "oldest") {
-      sorted.sort(
-        (a, b) => new Date(a.created_at ?? 0).getTime() - new Date(b.created_at ?? 0).getTime(),
-      );
-    } else {
-      sorted.sort((a, b) => balanceOf(b) - balanceOf(a));
-    }
-    return sorted;
-  }, [customersQuery.data, search, sort, overLimitOnly]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [search]);
 
-  const stats = useMemo(() => {
-    const all = (customersQuery.data ?? []).filter((c) => balanceOf(c) > 0.004);
-    return {
-      outstanding: all.reduce((sum, c) => sum + balanceOf(c), 0),
-      count: all.length,
-      overLimit: all.filter((c) => {
-        const limit = limitOf(c);
-        return limit !== null && balanceOf(c) > limit + 0.004;
-      }).length,
-      noLimit: all.filter((c) => limitOf(c) === null).length,
-    };
-  }, [customersQuery.data]);
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedSearch, sort, overLimitOnly]);
+
+  const debtors = useMemo(() => customersQuery.data?.customers ?? [], [customersQuery.data]);
+  const pagination = customersQuery.data?.pagination;
+  const stats = customersQuery.data?.stats ?? {};
+  const statsNumber = (key: string) => Number(stats[key] ?? 0);
 
   if (customersQuery.isLoading) {
     return (
@@ -128,34 +110,34 @@ export function PosCreditCustomersPage() {
           <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
             <StatCard
               label="Outstanding credit"
-              value={formatMoney(stats.outstanding)}
-              hint={`${stats.count} customer${stats.count === 1 ? "" : "s"} in debt`}
+              value={formatMoney(statsNumber("outstanding"))}
+              hint={`${statsNumber("debtors")} customer${statsNumber("debtors") === 1 ? "" : "s"} in debt`}
               icon={<HandCoins />}
               to="/pos/credit-customers#debtors"
             />
             <StatCard
               label="Over their credit limit"
-              value={stats.overLimit}
+              value={statsNumber("over_limit")}
               hint="Balance above the set limit"
-              accent={stats.overLimit > 0}
+              accent={statsNumber("over_limit") > 0}
               to="/pos/credit-customers?overlimit=1#debtors"
             />
             <StatCard
               label="No credit limit set"
-              value={stats.noLimit}
+              value={statsNumber("no_limit")}
               hint="Balance with no limit on file"
               to="/pos/credit-customers#debtors"
             />
             <StatCard
               label="Largest debt"
-              value={debtors[0] ? formatMoney(balanceOf(debtors[0])) : formatMoney(0)}
-              hint={debtors[0]?.name ?? "—"}
+              value={formatMoney(Number(stats.largest_balance ?? 0))}
+              hint={typeof stats.largest_name === "string" ? stats.largest_name : "—"}
               to="/pos/credit-customers#debtors"
             />
           </div>
 
           <div id="debtors" style={{ scrollMarginTop: 80 }}>
-            <Card title={`Debtors (${debtors.length})`}>
+            <Card title={`Debtors (${statsNumber("debtors")})`}>
               <div className="mb-4 grid grid-cols-1 gap-3 md:grid-cols-3">
                 <Field
                   label="Search"
@@ -289,6 +271,30 @@ export function PosCreditCustomersPage() {
                     );
                   })}
                 </Table>
+              )}
+              {pagination && pagination.last_page > 1 && (
+                <div className="mt-4 flex items-center justify-between border-t border-ws-line pt-3 text-sm text-ws-muted">
+                  <span>
+                    Page {pagination.current_page} of {pagination.last_page} · {pagination.total}{" "}
+                    debtors
+                  </span>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="secondary"
+                      disabled={pagination.current_page <= 1}
+                      onClick={() => setPage((current) => Math.max(1, current - 1))}
+                    >
+                      Previous
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      disabled={pagination.current_page >= pagination.last_page}
+                      onClick={() => setPage((current) => current + 1)}
+                    >
+                      Next
+                    </Button>
+                  </div>
+                </div>
               )}
             </Card>
           </div>

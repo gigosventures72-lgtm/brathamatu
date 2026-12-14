@@ -7,6 +7,7 @@ use App\Models\BusinessCapability;
 use App\Models\IndustryCategory;
 use App\Models\InventoryBalance;
 use App\Models\InventoryMovement;
+use App\Models\PosCustomer;
 use App\Models\PosPurchase;
 use App\Models\PosReceipt;
 use App\Models\PosSale;
@@ -1520,6 +1521,51 @@ class PosTest extends TestCase
             ])
             ->assertOk()
             ->assertJsonPath('data.customer_number', $customer['customer_number']);
+    }
+
+    public function test_customer_directory_is_paginated_with_stats_and_filters(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner] = $this->tenantWithProduct();
+
+        for ($i = 1; $i <= 60; $i++) {
+            PosCustomer::create([
+                'tenant_id' => $tenant->id,
+                'name' => sprintf('Customer %02d', $i),
+                'phone' => "254700000{$i}",
+                'active' => $i % 2 === 0,
+                'reward_member' => $i <= 5,
+            ]);
+        }
+
+        $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/customers?per_page=50")
+            ->assertOk()
+            ->assertJsonCount(50, 'data')
+            ->assertJsonPath('meta.total', 60)
+            ->assertJsonPath('meta.last_page', 2)
+            ->assertJsonPath('meta.current_page', 1)
+            ->assertJsonPath('meta.stats.total', 60)
+            ->assertJsonPath('meta.stats.active', 30)
+            ->assertJsonPath('meta.stats.reward', 5);
+
+        $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/customers?per_page=50&page=2")
+            ->assertOk()
+            ->assertJsonCount(10, 'data')
+            ->assertJsonPath('meta.current_page', 2);
+
+        // "Customer 1" matches 10–19 (zero-padded names).
+        $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/customers?search=Customer%201")
+            ->assertOk()
+            ->assertJsonCount(10, 'data')
+            ->assertJsonPath('meta.total', 10);
+
+        $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/customers?filter=active&per_page=100")
+            ->assertOk()
+            ->assertJsonCount(30, 'data')
+            ->assertJsonPath('meta.stats.total', 60);
     }
 
     public function test_cashiers_can_add_customers_but_only_tenant_admins_can_edit_them(): void

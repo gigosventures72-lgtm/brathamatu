@@ -547,12 +547,23 @@ export function useCreatePosPurchase(tenantId: string | undefined) {
     },
   });
 }
-export function usePosCustomers(tenantId: string | null | undefined, search?: string) {
+export function usePosCustomers(
+  tenantId: string | null | undefined,
+  params?: {
+    search?: string;
+    filter?: string;
+    sort?: string;
+    over_limit?: boolean;
+    page?: number;
+    per_page?: number;
+  },
+) {
   return useQuery({
-    queryKey: ["tenants", tenantId, "pos", "customers", search ?? ""],
-    queryFn: () => fetchPosCustomers(tenantId as string, search),
+    queryKey: ["tenants", tenantId, "pos", "customers", params],
+    queryFn: () => fetchPosCustomers(tenantId as string, params),
     enabled: Boolean(tenantId),
     retry: false,
+    placeholderData: keepPreviousData,
   });
 }
 

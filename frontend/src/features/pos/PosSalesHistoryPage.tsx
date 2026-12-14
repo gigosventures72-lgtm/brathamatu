@@ -164,7 +164,10 @@ export function PosSalesHistoryPage() {
   });
   const terminalsQuery = usePosTerminals(tenantId);
   const returnsQuery = usePosReturns(tenantId);
-  const customersQuery = usePosCustomers(canSell ? tenantId : undefined);
+  const customersQuery = usePosCustomers(canSell ? tenantId : undefined, {
+    filter: "debtors",
+    per_page: 50,
+  });
   const detailQuery = usePosSale(tenantId, selectedSaleId);
 
   const sales = useMemo(() => salesQuery.data ?? [], [salesQuery.data]);
@@ -227,16 +230,14 @@ export function PosSalesHistoryPage() {
   }, [sales]);
 
   const customersWithBalance = useMemo(() => {
-    return (customersQuery.data ?? [])
-      .filter((customer) => (customer.credit_balance ?? 0) > 0.004)
-      .sort((a, b) => (b.credit_balance ?? 0) - (a.credit_balance ?? 0));
+    return customersQuery.data?.customers ?? [];
   }, [customersQuery.data]);
 
   const creditStats = useMemo(() => {
-    const customers = customersQuery.data ?? [];
+    const stats = customersQuery.data?.stats ?? {};
     return {
-      outstanding: customers.reduce((sum, c) => sum + (c.credit_balance ?? 0), 0),
-      customersOnCredit: customers.filter((c) => (c.credit_balance ?? 0) > 0.004).length,
+      outstanding: Number(stats.outstanding ?? 0),
+      customersOnCredit: Number(stats.debtors ?? 0),
     };
   }, [customersQuery.data]);
 
@@ -985,7 +986,6 @@ export function PosSalesHistoryPage() {
       {canSell && recordPaymentOpen && (
         <RecordCustomerPaymentDialog
           tenantId={tenantId}
-          customers={customersQuery.data ?? []}
           currency="KES"
           onClose={() => setRecordPaymentOpen(false)}
         />

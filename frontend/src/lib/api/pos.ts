@@ -1393,11 +1393,43 @@ export async function fetchProductPurchaseHistory(
     .parse(await api.get<unknown>(`/tenants/${tenantId}/products/${productId}/purchase-history`));
 }
 
-export async function fetchPosCustomers(tenantId: string, search?: string): Promise<PosCustomer[]> {
-  const query = search ? `?search=${encodeURIComponent(search)}` : "";
-  return z
-    .array(posCustomerSchema)
-    .parse(await api.get<unknown>(`/tenants/${tenantId}/pos/customers${query}`));
+export interface PosCustomerPage {
+  customers: PosCustomer[];
+  pagination: { current_page: number; per_page: number; total: number; last_page: number };
+  stats: Record<string, number | string | null>;
+}
+
+export async function fetchPosCustomers(
+  tenantId: string,
+  params?: {
+    search?: string;
+    filter?: string;
+    sort?: string;
+    over_limit?: boolean | string;
+    page?: number;
+    per_page?: number;
+  },
+): Promise<PosCustomerPage> {
+  const query = new URLSearchParams();
+  if (params?.search) query.set("search", params.search);
+  if (params?.filter) query.set("filter", params.filter);
+  if (params?.sort) query.set("sort", params.sort);
+  if (params?.over_limit) query.set("over_limit", "1");
+  if (params?.page) query.set("page", String(params.page));
+  if (params?.per_page) query.set("per_page", String(params.per_page));
+  const suffix = query.toString() ? `?${query.toString()}` : "";
+  const { data, meta } = await api.getWithMeta<unknown>(`/tenants/${tenantId}/pos/customers${suffix}`);
+  const extra = meta as Record<string, unknown> | undefined;
+  return {
+    customers: z.array(posCustomerSchema).parse(data),
+    pagination: {
+      current_page: (extra?.current_page as number) ?? 1,
+      per_page: (extra?.per_page as number) ?? 50,
+      total: (extra?.total as number) ?? 0,
+      last_page: (extra?.last_page as number) ?? 1,
+    },
+    stats: (extra?.stats ?? {}) as Record<string, number>,
+  };
 }
 
 export async function createPosCustomer(

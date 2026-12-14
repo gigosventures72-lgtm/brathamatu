@@ -404,7 +404,10 @@ export function PosTerminalPage() {
     setPendingActivityId(null);
   }, [activeTerminal?.id]);
 
-  const customersQuery = usePosCustomers(tenantId, posEnabled ? customerSearchTerm : undefined);
+  const customersQuery = usePosCustomers(
+    tenantId,
+    posEnabled ? { search: customerSearchTerm || undefined, per_page: 50 } : undefined,
+  );
   const createCustomer = useCreatePosCustomer(tenantId);
   const heldStorageKey =
     tenantId && activeTerminal?.id ? `brathamatu.pos.held.${tenantId}.${activeTerminal.id}` : null;
@@ -472,7 +475,7 @@ export function PosTerminalPage() {
 
   useEffect(() => {
     if (!showCustomerDialog || customerHighlight < 0) return;
-    const item = (customersQuery.data ?? [])[customerHighlight];
+    const item = (customersQuery.data?.customers ?? [])[customerHighlight];
     if (item) {
       document.getElementById(`pos-customer-${item.id}`)?.scrollIntoView?.({ block: "nearest" });
     }
@@ -1136,7 +1139,7 @@ export function PosTerminalPage() {
     activeCartIndex >= 0 && activeCartIndex < cart.length ? activeCartIndex : cart.length - 1;
   const padLine = padLineIndex >= 0 ? cart[padLineIndex] : null;
   const cartItemCount = cart.reduce((sum, line) => sum + line.quantity, 0);
-  const customers = customersQuery.data ?? [];
+  const customers = customersQuery.data?.customers ?? [];
   const numPadDoneDisabled = numPad?.mode === "quantity" ? !(Number(numPad.draft) > 0) : false;
 
   function openQuantityPad(index: number) {
@@ -1310,7 +1313,7 @@ export function PosTerminalPage() {
   }
 
   function handleCustomerListKeyDown(event: ReactKeyboardEvent<HTMLElement>) {
-    const list = customersQuery.data ?? [];
+    const list = customersQuery.data?.customers ?? [];
     if (list.length === 0) return;
     switch (event.key) {
       case "ArrowDown":

@@ -494,7 +494,7 @@ export function PosCustomerProfilePage() {
         tenantId={tenantId}
         open={saleDialogOpen}
         onOpenChange={setSaleDialogOpen}
-        defaultCustomerId={customer.id}
+        defaultCustomer={customer}
       />
       <CollectPaymentDialog
         tenantId={tenantId}
