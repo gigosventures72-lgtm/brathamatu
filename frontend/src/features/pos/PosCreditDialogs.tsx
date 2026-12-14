@@ -135,6 +135,8 @@ export function NewCreditSaleDialog({
         },
       ];
     });
+    setSearch("");
+    setDebouncedSearch("");
   }
 
   function updateLine(key: string, patch: Partial<CartLine>) {
