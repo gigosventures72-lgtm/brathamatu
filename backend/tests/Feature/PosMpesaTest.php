@@ -186,6 +186,10 @@ class PosMpesaTest extends TestCase
                 'ResponseCode' => '0',
                 'ResponseDescription' => 'Success. Request accepted for processing',
             ]),
+            'sandbox.safaricom.co.ke/mpesa/stkpushquery/*' => Http::response([
+                'ResultCode' => '0',
+                'ResultDesc' => 'The service request is processed successfully.',
+            ]),
         ]);
 
         $this->as($owner, $tenant)
@@ -284,6 +288,10 @@ class PosMpesaTest extends TestCase
                 'ResponseCode' => '0',
                 'ResponseDescription' => 'Success. Request accepted for processing',
             ]),
+            'sandbox.safaricom.co.ke/mpesa/stkpushquery/*' => Http::response([
+                'ResultCode' => '1032',
+                'ResultDesc' => 'Request cancelled by user.',
+            ]),
         ]);
 
         $this->as($owner, $tenant)
@@ -309,6 +317,105 @@ class PosMpesaTest extends TestCase
         $this->assertDatabaseHas('pos_sale_payments', [
             'method' => 'mpesa',
             'status' => 'failed',
+        ]);
+    }
+
+    public function test_forged_success_callback_is_not_confirmed_when_daraja_disagrees(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variant, 'terminal' => $terminal] = $this->posReadyTenant(true);
+
+        Http::fake([
+            'sandbox.safaricom.co.ke/oauth/*' => Http::response(['access_token' => 'test-token']),
+            'sandbox.safaricom.co.ke/mpesa/stkpush/*' => Http::response([
+                'MerchantRequestID' => 'test-merchant',
+                'CheckoutRequestID' => 'ws_CO_TEST123',
+                'ResponseCode' => '0',
+                'ResponseDescription' => 'Success. Request accepted for processing',
+            ]),
+            'sandbox.safaricom.co.ke/mpesa/stkpushquery/*' => Http::response([
+                'ResultCode' => '1037',
+                'ResultDesc' => 'DS timeout user cannot be reached.',
+            ]),
+        ]);
+
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                'terminal_id' => $terminal['id'],
+                'payment_method' => 'mpesa',
+                'mpesa_phone' => '0712345678',
+                'items' => [['variant_id' => $variant, 'quantity' => 1]],
+            ])
+            ->assertCreated();
+
+        // Anyone who learns the CheckoutRequestID can post this — the
+        // callback itself is unsigned, so only Daraja's query decides.
+        $this->postJson('/api/v1/payments/mpesa/callback', [
+            'Body' => [
+                'stkCallback' => [
+                    'MerchantRequestID' => 'test-merchant',
+                    'CheckoutRequestID' => 'ws_CO_TEST123',
+                    'ResultCode' => 0,
+                    'ResultDesc' => 'The service request is processed successfully.',
+                    'CallbackMetadata' => [
+                        'Item' => [
+                            ['Name' => 'Amount', 'Value' => 120],
+                            ['Name' => 'MpesaReceiptNumber', 'Value' => 'FORGED123'],
+                            ['Name' => 'PhoneNumber', 'Value' => 254712345678],
+                        ],
+                    ],
+                ],
+            ],
+        ])->assertOk();
+
+        $this->assertDatabaseHas('pos_sale_payments', [
+            'method' => 'mpesa',
+            'status' => 'pending',
+        ]);
+        $this->assertDatabaseMissing('pos_sale_payments', [
+            'method' => 'mpesa',
+            'status' => 'confirmed',
+            'reference' => 'FORGED123',
+        ]);
+    }
+
+    public function test_callback_stays_pending_when_daraja_query_fails(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variant, 'terminal' => $terminal] = $this->posReadyTenant(true);
+
+        Http::fake([
+            'sandbox.safaricom.co.ke/oauth/*' => Http::response(['access_token' => 'test-token']),
+            'sandbox.safaricom.co.ke/mpesa/stkpush/*' => Http::response([
+                'MerchantRequestID' => 'test-merchant',
+                'CheckoutRequestID' => 'ws_CO_TEST123',
+                'ResponseCode' => '0',
+                'ResponseDescription' => 'Success. Request accepted for processing',
+            ]),
+            'sandbox.safaricom.co.ke/mpesa/stkpushquery/*' => Http::response('upstream error', 500),
+        ]);
+
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                'terminal_id' => $terminal['id'],
+                'payment_method' => 'mpesa',
+                'mpesa_phone' => '0712345678',
+                'items' => [['variant_id' => $variant, 'quantity' => 1]],
+            ])
+            ->assertCreated();
+
+        $this->postJson('/api/v1/payments/mpesa/callback', [
+            'Body' => [
+                'stkCallback' => [
+                    'MerchantRequestID' => 'test-merchant',
+                    'CheckoutRequestID' => 'ws_CO_TEST123',
+                    'ResultCode' => 0,
+                    'ResultDesc' => 'The service request is processed successfully.',
+                ],
+            ],
+        ])->assertOk();
+
+        $this->assertDatabaseHas('pos_sale_payments', [
+            'method' => 'mpesa',
+            'status' => 'pending',
         ]);
     }
 }

@@ -63,6 +63,58 @@ Ordered P0→P3. Each entry: root cause → fix → regression coverage.
 - **Fix:** `public/.htaccess` — `Options -Indexes`, FilesMatch deny for dotfiles (except `.well-known` for AutoSSL), `*.env/*.log/*.sql/*.bak/*.pem/*.key/*.sqlite/*.db` etc. Verified `.env` probes 404.
 - **Residual:** no WAF/network-layer controls on shared hosting — documented infrastructure limit.
 
+## P1 — High (second pass)
+
+### SEC-013 — Forged Daraja callback settles POS tender (second pass)
+- **Root cause:** `PosMpesaService::handleDarajaCallback` trusted the unsigned `stkCallback` body. Daraja callbacks carry no signature; a `CheckoutRequestID` leak allowed a forged `ResultCode:0` callback to flip a `pending` tender to `confirmed`.
+- **Fix:** new `MpesaDarajaProvider::queryStkPush()` calls `stkpushquery/v1/query`; `PosMpesaService::verifyWithDaraja()` settles only on `ResultCode '0'` (confirm) or `'1032'` (fail). Inconclusive codes (e.g. `'1037'` timeout) and transport errors leave the tender `pending` — fail closed, reconcilable later. Replay/final-state and amount-mismatch guards unchanged.
+- **Regression:** `PosMpesaTest` — confirm path, cancel path, forged-success-stays-pending, query-failure-stays-pending. 7/7 pass; `FinanceTest` 6/6 pass.
+- **Status:** implemented + tested — **uncommitted, undeployed** (programme rules).
+
+### SEC-014 — Sandbox callback secret fail-open in production (second pass)
+- **Root cause:** `PaymentCallbackController::handle` accepted HMAC signatures keyed by `payments.callbacks.sandbox_secret`, which defaults to the publicly-known `local-sandbox-secret`.
+- **Fix:** when `app()->environment('production')` and the secret is empty or a shipped default, `$valid` is forced `false` and a warning is logged.
+- **Regression:** existing `FinanceTest` callback tests still pass (testing env unaffected); production path covered by code review — recommend one manual signed-callback probe post-deploy.
+- **Status:** implemented + tested — **uncommitted, undeployed**.
+
+## P2 — Medium (second pass)
+
+### SEC-015 — Unbounded chunked-upload index
+- **Root cause:** `CatalogueImportController::storeChunk` wrote `part-{index}` with no upper bound and no per-chunk tenant check — a `catalogue.import` user could fill disk with arbitrary part files.
+- **Fix:** `storeChunk` now loads `state.json`, verifies `tenant_id`, and rejects `index >= ceil(size/chunk_size)` with 422.
+- **Regression:** covered by existing import flow tests; boundary logic reviewed.
+- **Status:** implemented — **uncommitted, undeployed**.
+
+### SEC-018 — Trusted proxies not configured — **fixed**
+- **Root cause:** no `trustProxies`/`TrustProxies` configuration; behind a reverse proxy `$request->ip()` returns the proxy address, weakening `throttle:*` IP keying and the opt-in `MPESA_DARAJA_CALLBACK_IPS` allowlist.
+- **Fix:** `bootstrap/app.php` now calls `$middleware->trustProxies(at: ...)` only when `TRUSTED_PROXIES` (comma-separated IPs/CIDRs) is set; empty/unset trusts **no** proxy, so `X-Forwarded-*` cannot be spoofed by clients. Documented in `.env.example`.
+- **Production verification:** `communitygroup.co.ke` responds directly from Apache (no `CF-*`/`Via`/proxy headers) → `TRUSTED_PROXIES` correctly remains unset. If a CDN/reverse proxy is added later, set it to that proxy's IPs/CIDRs only.
+- **Status:** implemented — deployed with backend release; no env change required today.
+
+## P3 — Low (second pass)
+
+### SEC-016 — M-Pesa SecurityCredential plaintext fallback
+- **Root cause:** `encryptCredential()` returned `base64_encode($password)` when `MPESA_CERTIFICATE_PATH` was unset — an effectively plaintext initiator credential sent to Daraja reversal/transaction-status endpoints.
+- **Fix:** throws `RuntimeException` unless `app()->environment(['local','testing'])`. (Both call sites currently unused — hardening ahead of use.)
+- **Status:** implemented — **uncommitted, undeployed**.
+
+### SEC-017 — GitHub PATs in working tree — **files removed; revocation pending**
+- **Evidence:** `backend/ACESSES TOKEN` and `backend/labooo` each contained a `ghp_…` token (untracked, never committed).
+- **Done:** both files deleted from the working tree; `.gitignore` already covers `ACESSES TOKEN`, `labooo`, `*TOKEN*` patterns.
+- **Still required (user action):** revoke both tokens at GitHub → Settings → Developer settings → PATs — deletion alone does not invalidate a leaked credential. Verify `git log -S'ghp_'` shows no committed copy.
+- **Status:** local exposure eliminated; **token revocation remains the user's responsibility**.
+
+### SEC-019 — Residual bearer token in localStorage — **fixed**
+- **Evidence:** `frontend/src/lib/api/client.ts` wrote `brathamatu.auth.token` to `localStorage` for bearer-capable clients — XSS-exfiltratable.
+- **Fix:** web bearer tokens now live in module memory only (`memoryToken`) for the page lifetime; `setStoredToken` never writes `TOKEN_KEY` on web and scrubs any legacy copy. Electron/desktop keeps the `safeStorage` bridge unchanged. `getStoredToken` performs a one-time migration: adopts a legacy localStorage token into memory and deletes the persistent copy. `hasAuthSession()` semantics unchanged (session hint only on web) — zero auth-flow regression.
+- **Tests:** `src/test/setup.ts` clears the in-memory token before every test; `LoginPage.test.tsx` assertions updated to assert the token is **not** persisted. Vitest: no new failures (4 pre-existing failures unrelated to this change — see test matrix note).
+- **Status:** implemented — deployed with frontend release.
+
+## Dependency refresh (second pass) — **remediated**
+
+- `composer audit`: **clean** — `predis/predis` upgraded v3.8.0 → v3.8.1 (RESP3 set-parsing CPU DoS, PKSA-2579-w4mt-p2q2).
+- `npm audit`: **22 → 12 advisories.** `npm audit fix` resolved the entire runtime/dev-tooling surface (incl. critical `cross-spawn`, high `ws`). The remaining 12 (11 moderate, 1 high `tar`) are **exclusively inside the `electron-builder@26.18.x` packaging toolchain** — a devDependency that only runs on maintainer machines when building the desktop installer; none of it ships in the web bundle or production runtime. npm's only offered fix is a semver-major downgrade to `electron-builder@25.1.0`, which risks breaking the desktop build config — **accepted as dev-only risk**, to be revisited when upstream `app-builder-lib`/`@electron/asar` ship patched releases. `composer.lock`/`package-lock.json` updated.
+
 ## Deployment requirements
 
 - Backend changes: scp to production path, `php -l`, rebuild caches (`config:cache`, `route:cache`, `view:cache`).

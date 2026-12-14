@@ -58,7 +58,20 @@ final class PaymentCallbackController extends Controller
         $header = (string) config('payments.callbacks.signature_header', 'X-Brathamatu-Signature');
         $signature = strtolower((string) $request->header($header));
         $secret = (string) config('payments.callbacks.sandbox_secret', '');
-        $valid = $secret !== '' && $signature !== ''
+
+        // Fail closed in production when the sandbox secret was never
+        // configured — the shipped default is public knowledge, so it must
+        // never be accepted as a valid signing key outside local dev.
+        $weakSecret = $secret === ''
+            || $secret === 'local-sandbox-secret'
+            || $secret === 'local-sandbox-signature';
+
+        if ($weakSecret && app()->environment('production')) {
+            Log::warning('Payment callback rejected: sandbox secret is unset or a shipped default in production.');
+        }
+
+        $valid = ! ($weakSecret && app()->environment('production'))
+            && $secret !== '' && $signature !== ''
             && hash_equals(hash_hmac('sha256', $raw, $secret), $signature);
 
         $result = $payments->handleCallback($provider, $payload, $valid, $valid ? '' : 'Invalid or missing signature.');

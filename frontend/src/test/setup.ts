@@ -1,4 +1,12 @@
 import "@testing-library/jest-dom/vitest";
+import { beforeEach } from "vitest";
+import { clearStoredToken } from "../lib/api/client";
+
+// Bearer tokens now live in module memory on web (never localStorage), so
+// storage resets alone cannot sign a test out — clear both every test.
+beforeEach(() => {
+  clearStoredToken();
+});
 
 // Vitest maps `window` to globalThis and does not copy storage; Node 26 defines a
 // disabled `localStorage` accessor there. Bridge the real jsdom storage onto the global.

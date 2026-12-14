@@ -23,7 +23,7 @@ BrathaMatu is a multi-tenant SaaS POS + stocktake platform.
 
 ## 3. Authentication & sessions
 
-- Sanctum personal access tokens (bearer). No browser session for API.
+- Dual mode: Sanctum personal access tokens (bearer) for desktop/Electron/non-stateful clients **and** Sanctum SPA stateful cookie sessions for first-party web requests (`statefulApi()` + `SANCTUM_STATEFUL_DOMAINS`); web login issues a session cookie, bearer only when stateful matching fails.
 - Login throttled: `throttle:login` — 10/min keyed on email+IP.
 - Registration password policy: `Password::min(8)->letters()->numbers()->mixedCase()->symbols()` (aligned with reset policy).
 - Password reset tokens: hashed, time-limited, single-use; on use the remember token is revoked and `must_change_password` cleared.
@@ -63,14 +63,14 @@ BrathaMatu is a multi-tenant SaaS POS + stocktake platform.
 ## 8. Frontend security
 
 - TanStack Query keys include tenant context; on logout/tenant switch the client clears the query cache (see remediation log — cache-isolation fix).
-- Auth token in `localStorage` (`brathamatu.auth.token`) — accepted SPA trade-off; Electron uses `safeStorage` instead.
+- Web bearer tokens are never persisted — held in JS memory for the page lifetime only (SEC-019 fixed); Electron uses the `safeStorage` bridge. Legacy `localStorage` token copies are adopted into memory and scrubbed on first read.
 - No `dangerouslySetInnerHTML` on user content; sole sink is static chart theme CSS.
 - Login `redirect` param validated against protocol-relative/backslash open redirects.
 
 ## 9. Integrations & webhooks
 
-- M-Pesa Daraja STK callback: matched to existing `pos_sale_payments.provider_reference` (CheckoutRequestID); unknown references rejected.
-- Sandbox card/mpesa callbacks: HMAC-SHA256 over raw body, `hash_equals` compare, shared secret from env.
+- M-Pesa Daraja STK callback: matched to `pos_sale_payments.provider_reference` (CheckoutRequestID), replay-guarded, amount-checked, then **verified against Daraja `stkpushquery` before settlement** — unsigned callbacks alone cannot confirm a tender (SEC-013).
+- Sandbox card/mpesa callbacks: HMAC-SHA256 over raw body, `hash_equals` compare; in production a missing/shipped-default secret forces rejection (SEC-014).
 - OAuth callbacks (Google auth, marketing integrations): single-use state tokens, user-bound.
 - Integration webhooks inbound: per-connection verification via `IntegrationWebhookController`.
 
@@ -87,4 +87,4 @@ BrathaMatu is a multi-tenant SaaS POS + stocktake platform.
 ## 12. Deployment surface
 
 - Document root exposes only `public/`; `.env`, `composer.json`, `storage/`, `.git` verified 404 publicly.
-- Dependencies audited: `composer audit` clean after Laravel 13.42→13.46 update (commit `92f0b3a`); `npm audit` 0 vulnerabilities.
+- Dependencies audited: `composer audit` clean (`predis/predis` 3.8.1); `npm audit` 12 remaining advisories — all confined to the `electron-builder` dev-only packaging tree (accepted risk, nothing ships to production).

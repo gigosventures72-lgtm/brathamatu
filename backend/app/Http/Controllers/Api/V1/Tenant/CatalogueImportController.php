@@ -141,7 +141,17 @@ final class CatalogueImportController extends Controller
         ]);
 
         $directory = $this->chunkUploadDirectory($tenant, $uploadId);
-        abort_unless(Storage::disk('local')->exists("{$directory}/state.json"), 404);
+        $disk = Storage::disk('local');
+        abort_unless($disk->exists("{$directory}/state.json"), 404);
+
+        /** @var array{size: int, chunk_size: int, tenant_id: int}|null $state */
+        $state = json_decode((string) $disk->get("{$directory}/state.json"), true);
+        abort_if($state === null || (int) ($state['tenant_id'] ?? 0) !== $tenant->id, 404);
+
+        // Bound the chunk index to the declared file size — otherwise a
+        // caller could write unlimited part-* files and fill the disk.
+        $totalChunks = (int) ceil(((int) $state['size']) / max(1, (int) $state['chunk_size']));
+        abort_if((int) $data['index'] >= $totalChunks, 422, 'Chunk index exceeds the declared upload size.');
 
         $data['chunk']->storeAs("{$directory}/parts", 'part-'.(int) $data['index'], 'local');
 

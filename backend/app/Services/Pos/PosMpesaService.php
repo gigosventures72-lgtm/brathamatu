@@ -128,20 +128,84 @@ final class PosMpesaService
             return ['matched' => false, 'message' => 'Callback amount does not match the tender.'];
         }
 
-        if ($callback->successful) {
-            $tender->update([
-                'status' => 'confirmed',
-                'reference' => $callback->transactionReference ?? $tender->reference,
-            ]);
-        } else {
-            $tender->update(['status' => 'failed']);
+        // stkCallback payloads are unsigned — anyone who learns a
+        // CheckoutRequestID could forge a "paid" callback. Confirm the
+        // outcome with Daraja's STK push query before settling the tender.
+        $verification = $this->verifyWithDaraja($tender, $checkoutRequestId);
+
+        if ($verification === 'unknown') {
+            return [
+                'matched' => true,
+                'status' => 'pending',
+                'message' => 'Callback received; Daraja verification is inconclusive. The tender stays pending.',
+            ];
         }
+
+        if ($verification === 'failed') {
+            $tender->update(['status' => 'failed']);
+
+            return [
+                'matched' => true,
+                'status' => 'failed',
+                'message' => 'Daraja reports the STK push did not complete.',
+            ];
+        }
+
+        $tender->update([
+            'status' => 'confirmed',
+            'reference' => $callback->transactionReference ?? $tender->reference,
+        ]);
 
         return [
             'matched' => true,
-            'status' => $callback->successful ? 'confirmed' : 'failed',
-            'message' => $callback->message,
+            'status' => 'confirmed',
+            'message' => 'Payment confirmed with Daraja.',
         ];
+    }
+
+    /**
+     * Ask Daraja whether the STK push actually completed. Callbacks carry
+     * no signature, so the provider query is the only trusted confirmation.
+     * Returns 'paid', 'failed', or 'unknown' (inconclusive — stay pending).
+     */
+    private function verifyWithDaraja(PosSalePayment $tender, string $checkoutRequestId): string
+    {
+        $sale = $tender->sale()->with('tenant')->first();
+
+        if (! $sale || ! $sale->tenant) {
+            return 'unknown';
+        }
+
+        // Unsaved stub — resolveCredentials only reads tenant_id + tenant.
+        $stub = new Payment;
+        $stub->tenant_id = $sale->tenant_id;
+        $stub->setRelation('tenant', $sale->tenant);
+
+        try {
+            $result = $this->provider->queryStkPush($stub, $checkoutRequestId);
+        } catch (Throwable $e) {
+            Log::warning('POS M-Pesa Daraja verification failed', [
+                'tender' => $tender->uuid,
+                'checkout_request_id' => $checkoutRequestId,
+                'error' => $e->getMessage(),
+            ]);
+
+            return 'unknown';
+        }
+
+        $resultCode = (string) ($result['ResultCode'] ?? '');
+
+        if ($resultCode === '0') {
+            return 'paid';
+        }
+
+        // 1032 = user cancelled; other codes (1037 timeout, transport errors)
+        // are inconclusive — the customer may still complete the prompt.
+        if ($resultCode === '1032') {
+            return 'failed';
+        }
+
+        return 'unknown';
     }
 
     /**

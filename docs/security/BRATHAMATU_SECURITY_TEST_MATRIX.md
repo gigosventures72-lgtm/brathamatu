@@ -48,6 +48,11 @@ Legend: ✅ pass · ❌ fail→fixed · ⏸ not run (reason) · 🔍 static revi
 | Duplicate payment reference reuse | Code review (`provider_reference` unique matching) | 🔍 constrained |
 | Discount limit / one-per-shift rule | Code review | 🔍 server-enforced |
 | Refund authorisation | Code review | 🔍 permission-gated |
+| Forged Daraja `stkCallback` (unsigned success) | PosMpesaTest (new) | ❌→✅ stays `pending` — `stkpushquery` disagrees |
+| Daraja query transport failure | PosMpesaTest (new) | ✅ stays `pending` (fail closed) |
+| Daraja confirm/cancel happy paths | PosMpesaTest | ✅ `ResultCode '0'`→confirmed, `'1032'`→failed |
+| Sandbox callback w/ default secret in production | Code review | ❌→✅ forced invalid + warning log |
+| Chunked upload out-of-range index | Code review | ❌→✅ 422 bound by declared size |
 | Live payment transactions | — | ⏸ prohibited |
 
 ## Injection / web attacks (V1/V5/V6/V12)
@@ -82,8 +87,9 @@ Legend: ✅ pass · ❌ fail→fixed · ⏸ not run (reason) · 🔍 static revi
 | Security headers live | curl | ✅ full set + HSTS |
 | CSP on API | curl | ✅ `default-src 'none'` |
 | Cookie flags | curl | ✅ secure+httponly |
-| `composer audit` | CLI | ✅ clean post-13.46 |
-| `npm audit` | CLI | ✅ 0 vulnerabilities |
+| `composer audit` | CLI | ✅ clean — `predis/predis` 3.8.1 |
+| `npm audit` | CLI | ⚠️ 12 advisories — all inside `electron-builder` dev-only packaging tree (accepted risk; none ship to production) |
+| SEC-019 token storage | Vitest | ✅ web token memory-only, never localStorage; legacy copy migrated+scrubbed; desktop safeStorage unchanged |
 | DB credential least-privilege | — | ⏸ shared-host limit, documented |
 | Backup protection | — | ⏸ documented |
 
@@ -104,6 +110,8 @@ Legend: ✅ pass · ❌ fail→fixed · ⏸ not run (reason) · 🔍 static revi
 |---|---|
 | SecurityPenetrationTest | 12/12 ✅ |
 | PosTest | 49/49 ✅ |
+| PosMpesaTest | 7/7 ✅ (incl. 2 new Daraja-verification regressions) |
+| FinanceTest | 6/6 ✅ |
 | ReportingSupportTest + LeadPipelineApiTest | 25/25 ✅ |
 | Auth/Tenancy/ModuleAccess/BusinessProfile/OrgStructure | 50/50 ✅ |
 | Pint | clean |

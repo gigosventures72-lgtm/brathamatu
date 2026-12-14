@@ -35,6 +35,19 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->prepend(RequestId::class);
+
+        // Trust X-Forwarded-* headers only from explicitly configured proxy
+        // IPs/CIDRs (TRUSTED_PROXIES, comma-separated). Empty = trust no
+        // proxy, so clients cannot spoof X-Forwarded-For to evade IP rate
+        // limits or the Daraja callback IP allowlist. Set this only when the
+        // app actually sits behind a known reverse proxy (e.g. Cloudflare).
+        $trustedProxies = array_values(array_filter(array_map(
+            'trim',
+            explode(',', (string) env('TRUSTED_PROXIES', '')),
+        )));
+        if ($trustedProxies !== []) {
+            $middleware->trustProxies(at: $trustedProxies);
+        }
         $middleware->web(prepend: [ResolveTenantHost::class, ResolveTenantPath::class, CanonicalHost::class]);
         $middleware->web(append: [PublicIndexingHeaders::class]);
         $middleware->api(prepend: [ForceJsonResponse::class, ResolveTenantHost::class]);

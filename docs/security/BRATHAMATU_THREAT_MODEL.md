@@ -37,7 +37,7 @@ Baseline: OWASP ASVS 5.0.0. Scope: Laravel API + React/TanStack SPA + PWA + Elec
 | 11 | POS manipulation (discounts, duplicate payments, refund abuse) | Shift-scoped discount rule server-side, idempotent payment refs, refund authz | V11 |
 | 12 | Predictable IDs | UUID route binding + tenant scope; non-sequential identifiers | V8 |
 | 13 | Password-reset / login abuse | Hashed single-use tokens, `throttle:login` 10/min, generic errors | V2 |
-| 14 | Integration abuse (callback forgery, SSRF) | HMAC `hash_equals` on sandbox callbacks; Daraja matched by CheckoutRequestID; outbound URLs server-configured | V10/V13 |
+| 14 | Integration abuse (callback forgery, SSRF) | HMAC `hash_equals` on sandbox callbacks (fail-closed in production, SEC-014); Daraja callbacks verified server-side via `stkpushquery` before settlement (SEC-013); outbound URLs server-configured | V10/V13 |
 | 15 | Compromised account → privileged actions | RBAC granularity, audit logging, permission change audit, platform gates | V8/V16 |
 
 ## 4. Existing defensive controls (verified)
@@ -52,11 +52,13 @@ Baseline: OWASP ASVS 5.0.0. Scope: Laravel API + React/TanStack SPA + PWA + Elec
 
 ## 5. Known residual risks
 
-- **localStorage token (web SPA):** XSS would expose it. No current XSS sink; CSP tight on API. Mitigation path: Sanctum SPA cookie mode — requires CSRF redesign.
+- **localStorage token (web SPA):** mitigated — SEC-019 fix keeps web bearer tokens in JS memory only (never persisted); legacy localStorage copies are migrated to memory and scrubbed on first read. Residual: an XSS payload could still read the in-memory token during the page session, but cannot persist it across reloads. No current XSS sink; CSP tight on API.
 - **Shared cPanel hosting:** no WAF, network segmentation, or kernel hardening; infrastructure is the soft underbelly.
 - **No token TTL configured:** long-lived desktop tokens persist until revoked; recommend expiry policy.
-- **Daraja callback authenticity:** matched by CheckoutRequestID only (no signature in Daraja protocol); relies on obscurity of IDs + pending-state check. Recommend IP allowlist at web server if available.
-- **MFA:** not yet implemented; recommended for platform admins and tenant owners (see remediation log).
+- **GitHub PATs (SEC-017):** files deleted from working tree; **tokens must still be revoked** at github.com/settings/tokens — treat as compromised until then.
+- **Trusted proxies (SEC-018):** fixed — `trustProxies` is env-gated by `TRUSTED_PROXIES`; empty trusts no proxy (spoof-proof default). Prod verified direct Apache → unset is correct today.
+- **electron-builder dev deps:** 12 remaining npm advisories confined to the desktop packaging toolchain (build machines only, never shipped) — accepted risk pending upstream patches.
+- **Daraja callback authenticity:** mitigated — tender settlement now requires Daraja `stkpushquery` confirmation, not just the unsigned callback body. Remaining gap: stocktake `payments` Daraja callbacks are not wired to `PaymentService` at all (functional gap, not a forgery path).
 
 ## 6. Out of scope / not tested
 

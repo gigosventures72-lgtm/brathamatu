@@ -74,6 +74,15 @@ const SESSION_HINT_KEY = "brathamatu.auth.session";
 const ACTIVE_TENANT_KEY = "brathamatu.active.tenant";
 const USER_ID_KEY = "brathamatu.auth.user_id";
 
+/**
+ * Bearer tokens are never persisted to web storage. First-party browsers
+ * authenticate with the httpOnly session cookie; a token only exists for
+ * the lifetime of this JS context (non-stateful fallback) or inside the
+ * Electron safeStorage bridge. Anything JS-readable (localStorage) would be
+ * exfiltratable by an XSS payload.
+ */
+let memoryToken: string | null = null;
+
 type AuthClearedListener = () => void;
 const authClearedListeners = new Set<AuthClearedListener>();
 
@@ -89,10 +98,18 @@ export function onAuthCleared(listener: AuthClearedListener): () => void {
 
 export function getStoredToken(): string | null {
   if (typeof window === "undefined") return null;
-  if (typeof window !== "undefined" && window.brathamatuDesktop) {
+  if (window.brathamatuDesktop) {
     return window.brathamatuDesktop.auth.getToken();
   }
-  return localStorage.getItem(TOKEN_KEY);
+  if (memoryToken) return memoryToken;
+  // One-time migration: tokens written by older builds lived in
+  // localStorage. Adopt into memory and scrub the persistent copy.
+  const legacy = localStorage.getItem(TOKEN_KEY);
+  if (legacy) {
+    memoryToken = legacy;
+    localStorage.removeItem(TOKEN_KEY);
+  }
+  return memoryToken;
 }
 
 /**
@@ -126,13 +143,14 @@ export function assertAuthStorageAvailable(): void {
 
 export function setStoredToken(token: string | null): void {
   if (typeof window === "undefined") return;
-  if (typeof window !== "undefined" && window.brathamatuDesktop) {
+  if (window.brathamatuDesktop) {
     if (token) window.brathamatuDesktop.auth.setToken(token);
     else window.brathamatuDesktop.auth.clearToken();
     return;
   }
-  if (token) localStorage.setItem(TOKEN_KEY, token);
-  else localStorage.removeItem(TOKEN_KEY);
+  memoryToken = token;
+  // Never persist bearer tokens on web — scrub any legacy copy too.
+  localStorage.removeItem(TOKEN_KEY);
 }
 
 export function getStoredUserId(): string | null {
@@ -148,7 +166,8 @@ export function setStoredUserId(userId: string | null): void {
 
 export function clearStoredToken(): void {
   if (typeof window === "undefined") return;
-  if (typeof window !== "undefined" && window.brathamatuDesktop) {
+  memoryToken = null;
+  if (window.brathamatuDesktop) {
     window.brathamatuDesktop.auth.clearToken();
     setStoredUserId(null);
   } else {

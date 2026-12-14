@@ -67,7 +67,8 @@ describe("LoginPage", () => {
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("/api/v1/auth/login");
     expect(JSON.parse(String(init?.body))).toMatchObject({ email: "test@example.co.ke" });
-    expect(localStorage.getItem("brathamatu.auth.token")).toBe("1|abc");
+    // Web bearer tokens stay in memory only — never persisted to storage.
+    expect(localStorage.getItem("brathamatu.auth.token")).toBeNull();
   });
 
   it("stores Electron login tokens through secure storage and registers the desktop device", async () => {
@@ -163,8 +164,9 @@ describe("LoginPage", () => {
 
     renderLogin();
 
-    await waitFor(() => expect(localStorage.getItem("brathamatu.auth.token")).toBe("1|google"));
-    expect(fetchMock.mock.calls[0][0]).toBe("/api/v1/auth/google/exchange");
+    await waitFor(() => expect(fetchMock.mock.calls[0][0]).toBe("/api/v1/auth/google/exchange"));
+    // The exchanged token is held in memory only, not written to storage.
+    expect(localStorage.getItem("brathamatu.auth.token")).toBeNull();
   });
 
   it("shows the workspace name and denies sign-in for non-members", async () => {

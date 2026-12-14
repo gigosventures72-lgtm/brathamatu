@@ -141,6 +141,33 @@ final class MpesaDarajaProvider implements PaymentProvider
     }
 
     /**
+     * Query the status of an STK push directly with Daraja. Used to verify
+     * unsigned stkCallback payloads before settling a payment — callbacks
+     * carry no signature, so the provider query is the only trustworthy
+     * confirmation that money actually moved.
+     *
+     * @return array<string, mixed> Raw Daraja response (ResultCode '0' = paid).
+     */
+    public function queryStkPush(Payment $payment, string $checkoutRequestId): array
+    {
+        $credentials = $this->resolveCredentials($payment);
+        $timestamp = $this->generateTimestamp();
+
+        $token = $this->getAccessToken($credentials);
+
+        $response = Http::withToken($token)
+            ->timeout(15)
+            ->post($this->getBaseUrl($credentials).'/mpesa/stkpushquery/v1/query', [
+                'BusinessShortCode' => $credentials['shortcode'],
+                'Password' => base64_encode($credentials['shortcode'].$credentials['passkey'].$timestamp),
+                'Timestamp' => $timestamp,
+                'CheckoutRequestID' => $checkoutRequestId,
+            ]);
+
+        return $response->json() ?? ['errorCode' => 'transport', 'errorMessage' => 'Empty Daraja response.'];
+    }
+
+    /**
      * Query transaction status from Daraja.
      */
     public function queryTransactionStatus(string $checkoutRequestId, array $credentials = []): array
@@ -289,7 +316,16 @@ final class MpesaDarajaProvider implements PaymentProvider
             return base64_encode($encrypted);
         }
 
-        // Fallback for sandbox/testing - return plain base64
+        // Fail closed outside local development: Daraja requires the
+        // initiator password RSA-encrypted with their certificate. A bare
+        // base64 fallback would send an effectively plaintext credential.
+        if (! app()->environment(['local', 'testing'])) {
+            throw new RuntimeException(
+                'M-Pesa SecurityCredential requires MPESA_CERTIFICATE_PATH to be configured.'
+            );
+        }
+
+        // Fallback for local sandbox/testing only.
         return base64_encode($password);
     }
 
