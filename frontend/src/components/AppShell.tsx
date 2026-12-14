@@ -233,7 +233,7 @@ function useNavigation() {
           icon: HandCoins,
         },
         canAny("pos.sales.create", "pos.manage") && {
-          to: "/pos/customers?show=reward",
+          to: "/pos/loyalty",
           label: "Loyalty program",
           icon: Gift,
         },

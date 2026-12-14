@@ -153,8 +153,10 @@ export function buildReceiptHtml(
         <p><span>Subtotal</span><strong>${money(sale.subtotal, sale.currency)}</strong></p>
         <p><span>${etimsEnabled ? "VAT / Tax" : "Tax"}</span><strong>${money(sale.tax_amount, sale.currency)}</strong></p>
         <p><span>Discount</span><strong>-${money(sale.discount_amount, sale.currency)}</strong></p>
+        ${(sale.loyalty_discount_amount ?? 0) > 0 ? `<p><span>Points discount</span><strong>-${money(sale.loyalty_discount_amount ?? 0, sale.currency)}</strong></p>` : ""}
         <p class="grand"><span>Total</span><strong>${money(sale.total_amount, sale.currency)}</strong></p>
       </div>
+      ${(sale.loyalty_points_earned ?? 0) > 0 || (sale.loyalty_points_redeemed ?? 0) > 0 ? `<p class="muted">Loyalty: +${sale.loyalty_points_earned ?? 0} pts earned${(sale.loyalty_points_redeemed ?? 0) > 0 ? ` · ${sale.loyalty_points_redeemed} pts redeemed` : ""}</p>` : ""}
       <div class="payments"><h2>Payment</h2>${payments}</div>
       ${sale.cash_change && sale.cash_change > 0 ? `<p><span>Change</span> <strong>${money(sale.cash_change, sale.currency)}</strong></p>` : ""}
       ${etimsBlock}

@@ -91,6 +91,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "description", content: "BrathaMatu Stocktake — managed stock-taking platform" },
       { name: "author", content: "BrathaMatu" },
       { name: "theme-color", content: "#0f1f1a" },
+      { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-title", content: "BrathaMatu" },
       { name: "apple-mobile-web-app-status-bar-style", content: "default" },

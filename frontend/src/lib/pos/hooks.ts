@@ -74,6 +74,10 @@ import {
   type RecordCustomerPaymentInput,
   type RecordSalePaymentInput,
   type SaveDiscountPolicyInput,
+  adjustPosLoyaltyPoints,
+  fetchPosLoyalty,
+  updatePosLoyaltyConfig,
+  type PosLoyaltyConfig,
   type UpdateCustomerInput,
 } from "../api/pos";
 
@@ -274,6 +278,15 @@ export function useCreatePosSale(tenantId: string | undefined) {
       void queryClient.invalidateQueries({
         queryKey: ["tenants", tenantId, "pos", "discount-allowance"],
       });
+      void queryClient.invalidateQueries({
+        queryKey: ["tenants", tenantId, "pos", "loyalty"],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["tenants", tenantId, "pos", "customers"],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["tenants", tenantId, "pos", "customer-profile"],
+      });
     },
   });
 }
@@ -302,6 +315,9 @@ export function useCreatePosExternalSale(tenantId: string | undefined) {
       });
       void queryClient.invalidateQueries({
         queryKey: ["tenants", tenantId, "pos", "customer-profile"],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["tenants", tenantId, "pos", "loyalty"],
       });
     },
   });
@@ -362,6 +378,13 @@ export function useVoidPosSale(tenantId: string | undefined) {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["tenants", tenantId, "pos", "sales"] });
       void queryClient.invalidateQueries({ queryKey: ["tenants", tenantId, "inventory"] });
+      void queryClient.invalidateQueries({ queryKey: ["tenants", tenantId, "pos", "loyalty"] });
+      void queryClient.invalidateQueries({
+        queryKey: ["tenants", tenantId, "pos", "customers"],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["tenants", tenantId, "pos", "customer-profile"],
+      });
     },
   });
 }
@@ -607,6 +630,7 @@ export function useCreatePosCustomer(tenantId: string | undefined) {
     mutationFn: (input: CreateCustomerInput) => createPosCustomer(tenantId as string, input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["tenants", tenantId, "pos", "customers"] });
+      void queryClient.invalidateQueries({ queryKey: ["tenants", tenantId, "pos", "loyalty"] });
       void queryClient.invalidateQueries({
         queryKey: ["tenants", tenantId, "pos", "customer-profile"],
       });
@@ -621,6 +645,46 @@ export function useUpdatePosCustomer(tenantId: string | undefined) {
     mutationFn: (vars: { customerId: string; input: UpdateCustomerInput }) =>
       updatePosCustomer(tenantId as string, vars.customerId, vars.input),
     onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["tenants", tenantId, "pos", "customers"] });
+      void queryClient.invalidateQueries({ queryKey: ["tenants", tenantId, "pos", "loyalty"] });
+      void queryClient.invalidateQueries({
+        queryKey: ["tenants", tenantId, "pos", "customer-profile"],
+      });
+    },
+  });
+}
+
+export function usePosLoyalty(tenantId: string | null | undefined) {
+  return useQuery({
+    queryKey: ["tenants", tenantId, "pos", "loyalty"],
+    queryFn: () => fetchPosLoyalty(tenantId as string),
+    enabled: Boolean(tenantId),
+    retry: false,
+  });
+}
+
+export function useUpdatePosLoyaltyConfig(tenantId: string | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { successMessage: "Loyalty programme updated" },
+    mutationFn: (input: PosLoyaltyConfig) => updatePosLoyaltyConfig(tenantId as string, input),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["tenants", tenantId, "pos", "loyalty"] });
+    },
+  });
+}
+
+export function useAdjustPosLoyaltyPoints(tenantId: string | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { successMessage: "Points adjusted" },
+    mutationFn: (vars: { customerId: string; points: number; note?: string }) =>
+      adjustPosLoyaltyPoints(tenantId as string, vars.customerId, {
+        points: vars.points,
+        note: vars.note,
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["tenants", tenantId, "pos", "loyalty"] });
       void queryClient.invalidateQueries({ queryKey: ["tenants", tenantId, "pos", "customers"] });
       void queryClient.invalidateQueries({
         queryKey: ["tenants", tenantId, "pos", "customer-profile"],

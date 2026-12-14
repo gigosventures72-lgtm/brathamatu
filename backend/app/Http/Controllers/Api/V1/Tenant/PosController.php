@@ -13,6 +13,7 @@ use App\Models\PosSupplier;
 use App\Models\PosTerminal;
 use App\Models\PosTransfer;
 use App\Models\Tenant;
+use App\Services\Pos\LoyaltyService;
 use App\Services\Pos\PosService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -192,6 +193,7 @@ final class PosController extends Controller
             'items.*.discount_amount' => ['nullable', 'numeric', 'min:0'],
             'sale_discount_amount' => ['nullable', 'numeric', 'min:0'],
             'discount_request_id' => ['nullable', 'string', 'max:64'],
+            'loyalty_redeem_points' => ['nullable', 'integer', 'min:0'],
         ]);
 
         return ApiResponse::success(
@@ -566,6 +568,41 @@ final class PosController extends Controller
         ]);
 
         return ApiResponse::success($pos->recordCustomerPayment($tenant, $customer, $data, $request->user()), 201);
+    }
+
+    public function loyaltyOverview(Request $request, Tenant $tenant, LoyaltyService $loyalty): JsonResponse
+    {
+        $this->assertAnyCan($request, $tenant, ['pos.sales.create', 'pos.manage']);
+
+        return ApiResponse::success($loyalty->overview($tenant));
+    }
+
+    public function updateLoyaltyConfig(Request $request, Tenant $tenant, LoyaltyService $loyalty): JsonResponse
+    {
+        $this->assertAnyCan($request, $tenant, ['pos.manage']);
+        $data = $request->validate([
+            'enabled' => ['required', 'boolean'],
+            'earn_amount' => ['required', 'numeric', 'gt:0'],
+            'point_value' => ['required', 'numeric', 'gt:0', 'max:100000'],
+            'min_redeem_points' => ['required', 'integer', 'min:1'],
+        ]);
+
+        return ApiResponse::success($loyalty->updateConfig($tenant, $data));
+    }
+
+    public function adjustLoyaltyPoints(Request $request, Tenant $tenant, PosCustomer $customer, LoyaltyService $loyalty): JsonResponse
+    {
+        $this->assertAnyCan($request, $tenant, ['pos.manage']);
+        abort_unless($customer->tenant_id === $tenant->id, 404);
+        $data = $request->validate([
+            'points' => ['required', 'integer', 'not_in:0'],
+            'note' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        return ApiResponse::success(
+            $loyalty->adjust($tenant, $customer, (int) $data['points'], $data['note'] ?? null, $request->user()),
+            201,
+        );
     }
 
     public function returns(Request $request, Tenant $tenant, PosService $pos): JsonResponse

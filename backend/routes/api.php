@@ -513,6 +513,9 @@ Route::prefix('v1')->group(function (): void {
             Route::get('/tenants/{tenant:uuid}/pos/customers/{customer:uuid}/statement', [PosController::class, 'customerStatement']);
             Route::post('/tenants/{tenant:uuid}/pos/customers/{customer:uuid}/payments', [PosController::class, 'storeCustomerPayment']);
             Route::patch('/tenants/{tenant:uuid}/pos/customers/{customer:uuid}', [PosController::class, 'updateCustomer']);
+            Route::post('/tenants/{tenant:uuid}/pos/customers/{customer:uuid}/loyalty-adjustments', [PosController::class, 'adjustLoyaltyPoints']);
+            Route::get('/tenants/{tenant:uuid}/pos/loyalty', [PosController::class, 'loyaltyOverview']);
+            Route::put('/tenants/{tenant:uuid}/pos/loyalty/config', [PosController::class, 'updateLoyaltyConfig']);
             Route::post('/tenants/{tenant:uuid}/pos/customers/{customer:uuid}/portal-access', [PortalController::class, 'grantCustomerAccess']);
             Route::delete('/tenants/{tenant:uuid}/pos/customers/{customer:uuid}/portal-access', [PortalController::class, 'revokeCustomerAccess']);
             Route::post('/tenants/{tenant:uuid}/pos/suppliers/{supplier:uuid}/portal-access', [PortalController::class, 'grantSupplierAccess']);

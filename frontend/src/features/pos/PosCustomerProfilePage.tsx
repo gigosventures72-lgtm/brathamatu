@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   CalendarClock,
+  Coins,
   Download,
   Eye,
   FileText,
@@ -67,6 +68,7 @@ import {
   RecordCustomerPaymentDialog,
 } from "./PosCreditDialogs";
 import { PortalAccessDialog } from "./PortalAccessDialog";
+import { AdjustPointsDialog } from "./PosLoyaltyPage";
 
 function errorText(error: unknown, fallback: string): string {
   return error instanceof ApiError ? error.message : fallback;
@@ -86,6 +88,14 @@ const PAYMENT_METHOD_LABELS: Record<string, string> = {
   credit: "Credit",
 };
 
+const LOYALTY_TYPE_LABELS: Record<string, string> = {
+  earn: "Points earned",
+  redeem: "Points redeemed",
+  adjust_credit: "Manual credit",
+  adjust_debit: "Manual debit",
+  reversal: "Sale void reversal",
+};
+
 export function PosCustomerProfilePage() {
   const params = useParams({ strict: false }) as { customerId?: string };
   const { data: user, isLoading: userLoading } = useCurrentUser();
@@ -102,6 +112,7 @@ export function PosCustomerProfilePage() {
   const [statementOpen, setStatementOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [portalOpen, setPortalOpen] = useState(false);
+  const [loyaltyAdjustOpen, setLoyaltyAdjustOpen] = useState(false);
 
   const profileQuery = usePosCustomerProfile(
     canSell || canManage ? tenantId : undefined,
@@ -407,7 +418,76 @@ export function PosCustomerProfilePage() {
           </Card>
         </div>
 
-        <div className="lg:col-span-4">
+        <div className="space-y-6 lg:col-span-4">
+          {(customer.reward_member || profile.loyalty) && (
+            <Card
+              title="Loyalty points"
+              description="Reward scheme balance and recent activity."
+              icon={<Coins />}
+              actions={
+                canManage && customer.reward_member ? (
+                  <Button variant="secondary" onClick={() => setLoyaltyAdjustOpen(true)}>
+                    Adjust
+                  </Button>
+                ) : undefined
+              }
+            >
+              {!customer.reward_member ? (
+                <p className="text-sm text-ws-muted">
+                  This customer is not enrolled in the reward scheme — enrol them to start
+                  earning points.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  <div className="flex items-baseline justify-between">
+                    <span className="font-display text-2xl font-semibold text-ws-text tabular-nums">
+                      {customer.points_balance.toLocaleString()}
+                    </span>
+                    <span className="text-xs text-ws-faint">points</span>
+                  </div>
+                  {profile.loyalty?.config.enabled && (
+                    <p className="text-xs text-ws-muted">
+                      Earn 1 point per {formatMoney(profile.loyalty.config.earn_amount, currency)}{" "}
+                      · worth {formatMoney(profile.loyalty.config.point_value, currency)} each ·
+                      min redeem {profile.loyalty.config.min_redeem_points}
+                    </p>
+                  )}
+                  {!profile.loyalty?.config.enabled && (
+                    <p className="text-xs text-ws-muted">
+                      The loyalty programme is disabled — points are frozen until it is enabled.
+                    </p>
+                  )}
+                  {(profile.loyalty?.entries.length ?? 0) > 0 && (
+                    <ul className="divide-y divide-ws-line">
+                      {profile.loyalty!.entries.slice(0, 8).map((entry) => (
+                        <li key={entry.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+                          <div className="min-w-0">
+                            <div className="font-medium text-ws-text">
+                              {LOYALTY_TYPE_LABELS[entry.type] ?? entry.type}
+                              {entry.sale_reference && (
+                                <span className="ml-1.5 text-xs font-normal text-ws-faint">
+                                  {entry.sale_reference}
+                                </span>
+                              )}
+                            </div>
+                            <div className="truncate text-xs text-ws-faint">
+                              {[entry.note, entry.created_at ? formatDate(entry.created_at) : null]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </div>
+                          </div>
+                          <Badge tone={entry.points >= 0 ? "green" : "amber"}>
+                            {entry.points > 0 ? "+" : ""}
+                            {entry.points.toLocaleString()}
+                          </Badge>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+            </Card>
+          )}
           <div id="details" style={{ scrollMarginTop: 80 }}>
             <Card title="Profile details" description="Contact, credit and account information.">
               <dl className="space-y-3 text-sm">
@@ -534,6 +614,13 @@ export function PosCustomerProfilePage() {
           recordEmail={customer.email}
           hasAccess={customer.portal_access === true}
           onClose={() => setPortalOpen(false)}
+        />
+      )}
+      {loyaltyAdjustOpen && customer && (
+        <AdjustPointsDialog
+          customer={customer}
+          tenantId={tenantId ?? ""}
+          onClose={() => setLoyaltyAdjustOpen(false)}
         />
       )}
     </div>

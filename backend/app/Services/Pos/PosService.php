@@ -54,6 +54,7 @@ final class PosService
         private readonly PosOperatingHours $operatingHours,
         private readonly PosFraudDetectionService $fraud,
         private readonly NotificationService $notifications,
+        private readonly LoyaltyService $loyalty,
     ) {}
 
     public function listTerminals(Tenant $tenant): array
@@ -1004,7 +1005,30 @@ final class PosService
             $this->discounts->assertDiscountAllowance($tenant, $shift, $user, $discountRequest?->id);
         }
 
-        $totalAmount = round($subtotal + $taxAmount - $discountAmount, 2);
+        // Loyalty redemption is a customer-funded discount: it bypasses the
+        // staff discount workflow but is validated against the member's
+        // points balance and the programme configuration.
+        $loyaltyCustomer = $this->resolveCustomer($data['customer_id'] ?? null);
+        $loyaltyRedeemPoints = (int) ($data['loyalty_redeem_points'] ?? 0);
+        $loyaltyDiscount = 0.0;
+        if ($loyaltyRedeemPoints > 0) {
+            $loyaltyDiscount = $this->loyalty
+                ->quoteRedemption($tenant, $loyaltyCustomer, $loyaltyRedeemPoints)['discount'];
+        }
+
+        $amountBeforeLoyalty = round($subtotal + $taxAmount - $discountAmount, 2);
+        if ($loyaltyDiscount > $amountBeforeLoyalty + 0.005) {
+            throw ValidationException::withMessages([
+                'loyalty_redeem_points' => ['The point redemption exceeds the amount due — redeem fewer points.'],
+            ]);
+        }
+        $totalAmount = round($amountBeforeLoyalty - $loyaltyDiscount, 2);
+        if ($totalAmount < 0.01) {
+            throw ValidationException::withMessages([
+                'loyalty_redeem_points' => ['The point redemption would make the sale free — redeem fewer points or remove the redemption.'],
+            ]);
+        }
+        $loyaltyEarnPoints = $this->loyalty->pointsForAmount($tenant, $totalAmount, $loyaltyCustomer);
 
         [$paymentMethod, $cashTendered, $cashChange, $payments] = $this->resolveSalePayments($data, $totalAmount);
 
@@ -1023,12 +1047,15 @@ final class PosService
             'activity_resolved_at' => $activity !== null ? now() : null,
             'shift_id' => $shift->id,
             'user_id' => $user->id,
-            'customer_id' => $this->resolveCustomerId($data['customer_id'] ?? null),
+            'customer_id' => $loyaltyCustomer?->id,
             'reference' => 'POS-'.Str::upper(Str::random(8)),
             'status' => 'completed',
             'subtotal' => $subtotal,
             'tax_amount' => $taxAmount,
             'discount_amount' => $discountAmount,
+            'loyalty_discount_amount' => $loyaltyDiscount,
+            'loyalty_points_redeemed' => $loyaltyRedeemPoints,
+            'loyalty_points_earned' => $loyaltyEarnPoints,
             'total_amount' => $totalAmount,
             'currency' => $data['currency'] ?? 'KES',
             'payment_method' => $paymentMethod,
@@ -1094,6 +1121,13 @@ final class PosService
             $this->discounts->consume($tenant, $discountRequest, $sale, $user);
         }
 
+        if ($loyaltyCustomer !== null) {
+            if ($loyaltyRedeemPoints > 0) {
+                $this->loyalty->applyRedemption($tenant, $loyaltyCustomer, $loyaltyRedeemPoints, $sale, $user);
+            }
+            $this->loyalty->applyEarn($tenant, $loyaltyCustomer, $loyaltyEarnPoints, $sale, $user);
+        }
+
         $receiptNumber = $this->nextReceiptNumber($tenant);
         $sale->load('items.variant.product');
 
@@ -1122,6 +1156,9 @@ final class PosService
                 'subtotal' => $subtotal,
                 'tax_amount' => $taxAmount,
                 'discount_amount' => $discountAmount,
+                'loyalty_discount_amount' => $loyaltyDiscount,
+                'loyalty_points_redeemed' => $loyaltyRedeemPoints,
+                'loyalty_points_earned' => $loyaltyEarnPoints,
                 'total' => $totalAmount,
                 'payment_method' => $paymentMethod,
                 'cash_tendered' => $cashTendered,
@@ -1444,6 +1481,8 @@ final class PosService
             $lines, $subtotal, $taxAmount, $discountAmount, $totalAmount,
             $paymentMethod, $cashTendered, $cashChange, $payments, $soldAt, $dueDate,
         ): array {
+            $loyaltyEarnPoints = $this->loyalty->pointsForAmount($tenant, $totalAmount, $customer);
+
             $sale = PosSale::create([
                 'tenant_id' => $tenant->id,
                 'branch_id' => $branch?->id,
@@ -1462,6 +1501,7 @@ final class PosService
                 'subtotal' => $subtotal,
                 'tax_amount' => $taxAmount,
                 'discount_amount' => $discountAmount,
+                'loyalty_points_earned' => $loyaltyEarnPoints,
                 'total_amount' => $totalAmount,
                 'currency' => $data['currency'] ?? 'KES',
                 'payment_method' => $paymentMethod,
@@ -1518,6 +1558,10 @@ final class PosService
                         $activity?->id,
                     );
                 }
+            }
+
+            if ($customer !== null) {
+                $this->loyalty->applyEarn($tenant, $customer, $loyaltyEarnPoints, $sale, $user);
             }
 
             return $this->salePayload($sale->fresh(['items.variant.product', 'payments', 'receipt', 'terminal', 'activity', 'shift', 'user', 'customer', 'discountRequest', 'returns', 'branch']));
@@ -3205,6 +3249,10 @@ final class PosService
             ],
             'sales' => $salePayloads,
             'payments' => $payments,
+            'loyalty' => [
+                'config' => $this->loyalty->config($tenant),
+                'entries' => $this->loyalty->entries($tenant, $customer, 50),
+            ],
         ];
     }
 
@@ -3404,6 +3452,8 @@ final class PosService
             }
 
             $sale->update(['status' => 'voided']);
+
+            $this->loyalty->reverseSale($tenant, $sale, $user);
 
             $this->notifyVoidSaleAdmins($tenant, $sale, $user, $reason);
 
@@ -3893,6 +3943,15 @@ final class PosService
         return InventoryBatch::where('uuid', $uuid)->value('id');
     }
 
+    private function resolveCustomer(?string $uuid): ?PosCustomer
+    {
+        if ($uuid === null || $uuid === '') {
+            return null;
+        }
+
+        return PosCustomer::where('uuid', $uuid)->first();
+    }
+
     private function resolveCustomerId(?string $uuid): ?int
     {
         if ($uuid === null || $uuid === '') {
@@ -3927,6 +3986,7 @@ final class PosService
             'address' => $customer->address,
             'loyalty_id' => $customer->loyalty_id,
             'reward_member' => (bool) $customer->reward_member,
+            'points_balance' => (int) ($customer->points_balance ?? 0),
             'credit_limit' => $customer->credit_limit !== null ? (float) $customer->credit_limit : null,
             'credit_balance' => $creditBalance,
             'active' => (bool) $customer->active,
@@ -4110,6 +4170,9 @@ final class PosService
             'subtotal' => (float) $sale->subtotal,
             'tax_amount' => (float) $sale->tax_amount,
             'discount_amount' => (float) $sale->discount_amount,
+            'loyalty_discount_amount' => (float) ($sale->loyalty_discount_amount ?? 0),
+            'loyalty_points_redeemed' => (int) ($sale->loyalty_points_redeemed ?? 0),
+            'loyalty_points_earned' => (int) ($sale->loyalty_points_earned ?? 0),
             'total_amount' => (float) $sale->total_amount,
             'amount_paid' => $balanceInfo['paid'],
             'balance_due' => $balanceInfo['balance'],

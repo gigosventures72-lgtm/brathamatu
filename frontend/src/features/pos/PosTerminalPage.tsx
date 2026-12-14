@@ -55,6 +55,7 @@ import {
   usePosActivities,
   usePosCustomers,
   usePosDiscountAllowance,
+  usePosLoyalty,
   usePosProducts,
   usePosShifts,
   usePosTerminals,
@@ -116,8 +117,14 @@ interface HeldOrder {
   cart: CartLine[];
   applied_discount: AppliedDiscount | null;
   sale_discount?: string;
+  redeem_points?: string;
   profile_context: Record<string, string>;
-  customer: { id: string; name: string } | null;
+  customer: {
+    id: string;
+    name: string;
+    reward_member?: boolean;
+    points_balance?: number;
+  } | null;
   order_note: string;
 }
 
@@ -232,6 +239,7 @@ export function PosTerminalPage() {
   const [showDiscountDialog, setShowDiscountDialog] = useState(false);
   const [appliedDiscount, setAppliedDiscount] = useState<AppliedDiscount | null>(null);
   const [saleDiscount, setSaleDiscount] = useState("");
+  const [redeemPoints, setRedeemPoints] = useState("");
   const [numPad, setNumPad] = useState<{
     mode: "quantity" | "cash" | "discount";
     lineIndex: number | null;
@@ -581,6 +589,7 @@ export function PosTerminalPage() {
     posEnabled && Boolean(activeTerminal?.id),
   );
   const discountAllowance = discountAllowanceQuery.data;
+  const loyaltyQuery = usePosLoyalty(tenantId);
   // The backend allows one authorised discount per checkout: the allowance is
   // held only while an approved request awaits its sale. The request that
   // produced this cart's applied discount is exempt so a resumed held sale
@@ -594,14 +603,35 @@ export function PosTerminalPage() {
     (!discountAllowanceBlocked || appliedDiscount !== null);
   const total =
     subtotal + taxTotal - discountTotal - saleDiscountAmount - approvedDiscountTotal;
+  // Loyalty redemption: reward members spend points as a checkout discount.
+  // The backend re-validates everything, so the till only needs a faithful
+  // client-side estimate — clamped to the member's balance, the programme
+  // minimum and the amount actually due.
+  const loyaltyConfig = loyaltyQuery.data?.config;
+  const loyaltyRedeemAvailable = Boolean(
+    loyaltyConfig?.enabled && customer?.reward_member && (customer.points_balance ?? 0) > 0,
+  );
+  const requestedRedeemPoints = Math.max(0, Math.floor(Number(redeemPoints) || 0));
+  const loyaltyPointValue = loyaltyConfig?.point_value ?? 0;
+  const loyaltyMinRedeem = loyaltyConfig?.min_redeem_points ?? 0;
+  const memberPoints = Math.floor(customer?.points_balance ?? 0);
+  const affordablePoints =
+    loyaltyPointValue > 0 ? Math.floor(Math.max(0, total - 0.01) / loyaltyPointValue) : 0;
+  const cappedRedeemPoints = Math.min(requestedRedeemPoints, memberPoints, affordablePoints);
+  const loyaltyRedeemPoints =
+    cappedRedeemPoints >= loyaltyMinRedeem && cappedRedeemPoints > 0 ? cappedRedeemPoints : 0;
+  const loyaltyDiscountAmount = loyaltyRedeemPoints * loyaltyPointValue;
+  const payableTotal = Math.max(0, total - loyaltyDiscountAmount);
   const cashAllocation =
     paymentMethod === "mixed"
       ? mixedPayments.reduce(
           (sum, line) => sum + (line.method === "cash" ? Number(line.amount || 0) : 0),
           0,
         )
-      : total;
-  const cashReceived = Number(cashTendered || (paymentMethod === "mixed" ? cashAllocation : total));
+      : payableTotal;
+  const cashReceived = Number(
+    cashTendered || (paymentMethod === "mixed" ? cashAllocation : payableTotal),
+  );
   const change =
     paymentMethod === "cash" || paymentMethod === "mixed"
       ? Math.max(0, cashReceived - cashAllocation)
@@ -615,9 +645,10 @@ export function PosTerminalPage() {
     paymentMethod !== "mixed" ||
     (mixedHasDistinctMethods &&
       mixedPayments.every((line) => Number(line.amount) > 0) &&
-      mixedTotalCents === Math.round(total * 100) &&
+      mixedTotalCents === Math.round(payableTotal * 100) &&
       cashReceived >= cashAllocation);
-  const paymentValid = paymentMethod === "cash" ? cashReceived >= total : mixedPaymentValid;
+  const paymentValid =
+    paymentMethod === "cash" ? cashReceived >= payableTotal : mixedPaymentValid;
   const currency = lastSale?.currency ?? "KES";
 
   const searchResults = productsQuery.data?.products ?? [];
@@ -942,6 +973,7 @@ export function PosTerminalPage() {
       discount_request_id: freshAppliedDiscount?.id,
       customer_id: customer?.id,
       sale_discount_amount: saleDiscountAmount > 0 ? saleDiscountAmount : undefined,
+      loyalty_redeem_points: loyaltyRedeemPoints > 0 ? loyaltyRedeemPoints : undefined,
       profile_context: {
         ...profileContext,
         order_type: selectedOrderType,
@@ -959,7 +991,7 @@ export function PosTerminalPage() {
           : undefined,
       cash_tendered:
         paymentMethod === "cash"
-          ? Number(cashTendered || total)
+          ? Number(cashTendered || payableTotal)
           : paymentMethod === "mixed" && cashAllocation > 0
             ? cashReceived
             : undefined,
@@ -990,6 +1022,7 @@ export function PosTerminalPage() {
         setCart([]);
         setAppliedDiscount(null);
         setSaleDiscount("");
+        setRedeemPoints("");
         setCustomer(null);
         setActiveCartIndex(-1);
         setNumPad(null);
@@ -1124,6 +1157,7 @@ export function PosTerminalPage() {
     setCart([]);
     setLastSale(null);
     setSaleDiscount("");
+    setRedeemPoints("");
     setPaymentMethod("cash");
     setCashTendered("");
     setOrderNote("");
@@ -1245,8 +1279,16 @@ export function PosTerminalPage() {
       cart: cart.map((line) => ({ ...line, options: [...line.options] })),
       applied_discount: freshAppliedDiscount,
       sale_discount: saleDiscountAmount > 0 ? String(saleDiscountAmount) : "",
+      redeem_points: redeemPoints,
       profile_context: { ...profileContext },
-      customer: customer ? { id: customer.id, name: customer.name } : null,
+      customer: customer
+        ? {
+            id: customer.id,
+            name: customer.name,
+            reward_member: customer.reward_member,
+            points_balance: customer.points_balance,
+          }
+        : null,
       order_note: orderNote,
     };
     resetOrder();
@@ -1259,6 +1301,7 @@ export function PosTerminalPage() {
     setCart(held.cart.map((line) => ({ ...line, options: line.options ?? [] })));
     setAppliedDiscount(held.applied_discount);
     setSaleDiscount(held.sale_discount ?? "");
+    setRedeemPoints(held.redeem_points ?? "");
     setProfileContext({ ...held.profile_context });
     setOrderNote(held.order_note);
     setShowOrderNote(held.order_note.trim() !== "");
@@ -1270,7 +1313,8 @@ export function PosTerminalPage() {
             phone: null,
             email: null,
             loyalty_id: null,
-            reward_member: false,
+            reward_member: held.customer.reward_member ?? false,
+            points_balance: held.customer.points_balance ?? 0,
             active: true,
             notes: null,
             created_at: null,
@@ -2647,9 +2691,53 @@ export function PosTerminalPage() {
                     </button>
                   </div>
                 )}
+                {loyaltyRedeemAvailable && (
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-slate-600">
+                        Loyalty points ({memberPoints.toLocaleString()} available)
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="number"
+                          min={0}
+                          step={1}
+                          inputMode="numeric"
+                          value={redeemPoints}
+                          onChange={(event) => setRedeemPoints(event.target.value)}
+                          placeholder="0"
+                          aria-label="Points to redeem"
+                          className="w-20 rounded-lg border border-slate-200 bg-white px-2 py-1 text-right text-xs font-bold text-slate-800 focus:border-amber-400 focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setRedeemPoints(String(memberPoints))}
+                          className="rounded-full border border-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-500 hover:border-amber-400 hover:text-slate-800"
+                        >
+                          Max
+                        </button>
+                      </div>
+                    </div>
+                    {requestedRedeemPoints > 0 && loyaltyRedeemPoints === 0 && (
+                      <p className="text-[11px] font-semibold text-amber-600">
+                        Minimum redemption is {loyaltyMinRedeem} points
+                        {loyaltyPointValue > 0
+                          ? ` (${money(loyaltyMinRedeem * loyaltyPointValue, currency)} off)`
+                          : ""}
+                        .
+                      </p>
+                    )}
+                    {loyaltyDiscountAmount > 0 && (
+                      <p className="text-xs font-semibold text-emerald-600">
+                        Points discount −{money(loyaltyDiscountAmount, currency)} (
+                        {loyaltyRedeemPoints.toLocaleString()} pts)
+                      </p>
+                    )}
+                  </div>
+                )}
                 <div className="flex justify-between border-t border-slate-200 pt-2 text-base font-bold text-slate-900 lg:border-t-2 lg:border-blue-300">
                   <span>Total</span>
-                  <span>{money(total, currency)}</span>
+                  <span>{money(payableTotal, currency)}</span>
                 </div>
                 {discountAllowanceBlocked && (
                   <p className="text-xs font-semibold text-amber-600">{DISCOUNT_LIMIT_MESSAGE}</p>
@@ -2800,7 +2888,7 @@ export function PosTerminalPage() {
                     ))}
                     <p className="text-xs text-slate-400">
                       Split total: {money(mixedTotalCents / 100, currency)} of{" "}
-                      {money(total, currency)}.
+                      {money(payableTotal, currency)}.
                       {!mixedPaymentValid &&
                         " Amounts must match the total and use different methods."}
                     </p>
@@ -2973,7 +3061,7 @@ export function PosTerminalPage() {
                       }
                       aria-label="Complete sale"
                     >
-                      Pay {money(total, currency)}
+                      Pay {money(payableTotal, currency)}
                     </Button>
                     <Button
                       className="h-12 w-full !bg-amber-500 !text-slate-900 hover:!bg-amber-400 lg:hidden"
@@ -2998,7 +3086,7 @@ export function PosTerminalPage() {
                       }
                       aria-label={checkoutStep === 1 ? "Continue to payment" : "Complete sale"}
                     >
-                      {checkoutStep === 1 ? "Continue to payment" : `Pay ${money(total, currency)}`}
+                      {checkoutStep === 1 ? "Continue to payment" : `Pay ${money(payableTotal, currency)}`}
                     </Button>
                   </div>
                 </div>

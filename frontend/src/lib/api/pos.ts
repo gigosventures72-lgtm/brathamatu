@@ -135,6 +135,9 @@ export const posSaleSchema = z.object({
   subtotal: z.number(),
   tax_amount: z.number(),
   discount_amount: z.number(),
+  loyalty_discount_amount: z.number().default(0),
+  loyalty_points_redeemed: z.number().default(0),
+  loyalty_points_earned: z.number().default(0),
   total_amount: z.number(),
   amount_paid: z.number().optional(),
   balance_due: z.number().optional(),
@@ -547,6 +550,7 @@ export const createSaleInputSchema = z.object({
   profile_context: z.record(z.string(), z.unknown()).optional(),
   customer_id: z.string().min(1).optional(),
   sale_discount_amount: z.number().min(0).optional(),
+  loyalty_redeem_points: z.number().int().min(0).optional(),
   payment_method: z.enum(["cash", "mpesa", "card", "mixed"]).optional(),
   cash_tendered: z.number().min(0).optional(),
   mpesa_phone: z.string().max(30).optional(),
@@ -730,6 +734,7 @@ export const posCustomerSchema = z.object({
   address: nullableString,
   loyalty_id: nullableString,
   reward_member: z.boolean().default(false),
+  points_balance: z.number().default(0),
   credit_limit: z.number().nullable().optional(),
   credit_balance: z.number().nullable().optional(),
   active: z.boolean(),
@@ -754,8 +759,47 @@ export const posCustomerPaymentSchema = z.object({
 });
 export type PosCustomerPayment = z.infer<typeof posCustomerPaymentSchema>;
 
+export const posLoyaltyConfigSchema = z.object({
+  enabled: z.boolean(),
+  earn_amount: z.number(),
+  point_value: z.number(),
+  min_redeem_points: z.number(),
+});
+export type PosLoyaltyConfig = z.infer<typeof posLoyaltyConfigSchema>;
+
+export const posLoyaltyOverviewSchema = z.object({
+  config: posLoyaltyConfigSchema,
+  stats: z.object({
+    members: z.number(),
+    points_issued: z.number(),
+    points_redeemed: z.number(),
+    points_outstanding: z.number(),
+    outstanding_value: z.number(),
+  }),
+});
+export type PosLoyaltyOverview = z.infer<typeof posLoyaltyOverviewSchema>;
+
+export const posLoyaltyEntrySchema = z.object({
+  id: z.string(),
+  type: z.string(),
+  points: z.number(),
+  balance_after: z.number(),
+  note: nullableString,
+  sale_id: nullableString,
+  sale_reference: nullableString,
+  created_by: nullableString,
+  created_at: nullableString,
+});
+export type PosLoyaltyEntry = z.infer<typeof posLoyaltyEntrySchema>;
+
 export const posCustomerProfileSchema = z.object({
   customer: posCustomerSchema,
+  loyalty: z
+    .object({
+      config: posLoyaltyConfigSchema,
+      entries: z.array(posLoyaltyEntrySchema).default([]),
+    })
+    .optional(),
   stats: z.object({
     balance: z.number(),
     credit_limit: z.number().nullable(),
@@ -1484,6 +1528,34 @@ export async function updatePosCustomer(
   updateCustomerInputSchema.parse(input);
   return posCustomerSchema.parse(
     await api.patch<unknown>(`/tenants/${tenantId}/pos/customers/${customerId}`, input),
+  );
+}
+
+export async function fetchPosLoyalty(tenantId: string): Promise<PosLoyaltyOverview> {
+  return posLoyaltyOverviewSchema.parse(
+    await api.get<unknown>(`/tenants/${tenantId}/pos/loyalty`),
+  );
+}
+
+export async function updatePosLoyaltyConfig(
+  tenantId: string,
+  input: PosLoyaltyConfig,
+): Promise<PosLoyaltyConfig> {
+  return posLoyaltyConfigSchema.parse(
+    await api.put<unknown>(`/tenants/${tenantId}/pos/loyalty/config`, input),
+  );
+}
+
+export async function adjustPosLoyaltyPoints(
+  tenantId: string,
+  customerId: string,
+  input: { points: number; note?: string },
+): Promise<PosLoyaltyEntry> {
+  return posLoyaltyEntrySchema.parse(
+    await api.post<unknown>(
+      `/tenants/${tenantId}/pos/customers/${customerId}/loyalty-adjustments`,
+      input,
+    ),
   );
 }
 
