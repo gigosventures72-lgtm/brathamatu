@@ -450,6 +450,27 @@ final class PosService
                 }
             }
 
+            // Cashiers are bound to one terminal per shift: an open shift must
+            // be closed before another terminal can be opened. Managers keep
+            // the freedom to oversee multiple tills.
+            if (! $user->hasPermission('pos.manage', $lockedTerminal->tenant_id)) {
+                $openShift = PosShift::where('tenant_id', $lockedTerminal->tenant_id)
+                    ->where('opened_by', $user->id)
+                    ->where('status', 'open')
+                    ->with('terminal:id,name')
+                    ->first();
+
+                if ($openShift !== null) {
+                    $detail = $openShift->terminal_id === $lockedTerminal->id
+                        ? 'You already have an open shift on this terminal.'
+                        : 'You already have an open shift on "'.$openShift->terminal?->name.'".';
+
+                    throw ValidationException::withMessages([
+                        'terminal' => [$detail.' Close your current shift before switching terminals.'],
+                    ]);
+                }
+            }
+
             if (PosShift::where('terminal_id', $lockedTerminal->id)
                 ->where('status', 'open')
                 ->exists()) {
@@ -791,6 +812,8 @@ final class PosService
         if (! $shift) {
             throw ValidationException::withMessages(['shift' => ['No open shift found. Open a shift before making sales.']]);
         }
+
+        $this->assertShiftTillAccess($shift, $user, $tenant);
 
         $items = $data['items'] ?? [];
         if (empty($items)) {
@@ -1562,6 +1585,32 @@ final class PosService
             ],
             $tenant->id,
         );
+    }
+
+    /**
+     * One terminal, one cashier: while a cashier's shift is open on a till,
+     * other cashiers cannot ring up sales on it. Shifts opened by managers
+     * stay usable by any cashier, and managers may always step in.
+     */
+    private function assertShiftTillAccess(PosShift $shift, User $user, Tenant $tenant): void
+    {
+        if ($shift->opened_by === null || $shift->opened_by === $user->id) {
+            return;
+        }
+
+        if ($user->hasPermission('pos.manage', $tenant->id)) {
+            return;
+        }
+
+        $opener = $shift->openedBy;
+        if ($opener !== null && $opener->hasPermission('pos.manage', $tenant->id)) {
+            return;
+        }
+
+        $name = $opener?->name ?? 'another cashier';
+        throw ValidationException::withMessages([
+            'terminal' => ["This till is locked to {$name}'s shift. Wait for them to close it or ask a manager."],
+        ]);
     }
 
     /**

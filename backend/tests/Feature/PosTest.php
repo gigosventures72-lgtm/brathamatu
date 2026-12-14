@@ -754,6 +754,97 @@ class PosTest extends TestCase
             ->assertJsonPath('data.status', 'closed');
     }
 
+    public function test_cashier_is_locked_to_one_terminal_until_the_shift_closes(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variant] = $this->tenantWithProduct();
+        $cashier = $this->memberOf($tenant, 'pos-cashier');
+        $otherCashier = $this->memberOf($tenant, 'pos-cashier');
+
+        StockLocation::create(['tenant_id' => $tenant->id, 'name' => 'Shop floor']);
+
+        $terminalA = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals", ['name' => 'Till A'])
+            ->assertCreated()
+            ->json('data');
+        $terminalB = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals", ['name' => 'Till B'])
+            ->assertCreated()
+            ->json('data');
+
+        $shift = $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals/{$terminalA['id']}/shifts/open", [
+                'opening_float' => 500,
+            ])
+            ->assertCreated()
+            ->json('data');
+
+        // The cashier cannot open a second shift on another terminal.
+        $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals/{$terminalB['id']}/shifts/open", [
+                'opening_float' => 500,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonPath(
+                'error.details.terminal.0',
+                'You already have an open shift on "Till A". Close your current shift before switching terminals.'
+            );
+
+        // Re-opening the same terminal is blocked too.
+        $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals/{$terminalA['id']}/shifts/open", [
+                'opening_float' => 500,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonPath(
+                'error.details.terminal.0',
+                'You already have an open shift on this terminal. Close your current shift before switching terminals.'
+            );
+
+        // A different cashier cannot sell on the locked till.
+        $locked = $this->as($otherCashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                'terminal_id' => $terminalA['id'],
+                'payment_method' => 'cash',
+                'cash_tendered' => 500,
+                'items' => [['variant_id' => $variant, 'quantity' => 1]],
+            ])
+            ->assertUnprocessable();
+        $this->assertStringContainsString('locked to', $locked->json('error.details.terminal.0'));
+
+        // The shift owner can still sell on their own till.
+        $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                'terminal_id' => $terminalA['id'],
+                'payment_method' => 'cash',
+                'cash_tendered' => 500,
+                'items' => [['variant_id' => $variant, 'quantity' => 1]],
+            ])
+            ->assertCreated();
+
+        // A manager can still cover the till.
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                'terminal_id' => $terminalA['id'],
+                'payment_method' => 'cash',
+                'cash_tendered' => 500,
+                'items' => [['variant_id' => $variant, 'quantity' => 1]],
+            ])
+            ->assertCreated();
+
+        // Once the shift closes, the cashier may open another terminal.
+        $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/shifts/{$shift['id']}/close", [
+                'actual_cash' => 740,
+            ])
+            ->assertOk();
+
+        $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals/{$terminalB['id']}/shifts/open", [
+                'opening_float' => 500,
+            ])
+            ->assertCreated();
+    }
+
     public function test_completed_sale_can_be_voided_and_restores_stock(): void
     {
         ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variant] = $this->tenantWithProduct();
