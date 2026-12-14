@@ -318,7 +318,9 @@ final class PosController extends Controller
 
     public function redeemCashDifference(Request $request, Tenant $tenant, PosCashDifference $cashDifference, PosService $pos): JsonResponse
     {
-        $this->assertAnyCan($request, $tenant, ['pos.manage', 'pos.shift.close']);
+        // Only management settles differences — a cashier must never close
+        // out their own shortage/overage.
+        $this->assertCan($request, $tenant, 'pos.manage');
         $data = $request->validate([
             'resolution_method' => ['required', 'string', Rule::in(['repaid', 'lost_and_found', 'manager_write_off', 'other'])],
             'resolution_note' => ['required', 'string', 'max:1000'],

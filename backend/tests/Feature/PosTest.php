@@ -943,7 +943,7 @@ class PosTest extends TestCase
             ->assertJsonCount(1, 'data');
     }
 
-    public function test_cashier_can_redeem_their_own_cash_difference_after_resolving_it(): void
+    public function test_only_management_can_redeem_cash_differences(): void
     {
         ['tenant' => $tenant, 'owner' => $owner] = $this->tenantWithProduct();
         $cashier = $this->memberOf($tenant, 'pos-cashier');
@@ -995,13 +995,16 @@ class PosTest extends TestCase
         $this->assertSame(10.0, (float) $mine[0]['amount']);
         $differenceId = $mine[0]['id'];
 
-        // Another cashier cannot redeem it.
-        $this->as($otherCashier, $tenant)
-            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/cash-differences/{$differenceId}/redeem", [
-                'resolution_method' => 'repaid',
-                'resolution_note' => 'Not mine.',
-            ])
-            ->assertUnprocessable();
+        // No cashier can redeem — not even the cashier who owns the
+        // difference. Settlement is a management action.
+        foreach ([$cashier, $otherCashier] as $attempt) {
+            $this->as($attempt, $tenant)
+                ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/cash-differences/{$differenceId}/redeem", [
+                    'resolution_method' => 'repaid',
+                    'resolution_note' => 'Settling my own shortage.',
+                ])
+                ->assertForbidden();
+        }
 
         // The owner still sees both differences.
         $this->as($owner, $tenant)
@@ -1009,16 +1012,16 @@ class PosTest extends TestCase
             ->assertOk()
             ->assertJsonCount(2, 'data');
 
-        // The cashier redeems their own once the cause is resolved.
-        $this->as($cashier, $tenant)
+        // A manager redeems the cashier's difference once resolved.
+        $this->as($owner, $tenant)
             ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/cash-differences/{$differenceId}/redeem", [
                 'resolution_method' => 'repaid',
-                'resolution_note' => 'Repaid KES 10 to the till from my own pocket.',
+                'resolution_note' => 'Cashier repaid KES 10 to the till.',
             ])
             ->assertOk()
             ->assertJsonPath('data.status', 'redeemed')
             ->assertJsonPath('data.resolution_method', 'repaid')
-            ->assertJsonPath('data.resolution_note', 'Repaid KES 10 to the till from my own pocket.');
+            ->assertJsonPath('data.resolution_note', 'Cashier repaid KES 10 to the till.');
 
         $this->assertDatabaseHas('pos_cash_differences', [
             'uuid' => $differenceId,
@@ -1027,7 +1030,7 @@ class PosTest extends TestCase
         ]);
 
         // A redeemed difference cannot be redeemed again.
-        $this->as($cashier, $tenant)
+        $this->as($owner, $tenant)
             ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/cash-differences/{$differenceId}/redeem", [
                 'resolution_method' => 'other',
                 'resolution_note' => 'Again.',

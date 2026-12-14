@@ -685,8 +685,8 @@ final class PosService
     /**
      * Mark a shortage/overage as settled once the cause has been resolved —
      * e.g. the cashier repaid the loss, lost-and-found money was recovered,
-     * or a manager wrote it off. The cashier who incurred the difference can
-     * redeem their own; managers can redeem any.
+     * or a manager wrote it off. Only management (`pos.manage`) can redeem —
+     * a cashier cannot settle their own difference.
      *
      * @param  array{resolution_method?: ?string, resolution_note?: ?string}  $data
      */
@@ -698,8 +698,8 @@ final class PosService
             throw ValidationException::withMessages(['status' => ['Only pending or approved cash differences can be redeemed.']]);
         }
 
-        if ($difference->user_id !== $user->id && ! $user->hasPermission('pos.manage', $tenant->id)) {
-            throw ValidationException::withMessages(['difference' => ['You can only redeem your own cash differences.']]);
+        if (! $user->hasPermission('pos.manage', $tenant->id)) {
+            throw ValidationException::withMessages(['difference' => ['Only a manager can redeem a cash difference.']]);
         }
 
         $difference->update([

@@ -319,19 +319,18 @@ export function PosCashDifferencesPage() {
                     >
                       <Eye className="h-4 w-4" />
                     </Button>
-                    {(diff.status === "pending" || diff.status === "approved") &&
-                      (canManage || diff.user_id === user?.id) && (
-                        <Button
-                          variant="secondary"
-                          onClick={() => {
-                            setRedeemingDifference(diff);
-                            setResolutionMethod("repaid");
-                            setResolutionNote("");
-                          }}
-                        >
-                          <CheckCheck className="h-4 w-4" /> Redeem
-                        </Button>
-                      )}
+                    {(diff.status === "pending" || diff.status === "approved") && canManage && (
+                      <Button
+                        variant="secondary"
+                        onClick={() => {
+                          setRedeemingDifference(diff);
+                          setResolutionMethod("repaid");
+                          setResolutionNote("");
+                        }}
+                      >
+                        <CheckCheck className="h-4 w-4" /> Redeem
+                      </Button>
+                    )}
                     {diff.status === "pending" && canManage && (
                       <>
                         <Button
