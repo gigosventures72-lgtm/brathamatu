@@ -549,7 +549,7 @@ final class PosService
         $type = $variance > 0 ? 'overage' : 'shortage';
         $amount = abs($variance);
 
-        PosCashDifference::create([
+        $difference = PosCashDifference::create([
             'tenant_id' => $shift->tenant_id,
             'shift_id' => $shift->id,
             'user_id' => $shift->opened_by ?? $user->id,
@@ -562,6 +562,60 @@ final class PosService
             'explanation' => $data['variance_explanation'] ?? null,
             'status' => 'pending',
         ]);
+
+        $this->notifyCashDifferenceAdmins(Tenant::findOrFail($shift->tenant_id), $shift, $difference, $user);
+    }
+
+    /**
+     * Alert managers the moment a shift closes with a cash shortage or
+     * overage, so the difference can be reviewed and accepted promptly.
+     * The cashier who closed the shift is excluded — they already know.
+     */
+    private function notifyCashDifferenceAdmins(Tenant $tenant, PosShift $shift, PosCashDifference $difference, User $user): void
+    {
+        $admins = User::query()
+            ->where('id', '!=', $user->id)
+            ->whereHas('memberships', fn ($query) => $query
+                ->where('tenant_id', $tenant->id)
+                ->where('status', 'active'))
+            ->whereHas('roles', fn ($query) => $query
+                ->where('user_roles.tenant_id', $tenant->id)
+                ->whereIn('roles.slug', ['business-owner', 'business-admin', 'pos-manager']))
+            ->get();
+
+        if ($admins->isEmpty()) {
+            return;
+        }
+
+        $cashierName = $difference->user?->name ?? $user->name;
+        $terminalName = $shift->terminal?->name ?? 'a terminal';
+        $label = $difference->type === 'shortage' ? 'shortage' : 'overage';
+        $reason = $difference->reason ? " Reason given: {$difference->reason}." : '';
+
+        $this->notifications->notify(
+            $admins,
+            'pos_alerts',
+            "Cash {$label} — {$cashierName}",
+            "{$cashierName} closed a shift on {$terminalName} with a cash {$label} of "
+                .number_format((float) $difference->amount, 2)
+                .' (expected '.number_format((float) $difference->expected_amount, 2)
+                .', counted '.number_format((float) $difference->actual_amount, 2).').'
+                .$reason.' Review and accept or reject it under Cash differences.',
+            [
+                'event' => 'pos_cash_difference',
+                'cash_difference_id' => $difference->uuid,
+                'shift_id' => $shift->uuid,
+                'terminal_name' => $terminalName,
+                'cashier_name' => $cashierName,
+                'type' => $difference->type,
+                'amount' => (float) $difference->amount,
+                'expected_amount' => (float) $difference->expected_amount,
+                'actual_amount' => (float) $difference->actual_amount,
+                'variance' => (float) $difference->variance,
+                'reason' => $difference->reason,
+            ],
+            $tenant->id,
+        );
     }
 
     public function listCashDifferences(Tenant $tenant, array $filters = []): array

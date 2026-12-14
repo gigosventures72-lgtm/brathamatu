@@ -7,6 +7,7 @@ use App\Models\BusinessCapability;
 use App\Models\IndustryCategory;
 use App\Models\InventoryBalance;
 use App\Models\InventoryMovement;
+use App\Models\Notification;
 use App\Models\PosCustomer;
 use App\Models\PosPurchase;
 use App\Models\PosReceipt;
@@ -716,6 +717,54 @@ class PosTest extends TestCase
         $this->assertSame(1, $performance[0]['shortage_count']);
         $this->assertSame(0, $performance[0]['overage_count']);
         $this->assertSame(-20.0, (float) $performance[0]['net_variance']);
+    }
+
+    public function test_shift_close_shortage_notifies_managers_but_not_the_cashier(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner] = $this->tenantWithProduct();
+        $cashier = $this->memberOf($tenant, 'pos-cashier');
+
+        $terminal = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals", ['name' => 'Till 1'])
+            ->assertCreated()
+            ->json('data');
+
+        $shift = $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals/{$terminal['id']}/shifts/open", [
+                'opening_float' => 500,
+            ])
+            ->assertCreated()
+            ->json('data');
+
+        $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/shifts/{$shift['id']}/close", [
+                'actual_cash' => 470,
+                'variance_reason' => 'miscount',
+            ])
+            ->assertOk();
+
+        // The owner/manager is alerted about the pending shortage...
+        $this->assertDatabaseHas('notifications', [
+            'tenant_id' => $tenant->id,
+            'user_id' => $owner->id,
+            'type' => 'pos_alerts',
+        ]);
+        $notification = Notification::query()
+            ->where('tenant_id', $tenant->id)
+            ->where('user_id', $owner->id)
+            ->where('type', 'pos_alerts')
+            ->latest('id')
+            ->firstOrFail();
+        $this->assertSame('pos_cash_difference', $notification->data['event'] ?? null);
+        $this->assertSame('shortage', $notification->data['type'] ?? null);
+        $this->assertEquals(30.0, (float) ($notification->data['amount'] ?? 0));
+
+        // ...but the cashier who closed the shift is not notified about their own.
+        $this->assertDatabaseMissing('notifications', [
+            'tenant_id' => $tenant->id,
+            'user_id' => $cashier->id,
+            'type' => 'pos_alerts',
+        ]);
     }
 
     public function test_only_the_shift_opener_can_close_it(): void
