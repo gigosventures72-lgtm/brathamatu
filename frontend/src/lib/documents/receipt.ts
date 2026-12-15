@@ -112,27 +112,30 @@ export function buildReceiptHtml(
   return `<!doctype html>
       <html><head><meta charset="utf-8"><title>${etimsEnabled ? "Tax Invoice" : "Receipt"} ${escapeHtml(invoiceNumber)}</title>
       <style>
-        body{font:14px/1.45 Arial,sans-serif;color:#111;max-width:${bodyWidthPx}px;margin:24px auto;padding:0 12px}
-        h1,p{text-align:center;margin:0 0 8px}h1{font-size:20px;color:${brandColor}}.muted{color:#555;font-size:12px}
-        .logo{display:block;max-width:150px;max-height:72px;object-fit:contain;margin:0 auto 10px}
-        .brand-rule{border:0;border-top:2px solid ${brandColor};margin:12px 0}
-        table{width:100%;border-collapse:collapse;margin:18px 0}
-        th,td{text-align:left;padding:7px 3px;border-bottom:1px solid #ddd;font-size:12px}
-        td small{display:block;color:#555} .totals p,.payments p{display:flex;justify-content:space-between;text-align:left;margin:6px 0}
-        .grand{font-size:17px;border-top:1px solid #111;padding-top:8px}
-        .etims{margin-top:16px;border-top:1px dashed #999;padding-top:10px;text-align:center}
-        .etims-title{font-weight:700;letter-spacing:.08em;font-size:12px}
-        .etims-fields{margin:8px 0;font-size:11px}
-        .etims-fields td{border:none;padding:2px 6px;text-align:left}
-        .etims-fields td:first-child{color:#555}
-        .etims-qr{display:flex;justify-content:center;margin:8px 0}
-        .etims-note{font-size:10px}
-        .powered{margin-top:16px;font-size:11px;letter-spacing:.05em;color:${brandColor}}
-        .duplicate-banner{display:inline-block;margin:6px auto 0;padding:3px 14px;border:2px solid #b91c1c;border-radius:6px;color:#b91c1c;font-weight:700;font-size:13px;letter-spacing:.12em}
+        body{font:13px/1.5 Arial,sans-serif;color:#000;max-width:${bodyWidthPx}px;margin:24px auto;padding:0 12px}
+        h1{font-size:22px;font-weight:800;color:${brandColor};text-align:center;margin:0 0 6px;text-transform:uppercase;letter-spacing:.03em}
+        p{text-align:center;margin:0 0 6px}.muted{color:#333;font-size:11px}
+        .logo{display:block;max-width:160px;max-height:80px;object-fit:contain;margin:0 auto 8px}
+        .brand-rule{border:0;border-top:3px solid ${brandColor};margin:14px 0}
+        table{width:100%;border-collapse:collapse;margin:16px 0}
+        th{font-weight:800;font-size:11px;text-transform:uppercase;letter-spacing:.05em;text-align:left;padding:8px 4px;border-bottom:2px solid #000;color:#000}
+        td{font-weight:500;text-align:left;padding:6px 4px;border-bottom:1px solid #eee;font-size:12px}
+        td small{display:block;color:#444;font-size:10px;margin-top:1px}
+        .totals p,.payments p{display:flex;justify-content:space-between;text-align:left;margin:4px 0;font-size:12px;font-weight:500}
+        .grand{font-size:18px;font-weight:800;border-top:2px solid #000;padding-top:10px;margin-top:10px;color:${brandColor}}
+        .etims{margin-top:18px;border-top:2px dashed #666;padding-top:12px;text-align:center}
+        .etims-title{font-weight:900;letter-spacing:.1em;font-size:13px;color:#000;text-transform:uppercase}
+        .etims-fields{margin:10px 0;font-size:11px}
+        .etims-fields td{border:none;padding:3px 8px;text-align:left;font-weight:500}
+        .etims-fields td:first-child{color:#444;font-weight:600}
+        .etims-qr{display:flex;justify-content:center;margin:10px 0}
+        .etims-note{font-size:10px;font-weight:500;color:#333}
+        .powered{margin-top:18px;font-size:10px;letter-spacing:.06em;color:${brandColor};font-weight:600;text-transform:uppercase}
+        .duplicate-banner{display:inline-block;margin:8px auto 0;padding:4px 16px;border:3px solid #b91c1c;border-radius:8px;color:#b91c1c;font-weight:900;font-size:14px;letter-spacing:.15em;text-transform:uppercase}
         .watermark{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:10}
-        .watermark span{transform:rotate(-32deg);font-size:64px;font-weight:800;letter-spacing:.18em;color:rgba(185,28,28,.10);white-space:nowrap;text-transform:uppercase}
+        .watermark span{transform:rotate(-32deg);font-size:72px;font-weight:900;letter-spacing:.2em;color:rgba(185,28,28,.12);white-space:nowrap;text-transform:uppercase}
         button{display:block;margin:20px auto;padding:10px 18px}
-        @media print{body{margin:0 auto}button{display:none}.watermark span{color:rgba(185,28,28,.14)}}
+        @media print{body{margin:0 auto}button{display:none}.watermark span{color:rgba(185,28,28,.15)}}
       </style></head><body>
       ${duplicate ? `<div class="watermark" aria-hidden="true"><span>DUPLICATE COPY</span></div>` : ""}
       ${logo}
