@@ -287,6 +287,7 @@ export function PosTerminalPage() {
   const [pendingRemoveIndex, setPendingRemoveIndex] = useState<number | null>(null);
   const [customerHighlight, setCustomerHighlight] = useState(-1);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const barcodeInputRef = useRef<HTMLInputElement>(null);
   const cartListRef = useRef<HTMLUListElement>(null);
 
   useEffect(() => {
@@ -1905,11 +1906,15 @@ export function PosTerminalPage() {
                   autoComplete="off"
                   disabled={!activeTerminal || lookupBusy}
                   hint={lookupBusy ? "Looking up…" : undefined}
+                  inputRef={barcodeInputRef}
                 />
               </div>
               <button
                 type="button"
-                onClick={() => setShowBarcodeDialog(true)}
+                onClick={() => {
+                  barcodeInputRef.current?.focus();
+                  setShowBarcodeDialog(true);
+                }}
                 aria-label="Scan barcode"
                 title="Scan barcode — camera, scanner or manual entry"
                 className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-100 sm:h-10 sm:w-auto sm:gap-1.5 sm:px-3"

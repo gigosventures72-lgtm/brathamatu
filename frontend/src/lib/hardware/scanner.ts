@@ -233,6 +233,7 @@ export class BrowserPrinter extends Printer {
       </style>
       </head><body><pre>${this.escapeHtml(content)}</pre>
       <script>window.onload = () => { window.print(); }</script>
+      <script>(function(){var done=false;function close(){if(done)return;done=true;setTimeout(function(){try{window.close()}catch(e){}},100)}window.addEventListener("afterprint",close);var mq=window.matchMedia("print");if(mq.addEventListener){mq.addEventListener("change",function(e){if(!e.matches)close()})}})();</script>
       </body></html>`);
     printWindow.document.close();
   }

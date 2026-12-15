@@ -140,6 +140,7 @@ export function Field({
   hintTone?: "default" | "danger";
   children?: ReactNode;
   "data-testid"?: string;
+  inputRef?: React.Ref<HTMLInputElement>;
 }) {
   const inputId = id ?? props.name;
   return (
@@ -155,6 +156,7 @@ export function Field({
       {children ?? (
         <input
           id={inputId}
+          ref={props.inputRef}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined}
           className={`${controlClass} ${error ? "border-ws-danger/70" : "border-ws-line-strong"}`}

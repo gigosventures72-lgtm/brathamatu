@@ -180,12 +180,25 @@ ${doc.notes ? `<div class="notes"><strong>Notes:</strong> ${escapeHtml(doc.notes
 </body></html>`;
 }
 
+/**
+ * Injected into every print popup: once the print dialog finishes — whether
+ * the user printed or cancelled — the window closes itself so no orphan
+ * document window is left behind on the till.
+ */
+const PRINT_AUTO_CLOSE_SCRIPT = `<script>(function(){var done=false;function close(){if(done)return;done=true;setTimeout(function(){try{window.close()}catch(e){}},100)}window.addEventListener("afterprint",close);var mq=window.matchMedia("print");if(mq.addEventListener){mq.addEventListener("change",function(e){if(!e.matches)close()})}})();</script>`;
+
+function withPrintAutoClose(html: string): string {
+  return /<\/body>/i.test(html)
+    ? html.replace(/<\/body>/i, `${PRINT_AUTO_CLOSE_SCRIPT}</body>`)
+    : `${html}${PRINT_AUTO_CLOSE_SCRIPT}`;
+}
+
 /** Open a print window with the given document HTML and trigger printing. */
 export function printDocumentHtml(title: string, html: string): Window | null {
   const printWindow = window.open("", "_blank", "width=820,height=900");
   if (!printWindow) return null;
   printWindow.document.write(
-    html.replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(title)}</title>`),
+    withPrintAutoClose(html).replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(title)}</title>`),
   );
   printWindow.document.close();
   printWindow.opener = null;

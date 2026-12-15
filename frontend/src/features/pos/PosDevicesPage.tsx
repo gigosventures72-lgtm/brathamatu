@@ -76,6 +76,7 @@ export function PosDevicesPage() {
   );
   const [printers, setPrinters] = useState<SystemPrinter[]>([]);
   const [scanningPrinters, setScanningPrinters] = useState(false);
+  const [showPrinterList, setShowPrinterList] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [testState, setTestState] = useState<"idle" | "printing" | "done" | "error">("idle");
@@ -119,6 +120,8 @@ export function PosDevicesPage() {
           ? "No printers were reported by this computer. Check that the printer is installed and switched on, then scan again."
           : "Printer detection is only available in the BrathaMatu desktop app. In a browser, receipts print through the browser's print dialog.",
       );
+    } else {
+      setShowPrinterList(true);
     }
   }
 
@@ -228,7 +231,16 @@ export function PosDevicesPage() {
                     Detect printers
                   </Button>
                 </div>
-                {printers.length > 0 && (
+                <label className="mt-3 flex items-center gap-2 text-xs text-ws-muted">
+                  <input
+                    type="checkbox"
+                    checked={showPrinterList}
+                    onChange={(e) => setShowPrinterList(e.target.checked)}
+                    className="h-4 w-4 rounded border-ws-line"
+                  />
+                  Show detected printers list
+                </label>
+                {showPrinterList && printers.length > 0 && (
                   <ul className="mt-3 max-h-44 space-y-1 overflow-y-auto">
                     {printers.map((printerDevice) => {
                       const selected = effectivePrinterName === printerDevice.name;
