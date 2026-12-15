@@ -1767,3 +1767,14 @@ export function useUpdatePricingPolicy() {
     },
   });
 }
+
+export function useGenerateCatalogueBarcodes(tenantId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.post<{ generated: number; message: string }>(`/tenants/${tenantId}/catalogue/barcodes/generate`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["tenants", tenantId, "catalogue"] });
+    },
+  });
+}
+

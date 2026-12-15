@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useRouteSearch } from "../../lib/router-search";
 import { useEffect, useState, type FormEvent } from "react";
-import { Download, PackagePlus, Ruler, Tags, Upload } from "lucide-react";
+import { Download, PackagePlus, Ruler, Tags, Upload, Barcode } from "lucide-react";
 import {
   Alert,
   Badge,
@@ -44,6 +44,7 @@ import {
   useUpdateImportMapping,
   useUploadCatalogueImport,
   useUploadProductImage,
+  useGenerateCatalogueBarcodes,
 } from "../../lib/auth/hooks";
 import { formatDateTime, formatKes } from "../../lib/formatting";
 import { atOrBelowCostPrice, anyVariantBelowCost } from "../../lib/pricing";
@@ -1816,6 +1817,7 @@ export function CataloguePage() {
   }, [urlTab]);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
+  const generateBarcodes = useGenerateCatalogueBarcodes(tenantId as string);
   const [exportOpen, setExportOpen] = useState(false);
   const [exportSearch, setExportSearch] = useState("");
   const [exportStatus, setExportStatus] = useState("");
@@ -2014,6 +2016,13 @@ export function CataloguePage() {
             hint="Across all sellable variants"
             to="/business/catalogue?tab=products"
           />
+          <Button
+            variant="secondary"
+            onClick={() => generateBarcodes.mutate()}
+            loading={generateBarcodes.isPending}
+          >
+            Generate barcodes
+          </Button>
           <StatCard
             label="Current version"
             value={data.current_version ? `v${data.current_version.version_number}` : "—"}

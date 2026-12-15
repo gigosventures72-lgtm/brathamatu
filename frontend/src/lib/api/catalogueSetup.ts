@@ -1,6 +1,10 @@
 import { z } from "zod";
 import { api } from "./client";
 
+export function generateCatalogueBarcodes(tenantId: string): Promise<{ generated: number; message: string }> {
+  return api.post(`/tenants/${tenantId}/catalogue/barcodes/generate`);
+}
+
 export const catalogueSetupDocumentSchema = z.object({
   id: z.string(),
   name: z.string(),
