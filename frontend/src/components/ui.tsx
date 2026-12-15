@@ -414,10 +414,23 @@ export function Table({
   const emptyProps = isValidElement(empty) ? (empty.props as { title?: unknown }) : null;
   const outsideEmpty = !hasRows && emptyProps?.title !== undefined;
   const tableEmpty = outsideEmpty ? null : empty;
+  // Wide tables scroll horizontally on small screens instead of crushing
+  // columns into unreadable slivers; narrow tables stay fluid.
+  const minWidth =
+    headers.length >= 8
+      ? "max(100%, 48rem)"
+      : headers.length >= 6
+        ? "max(100%, 40rem)"
+        : headers.length >= 4
+          ? "max(100%, 30rem)"
+          : undefined;
 
   return (
     <div className="ws-card ws-scroll overflow-x-auto">
-      <table className="min-w-full text-sm [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-ws-raised/60 [&_td]:text-ws-text/90">
+      <table
+        className="min-w-full text-sm [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-ws-raised/60 [&_td]:text-ws-text/90"
+        style={minWidth ? { minWidth } : undefined}
+      >
         <thead>
           <tr className="border-b border-ws-line bg-ws-sunken/50">
             {headers.map((header, index) => (
