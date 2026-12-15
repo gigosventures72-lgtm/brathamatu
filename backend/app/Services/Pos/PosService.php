@@ -982,6 +982,13 @@ final class PosService
             $taxAmount += $tax;
             $discountAmount += $discount;
 
+            // Catalogue-configured product discount applies automatically at
+            // the till on top of any manual line discount.
+            $productDiscountPct = (float) ($variant->product->discount_percent ?? 0);
+            $autoDiscount = $productDiscountPct > 0
+                ? round(min($lineTotal * $productDiscountPct / 100, $lineTotal), 2)
+                : 0.0;
+
             $lines[] = [
                 'variant' => $variant,
                 'batch_id' => $this->resolveBatchId($item['batch_id'] ?? null),
@@ -996,7 +1003,8 @@ final class PosService
                 'options' => $options,
                 'line_total' => $lineTotal,
                 'tax_amount' => $tax,
-                'discount_amount' => $discount,
+                'discount_amount' => round(min($discount + $autoDiscount, $lineTotal), 2),
+                'auto_discount' => $autoDiscount,
             ];
         }
 
@@ -1019,6 +1027,13 @@ final class PosService
         // require the discount permission. Approved discount requests are
         // authorised upstream and handled below.
         $this->assertCanApplyDirectDiscounts($tenant, $user, $discountAmount, $lines, $saleDiscount, $subtotal);
+
+        // Catalogue product discounts are the tenant's own configured offers —
+        // they do not consume the cashier's manual-discount allowance.
+        $discountAmount = round($discountAmount + array_sum(array_map(
+            fn (array $line): float => (float) ($line['auto_discount'] ?? 0.0),
+            $lines,
+        )), 2);
 
         $discountRequest = null;
         $discountReason = null;
@@ -1290,15 +1305,12 @@ final class PosService
         }
 
         $limit = $this->discounts->directItemLimitPercent($tenant);
-        if ($limit === null || $limit >= 100.0) {
-            return;
-        }
 
         // A whole-sale discount is spread across the cart proportionally, so
         // each item's effective discount is its line discount plus its share of
         // the sale discount — that combined amount must stay under the cap.
         $saleShare = $subtotal > 0.005 ? $saleDiscount / $subtotal : 0.0;
-        if ($saleShare * 100 > $limit + 0.005) {
+        if ($limit !== null && $limit < 100.0 && $saleShare * 100 > $limit + 0.005) {
             throw ValidationException::withMessages([
                 'sale_discount_amount' => ["The sale discount exceeds the {$limit}% per-item limit. Ask a manager to approve a larger discount."],
             ]);
@@ -1309,12 +1321,26 @@ final class PosService
             if ($lineTotal <= 0.005) {
                 continue;
             }
-            $effective = (float) ($line['discount_amount'] ?? 0)
-                + $saleShare * $lineTotal;
-            $max = round($lineTotal * $limit / 100, 2);
+            // Catalogue product discounts are pre-authorised offers, so only
+            // the manual portion counts against the staff discount cap.
+            $manualDiscount = (float) ($line['discount_amount'] ?? 0)
+                - (float) ($line['auto_discount'] ?? 0.0);
+            $effective = $manualDiscount + $saleShare * $lineTotal;
+
+            // A product-level limit tightens (never loosens) the tenant cap.
+            $cap = $limit;
+            $productCap = $line['variant']?->product?->max_discount_percent;
+            if ($productCap !== null && (float) $productCap > 0 && (float) $productCap < 100) {
+                $cap = $cap === null ? (float) $productCap : min($cap, (float) $productCap);
+            }
+            if ($cap === null || $cap >= 100.0) {
+                continue;
+            }
+
+            $max = round($lineTotal * $cap / 100, 2);
             if ($effective > $max + 0.005) {
                 throw ValidationException::withMessages([
-                    'items' => ["The discount on {$line['product_name']} exceeds the {$limit}% per-item limit. Ask a manager to approve a larger discount."],
+                    'items' => ["The discount on {$line['product_name']} exceeds the {$cap}% limit for this product. Ask a manager to approve a larger discount."],
                 ]);
             }
         }

@@ -1034,7 +1034,7 @@ class PosDiscountTest extends TestCase
                 'items' => [['variant_id' => $context['variant'], 'quantity' => 2, 'discount_amount' => 50]],
             ])
             ->assertUnprocessable();
-        $this->assertStringContainsString('10% per-item limit', (string) $response->json('error.details.items.0'));
+        $this->assertStringContainsString('10% limit for this product', (string) $response->json('error.details.items.0'));
 
         // Exactly at the cap is allowed.
         $this->as($cashier, $tenant)

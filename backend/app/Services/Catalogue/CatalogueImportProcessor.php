@@ -40,6 +40,8 @@ final class CatalogueImportProcessor
         'status' => 'Status',
         'supplier_ref' => 'Supplier reference',
         'cost_price' => 'Cost price',
+        'discount_percent' => 'Product discount (%)',
+        'max_discount_percent' => 'Max discount limit (%)',
         'selling_price' => 'Selling price',
         'quantity' => 'Opening stock quantity (base units)',
     ];
@@ -61,6 +63,8 @@ final class CatalogueImportProcessor
         'status' => ['status', 'product status'],
         'supplier_ref' => ['supplier reference', 'supplier ref', 'supplier'],
         'cost_price' => ['cost price', 'cost', 'buying price', 'unit cost', 'purchase price'],
+        'discount_percent' => ['product discount', 'discount %', 'discount percent', 'discount', 'promo discount'],
+        'max_discount_percent' => ['max discount', 'discount limit', 'maximum discount', 'max discount %', 'discount cap', 'staff discount limit'],
         'selling_price' => ['selling price', 'sale price', 'sales price', 'retail price', 'unit price', 'price', 'selling', 'retail'],
         'quantity' => ['quantity', 'opening stock', 'opening stock quantity', 'opening quantity', 'stock quantity', 'qty', 'on hand', 'on-hand quantity', 'initial stock'],
     ];
@@ -412,6 +416,8 @@ final class CatalogueImportProcessor
                     $tracking = strtolower(trim($this->value($data, $mapping, 'tracking_mode'))) ?: 'quantity';
                     $status = strtolower(trim($this->value($data, $mapping, 'status'))) ?: 'active';
                     $cost = $this->value($data, $mapping, 'cost_price');
+                    $discountPct = $this->value($data, $mapping, 'discount_percent');
+                    $maxDiscountPct = $this->value($data, $mapping, 'max_discount_percent');
                     $variantName = trim($this->value($data, $mapping, 'variant_name')) ?: null;
                     $description = trim($this->value($data, $mapping, 'description')) ?: null;
 
@@ -432,6 +438,8 @@ final class CatalogueImportProcessor
                             'tracking_mode' => $tracking,
                             'supplier_ref' => trim($this->value($data, $mapping, 'supplier_ref')) ?: null,
                             'cost_price' => is_numeric($cost) ? $cost : null,
+                            'discount_percent' => is_numeric($discountPct) ? min(100.0, max(0.0, (float) $discountPct)) : 0,
+                            'max_discount_percent' => is_numeric($maxDiscountPct) ? min(100.0, max(0.0, (float) $maxDiscountPct)) : null,
                             'source_system' => 'import',
                             'created_by' => $actor?->id,
                         ],
@@ -443,12 +451,19 @@ final class CatalogueImportProcessor
                     }
 
                     if ($strategy === 'update' && ! $product->wasRecentlyCreated) {
-                        $product->fill([
+                        $updates = [
                             'category_id' => $effectiveCategory?->id ?? $product->category_id,
                             'description' => $description ?? $product->description,
                             'status' => $status,
                             'tracking_mode' => $tracking,
-                        ]);
+                        ];
+                        if (is_numeric($discountPct)) {
+                            $updates['discount_percent'] = min(100.0, max(0.0, (float) $discountPct));
+                        }
+                        if (is_numeric($maxDiscountPct)) {
+                            $updates['max_discount_percent'] = min(100.0, max(0.0, (float) $maxDiscountPct));
+                        }
+                        $product->fill($updates);
                         if ($product->isDirty()) {
                             $product->save();
                         }

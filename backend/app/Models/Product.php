@@ -29,6 +29,8 @@ class Product extends Model
     {
         return [
             'cost_price' => 'decimal:2',
+            'discount_percent' => 'decimal:2',
+            'max_discount_percent' => 'decimal:2',
             'pos_options' => 'array',
         ];
     }

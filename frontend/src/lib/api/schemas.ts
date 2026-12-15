@@ -544,6 +544,8 @@ export const productSchema = z.object({
     .default([]),
   variants_count: z.number().default(1),
   cost_price: z.number().nullable().optional(),
+  discount_percent: z.number().nullable().optional(),
+  max_discount_percent: z.number().nullable().optional(),
   stock_on_hand: z.number().nullable().optional(),
   stock_reserved: z.number().nullable().optional(),
   created_at: z.string().nullable().optional(),

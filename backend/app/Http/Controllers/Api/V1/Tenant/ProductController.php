@@ -209,6 +209,8 @@ final class ProductController extends Controller
             'status' => ['nullable', Rule::in(['active', 'inactive', 'discontinued'])],
             'supplier_ref' => ['nullable', 'string', 'max:120'],
             'cost_price' => ['nullable', 'numeric', 'min:0'],
+            'discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'max_discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'selling_price' => ['nullable', 'numeric', 'gt:0'],
             'attributes' => ['nullable', 'array'],
             'pos_options' => ['sometimes', 'array', 'max:30'],
@@ -258,6 +260,8 @@ final class ProductController extends Controller
                 'tracking_mode' => $data['tracking_mode'] ?? 'quantity',
                 'supplier_ref' => $data['supplier_ref'] ?? null,
                 'cost_price' => $data['cost_price'] ?? null,
+                'discount_percent' => $data['discount_percent'] ?? 0,
+                'max_discount_percent' => $data['max_discount_percent'] ?? null,
                 'source_system' => 'manual',
                 'created_by' => $request->user()->id,
             ]);
@@ -352,6 +356,8 @@ final class ProductController extends Controller
             'status' => ['sometimes', Rule::in(['active', 'inactive', 'discontinued'])],
             'supplier_ref' => ['nullable', 'string', 'max:120'],
             'cost_price' => ['nullable', 'numeric', 'min:0'],
+            'discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'max_discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'selling_price' => ['nullable', 'numeric', 'gt:0'],
             'attributes' => ['nullable', 'array'],
             'pos_options' => ['sometimes', 'array', 'max:30'],
@@ -377,7 +383,7 @@ final class ProductController extends Controller
         $variant = $product->variants()->orderBy('id')->first();
 
         $changed = DB::transaction(function () use ($data, $request, $tenant, $product, $variant, $units, $versions, $audit): bool {
-            $before = $product->only(['name', 'brand', 'category_id', 'description', 'pos_options', 'status', 'tracking_mode', 'supplier_ref', 'cost_price']);
+            $before = $product->only(['name', 'brand', 'category_id', 'description', 'pos_options', 'status', 'tracking_mode', 'supplier_ref', 'cost_price', 'discount_percent', 'max_discount_percent']);
 
             $category = array_key_exists('category', $data) || array_key_exists('category_id', $data)
                 ? $this->resolveCategory($tenant, $data['category_id'] ?? null, $data['category'] ?? null)
@@ -393,6 +399,8 @@ final class ProductController extends Controller
                 'tracking_mode' => $data['tracking_mode'] ?? null,
                 'supplier_ref' => array_key_exists('supplier_ref', $data) ? $data['supplier_ref'] : null,
                 'cost_price' => array_key_exists('cost_price', $data) ? $data['cost_price'] : null,
+                'discount_percent' => array_key_exists('discount_percent', $data) ? $data['discount_percent'] : null,
+                'max_discount_percent' => array_key_exists('max_discount_percent', $data) ? $data['max_discount_percent'] : null,
             ], fn ($value, $key) => array_key_exists($key, $data) || ($key === 'category_id' && $category !== null), ARRAY_FILTER_USE_BOTH));
 
             if ($product->isDirty()) {
@@ -886,6 +894,8 @@ final class ProductController extends Controller
 
         if ($withCost) {
             $payload['cost_price'] = $product->cost_price !== null ? (float) $product->cost_price : null;
+            $payload['discount_percent'] = $product->discount_percent !== null ? (float) $product->discount_percent : 0.0;
+            $payload['max_discount_percent'] = $product->max_discount_percent !== null ? (float) $product->max_discount_percent : null;
         }
 
         if ($stock !== null) {

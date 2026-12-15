@@ -106,6 +106,8 @@ const initialProductValues = {
   packaging_factor: "",
   reorder_level: "",
   cost_price: "",
+  discount_percent: "",
+  max_discount_percent: "",
   selling_price: "",
   tracking_mode: "quantity",
 };
@@ -493,6 +495,8 @@ function ProductsPanel({
         packaging_factor: values.packaging_factor ? Number(values.packaging_factor) : null,
         reorder_level: values.reorder_level ? Number(values.reorder_level) : null,
         cost_price: values.cost_price ? Number(values.cost_price) : null,
+        discount_percent: values.discount_percent ? Number(values.discount_percent) : 0,
+        max_discount_percent: values.max_discount_percent ? Number(values.max_discount_percent) : null,
         selling_price: values.selling_price ? Number(values.selling_price) : null,
         tracking_mode: values.tracking_mode,
         ...(sellableActivities.length > 1
@@ -950,6 +954,30 @@ function ProductsPanel({
                   error={fieldErrors.cost_price}
                   onChange={(e) => set("cost_price", e.target.value)}
                   hint="Hidden from stock-taking workers"
+                />
+                <Field
+                  label="Product discount (%)"
+                  name="product_discount_percent"
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="any"
+                  value={values.discount_percent}
+                  error={fieldErrors.discount_percent}
+                  onChange={(e) => set("discount_percent", e.target.value)}
+                  hint="Auto-applied to every POS sale of this product"
+                />
+                <Field
+                  label="Max staff discount (%)"
+                  name="product_max_discount_percent"
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="any"
+                  value={values.max_discount_percent}
+                  error={fieldErrors.max_discount_percent}
+                  onChange={(e) => set("max_discount_percent", e.target.value)}
+                  hint="Cashiers can't discount this product beyond this % without approval"
                 />
                 <Field
                   label="Selling price (KSh)"
