@@ -98,6 +98,9 @@ final class TenantMemberController extends Controller
                     'permissions' => $view === 'active'
                         ? ($grantedPermissions->get($user->id, collect())->values()->all())
                         : [],
+                    'discount_limit_percent' => $view === 'active' && $membership->discount_limit_percent !== null
+                        ? (float) $membership->discount_limit_percent
+                        : null,
                     'branch_scopes' => ($branchScopes->get($user->id) ?? collect())
                         ->map(function ($scope) use ($branches): ?array {
                             $branch = $branches->get($scope->branch_id);
@@ -145,6 +148,7 @@ final class TenantMemberController extends Controller
             'department_ids.*' => ['string'],
             'permissions' => ['sometimes', 'array', 'max:20'],
             'permissions.*' => ['string', Rule::in(UserPermissionOverride::GRANTABLE_PERMISSIONS)],
+            'discount_limit_percent' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:100'],
         ]);
 
         abort_if(
@@ -267,7 +271,19 @@ final class TenantMemberController extends Controller
                     array_values($data['permissions'] ?? []),
                 );
             }
+
+            if (array_key_exists('discount_limit_percent', $data)) {
+                $tenant->memberships()
+                    ->where('user_id', $user->id)
+                    ->update(['discount_limit_percent' => $data['discount_limit_percent']]);
+            }
         });
+
+        if (array_key_exists('discount_limit_percent', $data)) {
+            $audit->log('member.discount_limit_updated', $user, null, null, [
+                'discount_limit_percent' => $data['discount_limit_percent'],
+            ], $tenant->id);
+        }
 
         if (array_key_exists('permissions', $data)) {
             $audit->log('member.permissions_updated', $user, null, null, [
@@ -487,6 +503,9 @@ final class TenantMemberController extends Controller
             'status' => 'active',
             'roles' => $user->roles()->wherePivot('tenant_id', $tenant->id)->get()->map(fn ($role) => ['slug' => $role->slug, 'name' => $role->name])->values(),
             'permissions' => UserPermissionOverride::grantedSlugs($user, $tenant),
+            'discount_limit_percent' => ($limit = $tenant->memberships()
+                ->where('user_id', $user->id)
+                ->value('discount_limit_percent')) !== null ? (float) $limit : null,
             'branch_scopes' => $user->branchScopes()->where('tenant_id', $tenant->id)->get()->map(function ($scope): ?array {
                 $branch = Branch::find($scope->branch_id);
 

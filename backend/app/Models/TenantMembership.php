@@ -15,6 +15,7 @@ class TenantMembership extends Model
             'joined_at' => 'datetime',
             'archived_at' => 'datetime',
             'archive_snapshot' => 'array',
+            'discount_limit_percent' => 'decimal:2',
         ];
     }
 

@@ -63,6 +63,7 @@ final class InvitationController extends Controller
             'department_ids.*' => ['required', 'string', 'distinct'],
             'permissions' => ['sometimes', 'array', 'max:20'],
             'permissions.*' => ['string', Rule::in(UserPermissionOverride::GRANTABLE_PERMISSIONS)],
+            'discount_limit_percent' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:100'],
         ]);
 
         $email = Str::lower($data['email']);
@@ -98,6 +99,7 @@ final class InvitationController extends Controller
                 'email' => $email,
                 'role_id' => $role->id,
                 'permissions' => array_values($data['permissions'] ?? []),
+                'discount_limit_percent' => $data['discount_limit_percent'] ?? null,
                 'branch_id' => count($branchIds) === 1 ? $branchIds[0] : null,
                 'token_hash' => hash('sha256', $token),
                 'initial_password_hash' => $temporaryPassword === null ? null : Hash::make($temporaryPassword),
@@ -173,6 +175,7 @@ final class InvitationController extends Controller
             'department_ids.*' => ['required', 'string', 'distinct'],
             'permissions' => ['sometimes', 'array', 'max:20'],
             'permissions.*' => ['string', Rule::in(UserPermissionOverride::GRANTABLE_PERMISSIONS)],
+            'discount_limit_percent' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:100'],
         ]);
 
         abort_unless($invitation->isPending(), 422, 'Only active pending invitations can be edited.');
@@ -204,6 +207,9 @@ final class InvitationController extends Controller
                 'role_id' => $role->id,
                 ...($branchIds !== null ? ['branch_id' => count($branchIds) === 1 ? $branchIds[0] : null] : []),
                 ...(array_key_exists('permissions', $data) ? ['permissions' => array_values($data['permissions'] ?? [])] : []),
+                ...(array_key_exists('discount_limit_percent', $data)
+                    ? ['discount_limit_percent' => $data['discount_limit_percent']]
+                    : []),
             ])->save();
 
             $this->syncScopes($invitation, $branchIds, $activityIds, $departmentIds);
@@ -276,7 +282,13 @@ final class InvitationController extends Controller
         DB::transaction(function () use ($invitation, $tenant, $user): void {
             $tenant->memberships()->updateOrCreate(
                 ['user_id' => $user->id],
-                ['status' => 'active', 'joined_at' => now()],
+                [
+                    'status' => 'active',
+                    'joined_at' => now(),
+                    ...($invitation->discount_limit_percent !== null
+                        ? ['discount_limit_percent' => $invitation->discount_limit_percent]
+                        : []),
+                ],
             );
 
             if ($invitation->role_id !== null) {
@@ -345,7 +357,13 @@ final class InvitationController extends Controller
 
             $tenant->memberships()->updateOrCreate(
                 ['user_id' => $user->id],
-                ['status' => 'active', 'joined_at' => now()],
+                [
+                    'status' => 'active',
+                    'joined_at' => now(),
+                    ...($invitation->discount_limit_percent !== null
+                        ? ['discount_limit_percent' => $invitation->discount_limit_percent]
+                        : []),
+                ],
             );
 
             if ($invitation->role_id !== null) {
@@ -492,6 +510,9 @@ final class InvitationController extends Controller
                 'name' => $department->name,
             ])->values(),
             'permissions' => $invitation->permissions ?? [],
+            'discount_limit_percent' => $invitation->discount_limit_percent !== null
+                ? (float) $invitation->discount_limit_percent
+                : null,
             'status' => $invitation->isPending() ? 'pending' : ($invitation->expires_at?->isPast() && $invitation->status === 'pending' ? 'expired' : $invitation->status),
             'expires_at' => $invitation->expires_at?->toIso8601String(),
             'accepted_at' => $invitation->accepted_at?->toIso8601String(),

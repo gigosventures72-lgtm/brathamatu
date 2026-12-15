@@ -62,6 +62,13 @@ function statusTone(status: string): "green" | "amber" | "gray" | "red" {
   return "gray";
 }
 
+function parseDiscountLimit(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (trimmed === "") return null;
+  const parsed = Number(trimmed);
+  return Number.isFinite(parsed) && parsed >= 0 && parsed <= 100 ? parsed : null;
+}
+
 function permissionLabel(permission: string): string {
   const labels: Record<string, string> = {
     "tenant.users.manage": "Invite staff and manage their roles and branch access",
@@ -251,6 +258,9 @@ function MemberEditor({
     member.department_scopes.map((scope) => scope.id),
   );
   const [selectedPermissions, setSelectedPermissions] = useState<string[]>(member.permissions);
+  const [discountLimit, setDiscountLimit] = useState(
+    member.discount_limit_percent != null ? String(member.discount_limit_percent) : "",
+  );
 
   function toggle(list: string[], value: string): string[] {
     return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
@@ -349,8 +359,25 @@ function MemberEditor({
         </label>
         <p className="mt-1 text-xs text-gray-500">
           Optional — grant this only to cashiers who may apply discounts without a manager. Their
-          discounts are capped by the per-item limit set under POS → Discounts.
+          discounts are capped by the limit below and the organisation-wide limit under POS →
+          Discounts.
         </p>
+        {selectedPermissions.includes("pos.discount.create") && (
+          <div className="mt-3 max-w-xs">
+            <Field
+              label="Discount limit (%)"
+              name="member_discount_limit"
+              type="number"
+              min={0}
+              max={100}
+              step="0.01"
+              value={discountLimit}
+              onChange={(event) => setDiscountLimit(event.target.value)}
+              placeholder="Tenant default"
+              hint="Maximum discount this member can give per item without approval. Leave blank to use the organisation-wide limit."
+            />
+          </div>
+        )}
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -365,6 +392,9 @@ function MemberEditor({
                 activity_ids: selectedActivities,
                 department_ids: selectedDepartments,
                 permissions: selectedPermissions,
+                discount_limit_percent: selectedPermissions.includes("pos.discount.create")
+                  ? parseDiscountLimit(discountLimit)
+                  : null,
               },
               {
                 onSuccess: onDone,
@@ -449,6 +479,7 @@ function InvitationsSection({
     activity_ids: [] as string[],
     department_ids: [] as string[],
     allow_discount: false,
+    discount_limit: "",
   });
   const [editingInvitationId, setEditingInvitationId] = useState<string | null>(null);
   const [editValues, setEditValues] = useState({
@@ -457,6 +488,7 @@ function InvitationsSection({
     activity_ids: [] as string[],
     department_ids: [] as string[],
     allow_discount: false,
+    discount_limit: "",
   });
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -486,6 +518,7 @@ function InvitationsSection({
         activity_ids: values.activity_ids,
         department_ids: values.department_ids,
         permissions: values.allow_discount ? ["pos.discount.create"] : [],
+        discount_limit_percent: parseDiscountLimit(values.discount_limit),
       },
       {
         onSuccess: (invitation) => {
@@ -496,6 +529,7 @@ function InvitationsSection({
             activity_ids: [],
             department_ids: [],
             allow_discount: false,
+            discount_limit: "",
           });
           setNotice(invitationEmailNotice(invitation.email, invitation.email_status));
         },
@@ -517,6 +551,7 @@ function InvitationsSection({
         activity_ids: editValues.activity_ids,
         department_ids: editValues.department_ids,
         permissions: editValues.allow_discount ? ["pos.discount.create"] : [],
+        discount_limit_percent: parseDiscountLimit(editValues.discount_limit),
       },
       {
         onSuccess: () => {
@@ -607,6 +642,24 @@ function InvitationsSection({
                 Optional — the member can request discounts at the till; larger discounts may still
                 need approval.
               </p>
+              {values.allow_discount && (
+                <div className="mt-3 max-w-xs">
+                  <Field
+                    label="Discount limit (%)"
+                    name="invite_discount_limit"
+                    type="number"
+                    min={0}
+                    max={100}
+                    step="0.01"
+                    value={values.discount_limit}
+                    onChange={(event) =>
+                      setValues((v) => ({ ...v, discount_limit: event.target.value }))
+                    }
+                    placeholder="Tenant default"
+                    hint="Maximum discount this member can give per item without approval. Leave blank to use the organisation-wide limit."
+                  />
+                </div>
+              )}
             </div>
             <div>
               <Button type="submit" loading={create.isPending}>
@@ -693,6 +746,10 @@ function InvitationsSection({
                               department_ids: invitation.department_ids,
                               allow_discount:
                                 invitation.permissions.includes("pos.discount.create"),
+                              discount_limit:
+                                invitation.discount_limit_percent != null
+                                  ? String(invitation.discount_limit_percent)
+                                  : "",
                             });
                           }}
                         >
@@ -798,6 +855,27 @@ function InvitationsSection({
                               />
                               Allow giving discounts at POS
                             </label>
+                            {editValues.allow_discount && (
+                              <div className="max-w-xs">
+                                <Field
+                                  label="Discount limit (%)"
+                                  name={`edit_invite_discount_limit_${invitation.id}`}
+                                  type="number"
+                                  min={0}
+                                  max={100}
+                                  step="0.01"
+                                  value={editValues.discount_limit}
+                                  onChange={(event) =>
+                                    setEditValues((current) => ({
+                                      ...current,
+                                      discount_limit: event.target.value,
+                                    }))
+                                  }
+                                  placeholder="Tenant default"
+                                  hint="Maximum discount this member can give per item without approval. Leave blank to use the organisation-wide limit."
+                                />
+                              </div>
+                            )}
                           </div>
                           {roles.find((role) => role.slug === editValues.role) && (
                             <div className="rounded-lg border border-brand-200 bg-brand-50 p-3">
@@ -1013,6 +1091,8 @@ export function TeamPage() {
                       {member.permissions.includes("pos.discount.create") && (
                         <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800">
                           Can give discounts
+                          {member.discount_limit_percent != null &&
+                            ` (max ${member.discount_limit_percent}%)`}
                         </span>
                       )}
                     </div>

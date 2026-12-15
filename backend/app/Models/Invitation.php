@@ -20,6 +20,7 @@ class Invitation extends Model
             'expires_at' => 'datetime',
             'accepted_at' => 'datetime',
             'permissions' => 'array',
+            'discount_limit_percent' => 'decimal:2',
         ];
     }
 

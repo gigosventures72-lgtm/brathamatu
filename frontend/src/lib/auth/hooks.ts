@@ -983,6 +983,7 @@ export function useCreateInvitation(tenantId: string | undefined) {
       activity_ids?: string[];
       department_ids?: string[];
       permissions?: string[];
+      discount_limit_percent?: number | null;
     }) => invitationSchema.parse(await api.post(`/tenants/${tenantId}/invitations`, input)),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["tenants", tenantId, "invitations"] });
@@ -1001,6 +1002,7 @@ export function useUpdateInvitation(tenantId: string | undefined) {
       activity_ids,
       department_ids,
       permissions,
+      discount_limit_percent,
     }: {
       invitationId: string;
       role: string;
@@ -1008,6 +1010,7 @@ export function useUpdateInvitation(tenantId: string | undefined) {
       activity_ids?: string[];
       department_ids?: string[];
       permissions?: string[];
+      discount_limit_percent?: number | null;
     }) =>
       invitationSchema.parse(
         await api.patch(`/tenants/${tenantId}/invitations/${invitationId}`, {
@@ -1016,6 +1019,7 @@ export function useUpdateInvitation(tenantId: string | undefined) {
           ...(activity_ids !== undefined ? { activity_ids } : {}),
           ...(department_ids !== undefined ? { department_ids } : {}),
           ...(permissions !== undefined ? { permissions } : {}),
+          ...(discount_limit_percent !== undefined ? { discount_limit_percent } : {}),
         }),
       ),
     onSuccess: () => {
@@ -1128,6 +1132,7 @@ export function useUpdateMember(tenantId: string | undefined) {
       activity_ids,
       department_ids,
       permissions,
+      discount_limit_percent,
     }: {
       userId: string;
       roles?: string[];
@@ -1135,6 +1140,7 @@ export function useUpdateMember(tenantId: string | undefined) {
       activity_ids?: string[];
       department_ids?: string[];
       permissions?: string[];
+      discount_limit_percent?: number | null;
     }) =>
       memberSchema.parse(
         await api.patch(`/tenants/${tenantId}/members/${userId}`, {
@@ -1143,6 +1149,7 @@ export function useUpdateMember(tenantId: string | undefined) {
           ...(activity_ids !== undefined ? { activity_ids } : {}),
           ...(department_ids !== undefined ? { department_ids } : {}),
           ...(permissions !== undefined ? { permissions } : {}),
+          ...(discount_limit_percent !== undefined ? { discount_limit_percent } : {}),
         }),
       ),
     onSuccess: () => {

@@ -13,6 +13,7 @@ use App\Models\ProductCategory;
 use App\Models\ProductVariant;
 use App\Models\Tenant;
 use App\Models\TenantActivity;
+use App\Models\TenantMembership;
 use App\Models\TenantSetting;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
@@ -521,18 +522,35 @@ final class DiscountService
     /**
      * Tenant-wide cap (percent of each item's line total) applied to direct
      * line and sale discounts entered by staff who hold only the
-     * `pos.discount.create` grant. Null means no cap is configured.
+     * `pos.discount.create` grant. A per-member limit stored on the
+     * membership can tighten this further but never loosen it. Null means
+     * no cap is configured.
      */
-    public function directItemLimitPercent(Tenant $tenant): ?float
+    public function directItemLimitPercent(Tenant $tenant, ?User $user = null): ?float
     {
         $value = TenantSetting::query()
             ->where('tenant_id', $tenant->id)
             ->where('key', self::DISCOUNT_LIMITS_KEY)
             ->first()?->value ?? [];
 
-        $percent = $value['item_limit_percent'] ?? null;
+        $limits = [];
 
-        return $percent === null ? null : (float) $percent;
+        $tenantPercent = $value['item_limit_percent'] ?? null;
+        if ($tenantPercent !== null) {
+            $limits[] = (float) $tenantPercent;
+        }
+
+        if ($user !== null) {
+            $memberPercent = TenantMembership::query()
+                ->where('tenant_id', $tenant->id)
+                ->where('user_id', $user->id)
+                ->value('discount_limit_percent');
+            if ($memberPercent !== null) {
+                $limits[] = (float) $memberPercent;
+            }
+        }
+
+        return $limits === [] ? null : min($limits);
     }
 
     /**

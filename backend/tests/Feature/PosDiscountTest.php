@@ -1093,6 +1093,92 @@ class PosDiscountTest extends TestCase
             ->assertCreated();
     }
 
+    public function test_member_discount_limit_tightens_but_never_loosens_the_tenant_cap(): void
+    {
+        $context = $this->posTenant();
+        ['tenant' => $tenant, 'owner' => $owner, 'cashier' => $cashier] = $context;
+
+        // Tenant-wide cap of 10%.
+        $this->as($owner, $tenant)
+            ->putJson("/api/v1/tenants/{$tenant->uuid}/pos/discount-limits", ['item_limit_percent' => 10])
+            ->assertOk();
+
+        // Admin sets a tighter per-member limit of 5% on the cashier.
+        $this->as($owner, $tenant)
+            ->patchJson("/api/v1/tenants/{$tenant->uuid}/members/{$cashier->uuid}", [
+                'discount_limit_percent' => 5,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.discount_limit_percent', 5);
+
+        // The limits endpoint reports tenant, member and effective values.
+        $this->as($cashier, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/discount-limits")
+            ->assertOk()
+            ->assertJsonPath('data.item_limit_percent', 10)
+            ->assertJsonPath('data.member_limit_percent', 5)
+            ->assertJsonPath('data.effective_item_limit_percent', 5);
+
+        // Line total 2 × 150 = 300 → 5% cap allows KES 15.
+        $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                'terminal_id' => $context['terminal']->uuid,
+                'payment_method' => 'cash',
+                'cash_tendered' => 1000,
+                'items' => [['variant_id' => $context['variant'], 'quantity' => 2, 'discount_amount' => 20]],
+            ])
+            ->assertUnprocessable();
+
+        $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                'terminal_id' => $context['terminal']->uuid,
+                'payment_method' => 'cash',
+                'cash_tendered' => 1000,
+                'items' => [['variant_id' => $context['variant'], 'quantity' => 2, 'discount_amount' => 15]],
+            ])
+            ->assertCreated();
+
+        // A member limit above the tenant cap cannot loosen it.
+        $this->as($owner, $tenant)
+            ->patchJson("/api/v1/tenants/{$tenant->uuid}/members/{$cashier->uuid}", [
+                'discount_limit_percent' => 50,
+            ])
+            ->assertOk();
+
+        $this->as($cashier, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/discount-limits")
+            ->assertOk()
+            ->assertJsonPath('data.effective_item_limit_percent', 10);
+
+        // Clearing the tenant cap leaves the member limit in force.
+        $this->as($owner, $tenant)
+            ->putJson("/api/v1/tenants/{$tenant->uuid}/pos/discount-limits", ['item_limit_percent' => null])
+            ->assertOk();
+
+        $this->as($cashier, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/discount-limits")
+            ->assertOk()
+            ->assertJsonPath('data.item_limit_percent', null)
+            ->assertJsonPath('data.effective_item_limit_percent', 50);
+
+        // Clearing the member limit restores uncapped discounts.
+        $this->as($owner, $tenant)
+            ->patchJson("/api/v1/tenants/{$tenant->uuid}/members/{$cashier->uuid}", [
+                'discount_limit_percent' => null,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.discount_limit_percent', null);
+
+        $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                'terminal_id' => $context['terminal']->uuid,
+                'payment_method' => 'cash',
+                'cash_tendered' => 1000,
+                'items' => [['variant_id' => $context['variant'], 'quantity' => 2, 'discount_amount' => 200]],
+            ])
+            ->assertCreated();
+    }
+
     public function test_discount_authorised_in_a_previous_shift_cannot_be_applied(): void
     {
         $context = $this->posTenant();

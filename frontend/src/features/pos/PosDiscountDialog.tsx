@@ -157,9 +157,8 @@ export function PosDiscountDialog({
           setValue("");
           setReason("");
           if (request.status === "approved") {
-            setNotice(
-              `Discount of ${money(request.approved_amount ?? request.discount_amount, currency)} approved. Apply it to this sale below.`,
-            );
+            // Within the cashier's authority: apply straight away and close.
+            applyRequest(request);
           } else {
             setNotice("Discount requested. It will appear below once a manager approves it.");
           }

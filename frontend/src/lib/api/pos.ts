@@ -1046,6 +1046,8 @@ export type PosDiscountAllowance = z.infer<typeof posDiscountAllowanceSchema>;
 
 export const posDiscountLimitsSchema = z.object({
   item_limit_percent: z.number().nullable(),
+  member_limit_percent: z.number().nullable().optional(),
+  effective_item_limit_percent: z.number().nullable().optional(),
 });
 export type PosDiscountLimits = z.infer<typeof posDiscountLimitsSchema>;
 

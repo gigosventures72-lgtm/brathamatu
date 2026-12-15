@@ -8,6 +8,7 @@ use App\Models\DiscountPolicy;
 use App\Models\PosDiscountRequest;
 use App\Models\PosTerminal;
 use App\Models\Tenant;
+use App\Models\TenantMembership;
 use App\Services\Pos\DiscountService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -56,6 +57,11 @@ final class PosDiscountController extends Controller
 
         return ApiResponse::success([
             'item_limit_percent' => $discounts->directItemLimitPercent($tenant),
+            'member_limit_percent' => ($memberLimit = TenantMembership::query()
+                ->where('tenant_id', $tenant->id)
+                ->where('user_id', $request->user()->id)
+                ->value('discount_limit_percent')) !== null ? (float) $memberLimit : null,
+            'effective_item_limit_percent' => $discounts->directItemLimitPercent($tenant, $request->user()),
         ]);
     }
 

@@ -1306,7 +1306,7 @@ final class PosService
             return;
         }
 
-        $limit = $this->discounts->directItemLimitPercent($tenant);
+        $limit = $this->discounts->directItemLimitPercent($tenant, $user);
 
         // A whole-sale discount is spread across the cart proportionally, so
         // each item's effective discount is its line discount plus its share of
