@@ -8,11 +8,17 @@ import { ProductDetailPage } from "@/features/catalogue/ProductDetailPage";
 export const Route = createFileRoute("/business/catalogue/products/$productId")({
   ssr: false,
   beforeLoad: requireAuth,
-  component: () => (
-    <AppShell>
-      <RequireTenant>
-        <ProductDetailPage />
-      </RequireTenant>
-    </AppShell>
-  ),
+  validateSearch: (search: Record<string, unknown>) => ({
+    edit: search.edit === "1" || search.edit === "true" ? true : undefined,
+  }),
+  component: function ProductDetailRoute() {
+    const { edit } = Route.useSearch();
+    return (
+      <AppShell>
+        <RequireTenant>
+          <ProductDetailPage autoEdit={edit === true} />
+        </RequireTenant>
+      </AppShell>
+    );
+  },
 });

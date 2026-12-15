@@ -368,6 +368,7 @@ function BarcodeLookupDialog({
                 <Link
                   to="/business/catalogue/products/$productId"
                   params={{ productId: result.product.id }}
+                  search={{ edit: undefined }}
                   className="font-semibold underline underline-offset-2"
                   onClick={onClose}
                 >
@@ -691,10 +692,21 @@ function ProductsPanel({
                           <Link
                             to="/business/catalogue/products/$productId"
                             params={{ productId: product.id }}
+                            search={{ edit: undefined }}
                             className="inline-flex items-center rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
                           >
                             Open
                           </Link>
+                          {canUpdate && (
+                            <Link
+                              to="/business/catalogue/products/$productId"
+                              params={{ productId: product.id }}
+                              search={{ edit: true }}
+                              className="inline-flex items-center rounded-lg border border-brand-300 bg-brand-50 px-3 py-1.5 text-xs font-medium text-brand-700 hover:bg-brand-100"
+                            >
+                              Edit
+                            </Link>
+                          )}
                           <Button
                             variant="secondary"
                             onClick={() => setLabelProduct(product)}
@@ -1776,6 +1788,7 @@ function BarcodesPanel({ tenantId, canUpdate }: { tenantId: string; canUpdate: b
                       <Link
                         to="/business/catalogue/products/$productId"
                         params={{ productId: row.product.id }}
+                        search={{ edit: undefined }}
                         className="font-medium text-gray-900 hover:text-brand-700 hover:underline"
                       >
                         {row.product.name}

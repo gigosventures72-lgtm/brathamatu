@@ -120,7 +120,15 @@ function ProductImageCard({
   );
 }
 
-function EditProductForm({ tenantId, product }: { tenantId: string; product: Product }) {
+function EditProductForm({
+  tenantId,
+  product,
+  defaultOpen = false,
+}: {
+  tenantId: string;
+  product: Product;
+  defaultOpen?: boolean;
+}) {
   const update = useUpdateProduct(tenantId);
   const tenantActivities = useTenantActivities(tenantId);
   const sellableActivities = (tenantActivities.data ?? []).filter(
@@ -229,7 +237,7 @@ function EditProductForm({ tenantId, product }: { tenantId: string; product: Pro
 
   return (
     <Card title="Edit product">
-      <CollapsibleForm label="Edit product">
+      <CollapsibleForm label="Edit product" defaultOpen={defaultOpen}>
         <form onSubmit={submit} className="space-y-4">
           {error && <Alert kind="error">{error}</Alert>}
           {notice && <Alert kind="success">{notice}</Alert>}
@@ -855,7 +863,7 @@ function PurchaseHistoryCard({ tenantId, productId }: { tenantId: string; produc
   );
 }
 
-export function ProductDetailPage() {
+export function ProductDetailPage({ autoEdit = false }: { autoEdit?: boolean }) {
   const { productId } = useParams({ from: "/business/catalogue/products/$productId" });
   const { data: user, isLoading } = useCurrentUser();
   const tenantId = user?.current_tenant?.id;
@@ -1044,7 +1052,7 @@ export function ProductDetailPage() {
 
       <BarcodesCard tenantId={tenantId} product={item} canUpdate={canUpdate} />
       <PurchaseHistoryCard tenantId={tenantId} productId={item.id} />
-      {canUpdate && <EditProductForm key={item.id} tenantId={tenantId} product={item} />}
+      {canUpdate && <EditProductForm key={item.id} tenantId={tenantId} product={item} defaultOpen={autoEdit} />}
     </div>
   );
 }
