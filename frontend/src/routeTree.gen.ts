@@ -88,6 +88,7 @@ import { Route as posCreditCustomersRouteImport } from './routes/pos/credit-cust
 import { Route as posCustomersRouteImport } from './routes/pos/customers'
 import { Route as posDailySummaryRouteImport } from './routes/pos/daily-summary'
 import { Route as posDevicesRouteImport } from './routes/pos/devices'
+import { Route as posDiscountsRouteImport } from './routes/pos/discounts'
 import { Route as posDocumentsRouteImport } from './routes/pos/documents'
 import { Route as posFraudRouteImport } from './routes/pos/fraud'
 import { Route as posLoyaltyRouteImport } from './routes/pos/loyalty'
@@ -537,6 +538,11 @@ const posDevicesRoute = posDevicesRouteImport.update({
   path: '/pos/devices',
   getParentRoute: () => rootRouteImport,
 } as any)
+const posDiscountsRoute = posDiscountsRouteImport.update({
+  id: '/pos/discounts',
+  path: '/pos/discounts',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const posDocumentsRoute = posDocumentsRouteImport.update({
   id: '/pos/documents',
   path: '/pos/documents',
@@ -897,6 +903,7 @@ export interface FileRoutesByFullPath {
   '/pos/customers': typeof posCustomersRoute
   '/pos/daily-summary': typeof posDailySummaryRoute
   '/pos/devices': typeof posDevicesRoute
+  '/pos/discounts': typeof posDiscountsRoute
   '/pos/documents': typeof posDocumentsRoute
   '/pos/fraud': typeof posFraudRoute
   '/pos/loyalty': typeof posLoyaltyRoute
@@ -1029,6 +1036,7 @@ export interface FileRoutesByTo {
   '/pos/customers': typeof posCustomersRoute
   '/pos/daily-summary': typeof posDailySummaryRoute
   '/pos/devices': typeof posDevicesRoute
+  '/pos/discounts': typeof posDiscountsRoute
   '/pos/documents': typeof posDocumentsRoute
   '/pos/fraud': typeof posFraudRoute
   '/pos/loyalty': typeof posLoyaltyRoute
@@ -1162,6 +1170,7 @@ export interface FileRoutesById {
   '/pos/customers': typeof posCustomersRoute
   '/pos/daily-summary': typeof posDailySummaryRoute
   '/pos/devices': typeof posDevicesRoute
+  '/pos/discounts': typeof posDiscountsRoute
   '/pos/documents': typeof posDocumentsRoute
   '/pos/fraud': typeof posFraudRoute
   '/pos/loyalty': typeof posLoyaltyRoute
@@ -1296,6 +1305,7 @@ export interface FileRouteTypes {
     | '/pos/customers'
     | '/pos/daily-summary'
     | '/pos/devices'
+    | '/pos/discounts'
     | '/pos/documents'
     | '/pos/fraud'
     | '/pos/loyalty'
@@ -1428,6 +1438,7 @@ export interface FileRouteTypes {
     | '/pos/customers'
     | '/pos/daily-summary'
     | '/pos/devices'
+    | '/pos/discounts'
     | '/pos/documents'
     | '/pos/fraud'
     | '/pos/loyalty'
@@ -1560,6 +1571,7 @@ export interface FileRouteTypes {
     | '/pos/customers'
     | '/pos/daily-summary'
     | '/pos/devices'
+    | '/pos/discounts'
     | '/pos/documents'
     | '/pos/fraud'
     | '/pos/loyalty'
@@ -1693,6 +1705,7 @@ export interface RootRouteChildren {
   posCustomersRoute: typeof posCustomersRoute
   posDailySummaryRoute: typeof posDailySummaryRoute
   posDevicesRoute: typeof posDevicesRoute
+  posDiscountsRoute: typeof posDiscountsRoute
   posDocumentsRoute: typeof posDocumentsRoute
   posFraudRoute: typeof posFraudRoute
   posLoyaltyRoute: typeof posLoyaltyRoute
@@ -2301,6 +2314,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof posDevicesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/pos/discounts': {
+      id: '/pos/discounts'
+      path: '/pos/discounts'
+      fullPath: '/pos/discounts'
+      preLoaderRoute: typeof posDiscountsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/pos/documents': {
       id: '/pos/documents'
       path: '/pos/documents'
@@ -2742,6 +2762,7 @@ const rootRouteChildren: RootRouteChildren = {
   posCustomersRoute: posCustomersRoute,
   posDailySummaryRoute: posDailySummaryRoute,
   posDevicesRoute: posDevicesRoute,
+  posDiscountsRoute: posDiscountsRoute,
   posDocumentsRoute: posDocumentsRoute,
   posFraudRoute: posFraudRoute,
   posLoyaltyRoute: posLoyaltyRoute,

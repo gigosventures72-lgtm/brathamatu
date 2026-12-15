@@ -192,6 +192,11 @@ function useNavigation() {
           label: "Sales history",
           icon: Receipt,
         },
+        canAny("pos.sales.create", "pos.manage", "pos.discount.approve", "pos.discount.create") && {
+          to: "/pos/discounts",
+          label: "Discounts",
+          icon: Tags,
+        },
         canAny("pos.sales.create", "pos.manage", "pos.refund.create") && {
           to: "/pos/back-office",
           label: "Back office",
