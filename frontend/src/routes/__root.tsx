@@ -16,6 +16,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { Toaster } from "../components/ui/sonner";
 import { PwaLifecycle } from "../components/PwaLifecycle";
+import { DeployUpdateOverlay } from "../components/DeployUpdateOverlay";
 import { hasUnsyncedOfflineWork, OFFLINE_QUEUE_CHANGE_EVENT } from "../lib/offline/db";
 import { enterWorkspace } from "../lib/tenant-path";
 
@@ -154,6 +155,7 @@ function RootComponent() {
       <QueryClientProvider client={queryClient}>
         <DesktopSyncReporter />
         <PwaLifecycle />
+        <DeployUpdateOverlay />
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
         <Outlet />
         <Toaster position="top-right" richColors closeButton />

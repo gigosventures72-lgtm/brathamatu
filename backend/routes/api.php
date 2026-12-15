@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\V1\Auth\MfaController;
 use App\Http\Controllers\Api\V1\Auth\PasswordController;
 use App\Http\Controllers\Api\V1\Auth\RegisterController;
 use App\Http\Controllers\Api\V1\DashboardController;
+use App\Http\Controllers\Api\V1\DeployStatusController;
 use App\Http\Controllers\Api\V1\Desktop\DesktopDeviceTelemetryController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\Integrations\WebhookController as IntegrationWebhookController;
@@ -148,6 +149,8 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function (): void {
     Route::get('/health', HealthController::class);
+    Route::get('/deploy-status', DeployStatusController::class)
+        ->middleware('throttle:120,1');
 
     Route::prefix('public/domains')->group(function (): void {
         Route::get('/suggestions', [DomainController::class, 'suggestions'])
