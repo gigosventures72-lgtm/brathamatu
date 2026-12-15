@@ -39,7 +39,7 @@ final class PlatformReferralController extends Controller
             }
         }
 
-        $paginator = $query->latest('created_at')->paginate(20)->withQueryString();
+        $paginator = $query->latest('created_at')->paginate(50)->withQueryString();
 
         return ApiResponse::success(
             $paginator->getCollection()->map(fn (TenantReferral $referral): array => [

@@ -37,7 +37,7 @@ final class PlatformAgentPayoutController extends Controller
                 ->orWhere('email', 'like', "%{$search}%"));
         }
 
-        $paginator = $query->latest('created_at')->paginate(20)->withQueryString();
+        $paginator = $query->latest('created_at')->paginate(50)->withQueryString();
 
         return ApiResponse::success(
             $paginator->getCollection()->map(function (AgentPayout $payout) use ($agents): array {

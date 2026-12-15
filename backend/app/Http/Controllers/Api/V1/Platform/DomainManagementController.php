@@ -23,7 +23,7 @@ final class DomainManagementController extends Controller
             $query->where('slug', 'like', '%'.strtolower($request->string('search')).'%');
         }
 
-        return ApiResponse::success($query->paginate(min((int) $request->integer('per_page', 30), 100)));
+        return ApiResponse::success($query->paginate(min((int) $request->integer('per_page', 50), 100)));
     }
 
     public function reservations(Request $request): JsonResponse
@@ -33,7 +33,7 @@ final class DomainManagementController extends Controller
             $query->where('status', $request->string('status'));
         }
 
-        return ApiResponse::success($query->paginate(min((int) $request->integer('per_page', 30), 100)));
+        return ApiResponse::success($query->paginate(min((int) $request->integer('per_page', 50), 100)));
     }
 
     public function settings(Request $request): JsonResponse

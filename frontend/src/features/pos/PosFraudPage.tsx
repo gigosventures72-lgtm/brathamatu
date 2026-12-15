@@ -45,7 +45,7 @@ const STATUS_TONES: Record<PosFraudStatus, "gray" | "green" | "amber" | "blue"> 
   dismissed: "gray",
 };
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 50;
 
 export function PosFraudPage() {
   const { data: user } = useCurrentUser();

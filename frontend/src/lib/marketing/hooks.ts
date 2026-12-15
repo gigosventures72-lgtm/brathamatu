@@ -626,7 +626,7 @@ export function useMediaAssets(params: {
       );
       const pagination = (meta as { pagination?: MediaPagination } | undefined)?.pagination ?? {
         page: 1,
-        per_page: 24,
+        per_page: 50,
         total: data.assets.length,
         last_page: 1,
       };

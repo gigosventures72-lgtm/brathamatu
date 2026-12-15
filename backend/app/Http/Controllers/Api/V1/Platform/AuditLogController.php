@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Platform;
 
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
+use App\Models\Tenant;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -19,11 +20,11 @@ final class AuditLogController extends Controller
         }
 
         if ($tenantUuid = $request->string('tenant')->trim()->toString()) {
-            $tenant = \App\Models\Tenant::where('uuid', $tenantUuid)->first();
+            $tenant = Tenant::where('uuid', $tenantUuid)->first();
             $query->where('tenant_id', $tenant?->id ?? 0);
         }
 
-        $paginator = $query->latest('id')->paginate(25)->withQueryString();
+        $paginator = $query->latest('id')->paginate(50)->withQueryString();
 
         return ApiResponse::success(
             collect($paginator->items())->map(fn (AuditLog $log) => [

@@ -132,7 +132,7 @@ export function sendTestEmail(recipient: string): Promise<{ status: string; deli
 
 export function fetchEmailLogs(page = 1): Promise<EmailDeliveryLogPage> {
   return api
-    .get<EmailDeliveryLogPage>(`/platform/email/logs${qs({ page, per_page: 30 })}`)
+    .get<EmailDeliveryLogPage>(`/platform/email/logs${qs({ page, per_page: 50 })}`)
     .then((data) => paginatedSchema(emailDeliveryLogSchema).parse(data));
 }
 
@@ -145,7 +145,7 @@ export function fetchTenantDomains(
   page = 1,
 ): Promise<z.infer<ReturnType<typeof paginatedSchema<typeof tenantDomainSchema>>>> {
   return api
-    .get(`/platform/domains${qs({ search, page, per_page: 30 })}`)
+    .get(`/platform/domains${qs({ search, page, per_page: 50 })}`)
     .then((data) => paginatedSchema(tenantDomainSchema).parse(data));
 }
 
@@ -154,7 +154,7 @@ export function fetchDomainReservations(
   page = 1,
 ): Promise<z.infer<ReturnType<typeof paginatedSchema<typeof domainReservationSchema>>>> {
   return api
-    .get(`/platform/domains/reservations${qs({ status, page, per_page: 30 })}`)
+    .get(`/platform/domains/reservations${qs({ status, page, per_page: 50 })}`)
     .then((data) => paginatedSchema(domainReservationSchema).parse(data));
 }
 
@@ -262,7 +262,7 @@ export type PlatformRole = z.infer<typeof platformRoleSchema>;
 
 export function fetchPlatformUsers(search?: string, page = 1): Promise<PlatformUserPage> {
   return api
-    .get(`/platform/users${qs({ search, page, per_page: 20 })}`)
+    .get(`/platform/users${qs({ search, page, per_page: 50 })}`)
     .then((data) => paginatedSchema(platformUserSchema).parse(data));
 }
 

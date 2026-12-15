@@ -62,7 +62,7 @@ final class DesktopDeviceController extends Controller
         $devices = $query
             ->orderByRaw('last_seen_at IS NULL')
             ->orderByDesc('last_seen_at')
-            ->paginate(100);
+            ->paginate(50);
 
         return ApiResponse::success([
             'summary' => $summary,

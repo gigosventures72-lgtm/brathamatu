@@ -228,7 +228,7 @@ final class LeadService
     {
         $query = $this->applyFilters(MarketingLead::query()->with(['assignedTo:id,name,email']), $filters);
 
-        $leads = $query->orderByDesc('created_at')->paginate((int) ($filters['per_page'] ?? 25))->withQueryString();
+        $leads = $query->orderByDesc('created_at')->paginate((int) ($filters['per_page'] ?? 50))->withQueryString();
         $maskPii = ! $user->hasPermission('leads.export');
 
         return [

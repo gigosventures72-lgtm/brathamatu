@@ -2,6 +2,7 @@
 
 namespace App\Services\Imports;
 
+use App\Jobs\CommitDataImport;
 use App\Mail\UserInvitationMail;
 use App\Models\Branch;
 use App\Models\DataImport;
@@ -34,12 +35,19 @@ final class DataImportCommitter
     private const BATCH_SIZE = 200;
 
     /**
-     * Per-tenant customer lookup maps (normalized phone / lowercase name to
-     * customer id), built once per chunk instead of re-scanning the whole
-     * customer table for every imported row — tenants can hold tens of
+     * Seconds of work per commit run before the job re-dispatches itself.
+     * Production queue workers are invoked once per minute with a ~60s
+     * timeout, so large imports must commit incrementally to survive.
+     */
+    private const TIME_BUDGET_SECONDS = 45;
+
+    /**
+     * Per-tenant customer lookup maps (normalized phone digits / lowercase
+     * loyalty id / email / name to customer id), built once per commit and
+     * kept current by rememberCustomerWrite — tenants can hold tens of
      * thousands of customers.
      *
-     * @var array<int, array{phone: array<string, int>, name: array<string, int>}>
+     * @var array<int, array{phone: array<string, int>, loyalty: array<string, int>, email: array<string, int>, name: array<string, int>}>
      */
     private array $customerLookup = [];
 
@@ -53,21 +61,31 @@ final class DataImportCommitter
         $tenant = $import->tenant;
         abort_unless(in_array($strategy, ['skip', 'update'], true), 422);
         $this->customerLookup = [];
+        $deadline = microtime(true) + self::TIME_BUDGET_SECONDS;
 
         if ($import->type === 'pos_sales') {
-            $this->commitPosSales($import, $tenant, $actor, $strategy);
-            $import->forceFill(['status' => 'committed'])->save();
+            if (! $this->commitPosSales($import, $tenant, $actor, $strategy, $deadline)) {
+                $this->continueLater($import, $actor, $strategy);
+
+                return;
+            }
+            $import->forceFill(['status' => 'committed', 'error_message' => null])->save();
 
             return;
         }
 
         if ($import->type === 'pos_purchases') {
-            $this->commitPosPurchases($import, $tenant, $actor, $strategy);
-            $import->forceFill(['status' => 'committed'])->save();
+            if (! $this->commitPosPurchases($import, $tenant, $actor, $strategy, $deadline)) {
+                $this->continueLater($import, $actor, $strategy);
+
+                return;
+            }
+            $import->forceFill(['status' => 'committed', 'error_message' => null])->save();
 
             return;
         }
 
+        $continued = false;
         $import->rows()
             ->where(function ($query) use ($strategy): void {
                 $query->where('status', 'valid');
@@ -76,12 +94,14 @@ final class DataImportCommitter
                 }
             })
             ->orderBy('row_number')
-            ->chunkById(self::BATCH_SIZE, function ($rows) use ($import, $tenant, $actor, $strategy): void {
-                // Refresh lookups each chunk so customers created or renamed
-                // by earlier rows in this import stay matchable.
-                $this->customerLookup = [];
-
+            ->chunkById(self::BATCH_SIZE, function ($rows) use ($import, $tenant, $actor, $strategy, $deadline, &$continued): bool {
                 foreach ($rows as $row) {
+                    if (microtime(true) > $deadline) {
+                        $continued = true;
+
+                        return false;
+                    }
+
                     try {
                         $outcome = DB::transaction(
                             fn (): string => $this->applyRow($import->type, $tenant, $actor, $row->data ?? [], $strategy),
@@ -99,9 +119,27 @@ final class DataImportCommitter
                         'errors' => $note === null ? $row->errors : array_merge($row->errors ?? [], [$note]),
                     ])->save();
                 }
+
+                return true;
             });
 
-        $import->forceFill(['status' => 'committed'])->save();
+        if ($continued) {
+            $this->continueLater($import, $actor, $strategy);
+
+            return;
+        }
+
+        $import->forceFill(['status' => 'committed', 'error_message' => null])->save();
+    }
+
+    /**
+     * Re-queue this import's commit so the next worker run picks up where
+     * this one stopped. Rows already applied keep their final status and are
+     * skipped by the status filter, so continuation is idempotent.
+     */
+    private function continueLater(DataImport $import, User $actor, string $strategy): void
+    {
+        CommitDataImport::dispatch($import->id, $actor->id, $strategy)->delay(15);
     }
 
     /**
@@ -171,18 +209,21 @@ final class DataImportCommitter
      */
     private function applyCustomer(Tenant $tenant, array $values, string $strategy): string
     {
-        $existing = $this->findCustomer($tenant, $values);
+        $existingId = $this->findCustomer($tenant, $values);
 
-        if ($existing !== null) {
+        if ($existingId !== null) {
             if ($strategy === 'skip') {
                 return 'skipped';
             }
-            $oldPhoneKey = $this->phoneKey((string) ($existing->phone ?? ''));
-            $oldNameKey = mb_strtolower((string) $existing->name);
+            $existing = PosCustomer::where('tenant_id', $tenant->id)->whereKey($existingId)->first();
+            if ($existing === null) {
+                return 'failed:Matched customer no longer exists.';
+            }
+            $oldKeys = $this->customerKeys($existing);
             $existing->fill($this->customerAttributes($values));
             $existing->active = true;
             $existing->save();
-            $this->rememberCustomerWrite($tenant, $existing, $oldPhoneKey, $oldNameKey);
+            $this->rememberCustomerWrite($tenant, $existing, $oldKeys);
 
             return 'updated';
         }
@@ -192,82 +233,120 @@ final class DataImportCommitter
             ...$this->customerAttributes($values),
             'active' => true,
         ]);
-        $this->rememberCustomerWrite($tenant, $customer, null, null);
+        $this->rememberCustomerWrite($tenant, $customer, []);
 
         return 'created';
     }
 
     /**
-     * @param  array<string, string>  $values
+     * Returns the id of the existing customer this row duplicates, or null.
+     *
+     * Matching priority mirrors the processor's dedupe fields but adds
+     * loyalty id and email as strong identifiers. A bare name only counts
+     * as a duplicate when the row carries no phone, loyalty id or email —
+     * different people routinely share names, and treating a name match as
+     * a duplicate silently dropped thousands of distinct customers.
      */
-    private function findCustomer(Tenant $tenant, array $values): ?PosCustomer
+    private function findCustomer(Tenant $tenant, array $values): ?int
     {
         $lookup = $this->customerLookup($tenant);
         $phone = $this->blank($values['phone'] ?? null);
+        $loyalty = $this->blank($values['loyalty_id'] ?? null);
+        $email = $this->blank($values['email'] ?? null);
 
         if ($phone !== null) {
             $id = $lookup['phone'][$this->phoneKey($phone)] ?? null;
             if ($id !== null) {
-                return PosCustomer::find($id);
+                return $id;
             }
         }
 
-        $id = $lookup['name'][mb_strtolower($values['name'])] ?? null;
+        if ($loyalty !== null) {
+            $id = $lookup['loyalty'][mb_strtolower($loyalty)] ?? null;
+            if ($id !== null) {
+                return $id;
+            }
+        }
 
-        return $id !== null
-            ? PosCustomer::where('tenant_id', $tenant->id)->whereKey($id)->first()
-            : null;
+        if ($email !== null) {
+            $id = $lookup['email'][mb_strtolower($email)] ?? null;
+            if ($id !== null) {
+                return $id;
+            }
+        }
+
+        if ($phone === null && $loyalty === null && $email === null) {
+            return $lookup['name'][mb_strtolower((string) $values['name'])] ?? null;
+        }
+
+        return null;
     }
 
     /**
-     * Normalized phone digits and lowercase name mapped to customer id, so
-     * matching an import row costs a hash lookup instead of scanning every
-     * customer in the tenant.
+     * Normalized phone digits, loyalty id, email and lowercase name mapped
+     * to customer id, so matching an import row costs hash lookups instead
+     * of scanning every customer in the tenant.
      *
-     * @return array{phone: array<string, int>, name: array<string, int>}
+     * @return array{phone: array<string, int>, loyalty: array<string, int>, email: array<string, int>, name: array<string, int>}
      */
     private function customerLookup(Tenant $tenant): array
     {
         return $this->customerLookup[$tenant->id] ??= (function () use ($tenant): array {
-            $phone = [];
-            $name = [];
+            $lookup = ['phone' => [], 'loyalty' => [], 'email' => [], 'name' => []];
 
             PosCustomer::where('tenant_id', $tenant->id)
-                ->get(['id', 'name', 'phone'])
-                ->each(function (PosCustomer $customer) use (&$phone, &$name): void {
+                ->get(['id', 'name', 'phone', 'loyalty_id', 'email'])
+                ->each(function (PosCustomer $customer) use (&$lookup): void {
                     // First match wins, mirroring the previous ->first()
                     // scans over rows ordered by id.
-                    $phone[$this->phoneKey((string) ($customer->phone ?? ''))] ??= $customer->id;
-                    $name[mb_strtolower((string) $customer->name)] ??= $customer->id;
+                    foreach ($this->customerKeys($customer) as $field => $key) {
+                        if ($key !== '') {
+                            $lookup[$field][$key] ??= $customer->id;
+                        }
+                    }
                 });
 
-            return ['phone' => $phone, 'name' => $name];
+            return $lookup;
         })();
     }
 
     /**
-     * Keeps the lookup maps consistent after this committer creates or
-     * updates a customer, so later rows in the same chunk still match.
+     * @return array{phone: string, loyalty: string, email: string, name: string}
      */
-    private function rememberCustomerWrite(Tenant $tenant, PosCustomer $customer, ?string $oldPhoneKey, ?string $oldNameKey): void
+    private function customerKeys(PosCustomer $customer): array
+    {
+        return [
+            'phone' => $this->phoneKey((string) ($customer->phone ?? '')),
+            'loyalty' => mb_strtolower((string) ($customer->loyalty_id ?? '')),
+            'email' => mb_strtolower((string) ($customer->email ?? '')),
+            'name' => mb_strtolower((string) $customer->name),
+        ];
+    }
+
+    /**
+     * Keeps the lookup maps consistent after this committer creates or
+     * updates a customer, so later rows in the same commit still match.
+     *
+     * @param  array{phone?: string, loyalty?: string, email?: string, name?: string}  $oldKeys
+     */
+    private function rememberCustomerWrite(Tenant $tenant, PosCustomer $customer, array $oldKeys): void
     {
         $this->customerLookup($tenant);
 
-        $newPhoneKey = $this->phoneKey((string) ($customer->phone ?? ''));
-        $newNameKey = mb_strtolower((string) $customer->name);
         $tenantKey = $tenant->id;
+        $newKeys = $this->customerKeys($customer);
 
-        if ($oldPhoneKey !== null && $oldPhoneKey !== $newPhoneKey
-            && ($this->customerLookup[$tenantKey]['phone'][$oldPhoneKey] ?? null) === $customer->id) {
-            unset($this->customerLookup[$tenantKey]['phone'][$oldPhoneKey]);
+        foreach (['phone', 'loyalty', 'email', 'name'] as $field) {
+            $old = $oldKeys[$field] ?? null;
+            $new = $newKeys[$field];
+            if ($old !== null && $old !== '' && $old !== $new
+                && ($this->customerLookup[$tenantKey][$field][$old] ?? null) === $customer->id) {
+                unset($this->customerLookup[$tenantKey][$field][$old]);
+            }
+            if ($new !== '') {
+                $this->customerLookup[$tenantKey][$field][$new] ??= $customer->id;
+            }
         }
-        if ($oldNameKey !== null && $oldNameKey !== $newNameKey
-            && ($this->customerLookup[$tenantKey]['name'][$oldNameKey] ?? null) === $customer->id) {
-            unset($this->customerLookup[$tenantKey]['name'][$oldNameKey]);
-        }
-
-        $this->customerLookup[$tenantKey]['phone'][$newPhoneKey] ??= $customer->id;
-        $this->customerLookup[$tenantKey]['name'][$newNameKey] ??= $customer->id;
     }
 
     private function phoneKey(string $phone): string
@@ -472,9 +551,13 @@ final class DataImportCommitter
      * without a reference each become their own sale. Historical sales never
      * touch stock, shifts or terminals.
      */
-    private function commitPosSales(DataImport $import, Tenant $tenant, User $actor, string $strategy): void
+    private function commitPosSales(DataImport $import, Tenant $tenant, User $actor, string $strategy, float $deadline): bool
     {
         foreach ($this->posRowGroups($import, $strategy) as $entries) {
+            if (microtime(true) > $deadline) {
+                return false;
+            }
+
             try {
                 $outcome = DB::transaction(
                     fn (): string => $this->applyPosSaleGroup($tenant, $actor, $entries, $import),
@@ -485,11 +568,17 @@ final class DataImportCommitter
 
             $this->markGroupOutcome($entries, $outcome);
         }
+
+        return true;
     }
 
-    private function commitPosPurchases(DataImport $import, Tenant $tenant, User $actor, string $strategy): void
+    private function commitPosPurchases(DataImport $import, Tenant $tenant, User $actor, string $strategy, float $deadline): bool
     {
         foreach ($this->posRowGroups($import, $strategy) as $entries) {
+            if (microtime(true) > $deadline) {
+                return false;
+            }
+
             try {
                 $outcome = DB::transaction(
                     fn (): string => $this->applyPosPurchaseGroup($tenant, $actor, $entries, $import),
@@ -500,6 +589,8 @@ final class DataImportCommitter
 
             $this->markGroupOutcome($entries, $outcome);
         }
+
+        return true;
     }
 
     /**

@@ -186,7 +186,7 @@ final class DataImportController extends Controller
 
         $strategy = $data['duplicate_strategy'] ?? 'skip';
 
-        $dataImport->forceFill(['status' => 'committing'])->save();
+        $dataImport->forceFill(['status' => 'committing', 'error_message' => null])->save();
 
         CommitDataImport::dispatch($dataImport->id, $request->user()->id, $strategy);
         $dataImport->forceFill(['duplicate_strategy' => $strategy])->save();

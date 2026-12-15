@@ -25,7 +25,7 @@ final class AgentEarningController extends Controller
             $query->where('status', $status);
         }
 
-        $paginator = $query->paginate(20)->withQueryString();
+        $paginator = $query->paginate(50)->withQueryString();
 
         return ApiResponse::success(
             $paginator->getCollection()->map(fn (AgentEarning $earning): array => [

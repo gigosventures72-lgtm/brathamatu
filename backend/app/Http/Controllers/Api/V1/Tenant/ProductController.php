@@ -73,7 +73,7 @@ final class ProductController extends Controller
             })
             ->orderBy('name');
 
-        $page = $query->paginate(24);
+        $page = $query->paginate(50);
         $withCost = $this->canViewCost($request, $tenant);
         $detailed = ($filters['include'] ?? null) === 'variants';
         $stockMap = $this->canViewStock($request, $tenant)

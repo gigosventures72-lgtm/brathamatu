@@ -129,7 +129,7 @@ final class MediaLibraryService
             $query->where('mime', 'like', $filters['mime'].'%');
         }
 
-        return $query->paginate(24)->withQueryString();
+        return $query->paginate(50)->withQueryString();
     }
 
     /**

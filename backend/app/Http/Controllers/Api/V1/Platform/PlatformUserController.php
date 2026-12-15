@@ -34,7 +34,7 @@ final class PlatformUserController extends Controller
                 ->orWhere('email', 'like', "%{$search}%"));
         }
 
-        $paginator = $query->latest()->paginate(min((int) $request->integer('per_page', 20), 100))->withQueryString();
+        $paginator = $query->latest()->paginate(min((int) $request->integer('per_page', 50), 100))->withQueryString();
 
         return ApiResponse::success(
             collect($paginator->items())->map(fn (User $user) => $this->payload($user))->values(),

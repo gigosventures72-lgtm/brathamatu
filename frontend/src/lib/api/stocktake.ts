@@ -525,7 +525,7 @@ export async function fetchTenantJobs(tenantId: string, filters: TenantJobFilter
   );
   return {
     jobs: data.map((job) => stocktakeJobSummarySchema.parse(job)),
-    pagination: pagination(meta, 20),
+    pagination: pagination(meta, 50),
     buckets: stocktakeBucketSchema.parse(meta?.buckets ?? {}),
     statusCounts: (meta?.status_counts ?? {}) as Record<string, number>,
   };
@@ -650,7 +650,7 @@ export async function fetchPlatformJobs(filters: PlatformJobFilters = {}) {
   );
   return {
     jobs: data.map((job) => stocktakeJobSummarySchema.parse(job)),
-    pagination: pagination(meta, 25),
+    pagination: pagination(meta, 50),
     buckets: stocktakeBucketSchema.parse(meta?.buckets ?? {}),
     statusCounts: (meta?.status_counts ?? {}) as Record<string, number>,
   };

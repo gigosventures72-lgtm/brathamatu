@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Api\V1\Platform;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\TenantResource;
+use App\Models\AuditLog;
 use App\Models\Tenant;
+use App\Models\TenantMembership;
 use App\Models\User;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -26,7 +28,7 @@ final class PlatformTenantController extends Controller
             $query->where('status', $status);
         }
 
-        $paginator = $query->latest()->paginate(20)->withQueryString();
+        $paginator = $query->latest()->paginate(50)->withQueryString();
 
         return ApiResponse::success(
             TenantResource::collection($paginator->items())->resolve(),
@@ -54,9 +56,9 @@ final class PlatformTenantController extends Controller
                 'verified' => User::whereNotNull('email_verified_at')->count(),
             ],
             'memberships' => [
-                'active' => \App\Models\TenantMembership::where('status', 'active')->count(),
+                'active' => TenantMembership::where('status', 'active')->count(),
             ],
-            'audit_events_7d' => \App\Models\AuditLog::where('created_at', '>=', now()->subDays(7))->count(),
+            'audit_events_7d' => AuditLog::where('created_at', '>=', now()->subDays(7))->count(),
         ]);
     }
 }

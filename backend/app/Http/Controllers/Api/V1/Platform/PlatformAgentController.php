@@ -44,7 +44,7 @@ final class PlatformAgentController extends Controller
             }
         }
 
-        $paginator = $query->latest('created_at')->paginate(20)->withQueryString();
+        $paginator = $query->latest('created_at')->paginate(50)->withQueryString();
 
         return ApiResponse::success(
             $paginator->getCollection()->map(fn (AgentProfile $profile): array => $this->payload($profile))->all(),

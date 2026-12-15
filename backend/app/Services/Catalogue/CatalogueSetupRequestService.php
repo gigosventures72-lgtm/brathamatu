@@ -90,7 +90,7 @@ final class CatalogueSetupRequestService
                 ->orWhereHas('requestedBy', fn ($user) => $user->where('name', 'like', $search));
         }
 
-        $requests = $query->paginate(20)->withQueryString();
+        $requests = $query->paginate(50)->withQueryString();
 
         return [
             'data' => $requests->getCollection()->map(fn (CatalogueSetupRequest $request) => $this->payload($request, true))->all(),

@@ -72,7 +72,7 @@ final class StocktakeJobController extends Controller
             })
             ->orderByDesc('id');
 
-        $page = $query->paginate(20);
+        $page = $query->paginate(50);
 
         $statusCounts = StocktakeJob::query()
             ->where('tenant_id', $tenant->id)

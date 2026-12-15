@@ -88,7 +88,7 @@ final class EmailManagementController extends Controller
     {
         $logs = EmailDeliveryLog::query()
             ->latest()
-            ->paginate(min((int) $request->integer('per_page', 30), 100));
+            ->paginate(min((int) $request->integer('per_page', 50), 100));
 
         return ApiResponse::success($logs);
     }

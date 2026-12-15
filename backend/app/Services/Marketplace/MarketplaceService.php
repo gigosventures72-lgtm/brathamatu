@@ -180,7 +180,7 @@ final class MarketplaceService
             $query->where('status', $filters['status']);
         }
 
-        $paginator = $query->orderByDesc('created_at')->paginate(min((int) ($filters['per_page'] ?? 24), 48));
+        $paginator = $query->orderByDesc('created_at')->paginate(min((int) ($filters['per_page'] ?? 50), 100));
 
         return [
             'listings' => collect($paginator->items())->map(fn (MarketplaceListing $l) => $this->listingPayload($l))->all(),
@@ -215,7 +215,7 @@ final class MarketplaceService
             $query->where('status', $filters['status']);
         }
 
-        $paginator = $query->orderByDesc('created_at')->paginate(min((int) ($filters['per_page'] ?? 24), 48));
+        $paginator = $query->orderByDesc('created_at')->paginate(min((int) ($filters['per_page'] ?? 50), 100));
 
         return [
             'orders' => collect($paginator->items())->map(fn (MarketplaceOrder $o) => $this->orderPayload($o))->all(),
@@ -510,7 +510,7 @@ final class MarketplaceService
         $paginator = MarketplaceOrder::where('buyer_user_id', $buyer->id)
             ->with(['listing.tenant:id,name,slug', 'listing:id,title', 'deliveryZone', 'deliverer:id,name,phone'])
             ->orderByDesc('created_at')
-            ->paginate(24);
+            ->paginate(50);
 
         return [
             'orders' => collect($paginator->items())->map(fn (MarketplaceOrder $o) => $this->orderPayload($o))->all(),
@@ -537,7 +537,7 @@ final class MarketplaceService
             $query->where('status', $filters['status']);
         }
 
-        $paginator = $query->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")->orderByDesc('created_at')->paginate(30);
+        $paginator = $query->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")->orderByDesc('created_at')->paginate(50);
 
         return [
             'enrollments' => collect($paginator->items())->map(fn (MarketplaceSellerEnrollment $e) => $this->enrollmentPayload($e))->all(),
@@ -592,7 +592,7 @@ final class MarketplaceService
         }
 
         $paginator = $query->orderByRaw("CASE WHEN status = 'pending_review' THEN 0 WHEN status = 'pending_payment' THEN 1 ELSE 2 END")
-            ->orderByDesc('created_at')->paginate(30);
+            ->orderByDesc('created_at')->paginate(50);
 
         return [
             'listings' => collect($paginator->items())->map(fn (MarketplaceListing $l) => $this->listingPayload($l))->all(),

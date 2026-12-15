@@ -185,6 +185,38 @@ class DataImportTest extends TestCase
         $this->assertDatabaseHas('pos_customers', ['name' => 'New Customer']);
     }
 
+    public function test_customer_import_does_not_merge_distinct_people_sharing_a_name(): void
+    {
+        Queue::fake();
+        Storage::fake('local');
+
+        $tenant = Tenant::create(['name' => 'Acme Retail', 'status' => 'active']);
+        $owner = $this->memberOf($tenant);
+
+        $csv = implode("\n", [
+            'Customer Name,Phone,Loyalty ID',
+            'Sarah Taylor,+254700000001,LOY-A',
+            'Sarah Taylor,+254700000002,LOY-B',
+            'John Smith,,',
+            'John Smith,,',
+        ]);
+
+        $import = $this->uploadAndProcess($owner, $tenant, 'customers', $csv);
+
+        // The phoneless duplicate is flagged by the processor; the two
+        // Sarah Taylors have unique phones so both stay valid.
+        $this->assertSame(3, $import->valid_rows);
+        $this->assertSame(1, $import->duplicate_rows);
+
+        $this->commit($import, $owner, 'skip');
+
+        // Distinct phones mean distinct customers — the second Sarah Taylor
+        // must not be swallowed by the first one's name.
+        $this->assertSame(3, PosCustomer::where('tenant_id', $tenant->id)->count());
+        $this->assertSame(2, PosCustomer::where('tenant_id', $tenant->id)->where('name', 'Sarah Taylor')->count());
+        $this->assertSame(1, PosCustomer::where('tenant_id', $tenant->id)->where('name', 'John Smith')->count());
+    }
+
     public function test_staff_import_creates_invitations_with_roles(): void
     {
         Queue::fake();

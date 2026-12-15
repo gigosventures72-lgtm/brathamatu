@@ -20,7 +20,7 @@ final class AgentReferralController extends Controller
             ->where('agent_profile_id', $profile->id)
             ->with(['tenant:id,name,slug,status', 'earning'])
             ->latest('created_at')
-            ->paginate(20)
+            ->paginate(50)
             ->withQueryString();
 
         return ApiResponse::success(

@@ -41,7 +41,7 @@ final class WorkforceController extends Controller
             })
             ->orderByDesc('id');
 
-        $page = $query->paginate(25);
+        $page = $query->paginate(50);
         $counts = StockTakerProfile::query()
             ->selectRaw('verification_status, count(*) as aggregate')
             ->groupBy('verification_status')

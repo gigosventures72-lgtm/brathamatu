@@ -39,7 +39,7 @@ final class TenantAuditLogController extends Controller
             $query->where('created_at', '<=', $to.' 23:59:59');
         }
 
-        $paginator = $query->paginate(min(max((int) $request->integer('per_page', 25), 1), 100))->withQueryString();
+        $paginator = $query->paginate(min(max((int) $request->integer('per_page', 50), 1), 100))->withQueryString();
 
         return ApiResponse::success(
             collect($paginator->items())->map(fn (AuditLog $log) => [

@@ -20,7 +20,7 @@ final class AgentPayoutController extends Controller
         $paginator = AgentPayout::query()
             ->where('agent_profile_id', $profile->id)
             ->latest('created_at')
-            ->paginate(20)
+            ->paginate(50)
             ->withQueryString();
 
         return ApiResponse::success(

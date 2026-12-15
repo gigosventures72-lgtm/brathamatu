@@ -243,7 +243,7 @@ final class PosService
             });
         }
 
-        $page = $query->paginate($filters['per_page'] ?? 12);
+        $page = $query->paginate($filters['per_page'] ?? 50);
         $products = collect($page->items())->map(function (Product $product) use ($activity): array {
             $variants = $product->variants->map(function (ProductVariant $variant) use ($activity): array {
                 $primaryBarcode = $variant->barcodes->firstWhere('is_primary', true)

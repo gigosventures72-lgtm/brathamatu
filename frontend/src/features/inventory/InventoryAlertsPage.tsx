@@ -32,7 +32,7 @@ const CATEGORY_OPTIONS: { value: AlertCategory; label: string }[] = [
   { value: "expired", label: "Expired" },
 ];
 
-const PAGE_SIZE = 25;
+const PAGE_SIZE = 50;
 
 function today(): string {
   return new Date().toISOString().slice(0, 10);

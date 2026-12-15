@@ -121,7 +121,7 @@ final class FinanceController extends Controller
             })
             ->orderByDesc('id');
 
-        $page = $query->paginate(25);
+        $page = $query->paginate(50);
 
         return ApiResponse::success(
             collect($page->items())->map(fn (Payment $payment) => $this->paymentRow($payment, $payments))->values(),
@@ -191,7 +191,7 @@ final class FinanceController extends Controller
             ->orderByDesc('posted_at')
             ->orderByDesc('id');
 
-        $page = $query->paginate(30);
+        $page = $query->paginate(50);
 
         return ApiResponse::success(
             collect($page->items())->map(fn (FinancialJournal $journal) => [
@@ -230,7 +230,7 @@ final class FinanceController extends Controller
         $page = FinancialReconciliation::query()
             ->with('createdBy')
             ->orderByDesc('id')
-            ->paginate(20);
+            ->paginate(50);
 
         return ApiResponse::success(
             collect($page->items())->map(fn (FinancialReconciliation $reconciliation) => $reconciliations->payload($reconciliation, false))->values(),
@@ -280,7 +280,7 @@ final class FinanceController extends Controller
             ->with(['payment', 'job', 'requestedBy', 'approvedBy'])
             ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
             ->orderByDesc('id')
-            ->paginate(25);
+            ->paginate(50);
 
         return ApiResponse::success(
             collect($page->items())->map(fn (Refund $refund) => $refunds->payload($refund))->values(),
