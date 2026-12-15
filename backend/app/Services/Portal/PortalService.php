@@ -167,7 +167,8 @@ final class PortalService
         if ($link['type'] === 'customer') {
             /** @var PosCustomer $customer */
             $customer = $link['subject'];
-            $profile = $this->pos->customerProfile($tenant, $customer);
+            // Portal customers must never see cost price or profit — strip it.
+            $profile = $this->pos->customerProfile($tenant, $customer, false);
 
             return [
                 'type' => 'customer',

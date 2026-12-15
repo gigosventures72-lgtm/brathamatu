@@ -152,6 +152,10 @@ export function PosSalesHistoryPage() {
   }, [search]);
 
   const canVoid = user?.permissions.includes("pos.manage") ?? false;
+  const canViewProfit =
+    user?.permissions.includes("pos.manage") ||
+    user?.permissions.includes("report.view") ||
+    false;
   const canSell =
     user?.permissions.includes("pos.sales.create") ||
     user?.permissions.includes("pos.manage") ||
@@ -835,7 +839,17 @@ export function PosSalesHistoryPage() {
                     ({detail.items.length} line{detail.items.length === 1 ? "" : "s"})
                   </span>
                 </h3>
-                <Table headers={["Product", "Qty", "Unit price", "Cost", "Discount", "Tax", "Total"]}>
+                <Table
+                  headers={[
+                    "Product",
+                    "Qty",
+                    "Unit price",
+                    ...(canViewProfit ? ["Cost"] : []),
+                    "Discount",
+                    "Tax",
+                    "Total",
+                  ]}
+                >
                   {detail.items.map((item) => (
                     <tr key={item.id}>
                       <td className="px-4 py-2">
@@ -863,18 +877,20 @@ export function PosSalesHistoryPage() {
                           <div className="text-xs text-ws-faint">price edited</div>
                         )}
                       </td>
-                      <td className="px-4 py-2">
-                        {item.cost_price !== null ? (
-                          <div>
-                            <div>{money(item.cost_price)}</div>
-                            <div className="text-xs text-ws-faint">
-                              {money(item.cost_price * item.quantity)} total
+                      {canViewProfit && (
+                        <td className="px-4 py-2">
+                          {item.cost_price !== null ? (
+                            <div>
+                              <div>{money(item.cost_price)}</div>
+                              <div className="text-xs text-ws-faint">
+                                {money(item.cost_price * item.quantity)} total
+                              </div>
                             </div>
-                          </div>
-                        ) : (
-                          <span className="text-ws-faint">—</span>
-                        )}
-                      </td>
+                          ) : (
+                            <span className="text-ws-faint">—</span>
+                          )}
+                        </td>
+                      )}
                       <td className="px-4 py-2">{money(item.discount_amount)}</td>
                       <td className="px-4 py-2">{money(item.tax_amount)}</td>
                       <td className="px-4 py-2 font-medium">{money(item.line_total)}</td>

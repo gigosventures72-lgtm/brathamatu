@@ -244,7 +244,9 @@ final class PosService
         }
 
         $page = $query->paginate($filters['per_page'] ?? 50);
-        $products = collect($page->items())->map(function (Product $product) use ($activity): array {
+        // Buying cost is management data — cashiers and portal shoppers never see it.
+        $includeCost = $user !== null && $this->canViewSaleProfit($user, $tenant);
+        $products = collect($page->items())->map(function (Product $product) use ($activity, $includeCost): array {
             $variants = $product->variants->map(function (ProductVariant $variant) use ($activity): array {
                 $primaryBarcode = $variant->barcodes->firstWhere('is_primary', true)
                     ?? $variant->barcodes->first();
@@ -285,7 +287,7 @@ final class PosService
                 'barcode' => $primary['barcode'] ?? null,
                 'base_unit' => $primary['base_unit'] ?? null,
                 'variants_count' => $variants->count(),
-                'cost_price' => $product->cost_price !== null ? (float) $product->cost_price : null,
+                'cost_price' => $includeCost && $product->cost_price !== null ? (float) $product->cost_price : null,
                 'variants' => $variants,
             ];
         })->values()->all();
@@ -837,7 +839,7 @@ final class PosService
                         'user',
                         'customer',
                         'discountRequest',
-                    ]));
+                    ]), $this->canViewSaleProfit($user, $tenant));
                 }
             }
 
@@ -1266,7 +1268,7 @@ final class PosService
             report($exception);
         }
 
-        return $this->salePayload($sale->fresh(['items.variant.product', 'payments', 'receipt', 'terminal', 'activity', 'shift', 'user', 'customer', 'discountRequest']));
+        return $this->salePayload($sale->fresh(['items.variant.product', 'payments', 'receipt', 'terminal', 'activity', 'shift', 'user', 'customer', 'discountRequest']), $this->canViewSaleProfit($user, $tenant));
     }
 
     /**
@@ -1460,7 +1462,7 @@ final class PosService
      * @param  array{status?: ?string, terminal_id?: ?string, activity_id?: ?string, source?: ?string, channel?: ?string, customer_id?: ?string, payment_status?: ?string, payment_method?: ?string, cashier?: ?string, search?: ?string, from?: ?string, to?: ?string, discount?: ?string}  $filters
      * @return array{paginator: LengthAwarePaginator, stats: array{total: float, count: int, credit_total: float, returned: int, discount_total: float, discounted_count: int}}
      */
-    public function listSales(Tenant $tenant, array $filters = [], int $perPage = 50): array
+    public function listSales(Tenant $tenant, array $filters = [], int $perPage = 50, bool $includeCostProfit = true): array
     {
         $query = PosSale::where('tenant_id', $tenant->id)
             ->with(['items.variant.product', 'payments', 'receipt', 'terminal', 'activity', 'shift', 'user', 'customer', 'discountRequest', 'returns', 'branch'])
@@ -1537,7 +1539,7 @@ final class PosService
 
         $paginator = $query->paginate($perPage);
         $paginator->setCollection(
-            $paginator->getCollection()->map(fn (PosSale $sale) => $this->salePayload($sale))
+            $paginator->getCollection()->map(fn (PosSale $sale) => $this->salePayload($sale, $includeCostProfit))
         );
 
         return [
@@ -1609,11 +1611,11 @@ final class PosService
         $query->whereRaw("({$statusExpr}) IN ({$placeholders})", $statuses);
     }
 
-    public function getSale(Tenant $tenant, PosSale $sale): array
+    public function getSale(Tenant $tenant, PosSale $sale, bool $includeCostProfit = true): array
     {
         abort_unless($sale->tenant_id === $tenant->id, 404);
 
-        return $this->salePayload($sale->fresh(['items.variant.product', 'payments', 'receipt', 'terminal', 'activity', 'shift', 'user', 'customer', 'discountRequest']));
+        return $this->salePayload($sale->fresh(['items.variant.product', 'payments', 'receipt', 'terminal', 'activity', 'shift', 'user', 'customer', 'discountRequest']), $includeCostProfit);
     }
 
     /**
@@ -1827,7 +1829,7 @@ final class PosService
                 $this->loyalty->applyEarn($tenant, $customer, $loyaltyEarnPoints, $sale, $user);
             }
 
-            return $this->salePayload($sale->fresh(['items.variant.product', 'payments', 'receipt', 'terminal', 'activity', 'shift', 'user', 'customer', 'discountRequest', 'returns', 'branch']));
+            return $this->salePayload($sale->fresh(['items.variant.product', 'payments', 'receipt', 'terminal', 'activity', 'shift', 'user', 'customer', 'discountRequest', 'returns', 'branch']), $this->canViewSaleProfit($user, $tenant));
         });
 
         if ($creditAmount > 0) {
@@ -1995,7 +1997,7 @@ final class PosService
         return DB::transaction(function () use ($tenant, $sale, $data, $user, $method, $amount): array {
             $this->allocateCustomerPayment($tenant, $sale->customer, $sale, $amount, $method, $data, $user);
 
-            return $this->salePayload($sale->fresh(['items.variant.product', 'payments', 'receipt', 'terminal', 'activity', 'shift', 'user', 'customer', 'discountRequest', 'returns', 'branch']));
+            return $this->salePayload($sale->fresh(['items.variant.product', 'payments', 'receipt', 'terminal', 'activity', 'shift', 'user', 'customer', 'discountRequest', 'returns', 'branch']), $this->canViewSaleProfit($user, $tenant));
         });
     }
 
@@ -3549,7 +3551,7 @@ final class PosService
      *
      * @return array<string, mixed>
      */
-    public function customerProfile(Tenant $tenant, PosCustomer $customer): array
+    public function customerProfile(Tenant $tenant, PosCustomer $customer, bool $includeCostProfit = true): array
     {
         abort_unless($customer->tenant_id === $tenant->id, 404);
 
@@ -3561,7 +3563,7 @@ final class PosService
             ->limit(100)
             ->get();
 
-        $salePayloads = $sales->map(fn (PosSale $sale) => $this->salePayload($sale))->all();
+        $salePayloads = $sales->map(fn (PosSale $sale) => $this->salePayload($sale, $includeCostProfit))->all();
 
         $openSales = array_values(array_filter(
             $salePayloads,
@@ -3892,7 +3894,7 @@ final class PosService
                 'printed_at' => now(),
             ]);
 
-            return $this->salePayload($sale->fresh(['items.variant.product', 'payments', 'receipt', 'terminal', 'activity', 'shift', 'user', 'customer', 'discountRequest']));
+            return $this->salePayload($sale->fresh(['items.variant.product', 'payments', 'receipt', 'terminal', 'activity', 'shift', 'user', 'customer', 'discountRequest']), $this->canViewSaleProfit($user, $tenant));
         });
     }
 
@@ -4599,24 +4601,36 @@ final class PosService
         ];
     }
 
-    private function salePayload(PosSale $sale): array
+    /**
+     * Cost price, cost of goods and profit/loss are management data — cashiers
+     * (pos.sales.create only) must never receive them in sale payloads.
+     */
+    private function canViewSaleProfit(User $user, Tenant $tenant): bool
+    {
+        return $user->hasPermission('pos.manage', $tenant->id)
+            || $user->hasPermission('report.view', $tenant->id);
+    }
+
+    private function salePayload(PosSale $sale, bool $includeCostProfit = true): array
     {
         $balanceInfo = $this->saleBalanceInfo($sale);
         $dueInfo = $this->saleDueInfo($sale, $balanceInfo['balance']);
 
         $costTotal = 0.0;
         $costedItems = 0;
-        foreach ($sale->items as $item) {
-            $unitCost = $item->cost_price !== null
-                ? (float) $item->cost_price
-                : ($item->variant?->product?->cost_price !== null ? (float) $item->variant->product->cost_price : null);
-            if ($unitCost !== null) {
-                $costTotal += $unitCost * (float) $item->quantity;
-                $costedItems++;
+        if ($includeCostProfit) {
+            foreach ($sale->items as $item) {
+                $unitCost = $item->cost_price !== null
+                    ? (float) $item->cost_price
+                    : ($item->variant?->product?->cost_price !== null ? (float) $item->variant->product->cost_price : null);
+                if ($unitCost !== null) {
+                    $costTotal += $unitCost * (float) $item->quantity;
+                    $costedItems++;
+                }
             }
         }
         $costTotal = round($costTotal, 2);
-        $profitAmount = round((float) $sale->total_amount - $costTotal, 2);
+        $profitAmount = $includeCostProfit ? round((float) $sale->total_amount - $costTotal, 2) : 0.0;
 
         return [
             'id' => $sale->uuid,
@@ -4645,8 +4659,8 @@ final class PosService
             'total_amount' => (float) $sale->total_amount,
             'cost_total' => $costTotal,
             'profit_amount' => $profitAmount,
-            'has_cost' => $costedItems > 0,
-            'cost_complete' => $costedItems > 0 && $costedItems === $sale->items->count(),
+            'has_cost' => $includeCostProfit && $costedItems > 0,
+            'cost_complete' => $includeCostProfit && $costedItems > 0 && $costedItems === $sale->items->count(),
             'amount_paid' => $balanceInfo['paid'],
             'balance_due' => $balanceInfo['balance'],
             'payment_status' => $balanceInfo['payment_status'],
@@ -4671,9 +4685,11 @@ final class PosService
                 'quantity' => (float) $item->quantity,
                 'unit' => $item->unit,
                 'unit_price' => (float) $item->unit_price,
-                'cost_price' => $item->cost_price !== null
-                    ? (float) $item->cost_price
-                    : ($item->variant?->product?->cost_price !== null ? (float) $item->variant->product->cost_price : null),
+                'cost_price' => $includeCostProfit
+                    ? ($item->cost_price !== null
+                        ? (float) $item->cost_price
+                        : ($item->variant?->product?->cost_price !== null ? (float) $item->variant->product->cost_price : null))
+                    : null,
                 'price_overridden' => (bool) ($item->price_overridden ?? false),
                 'line_total' => (float) $item->line_total,
                 'tax_amount' => (float) $item->tax_amount,

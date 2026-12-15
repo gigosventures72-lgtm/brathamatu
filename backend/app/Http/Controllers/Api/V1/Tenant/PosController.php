@@ -168,10 +168,14 @@ final class PosController extends Controller
         $this->assertAnyCan($request, $tenant, ['pos.sales.create']);
 
         $perPage = min(max((int) $request->integer('per_page', 50), 1), 100);
+        $user = $request->user();
+        $includeCostProfit = $user->hasPermission('pos.manage', $tenant->id)
+            || $user->hasPermission('report.view', $tenant->id);
         $result = $pos->listSales(
             $tenant,
             $request->only(['status', 'terminal_id', 'activity_id', 'from', 'to', 'source', 'channel', 'customer_id', 'payment_status', 'payment_method', 'cashier', 'search', 'discount']),
             $perPage,
+            $includeCostProfit,
         );
         $paginator = $result['paginator'];
 
@@ -282,7 +286,11 @@ final class PosController extends Controller
     {
         $this->assertAnyCan($request, $tenant, ['pos.sales.create']);
 
-        return ApiResponse::success($pos->getSale($tenant, $sale));
+        $user = $request->user();
+        $includeCostProfit = $user->hasPermission('pos.manage', $tenant->id)
+            || $user->hasPermission('report.view', $tenant->id);
+
+        return ApiResponse::success($pos->getSale($tenant, $sale, $includeCostProfit));
     }
 
     public function voidSale(Request $request, Tenant $tenant, PosSale $sale, PosService $pos): JsonResponse
@@ -587,7 +595,11 @@ final class PosController extends Controller
         $this->assertAnyCan($request, $tenant, ['pos.sales.create', 'pos.manage']);
         abort_unless($customer->tenant_id === $tenant->id, 404);
 
-        return ApiResponse::success($pos->customerProfile($tenant, $customer));
+        $user = $request->user();
+        $includeCostProfit = $user->hasPermission('pos.manage', $tenant->id)
+            || $user->hasPermission('report.view', $tenant->id);
+
+        return ApiResponse::success($pos->customerProfile($tenant, $customer, $includeCostProfit));
     }
 
     public function customerStatement(Request $request, Tenant $tenant, PosCustomer $customer, PosService $pos): JsonResponse

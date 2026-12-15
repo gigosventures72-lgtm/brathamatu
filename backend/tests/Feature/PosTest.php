@@ -329,6 +329,64 @@ class PosTest extends TestCase
             ->assertJsonPath('data.total_amount', 235);
     }
 
+    public function test_cashier_cannot_see_cost_price_or_profit_on_sales(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variantId] = $this->tenantWithProduct();
+        StockLocation::create(['tenant_id' => $tenant->id, 'name' => 'Shop floor']);
+        $terminal = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals", ['name' => 'Till 1'])
+            ->assertCreated()
+            ->json('data');
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals/{$terminal['id']}/shifts/open", [])
+            ->assertCreated();
+
+        $cashier = $this->memberOf($tenant, 'pos-cashier');
+        $sale = $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                'terminal_id' => $terminal['id'],
+                'items' => [[
+                    'variant_id' => $variantId,
+                    'quantity' => 1,
+                ]],
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.has_cost', false)
+            ->assertJsonPath('data.cost_complete', false)
+            ->assertJsonPath('data.profit_amount', 0)
+            ->assertJsonPath('data.items.0.cost_price', null)
+            ->json('data');
+
+        $this->as($cashier, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/sales")
+            ->assertOk()
+            ->assertJsonPath('data.0.has_cost', false)
+            ->assertJsonPath('data.0.cost_complete', false)
+            ->assertJsonPath('data.0.items.0.cost_price', null);
+
+        $this->as($cashier, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/sales/{$sale['id']}")
+            ->assertOk()
+            ->assertJsonPath('data.has_cost', false)
+            ->assertJsonPath('data.cost_complete', false)
+            ->assertJsonPath('data.profit_amount', 0)
+            ->assertJsonPath('data.items.0.cost_price', null);
+
+        $this->as($cashier, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/products?search=Sugar")
+            ->assertOk()
+            ->assertJsonPath('data.products.0.cost_price', null);
+
+        // Managers and report viewers keep full cost/profit visibility.
+        $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/sales/{$sale['id']}")
+            ->assertOk()
+            ->assertJsonPath('data.has_cost', true)
+            ->assertJsonPath('data.cost_complete', true)
+            ->assertJsonPath('data.items.0.cost_price', 100)
+            ->assertJsonPath('data.profit_amount', 20);
+    }
+
     public function test_sale_fails_explicitly_when_catalogue_selling_price_is_not_configured(): void
     {
         ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variantId] = $this->tenantWithProduct();
