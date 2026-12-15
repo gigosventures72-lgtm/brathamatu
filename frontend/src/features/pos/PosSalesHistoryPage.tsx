@@ -751,9 +751,9 @@ export function PosSalesHistoryPage() {
         onOpenChange={(open) => !open && setSelectedSaleId(null)}
       >
         <DialogContent className="max-w-4xl">
-          <DialogHeader>
+          <DialogHeader className="sticky top-0 z-10 -mx-6 -mt-6 bg-background px-6 pb-3 pt-6 pr-10">
             <DialogTitle className="flex flex-wrap items-center gap-2">
-              Sale {detail?.reference ?? ""}
+              <span className="break-all">Sale {detail?.reference ?? ""}</span>
               {detail && (
                 <>
                   <Badge tone={statusTone(detail.status)}>
@@ -779,9 +779,9 @@ export function PosSalesHistoryPage() {
           ) : (
             <div className="space-y-5">
               <div className="grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
-                <div>
+                <div className="min-w-0">
                   <p className="text-xs text-ws-faint">Terminal / channel</p>
-                  <p>
+                  <p className="break-words">
                     {detail.terminal_name ?? "—"}
                     {detail.source === "external" && (
                       <span className="text-ws-muted">
@@ -792,32 +792,32 @@ export function PosSalesHistoryPage() {
                     )}
                   </p>
                 </div>
-                <div>
+                <div className="min-w-0">
                   <p className="text-xs text-ws-faint">Cashier</p>
-                  <p>{detail.user ?? "—"}</p>
+                  <p className="break-words">{detail.user ?? "—"}</p>
                 </div>
-                <div>
+                <div className="min-w-0">
                   <p className="text-xs text-ws-faint">Customer</p>
                   {detail.customer_id ? (
                     <Link
                       to="/pos/customers/$customerId"
                       params={{ customerId: detail.customer_id }}
-                      className="text-ws-info hover:underline"
+                      className="break-words text-ws-info hover:underline"
                     >
                       {detail.customer ?? "Customer"}
                     </Link>
                   ) : (
-                    <p>{detail.customer ?? "—"}</p>
+                    <p className="break-words">{detail.customer ?? "—"}</p>
                   )}
                 </div>
-                <div>
+                <div className="min-w-0">
                   <p className="text-xs text-ws-faint">Sale mode</p>
-                  <p>{paymentLabel(detail.payment_method)}</p>
+                  <p className="break-words">{paymentLabel(detail.payment_method)}</p>
                 </div>
                 {detail.activity_name && (
-                  <div>
+                  <div className="min-w-0">
                     <p className="text-xs text-ws-faint">Activity</p>
-                    <p>{detail.activity_name}</p>
+                    <p className="break-words">{detail.activity_name}</p>
                   </div>
                 )}
                 {(detail.receipt || detail.receipt_number) && (
@@ -853,15 +853,15 @@ export function PosSalesHistoryPage() {
                   {detail.items.map((item) => (
                     <tr key={item.id}>
                       <td className="px-4 py-2">
-                        <div className="flex items-center gap-2">
+                        <div className="flex min-w-0 items-center gap-2">
                           <ProductImage
                             imageUrl={item.image_url}
                             name={item.product_name}
                             className="h-8 w-8 shrink-0 rounded-md object-cover"
                           />
-                          <div>
-                            <div>{item.product_name}</div>
-                            <div className="text-xs text-ws-faint">
+                          <div className="min-w-0">
+                            <div className="truncate font-medium">{item.product_name}</div>
+                            <div className="truncate text-xs text-ws-faint">
                               {[item.sku, item.barcode].filter(Boolean).join(" · ") || item.unit}
                               {item.options.length > 0 && ` · ${item.options.join(", ")}`}
                             </div>
@@ -911,15 +911,15 @@ export function PosSalesHistoryPage() {
                   ) : (
                     <ul className="space-y-1 text-sm">
                       {detail.payments.map((payment) => (
-                        <li key={payment.id} className="flex justify-between">
-                          <span>
+                        <li key={payment.id} className="flex items-start justify-between gap-3">
+                          <span className="min-w-0 break-words">
                             {paymentLabel(payment.method)}
                             {payment.collection_type === "credit_collection"
                               ? " · credit collection"
                               : ""}
                             {payment.reference ? ` · ${payment.reference}` : ""}
                           </span>
-                          <span>{money(payment.amount)}</span>
+                          <span className="shrink-0">{money(payment.amount)}</span>
                         </li>
                       ))}
                     </ul>
@@ -928,23 +928,23 @@ export function PosSalesHistoryPage() {
                 <div>
                   <h3 className="mb-2 text-sm font-semibold text-ws-text">Totals</h3>
                   <dl className="space-y-1 text-sm">
-                    <div className="flex justify-between">
-                      <dt className="text-ws-muted">Subtotal</dt>
-                      <dd>{money(detail.subtotal)}</dd>
+                    <div className="flex items-baseline justify-between gap-3">
+                      <dt className="min-w-0 text-ws-muted">Subtotal</dt>
+                      <dd className="shrink-0">{money(detail.subtotal)}</dd>
                     </div>
-                    <div className="flex justify-between">
-                      <dt className="text-ws-muted">Discount</dt>
-                      <dd>-{money(detail.discount_amount)}</dd>
+                    <div className="flex items-baseline justify-between gap-3">
+                      <dt className="min-w-0 text-ws-muted">Discount</dt>
+                      <dd className="shrink-0">-{money(detail.discount_amount)}</dd>
                     </div>
                     {detail.loyalty_discount_amount > 0 && (
-                      <div className="flex justify-between">
-                        <dt className="text-ws-muted">Loyalty discount</dt>
-                        <dd>-{money(detail.loyalty_discount_amount)}</dd>
+                      <div className="flex items-baseline justify-between gap-3">
+                        <dt className="min-w-0 text-ws-muted">Loyalty discount</dt>
+                        <dd className="shrink-0">-{money(detail.loyalty_discount_amount)}</dd>
                       </div>
                     )}
                     {(detail.loyalty_points_redeemed > 0 ||
                       detail.loyalty_points_earned > 0) && (
-                      <div className="flex justify-between">
+                      <div className="flex items-baseline justify-between gap-3">
                         <dt className="text-ws-muted">Loyalty points</dt>
                         <dd>
                           {detail.loyalty_points_earned > 0 && `+${detail.loyalty_points_earned} earned`}
@@ -956,22 +956,22 @@ export function PosSalesHistoryPage() {
                         </dd>
                       </div>
                     )}
-                    <div className="flex justify-between">
+                    <div className="flex items-baseline justify-between gap-3">
                       <dt className="text-ws-muted">Tax</dt>
                       <dd>{money(detail.tax_amount)}</dd>
                     </div>
-                    <div className="flex justify-between font-semibold">
+                    <div className="flex items-baseline justify-between gap-3 font-semibold">
                       <dt>Total</dt>
                       <dd>{money(detail.total_amount)}</dd>
                     </div>
                     {detail.has_cost && (
-                      <div className="flex justify-between">
+                      <div className="flex items-baseline justify-between gap-3">
                         <dt className="text-ws-muted">Cost of goods</dt>
                         <dd>{money(detail.cost_total)}</dd>
                       </div>
                     )}
                     {detail.cost_complete ? (
-                      <div className="flex justify-between font-semibold">
+                      <div className="flex items-baseline justify-between gap-3 font-semibold">
                         <dt>{(detail.profit_amount ?? 0) >= 0 ? "Profit" : "Loss"}</dt>
                         <dd
                           className={`text-right ${
@@ -994,20 +994,20 @@ export function PosSalesHistoryPage() {
                       </div>
                     ) : (
                       detail.has_cost && (
-                        <div className="flex justify-between text-xs text-ws-faint">
+                        <div className="flex items-baseline justify-between gap-3 text-xs text-ws-faint">
                           <dt>Cost data incomplete</dt>
                           <dd>profit n/a</dd>
                         </div>
                       )
                     )}
                     {(detail.amount_paid ?? 0) > 0 && (
-                      <div className="flex justify-between">
+                      <div className="flex items-baseline justify-between gap-3">
                         <dt className="text-ws-muted">Paid</dt>
                         <dd>{money(detail.amount_paid)}</dd>
                       </div>
                     )}
                     {(detail.balance_due ?? 0) > 0.004 && (
-                      <div className="flex justify-between font-medium text-ws-danger">
+                      <div className="flex items-baseline justify-between gap-3 font-medium text-ws-danger">
                         <dt>Balance due</dt>
                         <dd>{money(detail.balance_due)}</dd>
                       </div>
@@ -1027,7 +1027,7 @@ export function PosSalesHistoryPage() {
                   <h3 className="mb-2 text-sm font-semibold text-ws-text">Linked returns</h3>
                   <ul className="space-y-1 text-sm">
                     {linkedReturns.map((ret) => (
-                      <li key={ret.id} className="flex justify-between">
+                      <li key={ret.id} className="flex items-baseline justify-between gap-3">
                         <span>
                           {ret.reference} · {ret.status.replaceAll("_", " ")}
                         </span>
