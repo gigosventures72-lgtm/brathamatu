@@ -233,6 +233,7 @@ final class DataImportCommitter
             ...$this->customerAttributes($values),
             'active' => true,
         ]);
+        $customer->assignTrackingNumber();
         $this->rememberCustomerWrite($tenant, $customer, []);
 
         return 'created';

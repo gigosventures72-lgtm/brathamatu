@@ -215,6 +215,12 @@ class DataImportTest extends TestCase
         $this->assertSame(3, PosCustomer::where('tenant_id', $tenant->id)->count());
         $this->assertSame(2, PosCustomer::where('tenant_id', $tenant->id)->where('name', 'Sarah Taylor')->count());
         $this->assertSame(1, PosCustomer::where('tenant_id', $tenant->id)->where('name', 'John Smith')->count());
+        // Every imported customer gets a permanent tracking number — the
+        // directory, search and profile pages all key off it.
+        $this->assertSame(
+            0,
+            PosCustomer::where('tenant_id', $tenant->id)->whereNull('customer_number')->count(),
+        );
     }
 
     public function test_staff_import_creates_invitations_with_roles(): void
