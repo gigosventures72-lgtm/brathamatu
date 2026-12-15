@@ -428,6 +428,87 @@ class PosDiscountTest extends TestCase
         $this->assertEquals(240.0, $sale['total_amount']);
     }
 
+    public function test_product_scoped_policy_only_covers_that_product_within_its_period(): void
+    {
+        $context = $this->posTenant();
+        ['tenant' => $tenant, 'owner' => $owner, 'cashier' => $cashier] = $context;
+
+        $other = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/products", [
+                'name' => 'Cooking Oil 2L',
+                'sku' => 'OIL-2L',
+                'base_unit' => 'piece',
+                'selling_price' => 400,
+            ])
+            ->assertCreated()
+            ->json('data');
+        $otherVariant = $other['variants'][0]['id'];
+
+        $policy = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/discount-policies", [
+                'name' => 'Sugar promo',
+                'discount_scope' => 'line',
+                'product_id' => $context['product'],
+                'max_percent' => 20,
+                'requires_approval' => false,
+            ])
+            ->assertCreated()
+            ->json('data');
+
+        $this->assertSame($context['product'], $policy['product_id']);
+        $this->assertSame('Sugar 1kg', $policy['product_name']);
+
+        // A line discount within the ceiling on the targeted product auto-approves.
+        $autoApproved = $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/discount-requests", $this->requestPayload(
+                $context['terminal'],
+                $context['variant'],
+                ['scope' => 'line', 'variant_id' => $context['variant'], 'value' => 15],
+            ))
+            ->assertCreated()
+            ->json('data');
+
+        $this->assertSame('approved', $autoApproved['status']);
+        $this->assertSame('Sugar promo', $autoApproved['policy']);
+
+        // Release the authorised allowance before the next request.
+        $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/discount-requests/{$autoApproved['id']}/cancel")
+            ->assertOk();
+
+        // The same discount on a different product is not covered by the policy.
+        $otherProduct = $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/discount-requests", $this->requestPayload(
+                $context['terminal'],
+                $otherVariant,
+                ['scope' => 'line', 'variant_id' => $otherVariant, 'value' => 15],
+            ))
+            ->assertCreated()
+            ->json('data');
+
+        $this->assertSame('pending', $otherProduct['status']);
+        $this->assertTrue($otherProduct['requires_approval']);
+
+        // Once the policy's period ends it no longer applies, even to its product.
+        $this->as($owner, $tenant)
+            ->patchJson("/api/v1/tenants/{$tenant->uuid}/pos/discount-policies/{$policy['id']}", [
+                'ends_at' => now()->subDay()->toDateTimeString(),
+            ])
+            ->assertOk();
+
+        $expired = $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/discount-requests", $this->requestPayload(
+                $context['terminal'],
+                $context['variant'],
+                ['scope' => 'line', 'variant_id' => $context['variant'], 'value' => 15],
+            ))
+            ->assertCreated()
+            ->json('data');
+
+        $this->assertSame('pending', $expired['status']);
+        $this->assertTrue($expired['requires_approval']);
+    }
+
     public function test_role_scoped_policy_limits_only_apply_to_that_role(): void
     {
         $context = $this->posTenant();

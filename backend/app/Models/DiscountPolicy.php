@@ -21,6 +21,8 @@ class DiscountPolicy extends Model
             'approval_threshold' => 'decimal:2',
             'requires_approval' => 'boolean',
             'priority' => 'integer',
+            'starts_at' => 'datetime',
+            'ends_at' => 'datetime',
         ];
     }
 
@@ -42,5 +44,10 @@ class DiscountPolicy extends Model
     public function productCategory(): BelongsTo
     {
         return $this->belongsTo(ProductCategory::class, 'product_category_id');
+    }
+
+    public function product(): BelongsTo
+    {
+        return $this->belongsTo(Product::class);
     }
 }

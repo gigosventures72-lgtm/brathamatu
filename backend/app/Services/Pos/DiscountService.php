@@ -8,6 +8,7 @@ use App\Models\PosDiscountRequest;
 use App\Models\PosSale;
 use App\Models\PosShift;
 use App\Models\PosTerminal;
+use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductVariant;
 use App\Models\Tenant;
@@ -661,6 +662,10 @@ final class DiscountService
             'role_slug' => $policy->role_slug,
             'product_category_id' => $policy->productCategory?->uuid,
             'product_category_name' => $policy->productCategory?->name,
+            'product_id' => $policy->product?->uuid,
+            'product_name' => $policy->product?->name,
+            'starts_at' => $policy->starts_at?->toIso8601String(),
+            'ends_at' => $policy->ends_at?->toIso8601String(),
             'max_percent' => $policy->max_percent !== null ? (float) $policy->max_percent : null,
             'max_amount' => $policy->max_amount !== null ? (float) $policy->max_amount : null,
             'requires_approval' => (bool) $policy->requires_approval,
@@ -748,7 +753,7 @@ final class DiscountService
     {
         return DiscountPolicy::query()
             ->where('tenant_id', $tenant->id)
-            ->with(['branch', 'activity', 'productCategory'])
+            ->with(['branch', 'activity', 'productCategory', 'product'])
             ->orderByDesc('priority')
             ->orderBy('name')
             ->get()
@@ -772,6 +777,9 @@ final class DiscountService
             'activity_id' => $this->resolvePolicyActivity($tenant, $data, $policy),
             'role_slug' => array_key_exists('role_slug', $data) ? $data['role_slug'] : $policy->role_slug,
             'product_category_id' => $this->resolvePolicyCategory($tenant, $data, $policy),
+            'product_id' => $this->resolvePolicyProduct($tenant, $data, $policy),
+            'starts_at' => $this->resolvePolicyDate($data, 'starts_at', $policy),
+            'ends_at' => $this->resolvePolicyDate($data, 'ends_at', $policy),
             'max_percent' => array_key_exists('max_percent', $data) ? $data['max_percent'] : $policy->max_percent,
             'max_amount' => array_key_exists('max_amount', $data) ? $data['max_amount'] : $policy->max_amount,
             'requires_approval' => array_key_exists('requires_approval', $data)
@@ -793,7 +801,7 @@ final class DiscountService
             'discount_scope' => $policy->discount_scope,
         ], $tenant->id);
 
-        return $policy->fresh(['branch', 'activity', 'productCategory']);
+        return $policy->fresh(['branch', 'activity', 'productCategory', 'product']);
     }
 
     /**
@@ -865,6 +873,44 @@ final class DiscountService
         return $category->id;
     }
 
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function resolvePolicyProduct(Tenant $tenant, array $data, DiscountPolicy $policy): ?int
+    {
+        if (! array_key_exists('product_id', $data)) {
+            return $policy->product_id;
+        }
+        if ($data['product_id'] === null || $data['product_id'] === '') {
+            return null;
+        }
+
+        $product = Product::query()
+            ->where('tenant_id', $tenant->id)
+            ->where('uuid', (string) $data['product_id'])
+            ->first();
+        if ($product === null) {
+            throw ValidationException::withMessages(['product_id' => ['Select a product belonging to this catalogue.']]);
+        }
+
+        return $product->id;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function resolvePolicyDate(array $data, string $key, DiscountPolicy $policy): mixed
+    {
+        if (! array_key_exists($key, $data)) {
+            return $policy->{$key};
+        }
+        if ($data[$key] === null || $data[$key] === '') {
+            return null;
+        }
+
+        return $data[$key];
+    }
+
     private function lockedRequest(Tenant $tenant, string $uuid): PosDiscountRequest
     {
         $request = PosDiscountRequest::query()
@@ -903,10 +949,14 @@ final class DiscountService
     ): ?DiscountPolicy {
         $roles = $this->roleSlugs($tenant, $user);
         $categoryId = $variant?->product?->category_id;
+        $productId = $variant?->product?->id;
+        $now = now();
 
         return DiscountPolicy::query()
             ->where('tenant_id', $tenant->id)
             ->where('status', 'active')
+            ->where(fn ($query) => $query->whereNull('starts_at')->orWhere('starts_at', '<=', $now))
+            ->where(fn ($query) => $query->whereNull('ends_at')->orWhere('ends_at', '>=', $now))
             ->where(function ($query) use ($terminal): void {
                 $query->whereNull('branch_id');
                 if ($terminal->branch_id !== null) {
@@ -927,16 +977,26 @@ final class DiscountService
             })
             ->when(
                 $scope === 'line',
-                fn ($query) => $query->where(function ($inner) use ($categoryId): void {
-                    $inner->whereNull('product_category_id');
-                    if ($categoryId !== null) {
-                        $inner->orWhere('product_category_id', $categoryId);
+                fn ($query) => $query->where(function ($inner) use ($categoryId, $productId): void {
+                    if ($productId !== null) {
+                        $inner->orWhere(fn ($product) => $product
+                            ->whereNotNull('product_id')
+                            ->where('product_id', $productId));
                     }
+                    $inner->orWhere(function ($generic) use ($categoryId): void {
+                        $generic->whereNull('product_id')->where(function ($category) use ($categoryId): void {
+                            $category->whereNull('product_category_id');
+                            if ($categoryId !== null) {
+                                $category->orWhere('product_category_id', $categoryId);
+                            }
+                        });
+                    });
                 }),
-                fn ($query) => $query->whereNull('product_category_id'),
+                fn ($query) => $query->whereNull('product_category_id')->whereNull('product_id'),
             )
             ->where(fn ($query) => $query->whereNull('discount_scope')->orWhere('discount_scope', $scope))
             ->orderByDesc('priority')
+            ->orderByRaw('CASE WHEN product_id IS NULL THEN 0 ELSE 1 END DESC')
             ->orderByDesc('id')
             ->first();
     }

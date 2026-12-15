@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { Alert, Badge, Button, Card, Field, Select, Table } from "../../components/ui";
 import { ApiError } from "../../lib/api/client";
-import { useCurrentUser } from "../../lib/auth/hooks";
-import { formatDateTime, formatMoney } from "../../lib/formatting";
+import { useCurrentUser, useProducts, useTenantRoles } from "../../lib/auth/hooks";
+import { formatDate, formatDateTime, formatMoney } from "../../lib/formatting";
 import {
   useApprovePosDiscountRequest,
   useCreatePosDiscountPolicy,
@@ -13,7 +13,6 @@ import {
   useUpdatePosDiscountLimits,
   useUpdatePosDiscountPolicy,
 } from "../../lib/pos/hooks";
-import { useTenantRoles } from "../../lib/auth/hooks";
 
 function errorText(error: unknown, fallback: string): string {
   return error instanceof ApiError ? error.message : fallback;
@@ -106,19 +105,35 @@ export function PosDiscountsPanel({ tenantId }: { tenantId: string | undefined }
   const [name, setName] = useState("");
   const [scope, setScope] = useState<"sale" | "line">("sale");
   const [roleSlug, setRoleSlug] = useState("");
+  const [productSearch, setProductSearch] = useState("");
+  const [productId, setProductId] = useState("");
+  const [startsAt, setStartsAt] = useState("");
+  const [endsAt, setEndsAt] = useState("");
   const [maxPercent, setMaxPercent] = useState("");
   const [maxAmount, setMaxAmount] = useState("");
   const [threshold, setThreshold] = useState("");
   const [requiresApproval, setRequiresApproval] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const products = useProducts(
+    canManagePos ? tenantId : undefined,
+    { search: productSearch.trim() || undefined, status: "active" },
+  );
+
   function submitPolicy() {
     setError(null);
+    if (startsAt !== "" && endsAt !== "" && endsAt < startsAt) {
+      setError("The end date must be on or after the start date.");
+      return;
+    }
     createPolicy.mutate(
       {
         name: name.trim(),
         discount_scope: scope,
         role_slug: roleSlug === "" ? null : roleSlug,
+        product_id: scope === "line" && productId !== "" ? productId : null,
+        starts_at: startsAt === "" ? null : `${startsAt}T00:00:00`,
+        ends_at: endsAt === "" ? null : `${endsAt}T23:59:59`,
         max_percent: maxPercent === "" ? null : Number(maxPercent),
         max_amount: maxAmount === "" ? null : Number(maxAmount),
         approval_threshold: threshold === "" ? null : Number(threshold),
@@ -128,6 +143,10 @@ export function PosDiscountsPanel({ tenantId }: { tenantId: string | undefined }
         onSuccess: () => {
           setName("");
           setRoleSlug("");
+          setProductId("");
+          setProductSearch("");
+          setStartsAt("");
+          setEndsAt("");
           setMaxPercent("");
           setMaxAmount("");
           setThreshold("");
@@ -173,6 +192,45 @@ export function PosDiscountsPanel({ tenantId }: { tenantId: string | undefined }
                   </option>
                 ))}
               </Select>
+              {scope === "line" && (
+                <div className="space-y-2">
+                  <Field
+                    label="Find product"
+                    value={productSearch}
+                    onChange={(event) => setProductSearch(event.target.value)}
+                    placeholder="Search catalogue…"
+                  />
+                  <Select
+                    label="Product"
+                    value={productId}
+                    onChange={(event) => setProductId(event.target.value)}
+                    hint="Limit this policy to one product. Leave as all products to apply to every line."
+                  >
+                    <option value="">All products</option>
+                    {(products.data?.products ?? []).map((product) => (
+                      <option key={product.id} value={product.id}>
+                        {product.name}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              )}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field
+                  label="Valid from"
+                  type="date"
+                  value={startsAt}
+                  onChange={(event) => setStartsAt(event.target.value)}
+                  hint="Leave blank for no start date"
+                />
+                <Field
+                  label="Valid until"
+                  type="date"
+                  value={endsAt}
+                  onChange={(event) => setEndsAt(event.target.value)}
+                  hint="Leave blank for no end date"
+                />
+              </div>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Field
                   label="Max percent"
@@ -232,6 +290,17 @@ export function PosDiscountsPanel({ tenantId }: { tenantId: string | undefined }
                   {policy.role_slug && (
                     <span className="block text-xs font-normal text-gray-500">
                       Role: {policy.role_slug}
+                    </span>
+                  )}
+                  {policy.product_name && (
+                    <span className="block text-xs font-normal text-gray-500">
+                      Product: {policy.product_name}
+                    </span>
+                  )}
+                  {(policy.starts_at || policy.ends_at) && (
+                    <span className="block text-xs font-normal text-gray-500">
+                      {policy.starts_at ? formatDate(policy.starts_at) : "…"} →{" "}
+                      {policy.ends_at ? formatDate(policy.ends_at) : "…"}
                     </span>
                   )}
                 </td>
