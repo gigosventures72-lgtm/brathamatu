@@ -1780,10 +1780,10 @@ export function PosTerminalPage() {
                 </span>
                 <Link
                   to="/business/catalogue"
-                  search={{ search: unknownBarcode }}
+                  search={{ search: unknownBarcode, add_barcode: unknownBarcode }}
                   className="font-semibold underline underline-offset-2"
                 >
-                  Open catalogue
+                  Add to catalogue
                 </Link>
               </span>
             </Alert>

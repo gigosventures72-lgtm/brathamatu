@@ -18,6 +18,7 @@ import {
 import { ProductImage } from "../../components/ProductImage";
 import { api, ApiError } from "../../lib/api/client";
 import type { CatalogueImport, Product } from "../../lib/api/schemas";
+import { productSchema } from "../../lib/api/schemas";
 import {
   useCatalogueImport,
   useCatalogueImports,
@@ -57,6 +58,7 @@ import {
   DialogTitle,
 } from "../../components/ui/dialog";
 import { CatalogueSetupCard } from "./CatalogueSetupCard";
+import { BarcodeScanDialog } from "../pos/BarcodeScanDialog";
 import { buildBarcodeLabelsSheetHtml } from "../../lib/documents/barcodeLabel";
 import { viewDocumentHtml } from "../../lib/documents/document";
 import { downloadBarcodeLabelsPdf } from "../../lib/documents/barcodeLabelsPdf";
@@ -265,16 +267,164 @@ function LabelPrintDialog({
   );
 }
 
+function productHasBarcode(product: Product, code: string): boolean {
+  if (product.barcode === code) return true;
+  return product.variants.some((variant) =>
+    variant.barcodes.some((entry) => entry.barcode === code),
+  );
+}
+
+/**
+ * Scan-or-type a barcode, check the catalogue, then either open the matching
+ * product or jump straight into the add-product form with the code filled in.
+ */
+function BarcodeLookupDialog({
+  tenantId,
+  initialCode,
+  onClose,
+  onAddProduct,
+}: {
+  tenantId: string;
+  initialCode?: string;
+  onClose: () => void;
+  onAddProduct: (code: string) => void;
+}) {
+  const [code, setCode] = useState(initialCode ?? "");
+  const [busy, setBusy] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [result, setResult] = useState<
+    | { status: "idle" }
+    | { status: "found"; product: Product }
+    | { status: "missing" }
+  >({ status: "idle" });
+  const [error, setError] = useState<string | null>(null);
+
+  async function lookup(value: string) {
+    const trimmed = value.trim();
+    if (!trimmed) return;
+    setBusy(true);
+    setError(null);
+    setResult({ status: "idle" });
+    try {
+      const { data } = await api.getWithMeta<unknown[]>(
+        `/tenants/${tenantId}/products?search=${encodeURIComponent(trimmed)}&per_page=50`,
+      );
+      const products = (data ?? []).map((item) => productSchema.parse(item));
+      const match = products.find((product) => productHasBarcode(product, trimmed));
+      setResult(match ? { status: "found", product: match } : { status: "missing" });
+    } catch (err) {
+      setError(describeError(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Add product by barcode</DialogTitle>
+          <DialogDescription>
+            Scan or type a barcode to check the catalogue, then add the product if it is new.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4">
+          {error && <Alert kind="error">{error}</Alert>}
+          <form
+            className="flex gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void lookup(code);
+            }}
+          >
+            <Field
+              label="Barcode"
+              name="barcode_lookup"
+              placeholder="Scan or type the barcode"
+              value={code}
+              onChange={(event) => setCode(event.target.value)}
+            />
+            <div className="flex items-end gap-2 pb-0.5">
+              <Button type="submit" loading={busy} disabled={!code.trim()}>
+                Check
+              </Button>
+              <Button type="button" variant="secondary" onClick={() => setCameraOpen(true)}>
+                Scan
+              </Button>
+            </div>
+          </form>
+          <p className="text-xs text-gray-500">
+            USB/Bluetooth scanners type into this field and press Enter automatically.
+          </p>
+          {result.status === "found" && (
+            <Alert kind="success">
+              <span className="flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  <strong>{result.product.name}</strong> is already in the catalogue
+                  {result.product.sku ? ` (SKU ${result.product.sku})` : ""}.
+                </span>
+                <Link
+                  to="/business/catalogue/products/$productId"
+                  params={{ productId: result.product.id }}
+                  className="font-semibold underline underline-offset-2"
+                  onClick={onClose}
+                >
+                  View product
+                </Link>
+              </span>
+            </Alert>
+          )}
+          {result.status === "missing" && (
+            <Alert kind="info">
+              <span className="flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  Barcode <strong className="font-mono">{code.trim()}</strong> is not in the
+                  catalogue yet.
+                </span>
+                <Button
+                  onClick={() => {
+                    onAddProduct(code.trim());
+                    onClose();
+                  }}
+                >
+                  Add this product
+                </Button>
+              </span>
+            </Alert>
+          )}
+          <div className="flex justify-end">
+            <Button variant="secondary" onClick={onClose}>
+              Close
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+      <BarcodeScanDialog
+        open={cameraOpen}
+        onOpenChange={setCameraOpen}
+        busy={busy}
+        onCode={(scanned) => {
+          setCode(scanned);
+          setCameraOpen(false);
+          void lookup(scanned);
+        }}
+      />
+    </Dialog>
+  );
+}
+
 function ProductsPanel({
   tenantId,
   canCreate,
   canUpdate,
   formSignal = 0,
+  barcodePrefill = null,
 }: {
   tenantId: string;
   canCreate: boolean;
   canUpdate: boolean;
   formSignal?: number;
+  barcodePrefill?: { code: string; nonce: number } | null;
 }) {
   const [filters, setFilters] = useState(() => ({
     search: new URLSearchParams(window.location.search).get("search") ?? "",
@@ -310,6 +460,15 @@ function ProductsPanel({
   const [notice, setNotice] = useState<string | null>(null);
   const [labelProduct, setLabelProduct] = useState<Product | null>(null);
   const [autoBarcode, setAutoBarcode] = useState(true);
+
+  // "Add by barcode" hand-off: fill the scanned/typed code into the form and
+  // stop auto-generation so the scanned code is kept as the product barcode.
+  useEffect(() => {
+    if (!barcodePrefill) return;
+    setValues((current) => ({ ...current, barcode: barcodePrefill.code }));
+    setAutoBarcode(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [barcodePrefill?.nonce]);
 
   function set(key: keyof typeof values, value: string) {
     setValues((current) => ({ ...current, [key]: value }));
@@ -694,6 +853,11 @@ function ProductsPanel({
                   value={values.barcode}
                   error={fieldErrors.barcode}
                   onChange={(e) => set("barcode", e.target.value)}
+                  onKeyDown={(e) => {
+                    // Scanner-gun Enter must not submit the half-filled form.
+                    if (e.key === "Enter") e.preventDefault();
+                  }}
+                  hint="Scan or type — press Tab to continue"
                 />
                 <label className="flex items-center gap-2 self-end pb-2 text-sm font-medium text-gray-700">
                   <input
@@ -2370,6 +2534,22 @@ export function CataloguePage() {
   const [exportCategory, setExportCategory] = useState("");
   const exportCategories = useProductCategories(tenantId);
   const [productFormSignal, setProductFormSignal] = useState(0);
+  const [barcodePrefill, setBarcodePrefill] = useState<{ code: string; nonce: number } | null>(
+    null,
+  );
+  const [barcodeDialog, setBarcodeDialog] = useState<{ open: boolean; code: string }>({
+    open: false,
+    code: "",
+  });
+  const urlBarcode = typeof searchParams.add_barcode === "string" ? searchParams.add_barcode : "";
+
+  // Deep link (e.g. "Open catalogue" from a missed POS scan) opens the
+  // barcode lookup pre-filled with the unknown code.
+  useEffect(() => {
+    if (urlBarcode) {
+      setBarcodeDialog({ open: true, code: urlBarcode });
+    }
+  }, [urlBarcode]);
 
   if (isLoading) return <PageLoader />;
   if (!tenantId)
@@ -2396,6 +2576,10 @@ export function CataloguePage() {
   function addProduct() {
     setTab("products");
     setProductFormSignal((current) => current + 1);
+  }
+  function addProductWithBarcode(code: string) {
+    setBarcodePrefill({ code, nonce: Date.now() });
+    addProduct();
   }
   async function exportCatalogue() {
     setExporting(true);
@@ -2447,6 +2631,15 @@ export function CataloguePage() {
           <Button onClick={addProduct}>
             <PackagePlus className="h-4 w-4" aria-hidden="true" />
             New product
+          </Button>
+        )}
+        {canCreate && (
+          <Button
+            variant="secondary"
+            onClick={() => setBarcodeDialog({ open: true, code: "" })}
+          >
+            <Barcode className="h-4 w-4" aria-hidden="true" />
+            Add by barcode
           </Button>
         )}
         {canImport && (
@@ -2620,6 +2813,16 @@ export function CataloguePage() {
           canCreate={canCreate}
           canUpdate={canUpdate}
           formSignal={productFormSignal}
+          barcodePrefill={barcodePrefill}
+        />
+      )}
+      {barcodeDialog.open && (
+        <BarcodeLookupDialog
+          key={barcodeDialog.code || "empty"}
+          tenantId={tenantId}
+          initialCode={barcodeDialog.code || undefined}
+          onClose={() => setBarcodeDialog({ open: false, code: "" })}
+          onAddProduct={addProductWithBarcode}
         />
       )}
       {tab === "barcodes" && <BarcodesPanel tenantId={tenantId} canUpdate={canUpdate} />}
