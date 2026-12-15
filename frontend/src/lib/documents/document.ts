@@ -181,16 +181,37 @@ ${doc.notes ? `<div class="notes"><strong>Notes:</strong> ${escapeHtml(doc.notes
 }
 
 /**
- * Injected into every print popup: once the print dialog finishes — whether
- * the user printed or cancelled — the window closes itself so no orphan
- * document window is left behind on the till.
+ * Base print rules injected into EVERY print/preview window so web printing
+ * is consistent and professional:
+ * - interactive chrome (buttons, the preview action bar) never reaches paper
+ * - brand colours, borders and backgrounds print exactly as designed instead
+ *   of being stripped by the browser's default print optimisation
+ * - the page lays out as the document alone — nothing else can leak in
+ */
+const PRINT_BASE_CSS = `<style>@media print{
+button,#bm-view-bar,.bm-no-print{display:none!important}
+body{margin:0 auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}</style>`;
+
+/**
+ * Injected into every print popup: print-safe base styles plus an
+ * auto-close handler — once the print dialog finishes, whether the user
+ * printed or cancelled, the window closes itself so no orphan document
+ * window is left behind on the till and nothing reprints until the next
+ * explicit request.
  */
 const PRINT_AUTO_CLOSE_SCRIPT = `<script>(function(){var done=false;function close(){if(done)return;done=true;setTimeout(function(){try{window.close()}catch(e){}},100)}window.addEventListener("afterprint",close);var mq=window.matchMedia("print");if(mq.addEventListener){mq.addEventListener("change",function(e){if(!e.matches)close()})}})();</script>`;
 
 function withPrintAutoClose(html: string): string {
-  return /<\/body>/i.test(html)
-    ? html.replace(/<\/body>/i, `${PRINT_AUTO_CLOSE_SCRIPT}</body>`)
-    : `${html}${PRINT_AUTO_CLOSE_SCRIPT}`;
+  let out = html;
+  if (/<head[^>]*>/i.test(out)) {
+    out = out.replace(/<head([^>]*)>/i, `<head$1>${PRINT_BASE_CSS}`);
+  } else {
+    out = `${PRINT_BASE_CSS}${out}`;
+  }
+  return /<\/body>/i.test(out)
+    ? out.replace(/<\/body>/i, `${PRINT_AUTO_CLOSE_SCRIPT}</body>`)
+    : `${out}${PRINT_AUTO_CLOSE_SCRIPT}`;
 }
 
 /** Open a print window with the given document HTML and trigger printing. */

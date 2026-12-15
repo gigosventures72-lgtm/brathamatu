@@ -388,6 +388,7 @@ final class TenantSettingsController extends Controller
             'printer.copies' => ['sometimes', 'integer', 'min:1', 'max:3'],
             'scanner.mode' => ['sometimes', 'string', 'in:auto,keyboard-wedge,camera'],
             'scanner.suffix' => ['sometimes', 'string', 'max:4'],
+            'scanner.phone_enabled' => ['sometimes', 'boolean'],
         ]);
 
         $before = $this->posDevicesPayload($tenant);
@@ -399,6 +400,7 @@ final class TenantSettingsController extends Controller
         $value['printer']['auto_print'] = (bool) $value['printer']['auto_print'];
         $value['printer']['copies'] = (int) $value['printer']['copies'];
         $value['printer']['paper_width_mm'] = (int) $value['printer']['paper_width_mm'];
+        $value['scanner']['phone_enabled'] = (bool) ($value['scanner']['phone_enabled'] ?? false);
 
         $setting = TenantSetting::query()->firstOrNew([
             'tenant_id' => $tenant->id,
@@ -450,6 +452,7 @@ final class TenantSettingsController extends Controller
                     ? $scanner['mode']
                     : 'auto',
                 'suffix' => (string) ($scanner['suffix'] ?? 'Enter'),
+                'phone_enabled' => (bool) ($scanner['phone_enabled'] ?? false),
             ],
         ];
     }

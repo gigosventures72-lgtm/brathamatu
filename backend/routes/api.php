@@ -81,6 +81,7 @@ use App\Http\Controllers\Api\V1\Platform\WorkforceController as PlatformWorkforc
 use App\Http\Controllers\Api\V1\Public\DesktopReleaseController as PublicDesktopReleaseController;
 use App\Http\Controllers\Api\V1\Public\DomainController;
 use App\Http\Controllers\Api\V1\Public\IndustryTaxonomyController;
+use App\Http\Controllers\Api\V1\Public\PhoneScanController;
 use App\Http\Controllers\Api\V1\Public\PwaInstallationController;
 use App\Http\Controllers\Api\V1\Public\RegistrationController;
 use App\Http\Controllers\Api\V1\Public\WorkforceSignupController;
@@ -109,6 +110,7 @@ use App\Http\Controllers\Api\V1\Tenant\InvitationController;
 use App\Http\Controllers\Api\V1\Tenant\JobOperationsController as TenantJobOperationsController;
 use App\Http\Controllers\Api\V1\Tenant\MarketplaceController as TenantMarketplaceController;
 use App\Http\Controllers\Api\V1\Tenant\MixedActivityController;
+use App\Http\Controllers\Api\V1\Tenant\PhoneScanSessionController;
 use App\Http\Controllers\Api\V1\Tenant\PortalController;
 use App\Http\Controllers\Api\V1\Tenant\PosController;
 use App\Http\Controllers\Api\V1\Tenant\PosDiscountController;
@@ -171,6 +173,10 @@ Route::prefix('v1')->group(function (): void {
         ->middleware('throttle:60,1');
     Route::get('/public/tenants/{tenant:uuid}/branding/logo', [TenantSettingsController::class, 'logo'])
         ->middleware('throttle:60,1');
+    Route::get('/public/scan-sessions/{token}', [PhoneScanController::class, 'show'])
+        ->middleware('throttle:60,1');
+    Route::post('/public/scan-sessions/{token}/scans', [PhoneScanController::class, 'store'])
+        ->middleware('throttle:240,1');
 
     Route::get('/public/invitations/{token}', [InvitationController::class, 'preview'])
         ->middleware('throttle:30,1');
@@ -307,6 +313,9 @@ Route::prefix('v1')->group(function (): void {
         Route::put('/tenants/{tenant:uuid}/settings/operating-hours', [TenantSettingsController::class, 'updateOperatingHours']);
         Route::get('/tenants/{tenant:uuid}/settings/pos-devices', [TenantSettingsController::class, 'showPosDevices']);
         Route::put('/tenants/{tenant:uuid}/settings/pos-devices', [TenantSettingsController::class, 'updatePosDevices']);
+        Route::post('/tenants/{tenant:uuid}/scan-sessions', [PhoneScanSessionController::class, 'store']);
+        Route::get('/tenants/{tenant:uuid}/scan-sessions/{scanSession:uuid}/events', [PhoneScanSessionController::class, 'events']);
+        Route::delete('/tenants/{tenant:uuid}/scan-sessions/{scanSession:uuid}', [PhoneScanSessionController::class, 'destroy']);
         Route::get('/tenants/{tenant:uuid}/referrals', [ReferralController::class, 'index']);
         Route::post('/tenants/{tenant:uuid}/referrals/regenerate', [ReferralController::class, 'regenerate']);
         Route::get('/tenants/{tenant:uuid}/domains', [TenantDomainController::class, 'index']);

@@ -100,6 +100,7 @@ export const posDevicesSchema = z.object({
   scanner: z.object({
     mode: z.enum(["auto", "keyboard-wedge", "camera"]),
     suffix: z.string(),
+    phone_enabled: z.boolean(),
   }),
 });
 
@@ -113,7 +114,7 @@ export const DEFAULT_POS_DEVICES: PosDevicesConfig = {
     auto_print: true,
     copies: 1,
   },
-  scanner: { mode: "auto", suffix: "Enter" },
+  scanner: { mode: "auto", suffix: "Enter", phone_enabled: false },
 };
 
 export async function fetchPosDevices(tenantId: string): Promise<PosDevicesConfig> {

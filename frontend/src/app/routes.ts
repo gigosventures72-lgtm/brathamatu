@@ -17,6 +17,7 @@ export const routes = rootRoute("__root.tsx", [
   route("/reset-password", "reset-password.tsx"),
   route("/change-initial-password", "change-initial-password.tsx"),
   route("/verify", "verify.tsx"),
+  route("/scan/$token", "scan/$token.tsx"),
   route("/onboarding", "onboarding.tsx"),
   route("/business/onboarding", "business/onboarding.tsx"),
   route("/app", "app.tsx"),

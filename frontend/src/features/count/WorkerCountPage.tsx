@@ -1,9 +1,13 @@
 import { Link, useParams } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
+import { Smartphone } from "lucide-react";
 import { Alert, Badge, Button, Card, Field, PageHeader, PageLoader } from "../../components/ui";
 import { OfflineBanner } from "../../components/OfflineBanner";
+import { PhoneScanDialog } from "../../components/PhoneScanDialog";
 import type { CountEntry, CountSession, ScopeVariant } from "../../lib/api/count";
-import { ApiError } from "../../lib/api/client";
+import { ApiError, getStoredTenantId } from "../../lib/api/client";
+import { useCurrentUser } from "../../lib/auth/hooks";
+import { usePosDevicesConfig } from "../../lib/pos/hooks";
 import {
   useCountWorkspace,
   useReportException,
@@ -66,7 +70,17 @@ function EntryForm({
   const [notes, setNotes] = useState(existingEntry?.notes ?? "");
   const [reason, setReason] = useState("");
   const [search, setSearch] = useState("");
+  const [phoneScanOpen, setPhoneScanOpen] = useState(false);
+  const [scanNotice, setScanNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const { data: countUser } = useCurrentUser();
+  const countTenantId =
+    countUser?.current_tenant?.id ?? getStoredTenantId() ?? null;
+  const devicesQuery = usePosDevicesConfig(countTenantId);
+  const phoneScanEnabled = devicesQuery.data
+    ? devicesQuery.data.scanner.phone_enabled
+    : true;
 
   const upsert = useUpsertCountEntry(assignmentId, sessionId);
   const revise = useReviseCountEntry(assignmentId, sessionId);
@@ -191,15 +205,35 @@ function EntryForm({
 
       {!isRevision && (
         <div>
-          <Field label="Search product">
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="SKU, name or barcode…"
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
-            />
-          </Field>
+          <div className="flex items-end gap-2">
+            <div className="flex-1">
+              <Field label="Search product">
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="SKU, name or barcode…"
+                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+                />
+              </Field>
+            </div>
+            {phoneScanEnabled && (
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => setPhoneScanOpen(true)}
+                title="Scan barcodes with your phone camera via QR code"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <Smartphone className="h-4 w-4" aria-hidden="true" />
+                  Phone scan
+                </span>
+              </Button>
+            )}
+          </div>
+          {scanNotice && (
+            <p className="mt-1 text-xs text-emerald-700">{scanNotice}</p>
+          )}
           <div className="mt-2 max-h-48 overflow-y-auto rounded-lg border border-gray-200 bg-white">
             {filteredScope.length === 0 ? (
               <p className="p-3 text-sm text-gray-500">No products match.</p>
@@ -225,6 +259,29 @@ function EntryForm({
           </div>
         </div>
       )}
+
+      <PhoneScanDialog
+        open={phoneScanOpen}
+        onOpenChange={setPhoneScanOpen}
+        mode="stocktake"
+        tenantId={countTenantId}
+        onScan={(code) => {
+          const match = scope.find((v) =>
+            v.barcodes.some((b) => b.barcode === code),
+          );
+          if (match) {
+            setVariantId(match.id);
+            setUnitId(match.approved_units[0]?.id ?? "");
+            setSearch("");
+            setScanNotice(`Scanned “${code}” — ${match.product.name} selected.`);
+          } else {
+            setSearch(code);
+            setScanNotice(
+              `Scanned “${code}” — no catalogue match. Check the list or report it as an unknown product.`,
+            );
+          }
+        }}
+      />
 
       {selectedVariant && (
         <div className="rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-800">

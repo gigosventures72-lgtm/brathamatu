@@ -99,6 +99,7 @@ import { Route as posSuppliersRouteImport } from './routes/pos/suppliers'
 import { Route as posTerminalRouteImport } from './routes/pos/terminal'
 import { Route as posTerminalsRouteImport } from './routes/pos/terminals'
 import { Route as posTransfersRouteImport } from './routes/pos/transfers'
+import { Route as scanTokenRouteImport } from './routes/scan/$token'
 import { Route as workforceAssignmentsRouteImport } from './routes/workforce/assignments'
 import { Route as workforceEarningsRouteImport } from './routes/workforce/earnings'
 import { Route as workforceProfileRouteImport } from './routes/workforce/profile'
@@ -591,6 +592,11 @@ const posTransfersRoute = posTransfersRouteImport.update({
   path: '/pos/transfers',
   getParentRoute: () => rootRouteImport,
 } as any)
+const scanTokenRoute = scanTokenRouteImport.update({
+  id: '/scan/$token',
+  path: '/scan/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const workforceAssignmentsRoute = workforceAssignmentsRouteImport.update({
   id: '/workforce/assignments',
   path: '/workforce/assignments',
@@ -902,6 +908,7 @@ export interface FileRoutesByFullPath {
   '/pos/terminal': typeof posTerminalRoute
   '/pos/terminals': typeof posTerminalsRoute
   '/pos/transfers': typeof posTransfersRoute
+  '/scan/$token': typeof scanTokenRoute
   '/workforce/assignments': typeof workforceAssignmentsRoute
   '/workforce/earnings': typeof workforceEarningsRoute
   '/workforce/profile': typeof workforceProfileRoute
@@ -1033,6 +1040,7 @@ export interface FileRoutesByTo {
   '/pos/terminal': typeof posTerminalRoute
   '/pos/terminals': typeof posTerminalsRoute
   '/pos/transfers': typeof posTransfersRoute
+  '/scan/$token': typeof scanTokenRoute
   '/workforce/assignments': typeof workforceAssignmentsRoute
   '/workforce/earnings': typeof workforceEarningsRoute
   '/workforce/profile': typeof workforceProfileRoute
@@ -1165,6 +1173,7 @@ export interface FileRoutesById {
   '/pos/terminal': typeof posTerminalRoute
   '/pos/terminals': typeof posTerminalsRoute
   '/pos/transfers': typeof posTransfersRoute
+  '/scan/$token': typeof scanTokenRoute
   '/workforce/assignments': typeof workforceAssignmentsRoute
   '/workforce/earnings': typeof workforceEarningsRoute
   '/workforce/profile': typeof workforceProfileRoute
@@ -1298,6 +1307,7 @@ export interface FileRouteTypes {
     | '/pos/terminal'
     | '/pos/terminals'
     | '/pos/transfers'
+    | '/scan/$token'
     | '/workforce/assignments'
     | '/workforce/earnings'
     | '/workforce/profile'
@@ -1429,6 +1439,7 @@ export interface FileRouteTypes {
     | '/pos/terminal'
     | '/pos/terminals'
     | '/pos/transfers'
+    | '/scan/$token'
     | '/workforce/assignments'
     | '/workforce/earnings'
     | '/workforce/profile'
@@ -1560,6 +1571,7 @@ export interface FileRouteTypes {
     | '/pos/terminal'
     | '/pos/terminals'
     | '/pos/transfers'
+    | '/scan/$token'
     | '/workforce/assignments'
     | '/workforce/earnings'
     | '/workforce/profile'
@@ -1692,6 +1704,7 @@ export interface RootRouteChildren {
   posTerminalRoute: typeof posTerminalRoute
   posTerminalsRoute: typeof posTerminalsRoute
   posTransfersRoute: typeof posTransfersRoute
+  scanTokenRoute: typeof scanTokenRoute
   workforceAssignmentsRoute: typeof workforceAssignmentsRoute
   workforceEarningsRoute: typeof workforceEarningsRoute
   workforceProfileRoute: typeof workforceProfileRoute
@@ -2365,6 +2378,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof posTransfersRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/scan/$token': {
+      id: '/scan/$token'
+      path: '/scan/$token'
+      fullPath: '/scan/$token'
+      preLoaderRoute: typeof scanTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/workforce/assignments': {
       id: '/workforce/assignments'
       path: '/workforce/assignments'
@@ -2733,6 +2753,7 @@ const rootRouteChildren: RootRouteChildren = {
   posTerminalRoute: posTerminalRoute,
   posTerminalsRoute: posTerminalsRoute,
   posTransfersRoute: posTransfersRoute,
+  scanTokenRoute: scanTokenRoute,
   workforceAssignmentsRoute: workforceAssignmentsRoute,
   workforceEarningsRoute: workforceEarningsRoute,
   workforceProfileRoute: workforceProfileRoute,

@@ -393,6 +393,27 @@ export function PosDevicesPage() {
               hint="Most scanners send Enter after the barcode. Keep as Enter unless your scanner is configured differently."
             />
 
+            <div className="rounded-xl border border-ws-line bg-ws-sunken/50 p-3">
+              <label className="flex items-center gap-3 text-sm font-medium text-ws-text">
+                <input
+                  type="checkbox"
+                  checked={scanner.phone_enabled}
+                  disabled={!canUpdate}
+                  onChange={(e) =>
+                    setScanner({ ...scanner, phone_enabled: e.target.checked })
+                  }
+                  className="h-4 w-4 rounded border-ws-line"
+                />
+                Enable phone scanner (QR code)
+              </label>
+              <p className="mt-2 text-xs leading-relaxed text-ws-muted">
+                When enabled, tills and stocktake counters show a <strong>Phone scan</strong>{" "}
+                button. Tapping it displays a QR code — any team member scans it with their
+                phone camera and every barcode they scan is sent straight to that screen. Works
+                alongside keyboard-wedge and camera scanners; choose whichever fits each task.
+              </p>
+            </div>
+
             <div className="rounded-xl border border-ws-line bg-ws-sunken/50 p-3 text-sm text-ws-muted">
               <p className="font-medium text-ws-text">How scanning works</p>
               <ul className="mt-2 list-disc space-y-1 pl-5 text-xs leading-relaxed">
@@ -404,6 +425,11 @@ export function PosDevicesPage() {
                 <li>
                   <strong>Camera scanning</strong> opens the scanner dialog on the POS terminal so a
                   phone or tablet camera can read barcodes.
+                </li>
+                <li>
+                  <strong>Phone scanner (QR)</strong> lets a second phone act as a dedicated
+                  scanner — ideal for stocktake crews and busy tills. Enable it above, then use
+                  the Phone scan button on the terminal or count screen.
                 </li>
                 <li>
                   If a scanned code is not in your catalogue, the terminal flags it so you can add

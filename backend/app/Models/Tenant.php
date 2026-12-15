@@ -106,6 +106,11 @@ class Tenant extends Model
         return $this->hasMany(StockLocation::class);
     }
 
+    public function scanSessions(): HasMany
+    {
+        return $this->hasMany(PhoneScanSession::class);
+    }
+
     public function products(): HasMany
     {
         return $this->hasMany(Product::class);

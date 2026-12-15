@@ -14,6 +14,7 @@ import {
   Printer,
   ScanLine,
   ShoppingCart,
+  Smartphone,
   Store,
   Tags,
   Trash2,
@@ -76,6 +77,7 @@ import {
 } from "../../lib/pos/itemIntelligence";
 import { PosSearchBox } from "./PosSearchBox";
 import { BarcodeScanDialog } from "./BarcodeScanDialog";
+import { PhoneScanDialog } from "../../components/PhoneScanDialog";
 import { POS_SHORTCUT_HELP, resolvePosShortcut, type PosShortcutAction } from "./posKeyboard";
 import { PosDiscountDialog, type AppliedDiscount } from "./PosDiscountDialog";
 import type { CreateSaleInput, PosCustomer, PosSale } from "../../lib/api/pos";
@@ -286,6 +288,7 @@ export function PosTerminalPage() {
   const [newCustomerName, setNewCustomerName] = useState("");
   const [newCustomerPhone, setNewCustomerPhone] = useState("");
   const [showBarcodeDialog, setShowBarcodeDialog] = useState(false);
+  const [showPhoneScan, setShowPhoneScan] = useState(false);
   const [barcodeEntry, setBarcodeEntry] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   const [online, setOnline] = useState(() =>
@@ -1934,6 +1937,18 @@ export function PosTerminalPage() {
                 <ScanLine className="h-4 w-4" aria-hidden="true" />
                 <span className="hidden text-xs font-semibold sm:inline">Barcode</span>
               </button>
+              {deviceConfig.scanner.phone_enabled && (
+                <button
+                  type="button"
+                  onClick={() => setShowPhoneScan(true)}
+                  aria-label="Scan with phone"
+                  title="Scan with phone — show a QR code and scan with any phone camera"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 transition hover:bg-emerald-100 sm:h-10 sm:w-auto sm:gap-1.5 sm:px-3"
+                >
+                  <Smartphone className="h-4 w-4" aria-hidden="true" />
+                  <span className="hidden text-xs font-semibold sm:inline">Phone scan</span>
+                </button>
+              )}
             </div>
             <p className="sr-only" aria-live="polite">
               {searchResults[selectedProductIndex]
@@ -3446,6 +3461,14 @@ export function PosTerminalPage() {
           setShowBarcodeDialog(false);
           void lookupBarcode(code);
         }}
+      />
+
+      <PhoneScanDialog
+        open={showPhoneScan}
+        onOpenChange={setShowPhoneScan}
+        mode="pos"
+        tenantId={tenantId}
+        onScan={(code) => void lookupBarcode(code)}
       />
 
       <Dialog open={showOrderTypeDialog} onOpenChange={setShowOrderTypeDialog}>
