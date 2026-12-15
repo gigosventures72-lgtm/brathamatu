@@ -241,6 +241,7 @@ export function PosSalesHistoryPage() {
     count: 0,
     credit_total: 0,
     returned: 0,
+    discount_total: 0,
   };
 
   const detail = detailQuery.data ?? null;
@@ -277,7 +278,7 @@ export function PosSalesHistoryPage() {
         }
       />
 
-      <div className="stagger grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-6">
+      <div className="stagger grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4 xl:grid-cols-7">
         <StatCard
           label="Sales value"
           value={formatMoney(salesStats.total)}
@@ -329,6 +330,13 @@ export function PosSalesHistoryPage() {
           value={salesStats.returned}
           loading={salesQuery.isLoading}
           to="/pos/sales?status=returned"
+        />
+        <StatCard
+          label="Discounts given"
+          value={formatMoney(salesStats.discount_total)}
+          hint="Across filtered sales"
+          loading={salesQuery.isLoading}
+          to="/pos/sales"
         />
       </div>
 
@@ -483,6 +491,7 @@ export function PosSalesHistoryPage() {
                 "Sale mode",
                 "Balance",
                 "Status",
+                "Discount",
                 "Total",
               ]}
             >
@@ -524,6 +533,15 @@ export function PosSalesHistoryPage() {
                   </td>
                   <td className="px-4 py-3">
                     <Badge tone={statusTone(sale.status)}>{sale.status.replaceAll("_", " ")}</Badge>
+                  </td>
+                  <td className="px-4 py-3">
+                    {(sale.discount_amount + (sale.loyalty_discount_amount ?? 0)) > 0.004 ? (
+                      <span className="font-medium text-emerald-700">
+                        -{formatMoney(sale.discount_amount + (sale.loyalty_discount_amount ?? 0), sale.currency)}
+                      </span>
+                    ) : (
+                      <span className="text-ws-faint">—</span>
+                    )}
                   </td>
                   <td className="px-4 py-3 font-medium">
                     {formatMoney(sale.total_amount, sale.currency)}

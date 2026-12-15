@@ -1192,6 +1192,7 @@ export interface PosSalePage {
     count: number;
     credit_total: number;
     returned: number;
+    discount_total: number;
   };
 }
 
@@ -1248,6 +1249,7 @@ export async function fetchPosSales(
       count: (stats.count as number) ?? 0,
       credit_total: (stats.credit_total as number) ?? 0,
       returned: (stats.returned as number) ?? 0,
+      discount_total: (stats.discount_total as number) ?? 0,
     },
   };
 }
