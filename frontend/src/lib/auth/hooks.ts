@@ -40,6 +40,7 @@ import {
   warehouseSchema,
   type AuditLog,
   type Branch,
+  type BranchOption,
   type CatalogueDeclaration,
   type CatalogueImport,
   type CatalogueInvoice,
@@ -326,6 +327,27 @@ export function useSwitchTenant() {
   return useMutation({
     mutationFn: async (tenantId: string) => {
       setStoredTenantId(tenantId);
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries();
+    },
+  });
+}
+
+/**
+ * Persist the caller's active branch for the current tenant (null = all
+ * branches), then refresh every cached query so branch-scoped views reload.
+ */
+export function useSwitchBranch(tenantId: string | null | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (branchId: string | null) => {
+      if (!tenantId) throw new Error("No active business selected.");
+      const result = await api.patch<{ active_branch: BranchOption | null }>(
+        `/tenants/${tenantId}/me/active-branch`,
+        { branch_id: branchId },
+      );
+      return result.active_branch ?? null;
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries();

@@ -15,6 +15,7 @@ use App\Models\Tenant;
 use App\Models\TenantActivity;
 use App\Models\UnitOfMeasure;
 use App\Models\User;
+use App\Models\UserBranchScope;
 use App\Models\Warehouse;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -293,6 +294,86 @@ class OrganisationStructureTest extends TestCase
             'registration_number' => 'PVT-2024-00123',
             'tax_pin' => 'P051234567X',
         ]);
+    }
+
+    public function test_member_can_switch_active_branch_and_clear_back_to_all_branches(): void
+    {
+        $tenant = Tenant::create(['name' => 'Acme Retail', 'status' => 'active']);
+        $owner = $this->memberOf($tenant);
+        Branch::create(['tenant_id' => $tenant->id, 'name' => 'Westlands']);
+        $cbd = Branch::create(['tenant_id' => $tenant->id, 'name' => 'CBD']);
+
+        $this->as($owner, $tenant)
+            ->patchJson("/api/v1/tenants/{$tenant->uuid}/me/active-branch", [
+                'branch_id' => $cbd->uuid,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.active_branch.id', $cbd->uuid)
+            ->assertJsonPath('data.active_branch.name', 'CBD');
+
+        $this->assertDatabaseHas('tenant_memberships', [
+            'tenant_id' => $tenant->id,
+            'user_id' => $owner->id,
+            'active_branch_id' => $cbd->id,
+        ]);
+
+        $this->as($owner, $tenant)
+            ->patchJson("/api/v1/tenants/{$tenant->uuid}/me/active-branch", [
+                'branch_id' => null,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.active_branch', null);
+
+        $this->assertDatabaseHas('tenant_memberships', [
+            'tenant_id' => $tenant->id,
+            'user_id' => $owner->id,
+            'active_branch_id' => null,
+        ]);
+    }
+
+    public function test_branch_switch_rejects_unavailable_and_out_of_scope_branches(): void
+    {
+        $tenant = Tenant::create(['name' => 'Acme Retail', 'status' => 'active']);
+        $owner = $this->memberOf($tenant);
+        $member = $this->memberOf($tenant, 'tenant-read-only');
+        $allowed = Branch::create(['tenant_id' => $tenant->id, 'name' => 'Westlands']);
+        $restricted = Branch::create(['tenant_id' => $tenant->id, 'name' => 'CBD']);
+        $inactive = Branch::create(['tenant_id' => $tenant->id, 'name' => 'Closed', 'status' => 'inactive']);
+        $otherTenant = Tenant::create(['name' => 'Other Co', 'status' => 'active']);
+        $foreign = Branch::create(['tenant_id' => $otherTenant->id, 'name' => 'Elsewhere']);
+
+        UserBranchScope::create([
+            'tenant_id' => $tenant->id,
+            'user_id' => $member->id,
+            'branch_id' => $allowed->id,
+        ]);
+
+        // Branch-scoped member cannot select a branch outside their scope.
+        $this->as($member, $tenant)
+            ->patchJson("/api/v1/tenants/{$tenant->uuid}/me/active-branch", [
+                'branch_id' => $restricted->uuid,
+            ])
+            ->assertForbidden();
+
+        // Inactive and foreign branches are unavailable to everyone.
+        $this->as($owner, $tenant)
+            ->patchJson("/api/v1/tenants/{$tenant->uuid}/me/active-branch", [
+                'branch_id' => $inactive->uuid,
+            ])
+            ->assertStatus(422);
+        $this->as($owner, $tenant)
+            ->patchJson("/api/v1/tenants/{$tenant->uuid}/me/active-branch", [
+                'branch_id' => $foreign->uuid,
+            ])
+            ->assertStatus(422);
+
+        // Scoped member can still pick an allowed branch.
+        $this->as($member, $tenant)
+            ->patchJson("/api/v1/tenants/{$tenant->uuid}/me/active-branch", [
+                'branch_id' => $allowed->uuid,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.active_branch.id', $allowed->uuid);
     }
 
     private function memberOf(Tenant $tenant, string $role = 'business-owner'): User

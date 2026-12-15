@@ -62,7 +62,12 @@ import {
 } from "lucide-react";
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ApiError } from "../lib/api/client";
-import { useCurrentUser, useLogout, useSwitchTenant } from "../lib/auth/hooks";
+import {
+  useCurrentUser,
+  useLogout,
+  useSwitchBranch,
+  useSwitchTenant,
+} from "../lib/auth/hooks";
 import { TENANT_STOCKTAKE_VIEW_PERMISSIONS } from "../lib/auth/permissions";
 import { formatOperatingMode } from "../lib/formatting";
 import { publicSiteUrl } from "../lib/publicSite";
@@ -850,6 +855,78 @@ function BrandLockup({ collapsed }: { collapsed: boolean }) {
 
 const SIDEBAR_SECTIONS_KEY = "brathamatu.sidebar.sections";
 
+/**
+ * Branch picker shown in the top bar and side nav. Reads the caller's branch
+ * list from /me (already scoped to their allowed branches) and persists the
+ * choice server-side so it follows the user across devices.
+ */
+function BranchSwitcher({
+  collapsed = false,
+  onExpand,
+}: {
+  collapsed?: boolean;
+  onExpand?: () => void;
+}) {
+  const { data: user } = useCurrentUser();
+  const tenantId = user?.current_tenant?.id ?? null;
+  const switchBranch = useSwitchBranch(tenantId);
+  const tenant = user?.current_tenant ?? null;
+  const branches = tenant?.branches ?? [];
+  const activeBranch = tenant?.active_branch ?? null;
+
+  if (!tenant || branches.length === 0) return null;
+
+  const currentName = activeBranch?.name ?? "All branches";
+
+  if (collapsed) {
+    return (
+      <button
+        type="button"
+        onClick={onExpand}
+        title={`Branch: ${currentName} — expand menu to switch`}
+        aria-label={`Branch: ${currentName}. Expand menu to switch branch.`}
+        className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl border border-ws-line bg-ws-surface text-ws-muted transition hover:border-ws-info/40 hover:text-ws-text"
+      >
+        <Building2 className="h-4 w-4" aria-hidden="true" />
+      </button>
+    );
+  }
+
+  // A single branch with nothing selected needs no picker — show context only.
+  if (branches.length === 1 && !activeBranch) {
+    return (
+      <div className="flex items-center gap-2 rounded-xl border border-ws-line bg-ws-surface px-3 py-2 text-sm text-ws-muted">
+        <Building2 className="h-4 w-4 shrink-0 text-ws-faint" aria-hidden="true" />
+        <span className="min-w-0 flex-1 truncate font-medium text-ws-text">
+          {branches[0].name}
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <label className="flex items-center gap-2 rounded-xl border border-ws-line bg-ws-surface px-3 py-2 text-sm text-ws-muted transition-colors focus-within:border-ws-gold/50">
+      <Building2 className="h-4 w-4 shrink-0 text-ws-faint" aria-hidden="true" />
+      <span className="sr-only">Active branch</span>
+      <select
+        aria-label="Active branch"
+        className="w-full min-w-0 bg-transparent text-sm font-medium text-ws-text outline-none"
+        value={activeBranch?.id ?? ""}
+        disabled={switchBranch.isPending}
+        onChange={(event) => switchBranch.mutate(event.target.value || null)}
+      >
+        <option value="">All branches</option>
+        {branches.map((branch) => (
+          <option key={branch.id} value={branch.id}>
+            {branch.name}
+            {branch.is_default ? " (HQ)" : ""}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 export function Sidebar({
   sections,
   pathname,
@@ -1000,6 +1077,10 @@ export function Sidebar({
           </label>
         </div>
       )}
+
+      <div className={collapsed ? "px-3 pb-2" : "px-4 pb-2"}>
+        <BranchSwitcher collapsed={collapsed} onExpand={onToggle} />
+      </div>
 
       <nav
         aria-label="Main"
@@ -1757,6 +1838,12 @@ export function AppShell({
                   Ctrl K
                 </kbd>
               </button>
+
+              {currentTenant && (
+                <div className="hidden w-36 md:block lg:w-44 xl:w-52">
+                  <BranchSwitcher />
+                </div>
+              )}
 
               {((user?.tenants.length ?? 0) > 1 ||
                 ((user?.tenants.length ?? 0) > 0 && !currentTenant)) && (

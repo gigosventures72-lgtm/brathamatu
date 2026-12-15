@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Models\Branch;
 use App\Models\Permission;
 use App\Models\User;
 use App\Services\Tenancy\TenantContext;
@@ -22,7 +23,7 @@ final class UserResource extends JsonResource
 
         $roles = $this->roles()->get();
         $memberships = $this->memberships()
-            ->with('tenant')
+            ->with(['tenant', 'activeBranch'])
             ->where('status', 'active')
             ->get();
 
@@ -34,6 +35,21 @@ final class UserResource extends JsonResource
                 && in_array($role->slug, ['customer-portal', 'supplier-portal'], true))
             ?->slug;
         $portalType = $portalType === 'customer-portal' ? 'customer' : ($portalType === 'supplier-portal' ? 'supplier' : null);
+
+        $currentMembership = $currentTenantId === null
+            ? null
+            : $memberships->firstWhere('tenant_id', $currentTenantId);
+
+        $branches = collect();
+        if ($currentTenantId !== null) {
+            $scopeIds = $this->branchScopeIds($currentTenantId);
+            $branches = Branch::query()
+                ->where('tenant_id', $currentTenantId)
+                ->where('status', 'active')
+                ->when($scopeIds !== null, fn ($query) => $query->whereIn('id', $scopeIds))
+                ->orderBy('name')
+                ->get(['id', 'uuid', 'name', 'code', 'is_default']);
+        }
 
         $tenants = $memberships
             ->map(fn ($membership) => [
@@ -76,6 +92,20 @@ final class UserResource extends JsonResource
                 'name' => $currentTenant->name,
                 'operating_mode' => $currentTenant->operating_mode,
                 'requested_modules' => $currentTenant->requestedModules(),
+                'active_branch' => $currentMembership?->activeBranch === null ? null : [
+                    'id' => $currentMembership->activeBranch->uuid,
+                    'name' => $currentMembership->activeBranch->name,
+                    'code' => $currentMembership->activeBranch->code,
+                    'is_default' => (bool) $currentMembership->activeBranch->is_default,
+                ],
+                'branches' => $branches
+                    ->map(fn (Branch $branch) => [
+                        'id' => $branch->uuid,
+                        'name' => $branch->name,
+                        'code' => $branch->code,
+                        'is_default' => (bool) $branch->is_default,
+                    ])
+                    ->values(),
             ] : null,
         ];
     }

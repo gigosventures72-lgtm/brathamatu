@@ -89,8 +89,8 @@ use App\Http\Controllers\Api\V1\PublicArticleController;
 use App\Http\Controllers\Api\V1\PublicFormController;
 use App\Http\Controllers\Api\V1\PublicVitalsController;
 use App\Http\Controllers\Api\V1\Tenant\AdaptiveStocktakeProfileController;
-use App\Http\Controllers\Api\V1\Tenant\BranchController;
 use App\Http\Controllers\Api\V1\Tenant\BarcodeController;
+use App\Http\Controllers\Api\V1\Tenant\BranchController;
 use App\Http\Controllers\Api\V1\Tenant\CatalogueController;
 use App\Http\Controllers\Api\V1\Tenant\CatalogueDeclarationController;
 use App\Http\Controllers\Api\V1\Tenant\CatalogueImportController;
@@ -333,6 +333,7 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/tenants/{tenant:uuid}/roles', [TenantRoleController::class, 'index']);
 
         Route::get('/tenants/{tenant:uuid}/branches', [BranchController::class, 'index']);
+        Route::patch('/tenants/{tenant:uuid}/me/active-branch', [BranchController::class, 'updateActiveBranch']);
         Route::post('/tenants/{tenant:uuid}/branches', [BranchController::class, 'store']);
         Route::patch('/tenants/{tenant:uuid}/branches/{branch:uuid}', [BranchController::class, 'update']);
         Route::delete('/tenants/{tenant:uuid}/branches/{branch:uuid}', [BranchController::class, 'destroy']);

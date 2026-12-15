@@ -194,6 +194,17 @@ export function PosTerminalPage() {
   const markAllNotificationsRead = useMarkAllNotificationsRead();
 
   const terminals = terminalsQuery.data ?? [];
+  // When a branch is active in the workspace switcher, prefer that branch's
+  // terminals (plus unassigned ones). If none match, fall back to all so the
+  // till is never stranded.
+  const activeBranchId = user?.current_tenant?.active_branch?.id ?? null;
+  const visibleTerminals = useMemo(() => {
+    if (!activeBranchId) return terminals;
+    const scoped = terminals.filter(
+      (terminal) => !terminal.branch_id || terminal.branch_id === activeBranchId,
+    );
+    return scoped.length > 0 ? scoped : terminals;
+  }, [terminals, activeBranchId]);
   const shifts = shiftsQuery.data?.shifts ?? [];
   const industryCategories = taxonomyQuery.data?.categories ?? [];
 
@@ -360,7 +371,8 @@ export function PosTerminalPage() {
     return () => window.clearTimeout(timeout);
   }, [receiptPrintedAt]);
 
-  const activeTerminal = terminals.find((terminal) => terminal.id === terminalId) ?? terminals[0];
+  const activeTerminal =
+    visibleTerminals.find((terminal) => terminal.id === terminalId) ?? visibleTerminals[0];
   const posHours = activeTerminal?.operating_hours;
   const posClosed = Boolean(posHours?.enabled && !posHours.open);
   const activeSettings =
@@ -540,10 +552,10 @@ export function PosTerminalPage() {
   const closeShiftMutation = useClosePosShift(tenantId);
 
   useEffect(() => {
-    if (!terminalId && terminals.length > 0) {
-      setTerminalId(terminals[0].id);
+    if (!terminalId && visibleTerminals.length > 0) {
+      setTerminalId(visibleTerminals[0].id);
     }
-  }, [terminalId, terminals]);
+  }, [terminalId, visibleTerminals]);
 
   const subtotal = cart.reduce(
     (sum, line) =>
@@ -1637,7 +1649,7 @@ export function PosTerminalPage() {
           </span>
         </div>
 
-        {terminals.length > 0 && (
+        {visibleTerminals.length > 0 && (
           <div className="flex items-center gap-1.5">
             <span className="hidden text-[10px] font-bold uppercase tracking-wide text-slate-400 xl:inline">
               Terminal
@@ -1650,7 +1662,7 @@ export function PosTerminalPage() {
               onChange={(event) => setTerminalId(event.target.value)}
               className="h-9 w-28 truncate rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 outline-none transition hover:border-slate-300 focus:border-amber-400 sm:w-36 xl:w-44"
             >
-              {terminals.map((terminal) => (
+              {visibleTerminals.map((terminal) => (
                 <option key={terminal.id} value={terminal.id}>
                   {terminal.name}
                 </option>

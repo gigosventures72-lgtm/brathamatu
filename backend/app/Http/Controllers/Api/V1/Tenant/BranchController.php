@@ -38,6 +38,52 @@ final class BranchController extends Controller
         return ApiResponse::success($query->get()->map(fn (Branch $branch) => $this->payload($branch))->values());
     }
 
+    /**
+     * Set the caller's active branch for this tenant. Any active member may
+     * switch, but branch-scoped users can only pick branches inside their
+     * scope. A null branch_id means "all branches" (unscoped workspace view).
+     */
+    public function updateActiveBranch(Request $request, Tenant $tenant): JsonResponse
+    {
+        abort_unless($request->user()?->isMemberOf($tenant), 403, 'You are not a member of this organisation.');
+
+        $data = $request->validate([
+            'branch_id' => ['nullable', 'string', 'max:64'],
+        ]);
+
+        $membership = $request->user()->memberships()
+            ->where('tenant_id', $tenant->id)
+            ->where('status', 'active')
+            ->firstOrFail();
+
+        $branchId = $data['branch_id'] ?? null;
+        $branch = null;
+
+        if ($branchId !== null) {
+            $branch = Branch::query()
+                ->where('tenant_id', $tenant->id)
+                ->where('uuid', $branchId)
+                ->where('status', 'active')
+                ->first();
+
+            abort_if($branch === null, 422, 'That branch is not available for this workspace.');
+
+            $scopeIds = $request->user()->branchScopeIds($tenant->id);
+            abort_if($scopeIds !== null && ! in_array($branch->id, $scopeIds, true), 403, 'You are not assigned to that branch.');
+        }
+
+        $membership->update(['active_branch_id' => $branch?->id]);
+
+        return ApiResponse::success([
+            'active_branch' => $branch === null ? null : [
+                'id' => $branch->uuid,
+                'name' => $branch->name,
+                'code' => $branch->code,
+                'is_default' => (bool) $branch->is_default,
+            ],
+        ]);
+    }
+
     public function store(
         Request $request,
         Tenant $tenant,

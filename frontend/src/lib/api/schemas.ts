@@ -17,11 +17,21 @@ export const tenantSummarySchema = z.object({
 });
 export type TenantSummary = z.infer<typeof tenantSummarySchema>;
 
+export const branchOptionSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  code: z.string().nullable().optional(),
+  is_default: z.boolean().default(false),
+});
+export type BranchOption = z.infer<typeof branchOptionSchema>;
+
 export const currentTenantSchema = z.object({
   id: z.string(),
   name: z.string(),
   operating_mode: z.string(),
   requested_modules: z.array(z.enum(["pos", "stocktaking"])).default(["stocktaking"]),
+  active_branch: branchOptionSchema.nullable().default(null),
+  branches: z.array(branchOptionSchema).default([]),
 });
 export type CurrentTenant = z.infer<typeof currentTenantSchema>;
 
