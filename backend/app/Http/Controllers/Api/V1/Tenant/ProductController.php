@@ -15,6 +15,7 @@ use App\Models\Tenant;
 use App\Models\UnitConversion;
 use App\Services\Audit\AuditLogger;
 use App\Services\Catalogue\ActivityCatalogueService;
+use App\Services\Catalogue\BarcodeGenerator;
 use App\Services\Catalogue\CatalogueVersionService;
 use App\Services\Catalogue\UnitService;
 use App\Support\ApiResponse;
@@ -177,6 +178,7 @@ final class ProductController extends Controller
         CatalogueVersionService $versions,
         AuditLogger $audit,
         ActivityCatalogueService $activityCatalogue,
+        BarcodeGenerator $barcodeGenerator,
     ): JsonResponse {
         $this->assertCan($request, $tenant, 'catalogue.create');
 
@@ -185,6 +187,7 @@ final class ProductController extends Controller
             'sku' => ['required', 'string', 'max:80', Rule::unique('product_variants', 'sku')->where('tenant_id', $tenant->id)],
             'variant_name' => ['nullable', 'string', 'max:120'],
             'barcode' => ['nullable', 'string', 'max:80', Rule::unique('product_barcodes', 'barcode')->where('tenant_id', $tenant->id)],
+            'generate_barcode' => ['nullable', 'boolean'],
             'barcode_type' => ['nullable', Rule::in(['ean13', 'upc', 'code128', 'internal'])],
             'brand' => ['nullable', 'string', 'max:120'],
             'category' => ['nullable', 'string', 'max:120'],
@@ -233,7 +236,7 @@ final class ProductController extends Controller
             ]);
         }
 
-        $product = DB::transaction(function () use ($data, $request, $tenant, $units, $versions): Product {
+        $product = DB::transaction(function () use ($data, $request, $tenant, $units, $versions, $barcodeGenerator): Product {
             $category = $this->resolveCategory($tenant, $data['category_id'] ?? null, $data['category'] ?? null);
 
             $product = Product::create([
@@ -292,6 +295,8 @@ final class ProductController extends Controller
                     'type' => $data['barcode_type'] ?? 'internal',
                     'is_primary' => true,
                 ]);
+            } elseif ($data['generate_barcode'] ?? false) {
+                $barcodeGenerator->generateForVariant($variant);
             }
 
             $catalogue = $this->catalogueFor($tenant, $request->user()->id);
@@ -608,6 +613,7 @@ final class ProductController extends Controller
         UnitService $units,
         CatalogueVersionService $versions,
         AuditLogger $audit,
+        BarcodeGenerator $barcodeGenerator,
     ): JsonResponse {
         $this->assertCan($request, $tenant, 'catalogue.create');
         $this->assertBelongsToTenant($tenant, $product);
@@ -623,6 +629,7 @@ final class ProductController extends Controller
             'selling_price' => ['required', 'numeric', 'gt:0'],
             'barcode' => ['nullable', 'string', 'max:80', Rule::unique('product_barcodes', 'barcode')->where('tenant_id', $tenant->id)],
             'barcode_type' => ['nullable', Rule::in(['ean13', 'upc', 'code128', 'internal'])],
+            'generate_barcode' => ['nullable', 'boolean'],
         ]);
 
         if (! empty($data['packaging_unit']) && empty($data['packaging_factor'])) {
@@ -631,7 +638,7 @@ final class ProductController extends Controller
             ]);
         }
 
-        $variant = DB::transaction(function () use ($data, $request, $tenant, $product, $units, $versions): ProductVariant {
+        $variant = DB::transaction(function () use ($data, $request, $tenant, $product, $units, $versions, $barcodeGenerator): ProductVariant {
             $baseUnit = $units->ensure($tenant->id, $data['base_unit'] ?? 'piece');
             $packagingUnit = ! empty($data['packaging_unit'])
                 ? $units->ensure($tenant->id, $data['packaging_unit'])
@@ -675,6 +682,8 @@ final class ProductController extends Controller
                     'type' => $data['barcode_type'] ?? 'internal',
                     'is_primary' => $product->variants()->count() === 1,
                 ]);
+            } elseif ($data['generate_barcode'] ?? false) {
+                $barcodeGenerator->generateForVariant($variant);
             }
 
             $catalogue = $this->catalogueFor($tenant, $request->user()->id);

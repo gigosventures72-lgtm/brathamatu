@@ -292,6 +292,7 @@ final class CatalogueImportController extends Controller
 
         $data = $request->validate([
             'duplicate_strategy' => ['nullable', Rule::in(['skip', 'update'])],
+            'generate_barcodes' => ['nullable', 'boolean'],
         ]);
 
         if (! in_array($catalogueImport->status, ['ready', 'failed'], true)) {
@@ -303,13 +304,15 @@ final class CatalogueImportController extends Controller
         }
 
         $strategy = $data['duplicate_strategy'] ?? 'skip';
+        $generateBarcodes = $data['generate_barcodes'] ?? false;
 
         $catalogueImport->forceFill(['status' => 'committing'])->save();
 
-        CommitCatalogueImport::dispatch($catalogueImport->id, $request->user()->id, $strategy);
+        CommitCatalogueImport::dispatch($catalogueImport->id, $request->user()->id, $strategy, $generateBarcodes);
 
         $audit->log('catalogue.import.commit_queued', $catalogueImport, null, null, [
             'duplicate_strategy' => $strategy,
+            'generate_barcodes' => $generateBarcodes,
             'total_rows' => $catalogueImport->total_rows,
         ], $tenant->id);
 

@@ -1180,6 +1180,7 @@ export interface ProductInput {
   variant_name?: string | null;
   barcode?: string | null;
   barcode_type?: string | null;
+  generate_barcode?: boolean;
   brand?: string | null;
   category?: string | null;
   category_id?: string | null;
@@ -1354,6 +1355,7 @@ export function useCreateProductVariant(tenantId: string | undefined) {
         selling_price: number;
         barcode?: string | null;
         barcode_type?: string | null;
+        generate_barcode?: boolean;
       };
     }) =>
       productSchema.parse(
@@ -1577,10 +1579,18 @@ export function useCommitCatalogueImport(tenantId: string | undefined) {
   const invalidate = useCatalogueInvalidator(tenantId);
   return useMutation({
     meta: { successMessage: "Import started — processing in the background" },
-    mutationFn: async ({ importId, strategy }: { importId: string; strategy: "skip" | "update" }) =>
+    mutationFn: async ({
+      importId,
+      strategy,
+      generateBarcodes,
+    }: {
+      importId: string;
+      strategy: "skip" | "update";
+      generateBarcodes?: boolean;
+    }) =>
       api.post<{ import: CatalogueImport }>(
         `/tenants/${tenantId}/catalogue/imports/${importId}/commit`,
-        { duplicate_strategy: strategy },
+        { duplicate_strategy: strategy, generate_barcodes: generateBarcodes ?? false },
       ),
     onSuccess: invalidate,
   });

@@ -2,7 +2,6 @@
 
 namespace App\Services\Catalogue;
 
-use App\Models\Product;
 use App\Models\ProductBarcode;
 use App\Models\ProductVariant;
 use App\Models\Tenant;
@@ -10,33 +9,29 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Auto-generate barcodes for products and variants. Generates sequential
- * EAN-13-compatible numeric codes that are unique within the tenant.
+ * numeric codes that are unique within the tenant (GS1 internal-use range).
  */
 final class BarcodeGenerator
 {
-    private const PREFIX = '2'; // Internal-use prefix (GS1 2xx range)
-    private const MIN_LENGTH = 8;
-    private const MAX_LENGTH = 13;
-
     /**
      * Generate and assign barcodes to all variants in a tenant that lack
      * a primary barcode. Returns the count of barcodes generated.
      */
-    public function generateForTenant(Tenant $tenant): int
+    public function generateForTenant(Tenant|int $tenant): int
     {
-        $nextSequence = $this->nextSequence($tenant);
+        $tenantId = $tenant instanceof Tenant ? $tenant->id : $tenant;
+        $nextSequence = $this->nextSequence($tenantId);
         $count = 0;
 
         ProductVariant::query()
-            ->where('tenant_id', $tenant->id)
+            ->where('tenant_id', $tenantId)
             ->where('status', 'active')
             ->whereDoesntHave('barcodes', fn ($q) => $q->where('is_primary', true))
-            ->with('product')
-            ->chunkById(200, function ($variants) use ($tenant, &$nextSequence, &$count) {
+            ->chunkById(200, function ($variants) use ($tenantId, &$nextSequence, &$count) {
                 foreach ($variants as $variant) {
-                    $barcode = $this->makeBarcode($nextSequence++);
+                    $barcode = $this->makeBarcode($tenantId, $nextSequence++);
                     ProductBarcode::create([
-                        'tenant_id' => $tenant->id,
+                        'tenant_id' => $tenantId,
                         'variant_id' => $variant->id,
                         'barcode' => $barcode,
                         'is_primary' => true,
@@ -58,11 +53,12 @@ final class BarcodeGenerator
             return null;
         }
 
-        $nextSequence = $this->nextSequence($variant->tenant);
-        $barcode = $this->makeBarcode($nextSequence);
+        $tenantId = $variant->tenant_id;
+        $nextSequence = $this->nextSequence($tenantId);
+        $barcode = $this->makeBarcode($tenantId, $nextSequence);
 
         ProductBarcode::create([
-            'tenant_id' => $variant->tenant_id,
+            'tenant_id' => $tenantId,
             'variant_id' => $variant->id,
             'barcode' => $barcode,
             'is_primary' => true,
@@ -73,40 +69,39 @@ final class BarcodeGenerator
 
     /**
      * Determine the next sequence number for a tenant based on existing
-     * barcodes. Formats as tenant-prefixed for isolation.
+     * barcodes that match the tenant-prefixed pattern.
      */
-    private function nextSequence(Tenant $tenant): int
+    private function nextSequence(int $tenantId): int
     {
-        $prefix = (string) $tenant->id;
-        $max = (int) DB::table('product_barcodes')
-            ->where('tenant_id', $tenant->id)
-            ->where('barcode', 'like', "{$prefix}%")
-            ->selectRaw('MAX(CAST(SUBSTRING(barcode, CHAR_LENGTH(?) + 1) AS UNSIGNED))', [$prefix])
-            ->value('max') ?? 0;
+        $prefix = $tenantId.'-';
+        $max = 0;
+
+        // Portable across MySQL and SQLite: pluck generated codes and take
+        // the max suffix in PHP. Only tenant-prefixed codes match this
+        // pattern, so the set stays small relative to the full barcode table.
+        DB::table('product_barcodes')
+            ->where('tenant_id', $tenantId)
+            ->where('barcode', 'like', $prefix.'%')
+            ->orderBy('id')
+            ->chunk(1000, function ($rows) use ($prefix, &$max) {
+                foreach ($rows as $row) {
+                    $suffix = substr($row->barcode, strlen($prefix));
+                    if (ctype_digit($suffix)) {
+                        $max = max($max, (int) $suffix);
+                    }
+                }
+            });
 
         return $max + 1;
     }
 
     /**
-     * Format a sequence number into a tenant-scoped EAN-13-compatible barcode.
-     * Example: tenant_id=5, sequence=123 → "5000000000123" (8-digit numeric + prefix)
+     * Format a sequence number into a tenant-scoped barcode.
+     * Format: {tenantId}-{8-digit-sequence} (e.g., "5-00000001")
+     * Tenant-prefixed for collision isolation; readable and scannable.
      */
-    private function makeBarcode(int $sequence): string
+    private function makeBarcode(int $tenantId, int $sequence): string
     {
-        $tenantId = (int) DB::selectOne('SELECT last_insert_id() as id')->id ?? 0;
-        $prefix = (string) $tenantId;
-
-        $body = str_pad((string) $sequence, self::MAX_LENGTH - 1, '0', STR_PAD_LEFT);
-        $base = self::PREFIX . $prefix . $body;
-
-        if (strlen($base) < self::MAX_LENGTH) {
-            $base = str_pad($base, self::MAX_LENGTH, '0', STR_PAD_LEFT);
-        }
-
-        if (strlen($base) > self::MAX_LENGTH) {
-            $base = substr($base, -self::MAX_LENGTH);
-        }
-
-        return $base;
+        return $tenantId.'-'.str_pad((string) $sequence, 8, '0', STR_PAD_LEFT);
     }
 }

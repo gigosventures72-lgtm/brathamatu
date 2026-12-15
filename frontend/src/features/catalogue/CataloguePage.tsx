@@ -57,6 +57,9 @@ import {
   DialogTitle,
 } from "../../components/ui/dialog";
 import { CatalogueSetupCard } from "./CatalogueSetupCard";
+import { buildBarcodeLabelsSheetHtml } from "../../lib/documents/barcodeLabel";
+import { printReceiptDocument, resolvePosDevices } from "../../lib/pos/deviceConfig";
+import { usePosDevicesConfig } from "../../lib/pos/hooks";
 
 function describeError(error: unknown): string {
   if (error instanceof ApiError) {
@@ -106,6 +109,120 @@ const initialProductValues = {
 const defaultDeclaration =
   "I declare that the product catalogue listed in this stock-taking account is complete, accurate and up to date as at the date of this declaration, and that every sellable SKU and barcode has been included.";
 
+function LabelPrintDialog({
+  tenantId,
+  product,
+  onClose,
+}: {
+  tenantId: string;
+  product: Product;
+  onClose: () => void;
+}) {
+  const devicesQuery = usePosDevicesConfig(tenantId);
+  const deviceConfig = resolvePosDevices(devicesQuery.data);
+  const variants = product.variants.length > 0 ? product.variants : [null];
+  const [selected, setSelected] = useState<Set<number>>(
+    () => new Set(variants.map((_, index) => index)),
+  );
+  const [copies, setCopies] = useState(1);
+  const [printing, setPrinting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  function toggle(index: number) {
+    setSelected((current) => {
+      const next = new Set(current);
+      if (next.has(index)) next.delete(index);
+      else next.add(index);
+      return next;
+    });
+  }
+
+  async function print() {
+    setPrinting(true);
+    setError(null);
+    try {
+      const items = [...selected].map((variantIndex) => ({
+        product,
+        variantIndex,
+        copies,
+      }));
+      const html = buildBarcodeLabelsSheetHtml(items, {
+        paperWidthMm: deviceConfig.printer.paper_width_mm,
+      });
+      const outcome = await printReceiptDocument("Barcode labels", html, deviceConfig);
+      if (outcome === "skipped") {
+        setError("Printing is disabled in POS device settings.");
+        return;
+      }
+      onClose();
+    } finally {
+      setPrinting(false);
+    }
+  }
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Print barcode labels</DialogTitle>
+          <DialogDescription>
+            {product.name} — select variants and how many labels each.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4">
+          {error && <Alert kind="error">{error}</Alert>}
+          <div className="space-y-2">
+            {variants.map((variant, index) => {
+              const barcode =
+                variant?.barcodes.find((b) => b.is_primary)?.barcode ??
+                variant?.barcodes[0]?.barcode ??
+                product.barcode ??
+                "";
+              const label = variant?.name ?? product.variant_name ?? product.name;
+              return (
+                <label
+                  key={variant?.id ?? "base"}
+                  className="flex items-center gap-3 rounded-lg border border-gray-200 px-3 py-2 text-sm"
+                >
+                  <input
+                    type="checkbox"
+                    checked={selected.has(index)}
+                    onChange={() => toggle(index)}
+                    className="h-4 w-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium text-gray-900">{label}</span>
+                    <span className="block font-mono text-xs text-gray-500">
+                      {barcode || "No barcode — run Generate barcodes first"}
+                    </span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+          <Field
+            label="Copies per variant"
+            name="label_copies"
+            type="number"
+            min={1}
+            max={99}
+            value={String(copies)}
+            onChange={(event) => setCopies(Math.max(1, Math.min(99, Number(event.target.value) || 1)))}
+          />
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button onClick={print} loading={printing} disabled={selected.size === 0}>
+              Print labels
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function ProductsPanel({
   tenantId,
   canCreate,
@@ -149,6 +266,8 @@ function ProductsPanel({
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<string | null>(null);
+  const [labelProduct, setLabelProduct] = useState<Product | null>(null);
+  const [autoBarcode, setAutoBarcode] = useState(true);
 
   function set(key: keyof typeof values, value: string) {
     setValues((current) => ({ ...current, [key]: value }));
@@ -167,6 +286,7 @@ function ProductsPanel({
         brand: values.brand || null,
         category: values.category || null,
         barcode: values.barcode || null,
+        generate_barcode: autoBarcode && !values.barcode,
         base_unit: values.base_unit || "piece",
         packaging_unit: values.packaging_unit || null,
         packaging_factor: values.packaging_factor ? Number(values.packaging_factor) : null,
@@ -370,6 +490,12 @@ function ProductsPanel({
                           >
                             Open
                           </Link>
+                          <Button
+                            variant="secondary"
+                            onClick={() => setLabelProduct(product)}
+                          >
+                            Labels
+                          </Button>
                           {canUpdate && product.status === "discontinued" && (
                             <Button
                               variant="secondary"
@@ -527,6 +653,15 @@ function ProductsPanel({
                   error={fieldErrors.barcode}
                   onChange={(e) => set("barcode", e.target.value)}
                 />
+                <label className="flex items-center gap-2 self-end pb-2 text-sm font-medium text-gray-700">
+                  <input
+                    type="checkbox"
+                    checked={autoBarcode}
+                    onChange={(e) => setAutoBarcode(e.target.checked)}
+                    className="h-4 w-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+                  />
+                  Auto-generate barcode if left blank
+                </label>
                 <Select
                   label="Base unit"
                   name="product_base_unit"
@@ -745,6 +880,14 @@ function ProductsPanel({
           </Card>
         </div>
       )}
+
+      {labelProduct && (
+        <LabelPrintDialog
+          tenantId={tenantId}
+          product={labelProduct}
+          onClose={() => setLabelProduct(null)}
+        />
+      )}
     </div>
   );
 }
@@ -755,6 +898,7 @@ function ImportDetail({ tenantId, importId }: { tenantId: string; importId: stri
   const commit = useCommitCatalogueImport(tenantId);
   const [mapping, setMapping] = useState<Record<string, string>>({});
   const [strategy, setStrategy] = useState<"skip" | "update">("skip");
+  const [generateBarcodes, setGenerateBarcodes] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
@@ -926,6 +1070,15 @@ function ImportDetail({ tenantId, importId }: { tenantId: string; importId: stri
               <option value="skip">Skip the imported row</option>
               <option value="update">Update the existing product</option>
             </Select>
+            <label className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700">
+              <input
+                type="checkbox"
+                checked={generateBarcodes}
+                onChange={(event) => setGenerateBarcodes(event.target.checked)}
+                className="h-4 w-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+              />
+              Auto-generate barcodes for products missing them
+            </label>
             <Button
               loading={commit.isPending}
               onClick={() => {
@@ -936,7 +1089,7 @@ function ImportDetail({ tenantId, importId }: { tenantId: string; importId: stri
                   return;
                 }
                 commit.mutate(
-                  { importId: item.id, strategy },
+                  { importId: item.id, strategy, generateBarcodes },
                   {
                     onSuccess: () =>
                       setNotice(

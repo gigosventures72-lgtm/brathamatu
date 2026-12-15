@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Models\CatalogueImport;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
+use App\Services\Catalogue\BarcodeGenerator;
 use App\Services\Catalogue\CatalogueImportProcessor;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -22,6 +23,7 @@ class CommitCatalogueImport implements ShouldQueue
         public int $importId,
         public ?int $userId,
         public string $strategy,
+        public bool $generateBarcodes = false,
     ) {}
 
     /**
@@ -46,6 +48,15 @@ class CommitCatalogueImport implements ShouldQueue
         $user = $this->userId !== null ? User::find($this->userId) : null;
 
         $version = $processor->commit($import, $this->strategy, $user);
+
+        if ($this->generateBarcodes) {
+            $tenantId = $import->tenant_id;
+            $generated = app(BarcodeGenerator::class)->generateForTenant($tenantId);
+            app(AuditLogger::class)->log('catalogue.import.barcodes_generated', $import, null, null, [
+                'generated' => $generated,
+                'source' => $import->original_name,
+            ], $tenantId, $this->userId);
+        }
 
         app(AuditLogger::class)->log('catalogue.import.committed', $import, null, null, [
             'version_number' => $version->version_number,

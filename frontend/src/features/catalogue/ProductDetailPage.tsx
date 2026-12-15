@@ -506,6 +506,7 @@ function AddVariantForm({ tenantId, product }: { tenantId: string; product: Prod
     cost_price: "",
     barcode: "",
   });
+  const [autoBarcode, setAutoBarcode] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const set = (key: keyof typeof values) => (event: { target: { value: string } }) =>
@@ -528,6 +529,7 @@ function AddVariantForm({ tenantId, product }: { tenantId: string; product: Prod
                 selling_price: Number(values.selling_price),
                 cost_price: values.cost_price.trim() === "" ? null : Number(values.cost_price),
                 barcode: values.barcode.trim() || null,
+                generate_barcode: autoBarcode && !values.barcode.trim(),
               },
             },
             {
@@ -624,6 +626,15 @@ function AddVariantForm({ tenantId, product }: { tenantId: string; product: Prod
             onChange={set("barcode")}
           />
         </div>
+        <label className="flex items-center gap-2 text-sm font-medium text-gray-700">
+          <input
+            type="checkbox"
+            checked={autoBarcode}
+            onChange={(event) => setAutoBarcode(event.target.checked)}
+            className="h-4 w-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+          />
+          Auto-generate barcode if left blank
+        </label>
         <Button type="submit" variant="secondary" loading={createVariant.isPending}>
           Add variant
         </Button>
