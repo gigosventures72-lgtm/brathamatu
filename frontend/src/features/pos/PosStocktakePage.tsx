@@ -42,7 +42,9 @@ export function PosStocktakePage() {
   const tenantId = user?.current_tenant?.id;
 
   const eligibilityQuery = useFetchPosStocktakeEligibility(tenantId);
-  const jobsQuery = usePosStocktakeJobs(tenantId);
+  const [jobsPage, setJobsPage] = useState(1);
+  const JOBS_PER_PAGE = 50;
+  const jobsQuery = usePosStocktakeJobs(tenantId, jobsPage, JOBS_PER_PAGE);
   const commission = useCommissionStocktake(tenantId);
   const authorize = useAuthorizeStocktakeJob(tenantId);
   const decline = useDeclineStocktakeJob(tenantId);
@@ -58,7 +60,14 @@ export function PosStocktakePage() {
   const [error, setError] = useState<string | null>(null);
 
   const eligibility = eligibilityQuery.data;
-  const jobs = jobsQuery.data ?? [];
+  const jobsPageData = jobsQuery.data;
+  const jobs = jobsPageData?.jobs ?? [];
+  const jobsPagination = jobsPageData?.pagination ?? {
+    current_page: 1,
+    per_page: JOBS_PER_PAGE,
+    total: 0,
+    last_page: 1,
+  };
   const existingOpen = eligibility?.existing_commissioned_jobs ?? 0;
   const canCommission = Boolean(eligibility?.can_commission) && existingOpen === 0;
 
@@ -252,7 +261,7 @@ export function PosStocktakePage() {
         </div>
 
         <div className="lg:col-span-8" id="commissions" style={{ scrollMarginTop: 80 }}>
-          <Card title={`POS commissions (${jobs.length})`}>
+          <Card title={`POS commissions (${jobsPagination.total})`}>
             {jobs.length === 0 ? (
               <p className="py-8 text-center text-sm text-gray-500">
                 No POS commissions yet — raise one from the form.
@@ -340,6 +349,30 @@ export function PosStocktakePage() {
                     )}
                   </div>
                 ))}
+              </div>
+            )}
+            {jobsPagination.last_page > 1 && (
+              <div className="mt-4 flex items-center justify-between text-xs text-gray-500">
+                <span>
+                  Page {jobsPagination.current_page} of {jobsPagination.last_page} ·{" "}
+                  {jobsPagination.total} commissions
+                </span>
+                <div className="flex gap-2">
+                  <Button
+                    variant="secondary"
+                    disabled={jobsPagination.current_page <= 1}
+                    onClick={() => setJobsPage(jobsPagination.current_page - 1)}
+                  >
+                    Previous
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    disabled={jobsPagination.current_page >= jobsPagination.last_page}
+                    onClick={() => setJobsPage(jobsPagination.current_page + 1)}
+                  >
+                    Next
+                  </Button>
+                </div>
               </div>
             )}
           </Card>

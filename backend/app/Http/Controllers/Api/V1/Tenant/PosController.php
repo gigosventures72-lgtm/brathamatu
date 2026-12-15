@@ -343,7 +343,17 @@ final class PosController extends Controller
             $filters['user_id'] = $request->user()->id;
         }
 
-        return ApiResponse::success($pos->listCashDifferences($tenant, $filters));
+        $perPage = min(max((int) $request->integer('per_page', 50), 1), 100);
+        $result = $pos->listCashDifferences($tenant, $filters, $perPage);
+        $paginator = $result['paginator'];
+
+        return ApiResponse::success($paginator->items(), 200, [
+            'current_page' => $paginator->currentPage(),
+            'per_page' => $paginator->perPage(),
+            'total' => $paginator->total(),
+            'last_page' => $paginator->lastPage(),
+            'stats' => $result['stats'],
+        ]);
     }
 
     public function redeemCashDifference(Request $request, Tenant $tenant, PosCashDifference $cashDifference, PosService $pos): JsonResponse

@@ -14,11 +14,21 @@ final class SupportController extends Controller
 {
     public function index(Request $request, SupportService $support): JsonResponse
     {
-        return ApiResponse::success($support->listForPlatform([
+        $perPage = min(max((int) $request->integer('per_page', 50), 1), 100);
+        $result = $support->listForPlatform([
             'status' => $request->query('status'),
             'priority' => $request->query('priority'),
             'search' => $request->query('search'),
-        ]));
+        ], $perPage);
+        $paginator = $result['paginator'];
+
+        return ApiResponse::success($paginator->items(), 200, [
+            'current_page' => $paginator->currentPage(),
+            'per_page' => $paginator->perPage(),
+            'total' => $paginator->total(),
+            'last_page' => $paginator->lastPage(),
+            'stats' => $result['stats'],
+        ]);
     }
 
     public function show(string $ticket, SupportService $support): JsonResponse

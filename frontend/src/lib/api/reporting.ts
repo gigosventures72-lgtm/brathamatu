@@ -225,13 +225,37 @@ export function fetchIntelligence(tenantId: string, interfaceKey: string): Promi
     .then((data) => reportSchema.parse(data));
 }
 
+export interface SupportTicketPage {
+  tickets: SupportTicket[];
+  pagination: { current_page: number; per_page: number; total: number; last_page: number };
+  stats: { open_count: number; overdue_count: number };
+}
+
+function supportTicketPage(data: unknown, meta: unknown): SupportTicketPage {
+  const extra = meta as Record<string, unknown> | undefined;
+  const stats = (extra?.stats ?? {}) as Record<string, unknown>;
+  return {
+    tickets: z.array(supportTicketSchema).parse(data),
+    pagination: {
+      current_page: (extra?.current_page as number) ?? 1,
+      per_page: (extra?.per_page as number) ?? 50,
+      total: (extra?.total as number) ?? 0,
+      last_page: (extra?.last_page as number) ?? 1,
+    },
+    stats: {
+      open_count: (stats.open_count as number) ?? 0,
+      overdue_count: (stats.overdue_count as number) ?? 0,
+    },
+  };
+}
+
 export function fetchSupportTickets(
   tenantId: string,
-  filters: Record<string, string | undefined> = {},
-): Promise<SupportTicket[]> {
+  filters: Record<string, string | number | undefined> = {},
+): Promise<SupportTicketPage> {
   return api
-    .get<SupportTicket[]>(`${tenantBase(tenantId)}/support-tickets${qs(filters)}`)
-    .then((rows) => z.array(supportTicketSchema).parse(rows));
+    .getWithMeta<unknown>(`${tenantBase(tenantId)}/support-tickets${qs(filters)}`)
+    .then(({ data, meta }) => supportTicketPage(data, meta));
 }
 
 export function fetchSupportTicket(tenantId: string, ticketId: string): Promise<SupportTicket> {
@@ -297,11 +321,11 @@ export function fetchPlatformAnalytics(): Promise<Analytics> {
 }
 
 export function fetchPlatformSupportTickets(
-  filters: Record<string, string | undefined> = {},
-): Promise<SupportTicket[]> {
+  filters: Record<string, string | number | undefined> = {},
+): Promise<SupportTicketPage> {
   return api
-    .get<SupportTicket[]>(`/platform/support-tickets${qs(filters)}`)
-    .then((rows) => z.array(supportTicketSchema).parse(rows));
+    .getWithMeta<unknown>(`/platform/support-tickets${qs(filters)}`)
+    .then(({ data, meta }) => supportTicketPage(data, meta));
 }
 
 export function fetchPlatformSupportTicket(ticketId: string): Promise<SupportTicket> {

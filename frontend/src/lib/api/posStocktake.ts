@@ -91,10 +91,29 @@ export async function fetchPosStocktakeEligibility(
   );
 }
 
-export async function fetchPosStocktakeJobs(tenantId: string): Promise<PosStocktakeJob[]> {
-  return z
-    .array(posStocktakeJobSchema)
-    .parse(await api.get<unknown>(`/tenants/${tenantId}/pos/stocktake/jobs`));
+export interface PosStocktakeJobPage {
+  jobs: PosStocktakeJob[];
+  pagination: { current_page: number; per_page: number; total: number; last_page: number };
+}
+
+export async function fetchPosStocktakeJobs(
+  tenantId: string,
+  page = 1,
+  perPage = 50,
+): Promise<PosStocktakeJobPage> {
+  const { data, meta } = await api.getWithMeta<unknown>(
+    `/tenants/${tenantId}/pos/stocktake/jobs?page=${page}&per_page=${perPage}`,
+  );
+  const extra = meta as Record<string, unknown> | undefined;
+  return {
+    jobs: z.array(posStocktakeJobSchema).parse(data),
+    pagination: {
+      current_page: (extra?.current_page as number) ?? 1,
+      per_page: (extra?.per_page as number) ?? perPage,
+      total: (extra?.total as number) ?? 0,
+      last_page: (extra?.last_page as number) ?? 1,
+    },
+  };
 }
 
 export async function commissionStocktake(

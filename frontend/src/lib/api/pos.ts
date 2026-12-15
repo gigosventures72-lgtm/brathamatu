@@ -854,6 +854,7 @@ export const posCustomerStatementSchema = z.object({
     returned: z.number(),
     closing_balance: z.number(),
   }),
+  truncated: z.boolean().optional(),
 });
 export type PosCustomerStatement = z.infer<typeof posCustomerStatementSchema>;
 
@@ -1414,6 +1415,12 @@ export async function fetchPosDailySummary(
   );
 }
 
+export interface PosCashDifferencePage {
+  differences: PosCashDifference[];
+  pagination: { current_page: number; per_page: number; total: number; last_page: number };
+  stats: { pending_count: number; total_overage: number; total_shortage: number };
+}
+
 export async function fetchPosCashDifferences(
   tenantId: string,
   filters?: {
@@ -1422,18 +1429,38 @@ export async function fetchPosCashDifferences(
     status?: "pending" | "approved" | "rejected" | "redeemed";
     date_from?: string;
     date_to?: string;
+    page?: number;
+    per_page?: number;
   },
-): Promise<PosCashDifference[]> {
+): Promise<PosCashDifferencePage> {
   const params = new URLSearchParams();
   if (filters?.user_id) params.set("user_id", filters.user_id);
   if (filters?.type) params.set("type", filters.type);
   if (filters?.status) params.set("status", filters.status);
   if (filters?.date_from) params.set("date_from", filters.date_from);
   if (filters?.date_to) params.set("date_to", filters.date_to);
+  if (filters?.page) params.set("page", String(filters.page));
+  if (filters?.per_page) params.set("per_page", String(filters.per_page));
   const query = params.toString() ? `?${params.toString()}` : "";
-  return z
-    .array(posCashDifferenceSchema)
-    .parse(await api.get<unknown>(`/tenants/${tenantId}/pos/cash-differences${query}`));
+  const { data, meta } = await api.getWithMeta<unknown>(
+    `/tenants/${tenantId}/pos/cash-differences${query}`,
+  );
+  const extra = meta as Record<string, unknown> | undefined;
+  const stats = (extra?.stats ?? {}) as Record<string, unknown>;
+  return {
+    differences: z.array(posCashDifferenceSchema).parse(data),
+    pagination: {
+      current_page: (extra?.current_page as number) ?? 1,
+      per_page: (extra?.per_page as number) ?? 50,
+      total: (extra?.total as number) ?? 0,
+      last_page: (extra?.last_page as number) ?? 1,
+    },
+    stats: {
+      pending_count: (stats.pending_count as number) ?? 0,
+      total_overage: (stats.total_overage as number) ?? 0,
+      total_shortage: (stats.total_shortage as number) ?? 0,
+    },
+  };
 }
 
 export async function approvePosCashDifference(

@@ -8,8 +8,8 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Notifications\NotificationService;
-use Illuminate\Support\Carbon;
-use Illuminate\Support\Collection;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -34,28 +34,55 @@ final class SupportService
     ) {}
 
     /**
-     * @return array<int, array<string, mixed>>
+     * @return array{paginator: LengthAwarePaginator, stats: array{open_count: int, overdue_count: int}}
      */
-    public function listForTenant(Tenant $tenant, array $filters = []): array
+    public function listForTenant(Tenant $tenant, array $filters = [], int $perPage = 50): array
     {
-        return $this->baseQuery($filters)
-            ->where('support_tickets.tenant_id', $tenant->id)
-            ->get()
-            ->map(fn (SupportTicket $ticket) => $this->payload($ticket))
-            ->all();
+        $query = $this->baseQuery($filters)
+            ->where('support_tickets.tenant_id', $tenant->id);
+
+        return $this->paginateTickets($query, $perPage);
     }
 
     /**
-     * @return array<int, array<string, mixed>>
+     * @return array{paginator: LengthAwarePaginator, stats: array{open_count: int, overdue_count: int}}
      */
-    public function listForPlatform(array $filters = []): array
+    public function listForPlatform(array $filters = [], int $perPage = 50): array
     {
-        return $this->baseQuery($filters)
+        $query = $this->baseQuery($filters)
             ->withoutGlobalScopes()
-            ->with('tenant')
-            ->get()
-            ->map(fn (SupportTicket $ticket) => $this->payload($ticket))
-            ->all();
+            ->with('tenant');
+
+        return $this->paginateTickets($query, $perPage);
+    }
+
+    /**
+     * @param  Builder<SupportTicket>  $query
+     * @return array{paginator: LengthAwarePaginator, stats: array{open_count: int, overdue_count: int}}
+     */
+    private function paginateTickets($query, int $perPage): array
+    {
+        $statsQuery = clone $query;
+        $stats = [
+            'open_count' => (clone $statsQuery)
+                ->whereNotIn('support_tickets.status', ['resolved', 'closed'])
+                ->count(),
+            'overdue_count' => (clone $statsQuery)
+                ->whereNotIn('support_tickets.status', ['resolved', 'closed'])
+                ->whereNotNull('support_tickets.sla_due_at')
+                ->whereNull('support_tickets.first_response_at')
+                ->where('support_tickets.sla_due_at', '<', now())
+                ->count(),
+        ];
+
+        $paginator = $query
+            ->paginate($perPage)
+            ->withQueryString();
+        $paginator->setCollection(
+            $paginator->getCollection()->map(fn (SupportTicket $ticket) => $this->payload($ticket)),
+        );
+
+        return ['paginator' => $paginator, 'stats' => $stats];
     }
 
     /**
@@ -238,15 +265,14 @@ final class SupportService
     }
 
     /**
-     * @return \Illuminate\Database\Eloquent\Builder<SupportTicket>
+     * @return Builder<SupportTicket>
      */
     private function baseQuery(array $filters)
     {
         $query = SupportTicket::query()
             ->withCount('messages')
             ->orderByDesc('last_reply_at')
-            ->orderByDesc('created_at')
-            ->limit(min(max((int) ($filters['limit'] ?? 100), 1), 200));
+            ->orderByDesc('created_at');
 
         if (! empty($filters['status'])) {
             $query->where('status', $filters['status']);

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   authorizeStocktakeJob,
   checkCatalogueReadiness,
@@ -28,12 +28,17 @@ export function useFetchPosStocktakeEligibility(tenantId: string | null | undefi
   });
 }
 
-export function usePosStocktakeJobs(tenantId: string | null | undefined) {
+export function usePosStocktakeJobs(
+  tenantId: string | null | undefined,
+  page = 1,
+  perPage = 50,
+) {
   return useQuery({
-    queryKey: ["tenants", tenantId, "pos", "stocktake-jobs"],
-    queryFn: () => fetchPosStocktakeJobs(tenantId as string),
+    queryKey: ["tenants", tenantId, "pos", "stocktake-jobs", page, perPage],
+    queryFn: () => fetchPosStocktakeJobs(tenantId as string, page, perPage),
     enabled: Boolean(tenantId),
     retry: false,
+    placeholderData: keepPreviousData,
   });
 }
 

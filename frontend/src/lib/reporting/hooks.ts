@@ -79,7 +79,7 @@ export function useIntelligence(tenantId: string | null | undefined, interfaceKe
 
 export function useSupportTickets(
   tenantId: string | null | undefined,
-  filters: Record<string, string | undefined> = {},
+  filters: Record<string, string | number | undefined> = {},
 ) {
   return useQuery({
     queryKey: tenantKey(tenantId, "support-tickets", filters),
@@ -174,7 +174,7 @@ export function usePlatformAnalytics() {
   });
 }
 
-export function usePlatformSupportTickets(filters: Record<string, string | undefined> = {}) {
+export function usePlatformSupportTickets(filters: Record<string, string | number | undefined> = {}) {
   return useQuery({
     queryKey: ["platform", "support-tickets", filters],
     queryFn: () => fetchPlatformSupportTickets(filters),

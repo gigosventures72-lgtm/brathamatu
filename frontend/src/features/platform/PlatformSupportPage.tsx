@@ -27,19 +27,27 @@ function errorText(error: unknown, fallback: string): string {
 export function PlatformSupportPage() {
   const [status, setStatus] = useState("");
   const [priority, setPriority] = useState("");
+  const [page, setPage] = useState(1);
+  const PER_PAGE = 50;
   const [selected, setSelected] = useState<string | undefined>();
   const [reply, setReply] = useState("");
   const [internal, setInternal] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const tickets = usePlatformSupportTickets({ status, priority });
+  const tickets = usePlatformSupportTickets({
+    status: status || undefined,
+    priority: priority || undefined,
+    page,
+    per_page: PER_PAGE,
+  });
   const detail = usePlatformSupportTicket(selected);
   const replyTicket = useReplyPlatformSupportTicket();
   const updateTicket = useUpdatePlatformSupportTicket();
 
   useEffect(() => {
-    if (!selected && tickets.data?.length) setSelected(tickets.data[0].id);
+    const first = tickets.data?.tickets[0];
+    if (!selected && first) setSelected(first.id);
   }, [tickets.data, selected]);
 
   function submitReply() {
@@ -73,9 +81,15 @@ export function PlatformSupportPage() {
   }
 
   const current: SupportTicket | undefined = detail.data;
-  const openCount =
-    tickets.data?.filter((ticket) => !["resolved", "closed"].includes(ticket.status)).length ?? 0;
-  const overdueCount = tickets.data?.filter((ticket) => ticket.overdue).length ?? 0;
+  const ticketStats = tickets.data?.stats ?? { open_count: 0, overdue_count: 0 };
+  const ticketPagination = tickets.data?.pagination ?? {
+    current_page: 1,
+    per_page: PER_PAGE,
+    total: 0,
+    last_page: 1,
+  };
+  const openCount = ticketStats.open_count;
+  const overdueCount = ticketStats.overdue_count;
 
   return (
     <div className="space-y-6">
@@ -102,7 +116,7 @@ export function PlatformSupportPage() {
         </div>
         <div className="rounded-xl border border-gray-200 bg-white px-5 py-4 shadow-sm">
           <p className="text-xs uppercase tracking-wide text-gray-500">Visible tickets</p>
-          <p className="mt-1 text-2xl font-semibold text-gray-900">{tickets.data?.length ?? 0}</p>
+          <p className="mt-1 text-2xl font-semibold text-gray-900">{ticketPagination.total}</p>
         </div>
       </div>
 
@@ -119,7 +133,10 @@ export function PlatformSupportPage() {
                   label=""
                   aria-label="Filter status"
                   value={status}
-                  onChange={(event) => setStatus(event.target.value)}
+                  onChange={(event) => {
+                    setStatus(event.target.value);
+                    setPage(1);
+                  }}
                 >
                   <option value="">All statuses</option>
                   <option value="open">Open</option>
@@ -131,7 +148,10 @@ export function PlatformSupportPage() {
                   label=""
                   aria-label="Filter priority"
                   value={priority}
-                  onChange={(event) => setPriority(event.target.value)}
+                  onChange={(event) => {
+                    setPriority(event.target.value);
+                    setPage(1);
+                  }}
                 >
                   <option value="">All priorities</option>
                   <option value="urgent">Urgent</option>
@@ -142,14 +162,14 @@ export function PlatformSupportPage() {
               </div>
             }
           >
-            {(tickets.data?.length ?? 0) === 0 ? (
+            {(tickets.data?.tickets.length ?? 0) === 0 ? (
               <EmptyState
                 title="Queue is clear"
                 description="New tenant tickets will appear here with SLA timers."
               />
             ) : (
               <ul className="divide-y divide-gray-100" data-testid="platform-support-list">
-                {tickets.data?.map((ticket) => (
+                {tickets.data?.tickets.map((ticket) => (
                   <li key={ticket.id}>
                     <button
                       type="button"
@@ -176,6 +196,30 @@ export function PlatformSupportPage() {
                   </li>
                 ))}
               </ul>
+            )}
+            {ticketPagination.last_page > 1 && (
+              <div className="mt-4 flex items-center justify-between text-xs text-gray-500">
+                <span>
+                  Page {ticketPagination.current_page} of {ticketPagination.last_page} ·{" "}
+                  {ticketPagination.total} tickets
+                </span>
+                <div className="flex gap-2">
+                  <Button
+                    variant="secondary"
+                    disabled={ticketPagination.current_page <= 1}
+                    onClick={() => setPage(ticketPagination.current_page - 1)}
+                  >
+                    Previous
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    disabled={ticketPagination.current_page >= ticketPagination.last_page}
+                    onClick={() => setPage(ticketPagination.current_page + 1)}
+                  >
+                    Next
+                  </Button>
+                </div>
+              </div>
             )}
           </Card>
         </div>

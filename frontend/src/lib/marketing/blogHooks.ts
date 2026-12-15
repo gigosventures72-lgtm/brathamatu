@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, hasAuthSession } from "../api/client";
 
 export type BlogStatus = "draft" | "review" | "approved" | "scheduled" | "published" | "archived";
@@ -74,6 +74,7 @@ export interface BlogListPayload {
   status_counts: Record<string, number>;
   categories: BlogCategoryRef[];
   tags: BlogTagRef[];
+  pagination?: { current_page: number; per_page: number; total: number; last_page: number };
 }
 
 export interface PostCategory {
@@ -126,12 +127,16 @@ function invalidate(queryClient: ReturnType<typeof useQueryClient>) {
   void queryClient.invalidateQueries({ queryKey: ["marketing", "blog"] });
 }
 
-export function useBlogPosts() {
+export function useBlogPosts(page = 1, perPage = 50) {
   return useQuery({
-    queryKey: ["marketing", "blog", "posts"],
-    queryFn: () => api.get<BlogListPayload>("/platform/marketing/posts"),
+    queryKey: ["marketing", "blog", "posts", page, perPage],
+    queryFn: () =>
+      api.get<BlogListPayload>(
+        `/platform/marketing/posts?page=${page}&per_page=${perPage}`,
+      ),
     enabled: hasAuthSession(),
     retry: false,
+    placeholderData: keepPreviousData,
   });
 }
 

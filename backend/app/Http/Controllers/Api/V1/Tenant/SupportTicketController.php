@@ -20,11 +20,21 @@ final class SupportTicketController extends Controller
     {
         $this->assertCan($request, $tenant, 'support.request');
 
-        return ApiResponse::success($support->listForTenant($tenant, [
+        $perPage = min(max((int) $request->integer('per_page', 50), 1), 100);
+        $result = $support->listForTenant($tenant, [
             'status' => $request->query('status'),
             'priority' => $request->query('priority'),
             'search' => $request->query('search'),
-        ]));
+        ], $perPage);
+        $paginator = $result['paginator'];
+
+        return ApiResponse::success($paginator->items(), 200, [
+            'current_page' => $paginator->currentPage(),
+            'per_page' => $paginator->perPage(),
+            'total' => $paginator->total(),
+            'last_page' => $paginator->lastPage(),
+            'stats' => $result['stats'],
+        ]);
     }
 
     public function store(Request $request, Tenant $tenant, SupportService $support): JsonResponse

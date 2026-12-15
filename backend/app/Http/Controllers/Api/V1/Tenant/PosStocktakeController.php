@@ -42,7 +42,16 @@ final class PosStocktakeController extends Controller
     {
         $this->assertAnyCan($request, $tenant, ['pos.manage', 'stocktake.request.create']);
 
-        return ApiResponse::success($service->listJobs($tenant));
+        $perPage = min(max((int) $request->integer('per_page', 50), 1), 100);
+        $result = $service->listJobs($tenant, $perPage);
+        $paginator = $result['paginator'];
+
+        return ApiResponse::success($paginator->items(), 200, [
+            'current_page' => $paginator->currentPage(),
+            'per_page' => $paginator->perPage(),
+            'total' => $paginator->total(),
+            'last_page' => $paginator->lastPage(),
+        ]);
     }
 
     public function commissionStocktake(Request $request, Tenant $tenant, PosStocktakeService $service): JsonResponse

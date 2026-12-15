@@ -970,6 +970,12 @@ function CustomerStatementDialog({
         )}
         {docError && <Alert kind="error">{docError}</Alert>}
         {shareState && <Alert kind="info">{shareState}</Alert>}
+        {statement?.truncated && (
+          <Alert kind="warning">
+            This customer has an extensive history — the statement shows the most recent entries
+            only. Narrow the date range for a complete ledger.
+          </Alert>
+        )}
 
         {statement && (
           <dl className="grid grid-cols-2 gap-3 rounded-xl bg-ws-sunken/60 p-3 text-sm sm:grid-cols-4">

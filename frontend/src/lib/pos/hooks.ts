@@ -507,6 +507,8 @@ export function usePosCashDifferences(
     status?: "pending" | "approved" | "rejected" | "redeemed";
     date_from?: string;
     date_to?: string;
+    page?: number;
+    per_page?: number;
   },
 ) {
   return useQuery({
@@ -514,6 +516,7 @@ export function usePosCashDifferences(
     queryFn: () => fetchPosCashDifferences(tenantId as string, filters),
     enabled: Boolean(tenantId),
     retry: false,
+    placeholderData: keepPreviousData,
   });
 }
 

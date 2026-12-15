@@ -47,8 +47,17 @@ final class BlogService
                 ->orWhere('slug', 'like', $term));
         }
 
+        $perPage = min(max((int) ($filters['per_page'] ?? 50), 1), 100);
+        $page = $query->paginate($perPage)->withQueryString();
+
         return [
-            'posts' => $query->get()->map(fn (BlogPost $post) => $this->present($post))->all(),
+            'posts' => collect($page->items())->map(fn (BlogPost $post) => $this->present($post))->all(),
+            'pagination' => [
+                'current_page' => $page->currentPage(),
+                'per_page' => $page->perPage(),
+                'total' => $page->total(),
+                'last_page' => $page->lastPage(),
+            ],
             'status_counts' => BlogPost::query()
                 ->selectRaw('status, count(*) as aggregate')
                 ->groupBy('status')

@@ -39,7 +39,7 @@ final class PosStocktakeService
             if (! $readiness['ready']) {
                 throw ValidationException::withMessages([
                     'catalogue_readiness' => [
-                        'Catalogue must have at least ' . $readiness['minimum_required'] . ' products for stock-taking commissioning.',
+                        'Catalogue must have at least '.$readiness['minimum_required'].' products for stock-taking commissioning.',
                     ],
                 ]);
             }
@@ -61,7 +61,7 @@ final class PosStocktakeService
 
         return StocktakeJob::create([
             'tenant_id' => $tenant->id,
-            'reference' => 'POS-' . Str::upper(Str::random(8)),
+            'reference' => 'POS-'.Str::upper(Str::random(8)),
             'job_type' => 'on_demand',
             'title' => $data['title'],
             'description' => $data['authorisation_notes'] ?? null,
@@ -120,16 +120,19 @@ final class PosStocktakeService
         return $job->fresh();
     }
 
-    public function listJobs(Tenant $tenant): array
+    public function listJobs(Tenant $tenant, int $perPage = 50): array
     {
-        return StocktakeJob::where('tenant_id', $tenant->id)
+        $paginator = StocktakeJob::where('tenant_id', $tenant->id)
             ->where('pos_commissioned', true)
             ->with(['prepaidAgreement', 'authorisedBy'])
             ->orderByDesc('created_at')
-            ->limit(50)
-            ->get()
-            ->map(fn (StocktakeJob $job) => $this->jobPayload($job))
-            ->all();
+            ->paginate($perPage)
+            ->withQueryString();
+        $paginator->setCollection(
+            $paginator->getCollection()->map(fn (StocktakeJob $job) => $this->jobPayload($job)),
+        );
+
+        return ['paginator' => $paginator];
     }
 
     public function generateQuoteFromPos(PosSale $sale, Tenant $tenant): array
@@ -142,7 +145,7 @@ final class PosStocktakeService
         $discountAmount = (float) ($sale->discount_amount ?? 0);
 
         return [
-            'quote_number' => 'POS-QT-' . Str::upper(Str::random(6)),
+            'quote_number' => 'POS-QT-'.Str::upper(Str::random(6)),
             'quote_version' => 1,
             'subtotal' => $subtotal,
             'tax_amount' => $taxAmount,

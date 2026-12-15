@@ -619,10 +619,12 @@ final class PosService
         );
     }
 
-    public function listCashDifferences(Tenant $tenant, array $filters = []): array
+    /**
+     * @return array{paginator: LengthAwarePaginator, stats: array{pending_count: int, total_overage: float, total_shortage: float}}
+     */
+    public function listCashDifferences(Tenant $tenant, array $filters = [], int $perPage = 50): array
     {
         $query = PosCashDifference::where('tenant_id', $tenant->id)
-            ->with(['shift.terminal', 'user', 'approvedBy', 'redeemedBy'])
             ->orderByDesc('created_at');
 
         if (! empty($filters['user_id'])) {
@@ -645,7 +647,22 @@ final class PosService
             $query->where('created_at', '<', Carbon::parse($filters['date_to'])->addDay()->startOfDay());
         }
 
-        return $query->limit(200)->get()->map(fn (PosCashDifference $diff) => $this->cashDifferencePayload($diff))->all();
+        $statsQuery = clone $query;
+        $stats = [
+            'pending_count' => (clone $statsQuery)->where('status', 'pending')->count(),
+            'total_overage' => round((float) (clone $statsQuery)->where('type', 'overage')->sum('amount'), 2),
+            'total_shortage' => round((float) (clone $statsQuery)->where('type', 'shortage')->sum('amount'), 2),
+        ];
+
+        $paginator = $query
+            ->with(['shift.terminal', 'user', 'approvedBy', 'redeemedBy'])
+            ->paginate($perPage)
+            ->withQueryString();
+        $paginator->setCollection(
+            $paginator->getCollection()->map(fn (PosCashDifference $diff) => $this->cashDifferencePayload($diff)),
+        );
+
+        return ['paginator' => $paginator, 'stats' => $stats];
     }
 
     public function approveCashDifference(Tenant $tenant, PosCashDifference $difference, User $approver): array
@@ -3600,13 +3617,21 @@ final class PosService
     {
         abort_unless($customer->tenant_id === $tenant->id, 404);
 
+        // Bound the ledger build: a customer with an extreme history would
+        // otherwise hydrate every sale/payment into memory. When the cap is
+        // hit we keep the most recent entries and flag the statement as
+        // truncated so the UI can prompt for a narrower date range.
+        $statementLimit = 5000;
         $sales = PosSale::query()
             ->where('tenant_id', $tenant->id)
             ->where('customer_id', $customer->id)
             ->whereIn('status', ['completed', 'partially_returned'])
             ->with(['payments', 'returns'])
-            ->orderBy('created_at')
+            ->orderByDesc('created_at')
+            ->limit($statementLimit + 1)
             ->get();
+        $truncated = $sales->count() > $statementLimit;
+        $sales = $sales->take($statementLimit)->values();
 
         $saleIds = $sales->pluck('id')->all();
         $entries = [];
@@ -3657,9 +3682,12 @@ final class PosService
                     ->where('customer_id', $customer->id)
                     ->whereNull('sale_id')))
             ->with(['sale', 'user'])
-            ->orderBy('created_at')
-            ->orderBy('id')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->limit($statementLimit + 1)
             ->get();
+        $truncated = $truncated || $payments->count() > $statementLimit;
+        $payments = $payments->take($statementLimit)->values();
 
         foreach ($payments as $payment) {
             $via = $payment->sale !== null ? ' on '.$payment->sale->reference : ' (account payment)';
@@ -3743,6 +3771,7 @@ final class PosService
                 'returned' => $returned,
                 'closing_balance' => $balance,
             ],
+            'truncated' => $truncated,
         ];
     }
 

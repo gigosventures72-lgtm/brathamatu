@@ -79,6 +79,8 @@ export function SupportPage() {
   const tenantId = user?.current_tenant?.id;
   const canSupport = Boolean(user?.permissions.includes("support.request"));
   const [status, setStatus] = useState("");
+  const [page, setPage] = useState(1);
+  const PER_PAGE = 50;
   const [selected, setSelected] = useState<string | undefined>();
   const [subject, setSubject] = useState("");
   const [description, setDescription] = useState("");
@@ -88,15 +90,27 @@ export function SupportPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const tickets = useSupportTickets(tenantId, { status });
+  const tickets = useSupportTickets(tenantId, {
+    status: status || undefined,
+    page,
+    per_page: PER_PAGE,
+  });
   const detail = useSupportTicket(tenantId, selected);
   const createTicket = useCreateSupportTicket(tenantId);
   const replyTicket = useReplySupportTicket(tenantId);
   const updateTicket = useUpdateSupportTicket(tenantId);
 
   useEffect(() => {
-    if (!selected && tickets.data?.length) setSelected(tickets.data[0].id);
+    const first = tickets.data?.tickets[0];
+    if (!selected && first) setSelected(first.id);
   }, [tickets.data, selected]);
+
+  const ticketPage = tickets.data?.pagination ?? {
+    current_page: 1,
+    per_page: PER_PAGE,
+    total: 0,
+    last_page: 1,
+  };
 
   if (!tenantId || !canSupport) {
     return (
@@ -239,7 +253,10 @@ export function SupportPage() {
                 label=""
                 aria-label="Filter tickets"
                 value={status}
-                onChange={(event) => setStatus(event.target.value)}
+                onChange={(event) => {
+                  setStatus(event.target.value);
+                  setPage(1);
+                }}
               >
                 <option value="">All statuses</option>
                 <option value="open">Open</option>
@@ -249,14 +266,14 @@ export function SupportPage() {
               </Select>
             }
           >
-            {(tickets.data?.length ?? 0) === 0 ? (
+            {(tickets.data?.tickets.length ?? 0) === 0 ? (
               <EmptyState
                 title="No tickets yet"
                 description="Create a ticket and the support team will respond within SLA."
               />
             ) : (
               <ul className="divide-y divide-gray-100" data-testid="support-ticket-list">
-                {tickets.data?.map((ticket) => (
+                {tickets.data?.tickets.map((ticket) => (
                   <li key={ticket.id}>
                     <button
                       type="button"
@@ -283,6 +300,30 @@ export function SupportPage() {
                   </li>
                 ))}
               </ul>
+            )}
+            {ticketPage.last_page > 1 && (
+              <div className="mt-4 flex items-center justify-between text-xs text-gray-500">
+                <span>
+                  Page {ticketPage.current_page} of {ticketPage.last_page} · {ticketPage.total}{" "}
+                  tickets
+                </span>
+                <div className="flex gap-2">
+                  <Button
+                    variant="secondary"
+                    disabled={ticketPage.current_page <= 1}
+                    onClick={() => setPage(ticketPage.current_page - 1)}
+                  >
+                    Previous
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    disabled={ticketPage.current_page >= ticketPage.last_page}
+                    onClick={() => setPage(ticketPage.current_page + 1)}
+                  >
+                    Next
+                  </Button>
+                </div>
+              </div>
             )}
           </Card>
         </div>
@@ -381,7 +422,7 @@ export function SupportPage() {
             <EmptyState title="No tickets" description="Tickets you create will appear here." />
           }
         >
-          {tickets.data?.map((ticket) => (
+          {tickets.data?.tickets.map((ticket) => (
             <tr key={ticket.id}>
               <td className="px-4 py-2 font-mono text-xs text-gray-600">
                 {ticket.reference.slice(-8)}

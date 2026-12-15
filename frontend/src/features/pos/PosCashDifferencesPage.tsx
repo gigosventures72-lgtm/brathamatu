@@ -73,12 +73,16 @@ export function PosCashDifferencesPage() {
   const [redeemingDifference, setRedeemingDifference] = useState<PosCashDifference | null>(null);
   const [resolutionMethod, setResolutionMethod] = useState<string>("repaid");
   const [resolutionNote, setResolutionNote] = useState("");
+  const [page, setPage] = useState(1);
+  const PER_PAGE = 50;
 
   const differences = usePosCashDifferences(tenantId ?? null, {
     type: filters.type || undefined,
     status: filters.status || undefined,
     date_from: filters.date_from || undefined,
     date_to: filters.date_to || undefined,
+    page,
+    per_page: PER_PAGE,
   });
 
   const performance = usePosCashierPerformance(
@@ -97,6 +101,7 @@ export function PosCashDifferencesPage() {
       status: (urlStatus || "") as typeof current.status,
       type: (urlType || "") as typeof current.type,
     }));
+    setPage(1);
   }, [urlStatus, urlType]);
 
   if (userLoading || differences.isLoading) {
@@ -121,13 +126,21 @@ export function PosCashDifferencesPage() {
     );
   }
 
-  const pendingCount = differences.data.filter((d) => d.status === "pending").length;
-  const totalOverage = differences.data
-    .filter((d) => d.type === "overage")
-    .reduce((sum, d) => sum + d.amount, 0);
-  const totalShortage = differences.data
-    .filter((d) => d.type === "shortage")
-    .reduce((sum, d) => sum + d.amount, 0);
+  const differencePage = differences.data;
+  const pagination = differencePage?.pagination ?? {
+    current_page: 1,
+    per_page: PER_PAGE,
+    total: 0,
+    last_page: 1,
+  };
+  const differenceStats = differencePage?.stats ?? {
+    pending_count: 0,
+    total_overage: 0,
+    total_shortage: 0,
+  };
+  const pendingCount = differenceStats.pending_count;
+  const totalOverage = differenceStats.total_overage;
+  const totalShortage = differenceStats.total_shortage;
 
   return (
     <div className="space-y-6">
@@ -223,7 +236,10 @@ export function PosCashDifferencesPage() {
         <div className="mb-4 flex flex-wrap gap-3">
           <select
             value={filters.type}
-            onChange={(e) => setFilters({ ...filters, type: e.target.value as any })}
+            onChange={(e) => {
+              setFilters({ ...filters, type: e.target.value as any });
+              setPage(1);
+            }}
             className="rounded-lg border border-ws-line-strong bg-ws-surface px-3 py-2 text-sm text-ws-text"
           >
             <option value="">All types</option>
@@ -232,7 +248,10 @@ export function PosCashDifferencesPage() {
           </select>
           <select
             value={filters.status}
-            onChange={(e) => setFilters({ ...filters, status: e.target.value as any })}
+            onChange={(e) => {
+              setFilters({ ...filters, status: e.target.value as any });
+              setPage(1);
+            }}
             className="rounded-lg border border-ws-line-strong bg-ws-surface px-3 py-2 text-sm text-ws-text"
           >
             <option value="">All statuses</option>
@@ -244,20 +263,26 @@ export function PosCashDifferencesPage() {
           <input
             type="date"
             value={filters.date_from}
-            onChange={(e) => setFilters({ ...filters, date_from: e.target.value })}
+            onChange={(e) => {
+              setFilters({ ...filters, date_from: e.target.value });
+              setPage(1);
+            }}
             className="rounded-lg border border-ws-line-strong bg-ws-surface px-3 py-2 text-sm text-ws-text"
             placeholder="From date"
           />
           <input
             type="date"
             value={filters.date_to}
-            onChange={(e) => setFilters({ ...filters, date_to: e.target.value })}
+            onChange={(e) => {
+              setFilters({ ...filters, date_to: e.target.value });
+              setPage(1);
+            }}
             className="rounded-lg border border-ws-line-strong bg-ws-surface px-3 py-2 text-sm text-ws-text"
             placeholder="To date"
           />
         </div>
 
-        {differences.data.length === 0 ? (
+        {(differencePage?.differences.length ?? 0) === 0 ? (
           <EmptyState
             title="No differences"
             description="No cash differences match the current filters."
@@ -275,7 +300,7 @@ export function PosCashDifferencesPage() {
               "Actions",
             ]}
           >
-            {differences.data.map((diff) => (
+            {differencePage?.differences.map((diff) => (
               <tr key={diff.id} className="hover:bg-ws-raised/50">
                 <td className="px-4 py-3 text-ws-muted">
                   {diff.created_at ? formatDateTime(diff.created_at) : "—"}
@@ -356,6 +381,30 @@ export function PosCashDifferencesPage() {
               </tr>
             ))}
           </Table>
+        )}
+        {pagination.last_page > 1 && (
+          <div className="mt-4 flex items-center justify-between text-xs text-ws-muted">
+            <span>
+              Page {pagination.current_page} of {pagination.last_page} · {pagination.total}{" "}
+              differences
+            </span>
+            <div className="flex gap-2">
+              <Button
+                variant="secondary"
+                disabled={pagination.current_page <= 1}
+                onClick={() => setPage(pagination.current_page - 1)}
+              >
+                Previous
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={pagination.current_page >= pagination.last_page}
+                onClick={() => setPage(pagination.current_page + 1)}
+              >
+                Next
+              </Button>
+            </div>
+          </div>
         )}
       </Card>
 

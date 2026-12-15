@@ -113,7 +113,9 @@ interface SectionProps {
 }
 
 function PostsSection({ report, notify }: SectionProps) {
-  const posts = useBlogPosts();
+  const [page, setPage] = useState(1);
+  const PER_PAGE = 50;
+  const posts = useBlogPosts(page, PER_PAGE);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
 
@@ -159,7 +161,7 @@ function PostsSection({ report, notify }: SectionProps) {
         />
       )}
 
-      {data && data.posts.length === 0 && !creating && (
+      {data && (data.pagination?.total ?? data.posts.length) === 0 && !creating && (
         <EmptyState
           title="No articles yet"
           description="Create the first article to start the resource hub."
@@ -167,7 +169,7 @@ function PostsSection({ report, notify }: SectionProps) {
       )}
 
       {data && data.posts.length > 0 && (
-        <Card title="Articles">
+        <Card title={`Articles (${data.pagination?.total ?? data.posts.length})`}>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm" data-testid="blog-posts-table">
               <thead>
@@ -213,6 +215,32 @@ function PostsSection({ report, notify }: SectionProps) {
               </tbody>
             </table>
           </div>
+          {data.pagination && data.pagination.last_page > 1 && (
+            <div className="mt-4 flex items-center justify-between text-xs text-gray-500">
+              <span>
+                Page {data.pagination.current_page} of {data.pagination.last_page} ·{" "}
+                {data.pagination.total} articles
+              </span>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={data.pagination.current_page <= 1}
+                  onClick={() => setPage(data.pagination!.current_page - 1)}
+                >
+                  Previous
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={data.pagination.current_page >= data.pagination.last_page}
+                  onClick={() => setPage(data.pagination!.current_page + 1)}
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          )}
         </Card>
       )}
 

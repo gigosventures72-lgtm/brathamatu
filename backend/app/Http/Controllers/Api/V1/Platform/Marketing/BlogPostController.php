@@ -22,6 +22,8 @@ final class BlogPostController extends Controller
             'status' => ['nullable', Rule::in(self::STATUSES)],
             'category' => ['nullable', 'string', 'size:26'],
             'q' => ['nullable', 'string', 'max:120'],
+            'page' => ['nullable', 'integer', 'min:1'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
         return ApiResponse::success($this->posts->adminList($filters));
