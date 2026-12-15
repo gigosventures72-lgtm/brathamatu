@@ -1492,7 +1492,7 @@ final class PosService
             $this->applySalePaymentStatusFilter($query, $tenant, $paymentStatuses);
         }
 
-        $statsRow = (clone $query)->toBase()
+        $statsRow = (clone $query)->reorder()->toBase()
             ->selectRaw("COALESCE(SUM(CASE WHEN status <> 'voided' THEN total_amount ELSE 0 END), 0) AS sales_total")
             ->selectRaw("COALESCE(SUM(CASE WHEN status <> 'voided' THEN 1 ELSE 0 END), 0) AS transaction_count")
             ->selectRaw("COALESCE(SUM(CASE WHEN status <> 'voided' AND payment_method IN ('credit', 'mixed') THEN total_amount ELSE 0 END), 0) AS credit_total")
@@ -1563,7 +1563,8 @@ final class PosService
 
         $active = "pos_sales.status IN ('completed', 'partially_returned')";
         $paid = 'COALESCE(pay.paid_total, 0)';
-        $balance = 'CASE WHEN '.$active.' THEN MAX(0.0, pos_sales.total_amount - COALESCE(ret.returned_total, 0) - '.$paid.' + COALESCE(ret.refunded_total, 0)) ELSE 0.0 END';
+        $net = "pos_sales.total_amount - COALESCE(ret.returned_total, 0) - {$paid} + COALESCE(ret.refunded_total, 0)";
+        $balance = "CASE WHEN {$active} THEN CASE WHEN ({$net}) > 0.0 THEN ({$net}) ELSE 0.0 END ELSE 0.0 END";
         $statusExpr = 'CASE WHEN NOT ('.$active.") THEN 'closed' WHEN ({$balance}) <= 0.004 THEN 'paid' WHEN ({$paid}) > 0.004 THEN 'partial' ELSE 'unpaid' END";
 
         $placeholders = implode(',', array_fill(0, count($statuses), '?'));
@@ -2806,7 +2807,7 @@ final class PosService
                 ->orWhereHas('items', fn ($items) => $items->where('product_name', 'like', $like)));
         }
 
-        $statsRow = (clone $query)->toBase()
+        $statsRow = (clone $query)->reorder()->toBase()
             ->selectRaw('COUNT(*) AS total')
             ->selectRaw("COALESCE(SUM(CASE WHEN status = 'received' THEN 1 ELSE 0 END), 0) AS received")
             ->selectRaw("COALESCE(SUM(CASE WHEN status <> 'cancelled' THEN total_amount ELSE 0 END), 0) AS spend")
@@ -3627,7 +3628,9 @@ final class PosService
             ->limit($statementLimit + 1)
             ->get();
         $truncated = $sales->count() > $statementLimit;
-        $sales = $sales->take($statementLimit)->values();
+        $sales = $sales->take($statementLimit)
+            ->sortBy([['created_at', 'asc'], ['id', 'asc']])
+            ->values();
 
         $saleIds = $sales->pluck('id')->all();
         $entries = [];
@@ -3683,7 +3686,9 @@ final class PosService
             ->limit($statementLimit + 1)
             ->get();
         $truncated = $truncated || $payments->count() > $statementLimit;
-        $payments = $payments->take($statementLimit)->values();
+        $payments = $payments->take($statementLimit)
+            ->sortBy([['created_at', 'asc'], ['id', 'asc']])
+            ->values();
 
         foreach ($payments as $payment) {
             $via = $payment->sale !== null ? ' on '.$payment->sale->reference : ' (account payment)';
@@ -4049,7 +4054,7 @@ final class PosService
                 ->orWhereHas('user', fn ($user) => $user->where('name', 'like', $like)));
         }
 
-        $statsRow = (clone $query)->toBase()
+        $statsRow = (clone $query)->reorder()->toBase()
             ->selectRaw('COUNT(*) AS total')
             ->selectRaw("COALESCE(SUM(CASE WHEN status = 'in_transit' THEN 1 ELSE 0 END), 0) AS in_transit")
             ->selectRaw("COALESCE(SUM(CASE WHEN status = 'received' THEN 1 ELSE 0 END), 0) AS received")
