@@ -545,6 +545,16 @@ export function PosSalesHistoryPage() {
                   </td>
                   <td className="px-4 py-3 font-medium">
                     {formatMoney(sale.total_amount, sale.currency)}
+                    {sale.cost_complete && (
+                      <div
+                        className={`text-xs font-normal ${
+                          (sale.profit_amount ?? 0) >= 0 ? "text-emerald-700" : "text-ws-danger"
+                        }`}
+                      >
+                        {(sale.profit_amount ?? 0) >= 0 ? "Profit" : "Loss"}{" "}
+                        {formatMoney(Math.abs(sale.profit_amount ?? 0), sale.currency)}
+                      </div>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -779,7 +789,7 @@ export function PosSalesHistoryPage() {
 
               <div>
                 <h3 className="mb-2 text-sm font-semibold text-ws-text">Items</h3>
-                <Table headers={["Product", "Qty", "Unit price", "Discount", "Tax", "Total"]}>
+                <Table headers={["Product", "Qty", "Unit price", "Cost", "Discount", "Tax", "Total"]}>
                   {detail.items.map((item) => (
                     <tr key={item.id}>
                       <td className="px-4 py-2">
@@ -802,6 +812,18 @@ export function PosSalesHistoryPage() {
                         {item.quantity} {item.unit}
                       </td>
                       <td className="px-4 py-2">{money(item.unit_price)}</td>
+                      <td className="px-4 py-2">
+                        {item.cost_price !== null ? (
+                          <div>
+                            <div>{money(item.cost_price)}</div>
+                            <div className="text-xs text-ws-faint">
+                              {money(item.cost_price * item.quantity)} total
+                            </div>
+                          </div>
+                        ) : (
+                          <span className="text-ws-faint">—</span>
+                        )}
+                      </td>
                       <td className="px-4 py-2">{money(item.discount_amount)}</td>
                       <td className="px-4 py-2">{money(item.tax_amount)}</td>
                       <td className="px-4 py-2 font-medium">{money(item.line_total)}</td>
@@ -855,6 +877,33 @@ export function PosSalesHistoryPage() {
                       <dt>Total</dt>
                       <dd>{money(detail.total_amount)}</dd>
                     </div>
+                    {detail.has_cost && (
+                      <div className="flex justify-between">
+                        <dt className="text-ws-muted">Cost of goods</dt>
+                        <dd>{money(detail.cost_total)}</dd>
+                      </div>
+                    )}
+                    {detail.cost_complete ? (
+                      <div className="flex justify-between font-semibold">
+                        <dt>{(detail.profit_amount ?? 0) >= 0 ? "Profit" : "Loss"}</dt>
+                        <dd
+                          className={
+                            (detail.profit_amount ?? 0) >= 0
+                              ? "text-emerald-700"
+                              : "text-ws-danger"
+                          }
+                        >
+                          {money(Math.abs(detail.profit_amount ?? 0))}
+                        </dd>
+                      </div>
+                    ) : (
+                      detail.has_cost && (
+                        <div className="flex justify-between text-xs text-ws-faint">
+                          <dt>Cost data incomplete</dt>
+                          <dd>profit n/a</dd>
+                        </div>
+                      )
+                    )}
                     {(detail.amount_paid ?? 0) > 0 && (
                       <div className="flex justify-between">
                         <dt className="text-ws-muted">Paid</dt>

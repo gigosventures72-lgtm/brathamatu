@@ -991,6 +991,7 @@ final class PosService
                 'quantity' => $quantity,
                 'unit' => $variant->baseUnit?->code ?? 'pcs',
                 'unit_price' => $unitPrice,
+                'cost_price' => $variant->product->cost_price !== null ? (float) $variant->product->cost_price : null,
                 'price_overridden' => $priceOverridden,
                 'options' => $options,
                 'line_total' => $lineTotal,
@@ -1165,6 +1166,7 @@ final class PosService
                 'quantity' => $line['quantity'],
                 'unit' => $line['unit'],
                 'unit_price' => $line['unit_price'],
+                'cost_price' => $line['cost_price'] ?? null,
                 'price_overridden' => $line['price_overridden'],
                 'options' => $line['options'],
                 'line_total' => $line['line_total'],
@@ -1675,6 +1677,7 @@ final class PosService
                 'quantity' => $quantity,
                 'unit' => $variant->baseUnit?->code ?? 'pcs',
                 'unit_price' => $unitPrice,
+                'cost_price' => $variant->product->cost_price !== null ? (float) $variant->product->cost_price : null,
                 'price_overridden' => $customPrice !== null && $customPrice !== '',
                 'line_total' => $lineTotal,
                 'discount_amount' => $discount,
@@ -1760,6 +1763,7 @@ final class PosService
                     'quantity' => $line['quantity'],
                     'unit' => $line['unit'],
                     'unit_price' => $line['unit_price'],
+                    'cost_price' => $line['cost_price'] ?? null,
                     'price_overridden' => $line['price_overridden'],
                     'line_total' => $line['line_total'],
                     'tax_amount' => 0,
@@ -4566,6 +4570,20 @@ final class PosService
         $balanceInfo = $this->saleBalanceInfo($sale);
         $dueInfo = $this->saleDueInfo($sale, $balanceInfo['balance']);
 
+        $costTotal = 0.0;
+        $costedItems = 0;
+        foreach ($sale->items as $item) {
+            $unitCost = $item->cost_price !== null
+                ? (float) $item->cost_price
+                : ($item->variant?->product?->cost_price !== null ? (float) $item->variant->product->cost_price : null);
+            if ($unitCost !== null) {
+                $costTotal += $unitCost * (float) $item->quantity;
+                $costedItems++;
+            }
+        }
+        $costTotal = round($costTotal, 2);
+        $profitAmount = round((float) $sale->total_amount - $costTotal, 2);
+
         return [
             'id' => $sale->uuid,
             'reference' => $sale->reference,
@@ -4591,6 +4609,10 @@ final class PosService
             'loyalty_points_redeemed' => (int) ($sale->loyalty_points_redeemed ?? 0),
             'loyalty_points_earned' => (int) ($sale->loyalty_points_earned ?? 0),
             'total_amount' => (float) $sale->total_amount,
+            'cost_total' => $costTotal,
+            'profit_amount' => $profitAmount,
+            'has_cost' => $costedItems > 0,
+            'cost_complete' => $costedItems > 0 && $costedItems === $sale->items->count(),
             'amount_paid' => $balanceInfo['paid'],
             'balance_due' => $balanceInfo['balance'],
             'payment_status' => $balanceInfo['payment_status'],
@@ -4615,6 +4637,9 @@ final class PosService
                 'quantity' => (float) $item->quantity,
                 'unit' => $item->unit,
                 'unit_price' => (float) $item->unit_price,
+                'cost_price' => $item->cost_price !== null
+                    ? (float) $item->cost_price
+                    : ($item->variant?->product?->cost_price !== null ? (float) $item->variant->product->cost_price : null),
                 'price_overridden' => (bool) ($item->price_overridden ?? false),
                 'line_total' => (float) $item->line_total,
                 'tax_amount' => (float) $item->tax_amount,
