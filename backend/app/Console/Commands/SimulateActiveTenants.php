@@ -270,6 +270,7 @@ class SimulateActiveTenants extends Command
                 $rows[] = [
                     'uuid' => (string) Str::ulid(),
                     'tenant_id' => $tenantId,
+                    'customer_number' => 'C-'.str_pad((string) ($c + 1), 5, '0', STR_PAD_LEFT),
                     'name' => "{$prefix} Customer {$slug}-{$c}",
                     'phone' => '+2547'.str_pad((string) random_int(10000000, 99999999), 8, '0', STR_PAD_LEFT),
                     'loyalty_id' => $c % 4 === 0 ? "LOY-{$slug}-{$c}" : null,
