@@ -90,6 +90,7 @@ use App\Http\Controllers\Api\V1\PublicFormController;
 use App\Http\Controllers\Api\V1\PublicVitalsController;
 use App\Http\Controllers\Api\V1\Tenant\AdaptiveStocktakeProfileController;
 use App\Http\Controllers\Api\V1\Tenant\BranchController;
+use App\Http\Controllers\Api\V1\Tenant\BarcodeController;
 use App\Http\Controllers\Api\V1\Tenant\CatalogueController;
 use App\Http\Controllers\Api\V1\Tenant\CatalogueDeclarationController;
 use App\Http\Controllers\Api\V1\Tenant\CatalogueImportController;
@@ -364,6 +365,7 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/tenants/{tenant:uuid}/invitations/{invitation:uuid}/revoke', [InvitationController::class, 'revoke']);
 
         Route::get('/tenants/{tenant:uuid}/catalogue', [CatalogueController::class, 'summary']);
+        Route::post('/tenants/{tenant:uuid}/catalogue/barcodes/generate', [BarcodeController::class, 'generate'])->middleware('throttle:10,1');
         Route::get('/tenants/{tenant:uuid}/catalogue/export', [CatalogueController::class, 'export']);
         Route::get('/tenants/{tenant:uuid}/catalogue/template', [CatalogueImportController::class, 'template']);
         Route::get('/tenants/{tenant:uuid}/catalogues/{catalogue:uuid}/versions', [CatalogueController::class, 'versions']);
