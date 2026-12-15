@@ -58,6 +58,7 @@ import {
 } from "../../components/ui/dialog";
 import { CatalogueSetupCard } from "./CatalogueSetupCard";
 import { buildBarcodeLabelsSheetHtml } from "../../lib/documents/barcodeLabel";
+import { downloadBarcodeLabelsPdf } from "../../lib/documents/barcodeLabelsPdf";
 import { printReceiptDocument, resolvePosDevices } from "../../lib/pos/deviceConfig";
 import { usePosDevicesConfig } from "../../lib/pos/hooks";
 
@@ -88,7 +89,7 @@ function statusTone(status: string): "gray" | "green" | "red" | "amber" {
   return "gray";
 }
 
-type Tab = "products" | "imports" | "units" | "intelligence";
+type Tab = "products" | "barcodes" | "imports" | "units" | "intelligence";
 
 const initialProductValues = {
   name: "",
@@ -126,7 +127,9 @@ function LabelPrintDialog({
   );
   const [copies, setCopies] = useState(1);
   const [printing, setPrinting] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   function toggle(index: number) {
     setSelected((current) => {
@@ -157,6 +160,24 @@ function LabelPrintDialog({
       onClose();
     } finally {
       setPrinting(false);
+    }
+  }
+
+  function downloadPdf() {
+    setDownloadingPdf(true);
+    try {
+      const items = [...selected].map((variantIndex) => ({
+        product,
+        variantIndex,
+        copies,
+      }));
+      downloadBarcodeLabelsPdf(items, {
+        paperWidthMm: deviceConfig.printer.paper_width_mm,
+        filename: `barcode-labels-${product.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.pdf`,
+      });
+      onClose();
+    } finally {
+      setDownloadingPdf(false);
     }
   }
 
@@ -212,6 +233,9 @@ function LabelPrintDialog({
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={onClose}>
               Cancel
+            </Button>
+            <Button variant="secondary" onClick={downloadPdf} loading={downloadingPdf} disabled={selected.size === 0}>
+              Download PDF
             </Button>
             <Button onClick={print} loading={printing} disabled={selected.size === 0}>
               Print labels
@@ -1253,6 +1277,333 @@ function ImportsPanel({ tenantId, canImport }: { tenantId: string; canImport: bo
   );
 }
 
+interface BarcodeRow {
+  key: string;
+  product: Product;
+  variantIndex: number;
+  variantName: string | null;
+  sku: string | null;
+  barcode: string;
+  barcodeType: string | null;
+  isPrimary: boolean;
+}
+
+function BarcodesPanel({ tenantId, canUpdate }: { tenantId: string; canUpdate: boolean }) {
+  const [filters, setFilters] = useState(() => ({
+    search: "",
+    missingOnly: false,
+    page: 1,
+  }));
+  const products = useProducts(tenantId, {
+    search: filters.search || undefined,
+    include: "variants",
+    missing_barcodes: filters.missingOnly || undefined,
+    page: filters.page,
+  });
+  const generateBarcodes = useGenerateCatalogueBarcodes(tenantId);
+  const devicesQuery = usePosDevicesConfig(tenantId);
+  const deviceConfig = resolvePosDevices(devicesQuery.data);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [copies, setCopies] = useState(1);
+  const [printing, setPrinting] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const rows: BarcodeRow[] = (products.data?.products ?? []).flatMap((product) => {
+    const variants = product.variants.length > 0 ? product.variants : [null];
+    return variants.map((variant, variantIndex) => {
+      const barcode =
+        variant?.barcodes.find((b) => b.is_primary)?.barcode ??
+        variant?.barcodes[0]?.barcode ??
+        product.barcode ??
+        "";
+      return {
+        key: `${product.id}:${variantIndex}`,
+        product,
+        variantIndex,
+        variantName: variant?.name ?? product.variant_name ?? null,
+        sku: variant?.sku ?? product.sku ?? null,
+        barcode,
+        barcodeType:
+          variant?.barcodes.find((b) => b.is_primary)?.type ??
+          variant?.barcodes[0]?.type ??
+          product.barcode_type ??
+          null,
+        isPrimary: Boolean(variant?.barcodes.some((b) => b.is_primary)),
+      };
+    });
+  });
+
+  const missingCount = rows.filter((row) => !row.barcode).length;
+  const allSelected = rows.length > 0 && rows.every((row) => selected.has(row.key));
+
+  function toggle(key: string) {
+    setSelected((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
+
+  function toggleAll() {
+    setSelected(allSelected ? new Set() : new Set(rows.map((row) => row.key)));
+  }
+
+  async function printSelected() {
+    const items = rows
+      .filter((row) => selected.has(row.key))
+      .map((row) => ({ product: row.product, variantIndex: row.variantIndex, copies }));
+    if (items.length === 0) return;
+    setPrinting(true);
+    setError(null);
+    try {
+      const html = buildBarcodeLabelsSheetHtml(items, {
+        paperWidthMm: deviceConfig.printer.paper_width_mm,
+      });
+      const outcome = await printReceiptDocument("Barcode labels", html, deviceConfig);
+      if (outcome === "skipped") {
+        setError("Printing is disabled in POS device settings.");
+        return;
+      }
+      setNotice(`Sent ${items.length * copies} label${items.length * copies === 1 ? "" : "s"} to print.`);
+    } finally {
+      setPrinting(false);
+    }
+  }
+
+  function downloadPdf() {
+    const items = rows
+      .filter((row) => selected.has(row.key))
+      .map((row) => ({ product: row.product, variantIndex: row.variantIndex, copies }));
+    if (items.length === 0) return;
+    setDownloadingPdf(true);
+    try {
+      downloadBarcodeLabelsPdf(items, {
+        paperWidthMm: deviceConfig.printer.paper_width_mm,
+        filename: "barcode-labels.pdf",
+      });
+      setNotice(`Downloaded PDF with ${items.length * copies} label${items.length * copies === 1 ? "" : "s"}.`);
+    } finally {
+      setDownloadingPdf(false);
+    }
+  }
+
+  return (
+    <div className="space-y-5">
+      <Card
+        title="Barcodes"
+        actions={
+          <span className="text-xs text-gray-500">
+            {products.data ? `${rows.length} variant${rows.length === 1 ? "" : "s"} on this page` : ""}
+          </span>
+        }
+      >
+        <div className="space-y-4">
+          {error && <Alert kind="error">{error}</Alert>}
+          {notice && <Alert kind="success">{notice}</Alert>}
+
+          <div className="grid gap-3 sm:grid-cols-[1fr_220px_auto]">
+            <Field
+              label="Search"
+              name="barcode_search"
+              placeholder="Product, variant, SKU or barcode"
+              value={filters.search}
+              onChange={(event) =>
+                setFilters((current) => ({ ...current, search: event.target.value, page: 1 }))
+              }
+            />
+            <label className="flex items-center gap-2 self-end pb-2 text-sm font-medium text-gray-700">
+              <input
+                type="checkbox"
+                checked={filters.missingOnly}
+                onChange={(event) =>
+                  setFilters((current) => ({
+                    ...current,
+                    missingOnly: event.target.checked,
+                    page: 1,
+                  }))
+                }
+                className="h-4 w-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+              />
+              Missing barcodes only
+            </label>
+            <div className="flex items-end">
+              <Button
+                variant="secondary"
+                onClick={() => setFilters({ search: "", missingOnly: false, page: 1 })}
+              >
+                Reset
+              </Button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 rounded-lg border border-gray-200 bg-gray-50 px-4 py-3">
+            <span className="text-sm text-gray-600">
+              <strong>{selected.size}</strong> selected · <strong>{missingCount}</strong> missing
+              on this page
+            </span>
+            <div className="ml-auto flex items-center gap-2">
+              <Field
+                label="Copies"
+                name="label_copies_bulk"
+                type="number"
+                min={1}
+                max={99}
+                value={String(copies)}
+                onChange={(event) =>
+                  setCopies(Math.max(1, Math.min(99, Number(event.target.value) || 1)))
+                }
+              />
+              <Button
+                variant="secondary"
+                onClick={printSelected}
+                loading={printing}
+                disabled={selected.size === 0}
+              >
+                Print labels
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={downloadPdf}
+                loading={downloadingPdf}
+                disabled={selected.size === 0}
+              >
+                Download PDF
+              </Button>
+              {canUpdate && (
+                <Button
+                  onClick={() => {
+                    setError(null);
+                    setNotice(null);
+                    generateBarcodes.mutate(undefined, {
+                      onSuccess: (result) =>
+                        setNotice(
+                          result.generated > 0
+                            ? `Generated ${result.generated} barcodes.`
+                            : "All products already have barcodes.",
+                        ),
+                      onError: (err) => setError(describeError(err)),
+                    });
+                  }}
+                  loading={generateBarcodes.isPending}
+                >
+                  <Barcode className="h-4 w-4" aria-hidden="true" />
+                  Generate missing
+                </Button>
+              )}
+            </div>
+          </div>
+
+          {products.isLoading && <PageLoader label="Loading barcodes…" />}
+          {products.isError && <Alert kind="error">Products could not be loaded.</Alert>}
+          {products.data && rows.length === 0 && (
+            <EmptyState
+              title={filters.missingOnly ? "No missing barcodes" : "No products yet"}
+              description={
+                filters.missingOnly
+                  ? "Every variant on this page already has a barcode."
+                  : "Add products or import your catalogue to manage barcodes here."
+              }
+            />
+          )}
+          {products.data && rows.length > 0 && (
+            <>
+              <Table
+                headers={["", "Product", "Variant", "SKU", "Barcode", "Type", "Status"]}
+              >
+                <tr className="bg-gray-50">
+                  <td className="px-4 py-2">
+                    <input
+                      type="checkbox"
+                      checked={allSelected}
+                      onChange={toggleAll}
+                      className="h-4 w-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+                      aria-label="Select all variants"
+                    />
+                  </td>
+                  <td className="px-4 py-2 text-xs font-semibold text-gray-500" colSpan={6}>
+                    Select all on this page
+                  </td>
+                </tr>
+                {rows.map((row) => (
+                  <tr key={row.key} className="hover:bg-gray-50">
+                    <td className="px-4 py-3">
+                      <input
+                        type="checkbox"
+                        checked={selected.has(row.key)}
+                        onChange={() => toggle(row.key)}
+                        className="h-4 w-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+                        aria-label={`Select ${row.product.name}`}
+                      />
+                    </td>
+                    <td className="px-4 py-3">
+                      <Link
+                        to="/business/catalogue/products/$productId"
+                        params={{ productId: row.product.id }}
+                        className="font-medium text-gray-900 hover:text-brand-700 hover:underline"
+                      >
+                        {row.product.name}
+                      </Link>
+                      {row.product.brand && (
+                        <p className="text-xs text-gray-500">{row.product.brand}</p>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-gray-600">{row.variantName ?? "—"}</td>
+                    <td className="px-4 py-3 font-mono text-xs text-gray-600">
+                      {row.sku ?? "—"}
+                    </td>
+                    <td className="px-4 py-3 font-mono text-xs font-semibold text-gray-800">
+                      {row.barcode || "—"}
+                    </td>
+                    <td className="px-4 py-3 text-gray-600">{row.barcodeType ?? "—"}</td>
+                    <td className="px-4 py-3">
+                      {row.barcode ? (
+                        <Badge tone="green">{row.isPrimary ? "Primary" : "Assigned"}</Badge>
+                      ) : (
+                        <Badge tone="amber">Missing</Badge>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </Table>
+              <div className="flex items-center justify-between text-xs text-gray-500">
+                <span>
+                  Page {products.data.pagination.current_page} of{" "}
+                  {products.data.pagination.last_page} · {products.data.pagination.total} products
+                </span>
+                <div className="flex gap-2">
+                  <Button
+                    variant="secondary"
+                    disabled={products.data.pagination.current_page <= 1}
+                    onClick={() =>
+                      setFilters((current) => ({ ...current, page: Math.max(1, current.page - 1) }))
+                    }
+                  >
+                    Previous
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    disabled={
+                      products.data.pagination.current_page >= products.data.pagination.last_page
+                    }
+                    onClick={() =>
+                      setFilters((current) => ({ ...current, page: current.page + 1 }))
+                    }
+                  >
+                    Next
+                  </Button>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      </Card>
+    </div>
+  );
+}
+
 function UnitsPanel({ tenantId, canUpdate }: { tenantId: string; canUpdate: boolean }) {
   const units = useUnitDirectory(tenantId);
   const createUnit = useCreateUnit(tenantId);
@@ -1958,13 +2309,13 @@ export function CataloguePage() {
   const searchParams = useRouteSearch();
   const urlTab = typeof searchParams.tab === "string" ? searchParams.tab : "";
   const [tab, setTab] = useState<Tab>(() =>
-    (["products", "imports", "units", "intelligence"] as const).includes(urlTab as Tab)
+    (["products", "barcodes", "imports", "units", "intelligence"] as const).includes(urlTab as Tab)
       ? (urlTab as Tab)
       : "products",
   );
 
   useEffect(() => {
-    if ((["products", "imports", "units", "intelligence"] as const).includes(urlTab as Tab)) {
+    if ((["products", "barcodes", "imports", "units", "intelligence"] as const).includes(urlTab as Tab)) {
       setTab(urlTab as Tab);
     }
   }, [urlTab]);
@@ -2025,6 +2376,7 @@ export function CataloguePage() {
 
   const tabs: { key: Tab; label: string }[] = [
     { key: "products", label: "Products" },
+    { key: "barcodes", label: "Barcodes" },
     { key: "imports", label: "Imports" },
     { key: "units", label: "Units" },
     { key: "intelligence", label: "Intelligence" },
@@ -2228,6 +2580,7 @@ export function CataloguePage() {
           formSignal={productFormSignal}
         />
       )}
+      {tab === "barcodes" && <BarcodesPanel tenantId={tenantId} canUpdate={canUpdate} />}
       {tab === "imports" && <ImportsPanel tenantId={tenantId} canImport={canImport} />}
       {tab === "units" && <UnitsPanel tenantId={tenantId} canUpdate={canUpdate} />}
       {tab === "intelligence" && (

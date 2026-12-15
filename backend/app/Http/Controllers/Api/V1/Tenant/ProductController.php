@@ -47,6 +47,7 @@ final class ProductController extends Controller
             'category' => ['nullable', 'string'],
             'include' => ['nullable', Rule::in(['variants'])],
             'activity' => ['nullable', 'string', 'max:64'],
+            'missing_barcodes' => ['nullable', 'boolean'],
             'page' => ['nullable', 'integer', 'min:1'],
         ]);
 
@@ -69,6 +70,13 @@ final class ProductController extends Controller
                 });
             })
             ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
+            ->when($filters['missing_barcodes'] ?? null, fn ($query) => $query->whereHas(
+                'variants',
+                fn ($variant) => $variant->whereDoesntHave(
+                    'barcodes',
+                    fn ($barcode) => $barcode->where('is_primary', true),
+                ),
+            ))
             ->when($filters['category'] ?? null, function ($query, $category): void {
                 $query->whereHas('category', fn ($inner) => $inner->where('uuid', $category)->orWhere('name', $category));
             })

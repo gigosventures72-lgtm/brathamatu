@@ -1210,6 +1210,7 @@ export interface ProductFilters {
   status?: string;
   category?: string;
   include?: "variants";
+  missing_barcodes?: boolean;
   page?: number;
 }
 
@@ -1247,6 +1248,7 @@ export function useProducts(tenantId: string | null | undefined, filters: Produc
       if (filters.status) query.set("status", filters.status);
       if (filters.category) query.set("category", filters.category);
       if (filters.include) query.set("include", filters.include);
+      if (filters.missing_barcodes) query.set("missing_barcodes", "1");
       if (filters.page) query.set("page", String(filters.page));
       const { data, meta } = await api.getWithMeta<Product[]>(
         `/tenants/${tenantId}/products?${query.toString()}`,
