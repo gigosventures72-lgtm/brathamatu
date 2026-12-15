@@ -40,9 +40,12 @@ export function buildReceiptHtml(
   sale: PosSale,
   branding: TenantBranding | null | undefined,
   tenantName: string,
-  options?: { duplicate?: boolean },
+  options?: { duplicate?: boolean; paperWidthMm?: 58 | 80 },
 ): string {
   const duplicate = options?.duplicate === true;
+  const paperWidthMm = options?.paperWidthMm ?? 80;
+  // ~96dpi: 1mm ≈ 3.78px. 58mm rolls need a narrower body than 80mm.
+  const bodyWidthPx = Math.round(paperWidthMm * 3.78);
   const brandColor = escapeHtml(branding?.primary_color ?? "#111111");
   const logo = branding?.logo_url
     ? `<img class="logo" src="${escapeHtml(branding.logo_url)}" alt="${escapeHtml(branding.receipt_title ?? "")} logo">`
@@ -109,7 +112,7 @@ export function buildReceiptHtml(
   return `<!doctype html>
       <html><head><meta charset="utf-8"><title>${etimsEnabled ? "Tax Invoice" : "Receipt"} ${escapeHtml(invoiceNumber)}</title>
       <style>
-        body{font:14px/1.45 Arial,sans-serif;color:#111;max-width:380px;margin:24px auto;padding:0 12px}
+        body{font:14px/1.45 Arial,sans-serif;color:#111;max-width:${bodyWidthPx}px;margin:24px auto;padding:0 12px}
         h1,p{text-align:center;margin:0 0 8px}h1{font-size:20px;color:${brandColor}}.muted{color:#555;font-size:12px}
         .logo{display:block;max-width:150px;max-height:72px;object-fit:contain;margin:0 auto 10px}
         .brand-rule{border:0;border-top:2px solid ${brandColor};margin:12px 0}

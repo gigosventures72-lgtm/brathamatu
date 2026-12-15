@@ -53,13 +53,19 @@ export function PosPurchasesPage() {
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState(urlStatus);
+  const [page, setPage] = useState(1);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [editingPurchase, setEditingPurchase] = useState<PosPurchase | null>(null);
   const [deletingPurchase, setDeletingPurchase] = useState<PosPurchase | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const purchases = usePosPurchases(canManage ? tenantId : undefined);
+  const purchases = usePosPurchases(canManage ? tenantId : undefined, {
+    status: statusFilter || undefined,
+    search: debouncedSearch || undefined,
+    page,
+    per_page: 50,
+  });
   const receivePurchase = useReceivePosPurchase(canManage ? tenantId : undefined);
   const deletePurchase = useDeletePosPurchase(canManage ? tenantId : undefined);
 
@@ -70,41 +76,28 @@ export function PosPurchasesPage() {
 
   useEffect(() => {
     setStatusFilter(urlStatus);
+    setPage(1);
   }, [urlStatus]);
 
-  const rows = useMemo(() => purchases.data ?? [], [purchases.data]);
+  const purchasesPage = purchases.data;
+  const rows = useMemo(() => purchasesPage?.purchases ?? [], [purchasesPage]);
+  const pagination = purchasesPage?.pagination ?? {
+    current_page: 1,
+    per_page: 50,
+    total: 0,
+    last_page: 1,
+  };
+  const serverStats = purchasesPage?.stats;
 
   const stats = useMemo(() => {
     const currency = rows[0]?.currency ?? "KES";
     return {
-      total: rows.length,
-      received: rows.filter((purchase) => purchase.status === "received").length,
-      spend: rows
-        .filter((purchase) => purchase.status !== "cancelled")
-        .reduce((sum, purchase) => sum + purchase.total_amount, 0),
+      total: serverStats?.total ?? pagination.total,
+      received: serverStats?.received ?? 0,
+      spend: serverStats?.spend ?? 0,
       currency,
     };
-  }, [rows]);
-
-  const filtered = useMemo(() => {
-    const query = debouncedSearch.toLowerCase();
-    return [...rows]
-      .sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""))
-      .filter((purchase) => {
-        if (statusFilter && purchase.status !== statusFilter) return false;
-        if (!query) return true;
-        return [
-          purchase.reference,
-          purchase.supplier,
-          purchase.user,
-          purchase.branch,
-          purchase.activity,
-          ...(purchase.items ?? []).map((item) => item.product_name),
-        ]
-          .filter(Boolean)
-          .some((field) => field!.toLowerCase().includes(query));
-      });
-  }, [rows, debouncedSearch, statusFilter]);
+  }, [rows, serverStats, pagination.total]);
 
   if (!canManage) {
     return (
@@ -171,7 +164,10 @@ export function PosPurchasesPage() {
               <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
                 <select
                   value={statusFilter}
-                  onChange={(event) => setStatusFilter(event.target.value)}
+                  onChange={(event) => {
+                    setStatusFilter(event.target.value);
+                    setPage(1);
+                  }}
                   aria-label="Filter by status"
                   className="rounded-xl border border-ws-line bg-ws-sunken px-3 py-2 text-sm text-ws-text focus:border-ws-info/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25"
                 >
@@ -185,7 +181,10 @@ export function PosPurchasesPage() {
                   <input
                     type="search"
                     value={search}
-                    onChange={(event) => setSearch(event.target.value)}
+                    onChange={(event) => {
+                      setSearch(event.target.value);
+                      setPage(1);
+                    }}
                     placeholder="Search purchases…"
                     aria-label="Search purchases"
                     className="w-full rounded-xl border border-ws-line bg-ws-sunken py-2 pl-9 pr-3 text-sm text-ws-text placeholder:text-ws-faint focus:border-ws-info/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25"
@@ -207,7 +206,7 @@ export function PosPurchasesPage() {
                   ? purchases.error.message
                   : "Could not load purchases."}
               </Alert>
-            ) : filtered.length === 0 ? (
+            ) : rows.length === 0 ? (
               <EmptyState
                 title={
                   debouncedSearch || statusFilter ? "No matching purchases" : "No purchases yet"
@@ -222,7 +221,7 @@ export function PosPurchasesPage() {
               <Table
                 headers={["Reference", "Supplier", "Status", "Total", "Recorded by", "Created", ""]}
               >
-                {filtered.map((purchase) => {
+                {rows.map((purchase) => {
                   const expanded = expandedId === purchase.id;
                   return (
                     <Fragment key={purchase.id}>
@@ -307,6 +306,30 @@ export function PosPurchasesPage() {
                   );
                 })}
               </Table>
+            )}
+            {pagination.last_page > 1 && (
+              <div className="mt-4 flex items-center justify-between text-xs text-ws-muted">
+                <span>
+                  Page {pagination.current_page} of {pagination.last_page} · {pagination.total}{" "}
+                  purchases
+                </span>
+                <div className="flex gap-2">
+                  <Button
+                    variant="secondary"
+                    disabled={pagination.current_page <= 1}
+                    onClick={() => setPage(pagination.current_page - 1)}
+                  >
+                    Previous
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    disabled={pagination.current_page >= pagination.last_page}
+                    onClick={() => setPage(pagination.current_page + 1)}
+                  >
+                    Next
+                  </Button>
+                </div>
+              </div>
             )}
           </Card>
         </div>

@@ -720,7 +720,7 @@ export function RecordPurchaseForm({
 }
 
 export function ProcessReturnForm({ tenantId, onSuccess, onCancel }: QuickActionProps) {
-  const sales = usePosSales(tenantId);
+  const sales = usePosSales(tenantId, { per_page: 100 });
   const createReturn = useCreatePosReturn(tenantId);
   const [saleId, setSaleId] = useState("");
   const [quantities, setQuantities] = useState<Record<string, string>>({});
@@ -728,7 +728,7 @@ export function ProcessReturnForm({ tenantId, onSuccess, onCancel }: QuickAction
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  const eligibleSales = (sales.data ?? []).filter((sale) =>
+  const eligibleSales = (sales.data?.sales ?? []).filter((sale) =>
     ["completed", "partially_returned"].includes(sale.status),
   );
   const sale = eligibleSales.find((candidate) => candidate.id === saleId);

@@ -16,6 +16,18 @@ interface BrathaMatuDesktopBridge {
   };
   notify(notification: { title: string; body: string }): Promise<{ supported: boolean }>;
   print(): Promise<void>;
+  printers?: {
+    list(): Promise<
+      { name: string; displayName: string; isDefault: boolean; status: number }[]
+    >;
+  };
+  printHtml?(job: {
+    title: string;
+    html: string;
+    deviceName?: string;
+    paperWidthMm?: number;
+    copies?: number;
+  }): Promise<void>;
   reportSyncState(hasUnsyncedWork: boolean | null): void;
   updates: {
     check(): Promise<unknown>;

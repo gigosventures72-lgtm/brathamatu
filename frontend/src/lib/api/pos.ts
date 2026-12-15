@@ -1100,8 +1100,31 @@ export async function updatePosTerminal(
   );
 }
 
-export async function fetchPosShifts(tenantId: string): Promise<PosShift[]> {
-  return z.array(posShiftSchema).parse(await api.get<unknown>(`/tenants/${tenantId}/pos/shifts`));
+export interface PosShiftPage {
+  shifts: PosShift[];
+  pagination: { current_page: number; per_page: number; total: number; last_page: number };
+}
+
+export async function fetchPosShifts(
+  tenantId: string,
+  params?: { status?: string; page?: number; per_page?: number },
+): Promise<PosShiftPage> {
+  const query = new URLSearchParams();
+  if (params?.status) query.set("status", params.status);
+  if (params?.page) query.set("page", String(params.page));
+  if (params?.per_page) query.set("per_page", String(params.per_page));
+  const suffix = query.toString() ? `?${query.toString()}` : "";
+  const { data, meta } = await api.getWithMeta<unknown>(`/tenants/${tenantId}/pos/shifts${suffix}`);
+  const extra = meta as Record<string, unknown> | undefined;
+  return {
+    shifts: z.array(posShiftSchema).parse(data),
+    pagination: {
+      current_page: (extra?.current_page as number) ?? 1,
+      per_page: (extra?.per_page as number) ?? 50,
+      total: (extra?.total as number) ?? 0,
+      last_page: (extra?.last_page as number) ?? 1,
+    },
+  };
 }
 
 export async function openPosShift(
@@ -1153,6 +1176,17 @@ export async function fetchPosShiftReconciliation(
   );
 }
 
+export interface PosSalePage {
+  sales: PosSale[];
+  pagination: { current_page: number; per_page: number; total: number; last_page: number };
+  stats: {
+    total: number;
+    count: number;
+    credit_total: number;
+    returned: number;
+  };
+}
+
 export async function fetchPosSales(
   tenantId: string,
   filters: {
@@ -1163,10 +1197,15 @@ export async function fetchPosSales(
     channel?: string;
     customer_id?: string;
     payment_status?: string;
+    payment_method?: string;
+    cashier?: string;
+    search?: string;
+    page?: number;
+    per_page?: number;
     from?: string;
     to?: string;
   } = {},
-): Promise<PosSale[]> {
+): Promise<PosSalePage> {
   const params = new URLSearchParams();
   if (filters.status) params.set("status", filters.status);
   if (filters.terminal_id) params.set("terminal_id", filters.terminal_id);
@@ -1175,12 +1214,40 @@ export async function fetchPosSales(
   if (filters.channel) params.set("channel", filters.channel);
   if (filters.customer_id) params.set("customer_id", filters.customer_id);
   if (filters.payment_status) params.set("payment_status", filters.payment_status);
+  if (filters.payment_method) params.set("payment_method", filters.payment_method);
+  if (filters.cashier) params.set("cashier", filters.cashier);
+  if (filters.search) params.set("search", filters.search);
+  if (filters.page) params.set("page", String(filters.page));
+  if (filters.per_page) params.set("per_page", String(filters.per_page));
   if (filters.from) params.set("from", filters.from);
   if (filters.to) params.set("to", filters.to);
   const query = params.toString() ? `?${params.toString()}` : "";
+  const { data, meta } = await api.getWithMeta<unknown>(
+    `/tenants/${tenantId}/pos/sales${query}`,
+  );
+  const extra = meta as Record<string, unknown> | undefined;
+  const stats = (extra?.stats ?? {}) as Record<string, unknown>;
+  return {
+    sales: z.array(posSaleSchema).parse(data),
+    pagination: {
+      current_page: (extra?.current_page as number) ?? 1,
+      per_page: (extra?.per_page as number) ?? 50,
+      total: (extra?.total as number) ?? 0,
+      last_page: (extra?.last_page as number) ?? 1,
+    },
+    stats: {
+      total: (stats.total as number) ?? 0,
+      count: (stats.count as number) ?? 0,
+      credit_total: (stats.credit_total as number) ?? 0,
+      returned: (stats.returned as number) ?? 0,
+    },
+  };
+}
+
+export async function fetchPosSaleCashiers(tenantId: string): Promise<string[]> {
   return z
-    .array(posSaleSchema)
-    .parse(await api.get<unknown>(`/tenants/${tenantId}/pos/sales${query}`));
+    .array(z.string())
+    .parse(await api.get<unknown>(`/tenants/${tenantId}/pos/sales/cashiers`));
 }
 
 export async function fetchPosActivities(
@@ -1417,10 +1484,41 @@ export async function fetchPosCashierPerformance(
     .parse(await api.get<unknown>(`/tenants/${tenantId}/pos/cashier-performance${query}`));
 }
 
-export async function fetchPosPurchases(tenantId: string): Promise<PosPurchase[]> {
-  return z
-    .array(posPurchaseSchema)
-    .parse(await api.get<unknown>(`/tenants/${tenantId}/pos/purchases`));
+export interface PosPurchasePage {
+  purchases: PosPurchase[];
+  pagination: { current_page: number; per_page: number; total: number; last_page: number };
+  stats: { total: number; received: number; spend: number };
+}
+
+export async function fetchPosPurchases(
+  tenantId: string,
+  params?: { status?: string; search?: string; page?: number; per_page?: number },
+): Promise<PosPurchasePage> {
+  const query = new URLSearchParams();
+  if (params?.status) query.set("status", params.status);
+  if (params?.search) query.set("search", params.search);
+  if (params?.page) query.set("page", String(params.page));
+  if (params?.per_page) query.set("per_page", String(params.per_page));
+  const suffix = query.toString() ? `?${query.toString()}` : "";
+  const { data, meta } = await api.getWithMeta<unknown>(
+    `/tenants/${tenantId}/pos/purchases${suffix}`,
+  );
+  const extra = meta as Record<string, unknown> | undefined;
+  const stats = (extra?.stats ?? {}) as Record<string, unknown>;
+  return {
+    purchases: z.array(posPurchaseSchema).parse(data),
+    pagination: {
+      current_page: (extra?.current_page as number) ?? 1,
+      per_page: (extra?.per_page as number) ?? 50,
+      total: (extra?.total as number) ?? 0,
+      last_page: (extra?.last_page as number) ?? 1,
+    },
+    stats: {
+      total: (stats.total as number) ?? 0,
+      received: (stats.received as number) ?? 0,
+      spend: (stats.spend as number) ?? 0,
+    },
+  };
 }
 
 export async function createPosPurchase(
@@ -1564,8 +1662,33 @@ export async function adjustPosLoyaltyPoints(
   );
 }
 
-export async function fetchPosReturns(tenantId: string): Promise<PosReturn[]> {
-  return z.array(posReturnSchema).parse(await api.get<unknown>(`/tenants/${tenantId}/pos/returns`));
+export interface PosReturnPage {
+  returns: PosReturn[];
+  pagination: { current_page: number; per_page: number; total: number; last_page: number };
+}
+
+export async function fetchPosReturns(
+  tenantId: string,
+  params?: { sale_id?: string; page?: number; per_page?: number },
+): Promise<PosReturnPage> {
+  const query = new URLSearchParams();
+  if (params?.sale_id) query.set("sale_id", params.sale_id);
+  if (params?.page) query.set("page", String(params.page));
+  if (params?.per_page) query.set("per_page", String(params.per_page));
+  const suffix = query.toString() ? `?${query.toString()}` : "";
+  const { data, meta } = await api.getWithMeta<unknown>(
+    `/tenants/${tenantId}/pos/returns${suffix}`,
+  );
+  const extra = meta as Record<string, unknown> | undefined;
+  return {
+    returns: z.array(posReturnSchema).parse(data),
+    pagination: {
+      current_page: (extra?.current_page as number) ?? 1,
+      per_page: (extra?.per_page as number) ?? 50,
+      total: (extra?.total as number) ?? 0,
+      last_page: (extra?.last_page as number) ?? 1,
+    },
+  };
 }
 
 export async function createPosReturn(
@@ -1576,10 +1699,41 @@ export async function createPosReturn(
   return posReturnSchema.parse(await api.post<unknown>(`/tenants/${tenantId}/pos/returns`, input));
 }
 
-export async function fetchPosTransfers(tenantId: string): Promise<PosTransfer[]> {
-  return z
-    .array(posTransferSchema)
-    .parse(await api.get<unknown>(`/tenants/${tenantId}/pos/transfers`));
+export interface PosTransferPage {
+  transfers: PosTransfer[];
+  pagination: { current_page: number; per_page: number; total: number; last_page: number };
+  stats: { total: number; in_transit: number; received: number };
+}
+
+export async function fetchPosTransfers(
+  tenantId: string,
+  params?: { status?: string; search?: string; page?: number; per_page?: number },
+): Promise<PosTransferPage> {
+  const query = new URLSearchParams();
+  if (params?.status) query.set("status", params.status);
+  if (params?.search) query.set("search", params.search);
+  if (params?.page) query.set("page", String(params.page));
+  if (params?.per_page) query.set("per_page", String(params.per_page));
+  const suffix = query.toString() ? `?${query.toString()}` : "";
+  const { data, meta } = await api.getWithMeta<unknown>(
+    `/tenants/${tenantId}/pos/transfers${suffix}`,
+  );
+  const extra = meta as Record<string, unknown> | undefined;
+  const stats = (extra?.stats ?? {}) as Record<string, unknown>;
+  return {
+    transfers: z.array(posTransferSchema).parse(data),
+    pagination: {
+      current_page: (extra?.current_page as number) ?? 1,
+      per_page: (extra?.per_page as number) ?? 50,
+      total: (extra?.total as number) ?? 0,
+      last_page: (extra?.last_page as number) ?? 1,
+    },
+    stats: {
+      total: (stats.total as number) ?? 0,
+      in_transit: (stats.in_transit as number) ?? 0,
+      received: (stats.received as number) ?? 0,
+    },
+  };
 }
 
 export async function createPosTransfer(

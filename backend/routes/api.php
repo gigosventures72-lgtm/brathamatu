@@ -301,6 +301,8 @@ Route::prefix('v1')->group(function (): void {
         Route::put('/tenants/{tenant:uuid}/settings/etims', [TenantSettingsController::class, 'updateEtims']);
         Route::get('/tenants/{tenant:uuid}/settings/operating-hours', [TenantSettingsController::class, 'showOperatingHours']);
         Route::put('/tenants/{tenant:uuid}/settings/operating-hours', [TenantSettingsController::class, 'updateOperatingHours']);
+        Route::get('/tenants/{tenant:uuid}/settings/pos-devices', [TenantSettingsController::class, 'showPosDevices']);
+        Route::put('/tenants/{tenant:uuid}/settings/pos-devices', [TenantSettingsController::class, 'updatePosDevices']);
         Route::get('/tenants/{tenant:uuid}/referrals', [ReferralController::class, 'index']);
         Route::post('/tenants/{tenant:uuid}/referrals/regenerate', [ReferralController::class, 'regenerate']);
         Route::get('/tenants/{tenant:uuid}/domains', [TenantDomainController::class, 'index']);
@@ -486,6 +488,7 @@ Route::prefix('v1')->group(function (): void {
             Route::post('/tenants/{tenant:uuid}/pos/shifts/{shift:uuid}/reconcile', [PosController::class, 'reconcileShift']);
             Route::get('/tenants/{tenant:uuid}/pos/shifts/{shiftId}/reconciliation', [PosController::class, 'shiftReconciliation']);
             Route::get('/tenants/{tenant:uuid}/pos/sales', [PosController::class, 'sales']);
+            Route::get('/tenants/{tenant:uuid}/pos/sales/cashiers', [PosController::class, 'saleCashiers']);
             Route::post('/tenants/{tenant:uuid}/pos/sales', [PosController::class, 'storeSale']);
             Route::post('/tenants/{tenant:uuid}/pos/external-sales', [PosController::class, 'storeExternalSale']);
             Route::get('/tenants/{tenant:uuid}/pos/sales/{sale:uuid}', [PosController::class, 'showSale']);

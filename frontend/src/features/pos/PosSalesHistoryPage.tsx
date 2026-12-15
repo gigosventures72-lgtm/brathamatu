@@ -41,6 +41,7 @@ import {
   usePosCustomers,
   usePosReturns,
   usePosSale,
+  usePosSaleCashiers,
   usePosSales,
   usePosTerminals,
   useVoidPosSale,
@@ -52,7 +53,7 @@ import {
 } from "./PosCreditDialogs";
 import { SaleReceiptActions } from "./PosCustomerProfilePage";
 
-const PAGE_SIZE = 15;
+const PER_PAGE = 50;
 
 const STATUS_OPTIONS = [
   { value: "", label: "All statuses" },
@@ -112,6 +113,7 @@ export function PosSalesHistoryPage() {
     typeof searchParams[key] === "string" ? (searchParams[key] as string) : "";
 
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [status, setStatus] = useState(() => param("status"));
   const [terminalId, setTerminalId] = useState("");
   const [source, setSource] = useState("");
@@ -141,6 +143,11 @@ export function PosSalesHistoryPage() {
     setPage(1);
   }, [urlStatus, urlBalance, urlMethod]);
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
   const canVoid = user?.permissions.includes("pos.manage") ?? false;
   const canSell =
     user?.permissions.includes("pos.sales.create") ||
@@ -159,50 +166,40 @@ export function PosSalesHistoryPage() {
     terminal_id: terminalId || undefined,
     source: source || undefined,
     payment_status: paymentStatus || undefined,
+    payment_method: paymentMethod || undefined,
+    cashier: cashier || undefined,
+    search: debouncedSearch || undefined,
+    page,
+    per_page: PER_PAGE,
     from: from || undefined,
     to: to || undefined,
   });
+  const creditSalesQuery = usePosSales(tenantId, {
+    payment_status: "unpaid,partial",
+    per_page: PER_PAGE,
+  });
   const terminalsQuery = usePosTerminals(tenantId);
-  const returnsQuery = usePosReturns(tenantId);
+  const cashiersQuery = usePosSaleCashiers(tenantId);
+  const returnsQuery = usePosReturns(tenantId, {
+    sale_id: selectedSaleId ?? undefined,
+    per_page: 50,
+  });
   const customersQuery = usePosCustomers(canSell ? tenantId : undefined, {
     filter: "debtors",
     per_page: 50,
   });
   const detailQuery = usePosSale(tenantId, selectedSaleId);
 
-  const sales = useMemo(() => salesQuery.data ?? [], [salesQuery.data]);
+  const salesPage = salesQuery.data;
+  const sales = useMemo(() => salesPage?.sales ?? [], [salesPage]);
+  const pagination = salesPage?.pagination ?? {
+    current_page: 1,
+    per_page: PER_PAGE,
+    total: 0,
+    last_page: 1,
+  };
 
-  const cashiers = useMemo(
-    () =>
-      [
-        ...new Set(sales.map((sale) => sale.user).filter((name): name is string => Boolean(name))),
-      ].sort(),
-    [sales],
-  );
-
-  const filtered = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    const methods = paymentMethod ? paymentMethod.split(",") : [];
-    return sales.filter((sale) => {
-      if (methods.length > 0 && !methods.includes(sale.payment_method ?? "")) return false;
-      if (cashier && sale.user !== cashier) return false;
-      if (!term) return true;
-      return [
-        sale.reference,
-        sale.receipt_number,
-        sale.user,
-        sale.customer,
-        sale.channel,
-        sale.external_reference,
-      ]
-        .filter(Boolean)
-        .some((field) => field!.toLowerCase().includes(term));
-    });
-  }, [sales, search, paymentMethod, cashier]);
-
-  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const currentPage = Math.min(page, pageCount);
-  const pageRows = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const cashiers = cashiersQuery.data ?? [];
 
   function resetPage() {
     setPage(1);
@@ -221,13 +218,11 @@ export function PosSalesHistoryPage() {
     setPage(1);
   }
 
-  const openCreditSales = useMemo(() => {
-    return sales.filter(
-      (sale) =>
-        (sale.balance_due ?? 0) > 0.004 &&
-        (sale.status === "completed" || sale.status === "partially_returned"),
-    );
-  }, [sales]);
+  const openCreditSales = useMemo(
+    () => creditSalesQuery.data?.sales ?? [],
+    [creditSalesQuery.data],
+  );
+  const openCreditTotal = creditSalesQuery.data?.pagination.total ?? 0;
 
   const customersWithBalance = useMemo(() => {
     return customersQuery.data?.customers ?? [];
@@ -241,17 +236,12 @@ export function PosSalesHistoryPage() {
     };
   }, [customersQuery.data]);
 
-  const salesStats = useMemo(() => {
-    const billable = sales.filter((sale) => sale.status !== "voided");
-    return {
-      total: billable.reduce((sum, sale) => sum + (sale.total_amount ?? 0), 0),
-      count: billable.length,
-      creditTotal: billable
-        .filter((sale) => sale.payment_method === "credit" || sale.payment_method === "mixed")
-        .reduce((sum, sale) => sum + (sale.total_amount ?? 0), 0),
-      returned: sales.filter((sale) => sale.status === "returned").length,
-    };
-  }, [sales]);
+  const salesStats = salesPage?.stats ?? {
+    total: 0,
+    count: 0,
+    credit_total: 0,
+    returned: 0,
+  };
 
   const detail = detailQuery.data ?? null;
   const money = (value: number | null | undefined) =>
@@ -259,7 +249,7 @@ export function PosSalesHistoryPage() {
   const linkedReturns = useMemo(
     () =>
       selectedSaleId
-        ? (returnsQuery.data ?? []).filter(
+        ? (returnsQuery.data?.returns ?? []).filter(
             (ret) => ret.sale_id === selectedSaleId || ret.sale_reference === detail?.reference,
           )
         : [],
@@ -297,7 +287,7 @@ export function PosSalesHistoryPage() {
         />
         <StatCard
           label="On credit / part-paid"
-          value={formatMoney(salesStats.creditTotal)}
+          value={formatMoney(salesStats.credit_total)}
           hint="Credit & mixed sales"
           loading={salesQuery.isLoading}
           to="/pos/sales?method=credit,mixed"
@@ -329,9 +319,9 @@ export function PosSalesHistoryPage() {
         />
         <StatCard
           label="Open credit sales"
-          value={openCreditSales.length}
+          value={openCreditTotal}
           icon={<HandCoins />}
-          loading={salesQuery.isLoading}
+          loading={creditSalesQuery.isLoading}
           to="/pos/sales#outstanding-credit"
         />
         <StatCard
@@ -343,7 +333,7 @@ export function PosSalesHistoryPage() {
       </div>
 
       <Card
-        title={`Transactions (${filtered.length})`}
+        title={`Transactions (${pagination.total})`}
         actions={
           <Button variant="secondary" onClick={clearFilters}>
             Clear filters
@@ -476,7 +466,7 @@ export function PosSalesHistoryPage() {
           <Alert kind="error">
             Sales could not be loaded. Check your permissions and try again.
           </Alert>
-        ) : pageRows.length === 0 ? (
+        ) : sales.length === 0 ? (
           <EmptyState
             title="No sales found"
             description="Adjust the filters or record a sale from the POS terminal."
@@ -496,7 +486,7 @@ export function PosSalesHistoryPage() {
                 "Total",
               ]}
             >
-              {pageRows.map((sale) => (
+              {sales.map((sale) => (
                 <tr
                   key={sale.id}
                   onClick={() => setSelectedSaleId(sale.id)}
@@ -541,23 +531,24 @@ export function PosSalesHistoryPage() {
                 </tr>
               ))}
             </Table>
-            {pageCount > 1 && (
+            {pagination.last_page > 1 && (
               <div className="mt-4 flex items-center justify-between text-xs text-ws-muted">
                 <span>
-                  Page {currentPage} of {pageCount} · {filtered.length} transactions
+                  Page {pagination.current_page} of {pagination.last_page} · {pagination.total}{" "}
+                  transactions
                 </span>
                 <div className="flex gap-2">
                   <Button
                     variant="secondary"
-                    disabled={currentPage <= 1}
-                    onClick={() => setPage(currentPage - 1)}
+                    disabled={pagination.current_page <= 1}
+                    onClick={() => setPage(pagination.current_page - 1)}
                   >
                     Previous
                   </Button>
                   <Button
                     variant="secondary"
-                    disabled={currentPage >= pageCount}
-                    onClick={() => setPage(currentPage + 1)}
+                    disabled={pagination.current_page >= pagination.last_page}
+                    onClick={() => setPage(pagination.current_page + 1)}
                   >
                     Next
                   </Button>

@@ -40,6 +40,10 @@ contextBridge.exposeInMainWorld("brathamatuDesktop", {
   },
   notify: (notification) => ipcRenderer.invoke("desktop:notify", notification),
   print: () => ipcRenderer.invoke("desktop:print"),
+  printers: {
+    list: () => ipcRenderer.invoke("desktop:printers:list"),
+  },
+  printHtml: (job) => ipcRenderer.invoke("desktop:print-html", job),
   reportSyncState: (hasUnsyncedWork) => ipcRenderer.send("desktop:sync-state", hasUnsyncedWork),
   updates: {
     check: () => ipcRenderer.invoke("desktop:update:check"),

@@ -29,6 +29,14 @@ const CONFIG_LINKS: ConfigLink[] = [
     permissions: ["pos.manage"],
   },
   {
+    to: "/pos/devices",
+    label: "Devices & printing",
+    description:
+      "Configure the receipt printer and barcode scanner used at POS terminals, including per-computer printer selection in the desktop app.",
+    icon: MonitorSmartphone,
+    permissions: ["pos.manage", "tenant.update"],
+  },
+  {
     to: "/settings",
     label: "Business settings",
     description:

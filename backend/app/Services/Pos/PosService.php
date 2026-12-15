@@ -1407,7 +1407,15 @@ final class PosService
         return $resolved;
     }
 
-    public function listSales(Tenant $tenant, array $filters = []): array
+    /**
+     * Paginated sales history. Filters, stats and paging all run in the
+     * database so tenants with large sales volumes never load the full
+     * ledger into memory.
+     *
+     * @param  array{status?: ?string, terminal_id?: ?string, activity_id?: ?string, source?: ?string, channel?: ?string, customer_id?: ?string, payment_status?: ?string, payment_method?: ?string, cashier?: ?string, search?: ?string, from?: ?string, to?: ?string}  $filters
+     * @return array{paginator: LengthAwarePaginator, stats: array{total: float, count: int, credit_total: float, returned: int}}
+     */
+    public function listSales(Tenant $tenant, array $filters = [], int $perPage = 50): array
     {
         $query = PosSale::where('tenant_id', $tenant->id)
             ->with(['items.variant.product', 'payments', 'receipt', 'terminal', 'activity', 'shift', 'user', 'customer', 'discountRequest', 'returns', 'branch'])
@@ -1438,15 +1446,111 @@ final class PosService
             $query->where('created_at', '<', Carbon::parse($filters['to'])->addDay()->startOfDay());
         }
 
-        $sales = $query->limit(100)->get();
-
-        if (! empty($filters['payment_status'])) {
-            $sales = $sales
-                ->filter(fn (PosSale $sale): bool => $this->saleBalanceInfo($sale)['payment_status'] === $filters['payment_status'])
-                ->values();
+        $methods = array_values(array_filter(array_map('trim', explode(',', (string) ($filters['payment_method'] ?? '')))));
+        if ($methods !== []) {
+            $query->whereIn('payment_method', $methods);
         }
 
-        return $sales->map(fn (PosSale $sale) => $this->salePayload($sale))->all();
+        if (! empty($filters['cashier'])) {
+            $query->whereHas('user', fn ($user) => $user->where('name', $filters['cashier']));
+        }
+
+        $search = trim((string) ($filters['search'] ?? ''));
+        if ($search !== '') {
+            $like = '%'.$search.'%';
+            $query->where(fn ($inner) => $inner
+                ->where('reference', 'like', $like)
+                ->orWhere('receipt_number', 'like', $like)
+                ->orWhere('external_reference', 'like', $like)
+                ->orWhere('channel', 'like', $like)
+                ->orWhereHas('customer', fn ($customer) => $customer->where('name', 'like', $like))
+                ->orWhereHas('user', fn ($user) => $user->where('name', 'like', $like)));
+        }
+
+        $paymentStatuses = array_values(array_intersect(
+            array_map('trim', explode(',', (string) ($filters['payment_status'] ?? ''))),
+            ['paid', 'partial', 'unpaid', 'closed'],
+        ));
+        if ($paymentStatuses !== []) {
+            $this->applySalePaymentStatusFilter($query, $tenant, $paymentStatuses);
+        }
+
+        $statsRow = (clone $query)->toBase()
+            ->selectRaw("COALESCE(SUM(CASE WHEN status <> 'voided' THEN total_amount ELSE 0 END), 0) AS sales_total")
+            ->selectRaw("COALESCE(SUM(CASE WHEN status <> 'voided' THEN 1 ELSE 0 END), 0) AS transaction_count")
+            ->selectRaw("COALESCE(SUM(CASE WHEN status <> 'voided' AND payment_method IN ('credit', 'mixed') THEN total_amount ELSE 0 END), 0) AS credit_total")
+            ->selectRaw("COALESCE(SUM(CASE WHEN status = 'returned' THEN 1 ELSE 0 END), 0) AS returned_count")
+            ->first();
+
+        $paginator = $query->paginate($perPage);
+        $paginator->setCollection(
+            $paginator->getCollection()->map(fn (PosSale $sale) => $this->salePayload($sale))
+        );
+
+        return [
+            'paginator' => $paginator,
+            'stats' => [
+                'total' => round((float) ($statsRow->sales_total ?? 0), 2),
+                'count' => (int) ($statsRow->transaction_count ?? 0),
+                'credit_total' => round((float) ($statsRow->credit_total ?? 0), 2),
+                'returned' => (int) ($statsRow->returned_count ?? 0),
+            ],
+        ];
+    }
+
+    /**
+     * Distinct cashier names that have recorded sales for this tenant.
+     *
+     * @return list<string>
+     */
+    public function listSaleCashiers(Tenant $tenant): array
+    {
+        return DB::table('pos_sales')
+            ->join('users', 'users.id', '=', 'pos_sales.user_id')
+            ->where('pos_sales.tenant_id', $tenant->id)
+            ->whereNotNull('pos_sales.user_id')
+            ->distinct()
+            ->orderBy('users.name')
+            ->pluck('users.name')
+            ->all();
+    }
+
+    /**
+     * Filter sales by their computed payment status (paid / partial /
+     * unpaid / closed) using the same formula as saleBalanceInfo(),
+     * aggregated in SQL so the filter works across the whole ledger.
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<PosSale>  $query
+     * @param  list<string>  $statuses
+     */
+    private function applySalePaymentStatusFilter($query, Tenant $tenant, array $statuses): void
+    {
+        $paidSub = DB::table('pos_sale_payments')
+            ->select('sale_id')
+            ->selectRaw('SUM(amount) AS paid_total')
+            ->where('tenant_id', $tenant->id)
+            ->where('method', '!=', 'credit')
+            ->groupBy('sale_id');
+
+        $returnsSub = DB::table('pos_returns')
+            ->select('sale_id')
+            ->selectRaw('SUM(total_amount) AS returned_total')
+            ->selectRaw('SUM(CASE WHEN refund_method <> \'none\' THEN total_amount ELSE 0 END) AS refunded_total')
+            ->where('tenant_id', $tenant->id)
+            ->where('status', 'completed')
+            ->groupBy('sale_id');
+
+        $query
+            ->leftJoinSub($paidSub, 'pay', 'pay.sale_id', '=', 'pos_sales.id')
+            ->leftJoinSub($returnsSub, 'ret', 'ret.sale_id', '=', 'pos_sales.id');
+
+        $active = "pos_sales.status IN ('completed', 'partially_returned')";
+        $paid = 'COALESCE(pay.paid_total, 0)';
+        $balance = 'CASE WHEN '.$active.' THEN MAX(0.0, pos_sales.total_amount - COALESCE(ret.returned_total, 0) - '.$paid.' + COALESCE(ret.refunded_total, 0)) ELSE 0.0 END';
+        $statusExpr = 'CASE WHEN NOT ('.$active.") THEN 'closed' WHEN ({$balance}) <= 0.004 THEN 'paid' WHEN ({$paid}) > 0.004 THEN 'partial' ELSE 'unpaid' END";
+
+        $placeholders = implode(',', array_fill(0, count($statuses), '?'));
+        $query->whereRaw("({$statusExpr}) IN ({$placeholders})", $statuses);
     }
 
     public function getSale(Tenant $tenant, PosSale $sale): array
@@ -2267,7 +2371,7 @@ final class PosService
         return $this->shiftPayload($shift->fresh('sales'));
     }
 
-    public function listShifts(Tenant $tenant, array $filters = []): array
+    public function listShifts(Tenant $tenant, array $filters = [], int $perPage = 50): array
     {
         $query = PosShift::where('tenant_id', $tenant->id)
             ->with(['terminal', 'openedBy', 'closedBy', 'sales'])
@@ -2277,7 +2381,12 @@ final class PosService
             $query->where('status', $filters['status']);
         }
 
-        return $query->limit(50)->get()->map(fn (PosShift $shift) => $this->shiftPayload($shift))->all();
+        $paginator = $query->paginate($perPage);
+        $paginator->setCollection(
+            $paginator->getCollection()->map(fn (PosShift $shift) => $this->shiftPayload($shift))
+        );
+
+        return ['paginator' => $paginator];
     }
 
     public function createSupplier(Tenant $tenant, array $data): array
@@ -2651,15 +2760,54 @@ final class PosService
         });
     }
 
-    public function listPurchases(Tenant $tenant): array
+    /**
+     * Paginated purchase orders with status/search filters and headline
+     * stats, so large tenants never load the full purchase ledger.
+     *
+     * @param  array{status?: ?string, search?: ?string}  $filters
+     * @return array{paginator: LengthAwarePaginator, stats: array{total: int, received: int, spend: float}}
+     */
+    public function listPurchases(Tenant $tenant, array $filters = [], int $perPage = 50): array
     {
-        return PosPurchase::where('tenant_id', $tenant->id)
+        $query = PosPurchase::where('tenant_id', $tenant->id)
             ->with(['supplier', 'user', 'branch', 'activity', 'items.variant'])
-            ->orderByDesc('created_at')
-            ->limit(100)
-            ->get()
-            ->map(fn (PosPurchase $purchase) => $this->purchasePayload($purchase))
-            ->all();
+            ->orderByDesc('created_at');
+
+        if (! empty($filters['status'])) {
+            $query->where('status', $filters['status']);
+        }
+
+        $search = trim((string) ($filters['search'] ?? ''));
+        if ($search !== '') {
+            $like = '%'.$search.'%';
+            $query->where(fn ($inner) => $inner
+                ->where('reference', 'like', $like)
+                ->orWhereHas('supplier', fn ($supplier) => $supplier->where('name', 'like', $like))
+                ->orWhereHas('user', fn ($user) => $user->where('name', 'like', $like))
+                ->orWhereHas('branch', fn ($branch) => $branch->where('name', 'like', $like))
+                ->orWhereHas('activity', fn ($activity) => $activity->where('name', 'like', $like))
+                ->orWhereHas('items', fn ($items) => $items->where('product_name', 'like', $like)));
+        }
+
+        $statsRow = (clone $query)->toBase()
+            ->selectRaw('COUNT(*) AS total')
+            ->selectRaw("COALESCE(SUM(CASE WHEN status = 'received' THEN 1 ELSE 0 END), 0) AS received")
+            ->selectRaw("COALESCE(SUM(CASE WHEN status <> 'cancelled' THEN total_amount ELSE 0 END), 0) AS spend")
+            ->first();
+
+        $paginator = $query->paginate($perPage);
+        $paginator->setCollection(
+            $paginator->getCollection()->map(fn (PosPurchase $purchase) => $this->purchasePayload($purchase))
+        );
+
+        return [
+            'paginator' => $paginator,
+            'stats' => [
+                'total' => (int) ($statsRow->total ?? 0),
+                'received' => (int) ($statsRow->received ?? 0),
+                'spend' => round((float) ($statsRow->spend ?? 0), 2),
+            ],
+        ];
     }
 
     public function cashReconciliation(Tenant $tenant, string $shiftId): array
@@ -3678,15 +3826,29 @@ final class PosService
         });
     }
 
-    public function listReturns(Tenant $tenant): array
+    /**
+     * Paginated returns ledger. Pass sale_id (uuid) to fetch only the
+     * returns linked to one sale.
+     *
+     * @param  array{sale_id?: ?string}  $filters
+     * @return array{paginator: LengthAwarePaginator}
+     */
+    public function listReturns(Tenant $tenant, array $filters = [], int $perPage = 50): array
     {
-        return PosReturn::where('tenant_id', $tenant->id)
+        $query = PosReturn::where('tenant_id', $tenant->id)
             ->with(['sale', 'user', 'items'])
-            ->orderByDesc('created_at')
-            ->limit(100)
-            ->get()
-            ->map(fn (PosReturn $return) => $this->returnPayload($return))
-            ->all();
+            ->orderByDesc('created_at');
+
+        if (! empty($filters['sale_id'])) {
+            $query->whereHas('sale', fn ($sale) => $sale->where('uuid', $filters['sale_id']));
+        }
+
+        $paginator = $query->paginate($perPage);
+        $paginator->setCollection(
+            $paginator->getCollection()->map(fn (PosReturn $return) => $this->returnPayload($return))
+        );
+
+        return ['paginator' => $paginator];
     }
 
     public function createReturn(Tenant $tenant, array $data, User $user): array
@@ -3835,15 +3997,52 @@ final class PosService
         });
     }
 
-    public function listTransfers(Tenant $tenant): array
+    /**
+     * Paginated stock transfers with status/search filters and headline
+     * stats.
+     *
+     * @param  array{status?: ?string, search?: ?string}  $filters
+     * @return array{paginator: LengthAwarePaginator, stats: array{total: int, in_transit: int, received: int}}
+     */
+    public function listTransfers(Tenant $tenant, array $filters = [], int $perPage = 50): array
     {
-        return PosTransfer::where('tenant_id', $tenant->id)
+        $query = PosTransfer::where('tenant_id', $tenant->id)
             ->with(['fromBranch', 'toBranch', 'user', 'items'])
-            ->orderByDesc('created_at')
-            ->limit(100)
-            ->get()
-            ->map(fn (PosTransfer $transfer) => $this->transferPayload($transfer))
-            ->all();
+            ->orderByDesc('created_at');
+
+        if (! empty($filters['status'])) {
+            $query->where('status', $filters['status']);
+        }
+
+        $search = trim((string) ($filters['search'] ?? ''));
+        if ($search !== '') {
+            $like = '%'.$search.'%';
+            $query->where(fn ($inner) => $inner
+                ->where('reference', 'like', $like)
+                ->orWhereHas('fromBranch', fn ($branch) => $branch->where('name', 'like', $like))
+                ->orWhereHas('toBranch', fn ($branch) => $branch->where('name', 'like', $like))
+                ->orWhereHas('user', fn ($user) => $user->where('name', 'like', $like)));
+        }
+
+        $statsRow = (clone $query)->toBase()
+            ->selectRaw('COUNT(*) AS total')
+            ->selectRaw("COALESCE(SUM(CASE WHEN status = 'in_transit' THEN 1 ELSE 0 END), 0) AS in_transit")
+            ->selectRaw("COALESCE(SUM(CASE WHEN status = 'received' THEN 1 ELSE 0 END), 0) AS received")
+            ->first();
+
+        $paginator = $query->paginate($perPage);
+        $paginator->setCollection(
+            $paginator->getCollection()->map(fn (PosTransfer $transfer) => $this->transferPayload($transfer))
+        );
+
+        return [
+            'paginator' => $paginator,
+            'stats' => [
+                'total' => (int) ($statsRow->total ?? 0),
+                'in_transit' => (int) ($statsRow->in_transit ?? 0),
+                'received' => (int) ($statsRow->received ?? 0),
+            ],
+        ];
     }
 
     public function createTransfer(Tenant $tenant, array $data, User $user): array

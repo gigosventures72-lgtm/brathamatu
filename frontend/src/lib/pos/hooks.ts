@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { fetchPosDevices } from "../api/tenant-settings";
 import {
   acknowledgePosFraudIncident,
   approvePosCashDifference,
@@ -33,6 +34,7 @@ import {
   fetchPosPurchases,
   fetchPosReturns,
   fetchPosSale,
+  fetchPosSaleCashiers,
   fetchPosSales,
   fetchPosProducts,
   fetchPosShiftReconciliation,
@@ -123,12 +125,17 @@ export function useUpdatePosTerminal(tenantId: string | undefined) {
   });
 }
 
-export function usePosShifts(tenantId: string | null | undefined, enabled = true) {
+export function usePosShifts(
+  tenantId: string | null | undefined,
+  enabled = true,
+  params?: { status?: string; page?: number; per_page?: number },
+) {
   return useQuery({
-    queryKey: ["tenants", tenantId, "pos", "shifts"],
-    queryFn: () => fetchPosShifts(tenantId as string),
+    queryKey: ["tenants", tenantId, "pos", "shifts", params],
+    queryFn: () => fetchPosShifts(tenantId as string, params),
     enabled: Boolean(tenantId && enabled),
     retry: false,
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -206,6 +213,11 @@ export function usePosSales(
     channel?: string;
     customer_id?: string;
     payment_status?: string;
+    payment_method?: string;
+    cashier?: string;
+    search?: string;
+    page?: number;
+    per_page?: number;
     from?: string;
     to?: string;
   } = {},
@@ -215,6 +227,27 @@ export function usePosSales(
     queryFn: () => fetchPosSales(tenantId as string, filters),
     enabled: Boolean(tenantId),
     retry: false,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function usePosDevicesConfig(tenantId: string | null | undefined) {
+  return useQuery({
+    queryKey: ["tenants", tenantId, "settings", "pos-devices"],
+    queryFn: () => fetchPosDevices(tenantId as string),
+    enabled: Boolean(tenantId),
+    retry: false,
+    staleTime: 60_000,
+  });
+}
+
+export function usePosSaleCashiers(tenantId: string | null | undefined, enabled = true) {
+  return useQuery({
+    queryKey: ["tenants", tenantId, "pos", "sales", "cashiers"],
+    queryFn: () => fetchPosSaleCashiers(tenantId as string),
+    enabled: Boolean(tenantId && enabled),
+    retry: false,
+    staleTime: 60_000,
   });
 }
 
@@ -552,12 +585,16 @@ export function usePosCashierPerformance(
   });
 }
 
-export function usePosPurchases(tenantId: string | null | undefined) {
+export function usePosPurchases(
+  tenantId: string | null | undefined,
+  params?: { status?: string; search?: string; page?: number; per_page?: number },
+) {
   return useQuery({
-    queryKey: ["tenants", tenantId, "pos", "purchases"],
-    queryFn: () => fetchPosPurchases(tenantId as string),
+    queryKey: ["tenants", tenantId, "pos", "purchases", params],
+    queryFn: () => fetchPosPurchases(tenantId as string, params),
     enabled: Boolean(tenantId),
     retry: false,
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -695,12 +732,16 @@ export function useAdjustPosLoyaltyPoints(tenantId: string | undefined) {
   });
 }
 
-export function usePosReturns(tenantId: string | null | undefined) {
+export function usePosReturns(
+  tenantId: string | null | undefined,
+  params?: { sale_id?: string; page?: number; per_page?: number },
+) {
   return useQuery({
-    queryKey: ["tenants", tenantId, "pos", "returns"],
-    queryFn: () => fetchPosReturns(tenantId as string),
+    queryKey: ["tenants", tenantId, "pos", "returns", params],
+    queryFn: () => fetchPosReturns(tenantId as string, params),
     enabled: Boolean(tenantId),
     retry: false,
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -717,12 +758,16 @@ export function useCreatePosReturn(tenantId: string | undefined) {
   });
 }
 
-export function usePosTransfers(tenantId: string | null | undefined) {
+export function usePosTransfers(
+  tenantId: string | null | undefined,
+  params?: { status?: string; search?: string; page?: number; per_page?: number },
+) {
   return useQuery({
-    queryKey: ["tenants", tenantId, "pos", "transfers"],
-    queryFn: () => fetchPosTransfers(tenantId as string),
+    queryKey: ["tenants", tenantId, "pos", "transfers", params],
+    queryFn: () => fetchPosTransfers(tenantId as string, params),
     enabled: Boolean(tenantId),
     retry: false,
+    placeholderData: keepPreviousData,
   });
 }
 

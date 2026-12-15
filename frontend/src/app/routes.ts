@@ -127,6 +127,7 @@ export const routes = rootRoute("__root.tsx", [
   route("/pos/daily-summary", "pos/daily-summary.tsx"),
   route("/pos/cash-differences", "pos/cash-differences.tsx"),
   route("/pos/configuration", "pos/configuration.tsx"),
+  route("/pos/devices", "pos/devices.tsx"),
   route("/pos/terminals", "pos/terminals.tsx"),
   route("/pos/shifts", "pos/shifts.tsx"),
   route("/pos/back-office", "pos/back-office.tsx"),

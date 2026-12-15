@@ -87,6 +87,7 @@ import { Route as posCreditRouteImport } from './routes/pos/credit'
 import { Route as posCreditCustomersRouteImport } from './routes/pos/credit-customers'
 import { Route as posCustomersRouteImport } from './routes/pos/customers'
 import { Route as posDailySummaryRouteImport } from './routes/pos/daily-summary'
+import { Route as posDevicesRouteImport } from './routes/pos/devices'
 import { Route as posDocumentsRouteImport } from './routes/pos/documents'
 import { Route as posFraudRouteImport } from './routes/pos/fraud'
 import { Route as posLoyaltyRouteImport } from './routes/pos/loyalty'
@@ -530,6 +531,11 @@ const posDailySummaryRoute = posDailySummaryRouteImport.update({
   path: '/pos/daily-summary',
   getParentRoute: () => rootRouteImport,
 } as any)
+const posDevicesRoute = posDevicesRouteImport.update({
+  id: '/pos/devices',
+  path: '/pos/devices',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const posDocumentsRoute = posDocumentsRouteImport.update({
   id: '/pos/documents',
   path: '/pos/documents',
@@ -884,6 +890,7 @@ export interface FileRoutesByFullPath {
   '/pos/credit-customers': typeof posCreditCustomersRoute
   '/pos/customers': typeof posCustomersRoute
   '/pos/daily-summary': typeof posDailySummaryRoute
+  '/pos/devices': typeof posDevicesRoute
   '/pos/documents': typeof posDocumentsRoute
   '/pos/fraud': typeof posFraudRoute
   '/pos/loyalty': typeof posLoyaltyRoute
@@ -1014,6 +1021,7 @@ export interface FileRoutesByTo {
   '/pos/credit-customers': typeof posCreditCustomersRoute
   '/pos/customers': typeof posCustomersRoute
   '/pos/daily-summary': typeof posDailySummaryRoute
+  '/pos/devices': typeof posDevicesRoute
   '/pos/documents': typeof posDocumentsRoute
   '/pos/fraud': typeof posFraudRoute
   '/pos/loyalty': typeof posLoyaltyRoute
@@ -1145,6 +1153,7 @@ export interface FileRoutesById {
   '/pos/credit-customers': typeof posCreditCustomersRoute
   '/pos/customers': typeof posCustomersRoute
   '/pos/daily-summary': typeof posDailySummaryRoute
+  '/pos/devices': typeof posDevicesRoute
   '/pos/documents': typeof posDocumentsRoute
   '/pos/fraud': typeof posFraudRoute
   '/pos/loyalty': typeof posLoyaltyRoute
@@ -1277,6 +1286,7 @@ export interface FileRouteTypes {
     | '/pos/credit-customers'
     | '/pos/customers'
     | '/pos/daily-summary'
+    | '/pos/devices'
     | '/pos/documents'
     | '/pos/fraud'
     | '/pos/loyalty'
@@ -1407,6 +1417,7 @@ export interface FileRouteTypes {
     | '/pos/credit-customers'
     | '/pos/customers'
     | '/pos/daily-summary'
+    | '/pos/devices'
     | '/pos/documents'
     | '/pos/fraud'
     | '/pos/loyalty'
@@ -1537,6 +1548,7 @@ export interface FileRouteTypes {
     | '/pos/credit-customers'
     | '/pos/customers'
     | '/pos/daily-summary'
+    | '/pos/devices'
     | '/pos/documents'
     | '/pos/fraud'
     | '/pos/loyalty'
@@ -1668,6 +1680,7 @@ export interface RootRouteChildren {
   posCreditCustomersRoute: typeof posCreditCustomersRoute
   posCustomersRoute: typeof posCustomersRoute
   posDailySummaryRoute: typeof posDailySummaryRoute
+  posDevicesRoute: typeof posDevicesRoute
   posDocumentsRoute: typeof posDocumentsRoute
   posFraudRoute: typeof posFraudRoute
   posLoyaltyRoute: typeof posLoyaltyRoute
@@ -2268,6 +2281,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof posDailySummaryRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/pos/devices': {
+      id: '/pos/devices'
+      path: '/pos/devices'
+      fullPath: '/pos/devices'
+      preLoaderRoute: typeof posDevicesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/pos/documents': {
       id: '/pos/documents'
       path: '/pos/documents'
@@ -2701,6 +2721,7 @@ const rootRouteChildren: RootRouteChildren = {
   posCreditCustomersRoute: posCreditCustomersRoute,
   posCustomersRoute: posCustomersRoute,
   posDailySummaryRoute: posDailySummaryRoute,
+  posDevicesRoute: posDevicesRoute,
   posDocumentsRoute: posDocumentsRoute,
   posFraudRoute: posFraudRoute,
   posLoyaltyRoute: posLoyaltyRoute,

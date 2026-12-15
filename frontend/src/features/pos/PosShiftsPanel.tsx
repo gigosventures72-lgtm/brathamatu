@@ -20,22 +20,32 @@ function money(value: number | null, currency = "KES"): string {
 
 export function PosShiftsPanel({ tenantId }: { tenantId: string | undefined }) {
   const { data: user } = useCurrentUser();
-  const shiftsQuery = usePosShifts(tenantId);
   const closeShift = useClosePosShift(tenantId);
   const reconcileShift = useReconcilePosShift(tenantId);
 
   const [statusFilter, setStatusFilter] = useState("");
+  const [page, setPage] = useState(1);
   const [selectedShiftId, setSelectedShiftId] = useState("");
   const [actualCash, setActualCash] = useState("");
   const [varianceReason, setVarianceReason] = useState("");
   const [varianceExplanation, setVarianceExplanation] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  const shifts = (shiftsQuery.data ?? []).filter(
-    (shift) => statusFilter === "" || shift.status === statusFilter,
-  );
+  const shiftsQuery = usePosShifts(tenantId, true, {
+    status: statusFilter || undefined,
+    page,
+    per_page: 50,
+  });
 
-  const selectedShift = (shiftsQuery.data ?? []).find((shift) => shift.id === selectedShiftId);
+  const shifts = shiftsQuery.data?.shifts ?? [];
+  const pagination = shiftsQuery.data?.pagination ?? {
+    current_page: 1,
+    per_page: 50,
+    total: 0,
+    last_page: 1,
+  };
+
+  const selectedShift = shifts.find((shift) => shift.id === selectedShiftId);
   const reconciliationQuery = usePosShiftReconciliation(
     tenantId,
     selectedShift?.status === "closed" || selectedShift?.status === "reconciled"
@@ -94,13 +104,16 @@ export function PosShiftsPanel({ tenantId }: { tenantId: string | undefined }) {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="space-y-6 lg:col-span-8">
           <Card
-            title={`Shifts (${shifts.length})`}
+            title={`Shifts (${pagination.total})`}
             actions={
               <Select
                 label=""
                 aria-label="Filter shifts"
                 value={statusFilter}
-                onChange={(event) => setStatusFilter(event.target.value)}
+                onChange={(event) => {
+                  setStatusFilter(event.target.value);
+                  setPage(1);
+                }}
                 className="w-40"
               >
                 <option value="">All statuses</option>
@@ -161,6 +174,30 @@ export function PosShiftsPanel({ tenantId }: { tenantId: string | undefined }) {
                   </tr>
                 ))}
               </Table>
+            )}
+            {pagination.last_page > 1 && (
+              <div className="mt-4 flex items-center justify-between text-xs text-ws-muted">
+                <span>
+                  Page {pagination.current_page} of {pagination.last_page} · {pagination.total}{" "}
+                  shifts
+                </span>
+                <div className="flex gap-2">
+                  <Button
+                    variant="secondary"
+                    disabled={pagination.current_page <= 1}
+                    onClick={() => setPage(pagination.current_page - 1)}
+                  >
+                    Previous
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    disabled={pagination.current_page >= pagination.last_page}
+                    onClick={() => setPage(pagination.current_page + 1)}
+                  >
+                    Next
+                  </Button>
+                </div>
+              </div>
             )}
           </Card>
         </div>

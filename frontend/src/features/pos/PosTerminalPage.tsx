@@ -54,6 +54,7 @@ import {
   useOpenPosShift,
   usePosActivities,
   usePosCustomers,
+  usePosDevicesConfig,
   usePosDiscountAllowance,
   usePosDiscountRequests,
   usePosLoyalty,
@@ -80,7 +81,11 @@ import { PosDiscountDialog, type AppliedDiscount } from "./PosDiscountDialog";
 import type { CreateSaleInput, PosCustomer, PosSale } from "../../lib/api/pos";
 import { getCheckoutOptionGuide } from "../../lib/pos/industryOptions";
 import { buildReceiptHtml } from "../../lib/documents/receipt";
-import { printDocumentHtml } from "../../lib/documents/document";
+import {
+  autoPrintEnabled,
+  printReceiptDocument,
+  resolvePosDevices,
+} from "../../lib/pos/deviceConfig";
 import { getPosOrderTypes } from "../../lib/pos/categoryPresentation";
 import { atOrBelowCostPrice, variantCostPrice } from "../../lib/pricing";
 import {
@@ -170,6 +175,8 @@ export function PosTerminalPage() {
     enabled: Boolean(tenantId),
     retry: false,
   });
+  const devicesQuery = usePosDevicesConfig(tenantId);
+  const deviceConfig = resolvePosDevices(devicesQuery.data);
   const taxonomyQuery = useQuery({
     queryKey: ["industry-taxonomy"],
     queryFn: async () => industryTaxonomySchema.parse(await api.get("/public/industry-taxonomy")),
@@ -177,7 +184,9 @@ export function PosTerminalPage() {
   });
 
   const terminalsQuery = usePosTerminals(tenantId, posEnabled);
-  const shiftsQuery = usePosShifts(tenantId, posEnabled && (canOpenShift || canManagePos));
+  const shiftsQuery = usePosShifts(tenantId, posEnabled && (canOpenShift || canManagePos), {
+    per_page: 100,
+  });
   const createTerminal = useCreatePosTerminal(tenantId);
   const createSale = useCreatePosSale(tenantId);
   const notificationsQuery = useNotifications(undefined, posEnabled);
@@ -185,7 +194,7 @@ export function PosTerminalPage() {
   const markAllNotificationsRead = useMarkAllNotificationsRead();
 
   const terminals = terminalsQuery.data ?? [];
-  const shifts = shiftsQuery.data ?? [];
+  const shifts = shiftsQuery.data?.shifts ?? [];
   const industryCategories = taxonomyQuery.data?.categories ?? [];
 
   const [terminalId, setTerminalId] = useState("");
@@ -223,6 +232,14 @@ export function PosTerminalPage() {
       return true;
     }
   });
+  // Once tenant device settings load, adopt the tenant auto-print default
+  // unless this computer already has an explicit choice saved.
+  useEffect(() => {
+    if (devicesQuery.data) {
+      setAutoPrintReceipt(autoPrintEnabled(deviceConfig));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [devicesQuery.data]);
   const [error, setError] = useState<string | null>(null);
   const [unknownBarcode, setUnknownBarcode] = useState<string | null>(null);
   const [lastSale, setLastSale] = useState<PosSale | null>(null);
@@ -1099,19 +1116,24 @@ export function PosTerminalPage() {
       return;
     }
     const branding = brandingQuery.data;
-    const receiptWindow = printDocumentHtml(
-      `Receipt ${sale.receipt.receipt_number}`,
-      buildReceiptHtml(sale, branding, user?.current_tenant?.name ?? "BrathaMatu"),
+    const receiptHtml = buildReceiptHtml(
+      sale,
+      branding,
+      user?.current_tenant?.name ?? "BrathaMatu",
+      { paperWidthMm: deviceConfig.printer.paper_width_mm },
     );
-    if (!receiptWindow) {
-      setError("Allow pop-ups for this site to print the receipt.");
-      return;
-    }
-    receiptWindow.addEventListener("afterprint", () => setReceiptPrintedAt(Date.now()), {
-      once: true,
+    void printReceiptDocument(
+      `Receipt ${sale.receipt.receipt_number}`,
+      receiptHtml,
+      deviceConfig,
+    ).then((outcome) => {
+      if (outcome === "skipped") {
+        setError("Receipt printing is disabled or the print window was blocked.");
+        return;
+      }
+      setReceiptPrintedAt(Date.now());
     });
-    // Failsafe for browsers that never fire afterprint (e.g. print cancelled
-    // or the popup was blocked after opening) so the notice still retires.
+    // Failsafe so the notice still retires if the print path never resolves.
     window.setTimeout(() => {
       setReceiptPrintedAt((printed) => printed ?? Date.now());
     }, 12000);

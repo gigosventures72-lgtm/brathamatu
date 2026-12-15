@@ -89,6 +89,46 @@ export async function updateTenantEtims(
   return tenantEtimsSchema.parse(await api.put(`/tenants/${tenantId}/settings/etims`, input));
 }
 
+export const posDevicesSchema = z.object({
+  printer: z.object({
+    mode: z.enum(["auto", "browser", "system", "none"]),
+    device_name: z.string(),
+    paper_width_mm: z.union([z.literal(58), z.literal(80)]),
+    auto_print: z.boolean(),
+    copies: z.number().int().min(1).max(3),
+  }),
+  scanner: z.object({
+    mode: z.enum(["auto", "keyboard-wedge", "camera"]),
+    suffix: z.string(),
+  }),
+});
+
+export type PosDevicesConfig = z.infer<typeof posDevicesSchema>;
+
+export const DEFAULT_POS_DEVICES: PosDevicesConfig = {
+  printer: {
+    mode: "auto",
+    device_name: "",
+    paper_width_mm: 80,
+    auto_print: true,
+    copies: 1,
+  },
+  scanner: { mode: "auto", suffix: "Enter" },
+};
+
+export async function fetchPosDevices(tenantId: string): Promise<PosDevicesConfig> {
+  return posDevicesSchema.parse(await api.get(`/tenants/${tenantId}/settings/pos-devices`));
+}
+
+export async function updatePosDevices(
+  tenantId: string,
+  input: PosDevicesConfig,
+): Promise<PosDevicesConfig> {
+  return posDevicesSchema.parse(
+    await api.put(`/tenants/${tenantId}/settings/pos-devices`, input),
+  );
+}
+
 export async function fetchTenantMpesaSettings(tenantId: string): Promise<TenantMpesaSettings> {
   return tenantMpesaSettingsSchema.parse(await api.get(`/tenants/${tenantId}/settings/mpesa`));
 }

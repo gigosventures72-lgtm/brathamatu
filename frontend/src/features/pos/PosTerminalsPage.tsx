@@ -122,7 +122,7 @@ export function PosTerminalsPage() {
   });
 
   const terminalsQuery = usePosTerminals(tenantId);
-  const shiftsQuery = usePosShifts(tenantId);
+  const shiftsQuery = usePosShifts(tenantId, true, { per_page: 100 });
   const createTerminal = useCreatePosTerminal(tenantId);
   const updateTerminal = useUpdatePosTerminal(tenantId);
 
@@ -136,7 +136,9 @@ export function PosTerminalsPage() {
   const categories = taxonomyQuery.data?.categories ?? [];
   const canManageActivities = (user?.permissions ?? []).includes("tenant.update");
   const selectedCategory = categories.find((category) => category.slug === industryCategorySlug);
-  const openShifts = (shiftsQuery.data ?? []).filter((shift) => shift.status === "open");
+  const openShifts = (shiftsQuery.data?.shifts ?? []).filter(
+    (shift) => shift.status === "open",
+  );
 
   function handleCreate() {
     if (name.trim() === "") return;

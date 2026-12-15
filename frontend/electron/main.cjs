@@ -209,6 +209,64 @@ function printWindow() {
   });
 }
 
+function printHtmlDocument(input) {
+  const html = typeof input?.html === "string" ? input.html : "";
+  if (html === "" || html.length > 512 * 1024) {
+    throw new Error("Invalid print job.");
+  }
+  const deviceName =
+    typeof input?.deviceName === "string" && input.deviceName !== ""
+      ? input.deviceName
+      : undefined;
+  const paperWidthMm = input?.paperWidthMm === 58 ? 58 : 80;
+  const copies = Math.min(3, Math.max(1, Number(input?.copies) || 1));
+
+  return new Promise((resolve, reject) => {
+    const printWindow = new BrowserWindow({
+      show: false,
+      width: 480,
+      height: 720,
+      webPreferences: {
+        sandbox: true,
+        contextIsolation: true,
+        nodeIntegration: false,
+      },
+    });
+    const fail = (error) => {
+      if (!printWindow.isDestroyed()) printWindow.destroy();
+      reject(error instanceof Error ? error : new Error(String(error)));
+    };
+    printWindow.webContents.once("did-finish-load", () => {
+      printWindow.webContents.print(
+        {
+          silent: true,
+          deviceName,
+          copies,
+          printBackground: true,
+          margins: { marginType: "none" },
+          // Thermal roll width in microns; a tall page keeps long receipts
+          // on one continuous feed instead of paginating like A4.
+          pageSize: { width: paperWidthMm * 1000, height: 1000000 },
+        },
+        (success, failureReason) => {
+          if (!printWindow.isDestroyed()) printWindow.destroy();
+          if (success) {
+            resolve({ printed: true });
+          } else {
+            reject(new Error(failureReason || "Printing did not complete."));
+          }
+        },
+      );
+    });
+    printWindow.webContents.once("did-fail-load", (_event, code, description) => {
+      fail(new Error(`Could not load the receipt for printing (${code}: ${description}).`));
+    });
+    void printWindow
+      .loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`)
+      .catch(fail);
+  });
+}
+
 function showPrintError(error) {
   console.error("Desktop printing failed:", error);
   dialog.showErrorBox("Printing failed", "The page could not be sent to the printer.");
@@ -514,6 +572,23 @@ ipcMain.on("desktop:device:info", (event) => {
 ipcMain.handle("desktop:print", async (event) => {
   if (!isTrustedFrame(event)) throw new Error("Access denied.");
   return printWindow();
+});
+
+ipcMain.handle("desktop:printers:list", async (event) => {
+  if (!isTrustedFrame(event)) throw new Error("Access denied.");
+  if (!mainWindow) return [];
+  const printers = await mainWindow.webContents.getPrintersAsync();
+  return printers.map((printer) => ({
+    name: printer.name,
+    displayName: printer.displayName,
+    isDefault: printer.isDefault === true,
+    status: printer.status ?? 0,
+  }));
+});
+
+ipcMain.handle("desktop:print-html", async (event, input) => {
+  if (!isTrustedFrame(event)) throw new Error("Access denied.");
+  return printHtmlDocument(input);
 });
 
 ipcMain.handle("desktop:update:check", async (event) => {

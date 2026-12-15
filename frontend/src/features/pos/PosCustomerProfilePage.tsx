@@ -55,11 +55,16 @@ import {
   type BrandedDocument,
 } from "../../lib/documents/document";
 import { buildReceiptHtml } from "../../lib/documents/receipt";
+import {
+  printReceiptDocument,
+  resolvePosDevices,
+} from "../../lib/pos/deviceConfig";
 import { formatDate, formatDateTime, formatMoney } from "../../lib/formatting";
 import type { PosCustomer, PosSale } from "../../lib/api/pos";
 import {
   usePosCustomerProfile,
   usePosCustomerStatement,
+  usePosDevicesConfig,
   useUpdatePosCustomer,
 } from "../../lib/pos/hooks";
 import {
@@ -1107,6 +1112,8 @@ export function SaleReceiptActions({
     queryFn: () => fetchTenantBranding(tenantId as string),
     enabled: Boolean(tenantId) && Boolean(receiptNumber),
   });
+  const devicesQuery = usePosDevicesConfig(tenantId);
+  const deviceConfig = resolvePosDevices(devicesQuery.data);
 
   if (!receiptNumber) {
     return <span className="text-ws-faint">—</span>;
@@ -1114,7 +1121,10 @@ export function SaleReceiptActions({
 
   function receiptHtml(): string | null {
     if (!brandingQuery.data && brandingQuery.isPending) return null;
-    return buildReceiptHtml(sale, brandingQuery.data, tenantName, { duplicate: true });
+    return buildReceiptHtml(sale, brandingQuery.data, tenantName, {
+      duplicate: true,
+      paperWidthMm: deviceConfig.printer.paper_width_mm,
+    });
   }
 
   function run(action: "print" | "download" | "share") {
@@ -1127,8 +1137,11 @@ export function SaleReceiptActions({
     const title = `Receipt ${receiptNumber}`;
     const fileName = `receipt-${receiptNumber}.html`;
     if (action === "print") {
-      const win = printDocumentHtml(title, html);
-      if (!win) setError("Pop-ups are blocked. Allow pop-ups to print the receipt.");
+      void printReceiptDocument(title, html, deviceConfig).then((outcome) => {
+        if (outcome === "skipped") {
+          setError("Receipt printing is disabled or the print window was blocked.");
+        }
+      });
     } else if (action === "download") {
       downloadDocumentHtml(fileName, html);
     } else {

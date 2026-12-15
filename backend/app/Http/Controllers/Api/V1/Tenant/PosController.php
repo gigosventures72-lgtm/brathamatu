@@ -70,7 +70,16 @@ final class PosController extends Controller
     {
         $this->assertAnyCan($request, $tenant, ['pos.shift.open', 'pos.shift.close', 'pos.manage']);
 
-        return ApiResponse::success($pos->listShifts($tenant, $request->only(['status'])));
+        $perPage = min(max((int) $request->integer('per_page', 50), 1), 100);
+        $result = $pos->listShifts($tenant, $request->only(['status']), $perPage);
+        $paginator = $result['paginator'];
+
+        return ApiResponse::success($paginator->items(), 200, [
+            'current_page' => $paginator->currentPage(),
+            'per_page' => $paginator->perPage(),
+            'total' => $paginator->total(),
+            'last_page' => $paginator->lastPage(),
+        ]);
     }
 
     public function categories(Request $request, Tenant $tenant, PosService $pos): JsonResponse
@@ -158,7 +167,28 @@ final class PosController extends Controller
     {
         $this->assertAnyCan($request, $tenant, ['pos.sales.create']);
 
-        return ApiResponse::success($pos->listSales($tenant, $request->only(['status', 'terminal_id', 'activity_id', 'from', 'to', 'source', 'channel', 'customer_id', 'payment_status'])));
+        $perPage = min(max((int) $request->integer('per_page', 50), 1), 100);
+        $result = $pos->listSales(
+            $tenant,
+            $request->only(['status', 'terminal_id', 'activity_id', 'from', 'to', 'source', 'channel', 'customer_id', 'payment_status', 'payment_method', 'cashier', 'search']),
+            $perPage,
+        );
+        $paginator = $result['paginator'];
+
+        return ApiResponse::success($paginator->items(), 200, [
+            'current_page' => $paginator->currentPage(),
+            'per_page' => $paginator->perPage(),
+            'total' => $paginator->total(),
+            'last_page' => $paginator->lastPage(),
+            'stats' => $result['stats'],
+        ]);
+    }
+
+    public function saleCashiers(Request $request, Tenant $tenant, PosService $pos): JsonResponse
+    {
+        $this->assertAnyCan($request, $tenant, ['pos.sales.create']);
+
+        return ApiResponse::success($pos->listSaleCashiers($tenant));
     }
 
     public function storeSale(Request $request, Tenant $tenant, PosService $pos): JsonResponse
@@ -399,7 +429,17 @@ final class PosController extends Controller
     {
         $this->assertAnyCan($request, $tenant, ['pos.manage']);
 
-        return ApiResponse::success($pos->listPurchases($tenant));
+        $perPage = min(max((int) $request->integer('per_page', 50), 1), 100);
+        $result = $pos->listPurchases($tenant, $request->only(['status', 'search']), $perPage);
+        $paginator = $result['paginator'];
+
+        return ApiResponse::success($paginator->items(), 200, [
+            'current_page' => $paginator->currentPage(),
+            'per_page' => $paginator->perPage(),
+            'total' => $paginator->total(),
+            'last_page' => $paginator->lastPage(),
+            'stats' => $result['stats'],
+        ]);
     }
 
     public function storePurchase(Request $request, Tenant $tenant, PosService $pos): JsonResponse
@@ -611,7 +651,16 @@ final class PosController extends Controller
     {
         $this->assertAnyCan($request, $tenant, ['pos.refund.create', 'pos.manage']);
 
-        return ApiResponse::success($pos->listReturns($tenant));
+        $perPage = min(max((int) $request->integer('per_page', 50), 1), 100);
+        $result = $pos->listReturns($tenant, $request->only(['sale_id']), $perPage);
+        $paginator = $result['paginator'];
+
+        return ApiResponse::success($paginator->items(), 200, [
+            'current_page' => $paginator->currentPage(),
+            'per_page' => $paginator->perPage(),
+            'total' => $paginator->total(),
+            'last_page' => $paginator->lastPage(),
+        ]);
     }
 
     public function storeReturn(Request $request, Tenant $tenant, PosService $pos): JsonResponse
@@ -634,7 +683,17 @@ final class PosController extends Controller
     {
         $this->assertAnyCan($request, $tenant, ['pos.manage', 'inventory.movement.create']);
 
-        return ApiResponse::success($pos->listTransfers($tenant));
+        $perPage = min(max((int) $request->integer('per_page', 50), 1), 100);
+        $result = $pos->listTransfers($tenant, $request->only(['status', 'search']), $perPage);
+        $paginator = $result['paginator'];
+
+        return ApiResponse::success($paginator->items(), 200, [
+            'current_page' => $paginator->currentPage(),
+            'per_page' => $paginator->perPage(),
+            'total' => $paginator->total(),
+            'last_page' => $paginator->lastPage(),
+            'stats' => $result['stats'],
+        ]);
     }
 
     public function storeTransfer(Request $request, Tenant $tenant, PosService $pos): JsonResponse

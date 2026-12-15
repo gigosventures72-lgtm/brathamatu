@@ -161,7 +161,7 @@ export function PosBackOfficePage() {
 
 function RecentReturns({ tenantId }: { tenantId: string | undefined }) {
   const returns = usePosReturns(tenantId);
-  const recent = (returns.data ?? []).slice(0, 8);
+  const recent = (returns.data?.returns ?? []).slice(0, 8);
 
   return (
     <div className="border-t border-ws-line pt-5">

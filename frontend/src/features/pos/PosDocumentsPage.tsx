@@ -133,10 +133,10 @@ export function PosDocumentsPage() {
     retry: false,
   });
 
-  const salesQuery = usePosSales(tenantId, {});
-  const purchasesQuery = usePosPurchases(tenantId);
-  const returnsQuery = usePosReturns(tenantId);
-  const transfersQuery = usePosTransfers(tenantId);
+  const salesQuery = usePosSales(tenantId, { per_page: 100 });
+  const purchasesQuery = usePosPurchases(tenantId, { per_page: 100 });
+  const returnsQuery = usePosReturns(tenantId, { per_page: 100 });
+  const transfersQuery = usePosTransfers(tenantId, { per_page: 100 });
 
   const branding = brandingQuery.data;
   const tenantName = user?.current_tenant?.name ?? "BrathaMatu";
@@ -391,7 +391,7 @@ export function PosDocumentsPage() {
 
   const invoiceRows = useMemo(
     () =>
-      (salesQuery.data ?? []).filter(
+      (salesQuery.data?.sales ?? []).filter(
         (sale) =>
           sale.status !== "voided" &&
           inRange(sale.created_at) &&
@@ -403,7 +403,7 @@ export function PosDocumentsPage() {
 
   const purchaseRows = useMemo(
     () => {
-      const all = purchasesQuery.data ?? [];
+      const all = purchasesQuery.data?.purchases ?? [];
       const dated = all.filter((p) => inRange(p.created_at));
       if (currentTab?.id === "goods-received") {
         return dated.filter(
@@ -417,7 +417,7 @@ export function PosDocumentsPage() {
 
   const returnRows = useMemo(
     () =>
-      (returnsQuery.data ?? []).filter(
+      (returnsQuery.data?.returns ?? []).filter(
         (ret) =>
           inRange(ret.returned_at) &&
           matches(ret.reference, ret.sale_reference, ret.user),
@@ -428,7 +428,7 @@ export function PosDocumentsPage() {
 
   const transferRows = useMemo(
     () =>
-      (transfersQuery.data ?? []).filter(
+      (transfersQuery.data?.transfers ?? []).filter(
         (t) =>
           inRange(t.shipped_at ?? t.received_at ?? t.created_at) &&
           matches(t.reference, t.from_branch, t.to_branch, t.user),

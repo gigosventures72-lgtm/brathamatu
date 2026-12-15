@@ -37,9 +37,15 @@ export function PosTransfersPage() {
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState(urlStatus);
+  const [page, setPage] = useState(1);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const transfers = usePosTransfers(canView ? tenantId : undefined);
+  const transfers = usePosTransfers(canView ? tenantId : undefined, {
+    status: statusFilter || undefined,
+    search: debouncedSearch || undefined,
+    page,
+    per_page: 50,
+  });
   const receiveTransfer = useReceivePosTransfer(tenantId);
 
   useEffect(() => {
@@ -49,31 +55,26 @@ export function PosTransfersPage() {
 
   useEffect(() => {
     setStatusFilter(urlStatus);
+    setPage(1);
   }, [urlStatus]);
 
-  const rows = useMemo(() => transfers.data ?? [], [transfers.data]);
+  const transfersPage = transfers.data;
+  const rows = useMemo(() => transfersPage?.transfers ?? [], [transfersPage]);
+  const pagination = transfersPage?.pagination ?? {
+    current_page: 1,
+    per_page: 50,
+    total: 0,
+    last_page: 1,
+  };
 
   const stats = useMemo(
     () => ({
-      total: rows.length,
-      inTransit: rows.filter((transfer) => transfer.status === "in_transit").length,
-      received: rows.filter((transfer) => transfer.status === "received").length,
+      total: transfersPage?.stats.total ?? pagination.total,
+      inTransit: transfersPage?.stats.in_transit ?? 0,
+      received: transfersPage?.stats.received ?? 0,
     }),
-    [rows],
+    [transfersPage, pagination.total],
   );
-
-  const filtered = useMemo(() => {
-    const query = debouncedSearch.toLowerCase();
-    return [...rows]
-      .sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""))
-      .filter((transfer) => {
-        if (statusFilter && transfer.status !== statusFilter) return false;
-        if (!query) return true;
-        return [transfer.reference, transfer.from_branch, transfer.to_branch, transfer.user]
-          .filter(Boolean)
-          .some((field) => field!.toLowerCase().includes(query));
-      });
-  }, [rows, debouncedSearch, statusFilter]);
 
   if (!canView) {
     return (
@@ -140,7 +141,10 @@ export function PosTransfersPage() {
               <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
                 <select
                   value={statusFilter}
-                  onChange={(event) => setStatusFilter(event.target.value)}
+                  onChange={(event) => {
+                    setStatusFilter(event.target.value);
+                    setPage(1);
+                  }}
                   aria-label="Filter by status"
                   className="rounded-xl border border-ws-line bg-ws-sunken px-3 py-2 text-sm text-ws-text focus:border-ws-info/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25"
                 >
@@ -154,7 +158,10 @@ export function PosTransfersPage() {
                   <input
                     type="search"
                     value={search}
-                    onChange={(event) => setSearch(event.target.value)}
+                    onChange={(event) => {
+                      setSearch(event.target.value);
+                      setPage(1);
+                    }}
                     placeholder="Search transfers…"
                     aria-label="Search transfers"
                     className="w-full rounded-xl border border-ws-line bg-ws-sunken py-2 pl-9 pr-3 text-sm text-ws-text placeholder:text-ws-faint focus:border-ws-info/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25"
@@ -171,7 +178,7 @@ export function PosTransfersPage() {
                   ? transfers.error.message
                   : "Could not load transfers."}
               </Alert>
-            ) : filtered.length === 0 ? (
+            ) : rows.length === 0 ? (
               <EmptyState
                 title={debouncedSearch ? "No matching transfers" : "No transfers yet"}
                 description={
@@ -182,7 +189,7 @@ export function PosTransfersPage() {
               />
             ) : (
               <Table headers={["Reference", "Route", "Status", "Items", "Created", "Actions"]}>
-                {filtered.map((transfer) => (
+                {rows.map((transfer) => (
                   <tr key={transfer.id} className="hover:bg-ws-raised/50">
                     <td className="px-4 py-3 font-medium text-ws-text">{transfer.reference}</td>
                     <td className="px-4 py-3 text-ws-muted">
@@ -211,6 +218,30 @@ export function PosTransfersPage() {
                   </tr>
                 ))}
               </Table>
+            )}
+            {pagination.last_page > 1 && (
+              <div className="mt-4 flex items-center justify-between text-xs text-ws-muted">
+                <span>
+                  Page {pagination.current_page} of {pagination.last_page} · {pagination.total}{" "}
+                  transfers
+                </span>
+                <div className="flex gap-2">
+                  <Button
+                    variant="secondary"
+                    disabled={pagination.current_page <= 1}
+                    onClick={() => setPage(pagination.current_page - 1)}
+                  >
+                    Previous
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    disabled={pagination.current_page >= pagination.last_page}
+                    onClick={() => setPage(pagination.current_page + 1)}
+                  >
+                    Next
+                  </Button>
+                </div>
+              </div>
             )}
           </Card>
         </div>

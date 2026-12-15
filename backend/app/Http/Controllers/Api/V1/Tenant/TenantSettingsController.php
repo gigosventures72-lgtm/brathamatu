@@ -22,6 +22,8 @@ final class TenantSettingsController extends Controller
 
     private const ETIMS_KEY = 'pos.etims';
 
+    private const POS_DEVICES_KEY = 'pos.devices';
+
     public function showBranding(Request $request, Tenant $tenant): JsonResponse
     {
         $this->authorize('view', $tenant);
@@ -365,6 +367,91 @@ final class TenantSettingsController extends Controller
         );
 
         return ApiResponse::success($this->operatingHoursPayload($tenant, $hours));
+    }
+
+    public function showPosDevices(Request $request, Tenant $tenant): JsonResponse
+    {
+        $this->authorize('view', $tenant);
+
+        return ApiResponse::success($this->posDevicesPayload($tenant));
+    }
+
+    public function updatePosDevices(Request $request, Tenant $tenant, AuditLogger $audit): JsonResponse
+    {
+        $this->authorize('update', $tenant);
+
+        $data = $request->validate([
+            'printer.mode' => ['sometimes', 'string', 'in:auto,browser,system,none'],
+            'printer.device_name' => ['sometimes', 'nullable', 'string', 'max:120'],
+            'printer.paper_width_mm' => ['sometimes', 'integer', 'in:58,80'],
+            'printer.auto_print' => ['sometimes', 'boolean'],
+            'printer.copies' => ['sometimes', 'integer', 'min:1', 'max:3'],
+            'scanner.mode' => ['sometimes', 'string', 'in:auto,keyboard-wedge,camera'],
+            'scanner.suffix' => ['sometimes', 'string', 'max:4'],
+        ]);
+
+        $before = $this->posDevicesPayload($tenant);
+        $value = [
+            'printer' => array_merge($before['printer'], $data['printer'] ?? []),
+            'scanner' => array_merge($before['scanner'], $data['scanner'] ?? []),
+        ];
+        $value['printer']['device_name'] = trim((string) ($value['printer']['device_name'] ?? ''));
+        $value['printer']['auto_print'] = (bool) $value['printer']['auto_print'];
+        $value['printer']['copies'] = (int) $value['printer']['copies'];
+        $value['printer']['paper_width_mm'] = (int) $value['printer']['paper_width_mm'];
+
+        $setting = TenantSetting::query()->firstOrNew([
+            'tenant_id' => $tenant->id,
+            'key' => self::POS_DEVICES_KEY,
+        ]);
+        $setting->value = $value;
+        $setting->save();
+
+        $audit->log(
+            'tenant.pos.devices.updated',
+            $setting,
+            null,
+            $before,
+            $value,
+            $tenant->id,
+            $request->user()->id,
+        );
+
+        return ApiResponse::success($this->posDevicesPayload($tenant));
+    }
+
+    /**
+     * @return array{printer: array<string, mixed>, scanner: array<string, mixed>}
+     */
+    private function posDevicesPayload(Tenant $tenant): array
+    {
+        $value = TenantSetting::query()
+            ->where('tenant_id', $tenant->id)
+            ->where('key', self::POS_DEVICES_KEY)
+            ->first()?->value ?? [];
+
+        $printer = is_array($value['printer'] ?? null) ? $value['printer'] : [];
+        $scanner = is_array($value['scanner'] ?? null) ? $value['scanner'] : [];
+
+        return [
+            'printer' => [
+                'mode' => in_array($printer['mode'] ?? null, ['auto', 'browser', 'system', 'none'], true)
+                    ? $printer['mode']
+                    : 'auto',
+                'device_name' => (string) ($printer['device_name'] ?? ''),
+                'paper_width_mm' => in_array($printer['paper_width_mm'] ?? null, [58, 80], true)
+                    ? (int) $printer['paper_width_mm']
+                    : 80,
+                'auto_print' => (bool) ($printer['auto_print'] ?? true),
+                'copies' => max(1, min(3, (int) ($printer['copies'] ?? 1))),
+            ],
+            'scanner' => [
+                'mode' => in_array($scanner['mode'] ?? null, ['auto', 'keyboard-wedge', 'camera'], true)
+                    ? $scanner['mode']
+                    : 'auto',
+                'suffix' => (string) ($scanner['suffix'] ?? 'Enter'),
+            ],
+        ];
     }
 
     /**
