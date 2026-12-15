@@ -4,12 +4,10 @@ import {
   Camera,
   Flashlight,
   FlashlightOff,
-  Keyboard,
   RefreshCcw,
-  ScanLine,
   Usb,
 } from "lucide-react";
-import { Alert, Button, Field } from "../../components/ui";
+import { Alert, Button } from "../../components/ui";
 import {
   Dialog,
   DialogContent,
@@ -70,7 +68,6 @@ export function BarcodeScanDialog({
   onCode: (code: string) => void;
   busy?: boolean;
 }) {
-  const [manualCode, setManualCode] = useState("");
   const [phase, setPhase] = useState<ScanPhase>("idle");
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [lastScanned, setLastScanned] = useState<string | null>(null);
@@ -111,7 +108,7 @@ export function BarcodeScanDialog({
     if (!navigator.mediaDevices?.getUserMedia) {
       setPhase("error");
       setCameraError(
-        "This browser cannot access the camera. Use a USB or Bluetooth barcode scanner, or type the code below.",
+        "This browser cannot access the camera. Use a USB or Bluetooth barcode scanner, or enter the code in the Barcode field.",
       );
       return;
     }
@@ -132,10 +129,10 @@ export function BarcodeScanDialog({
       setPhase(name === "NotAllowedError" || name === "SecurityError" ? "denied" : "error");
       setCameraError(
         name === "NotAllowedError" || name === "SecurityError"
-          ? "Camera access was blocked. Allow camera permission for this site in your browser settings, then try again — or use a scanner below."
+          ? "Camera access was blocked. Allow camera permission for this site in your browser settings, then try again — or use a scanner."
           : name === "NotFoundError" || name === "OverconstrainedError"
-            ? "No usable camera was found on this device. Use a USB or Bluetooth barcode scanner, or type the code below."
-            : "The camera could not be started. Check that no other app is using it, then try again — or use a scanner below.",
+            ? "No usable camera was found on this device. Use a USB or Bluetooth barcode scanner, or enter the code in the Barcode field."
+            : "The camera could not be started. Check that no other app is using it, then try again — or use a scanner.",
       );
     }
   }
@@ -193,19 +190,14 @@ export function BarcodeScanDialog({
     await launchCamera(cameras[next]?.deviceId);
   }
 
-  function submitManual() {
-    const code = manualCode.trim();
-    if (code === "") return;
-    onCode(code);
-  }
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Scan a barcode</DialogTitle>
           <DialogDescription>
-            Use your phone or tablet camera, a USB/Bluetooth scanner, or type the code.
+            Use your phone or tablet camera, or a USB/Bluetooth scanner. To type a code, use the
+            Barcode field on the till.
           </DialogDescription>
         </DialogHeader>
 
@@ -336,41 +328,11 @@ export function BarcodeScanDialog({
                 mode, then pair it in the device's Bluetooth settings like any keyboard.
               </li>
               <li>
-                Tap the <strong className="text-slate-700">product search box</strong> (or the
-                barcode field below) and pull the scanner trigger — the code is typed and Enter adds
-                the item to the order automatically.
+                Tap the <strong className="text-slate-700">Barcode field</strong> beside the search
+                box (or the product search box) and pull the scanner trigger — the code is typed and
+                Enter adds the item to the order automatically.
               </li>
             </ol>
-          </section>
-
-          <section className="space-y-2">
-            <div className="flex items-center gap-2 text-sm font-semibold text-slate-800">
-              <Keyboard className="h-4 w-4 text-slate-500" aria-hidden="true" />
-              Type the code
-            </div>
-            <div className="flex items-end gap-2">
-              <div className="flex-1">
-                <Field
-                  label="Barcode"
-                  name="barcode"
-                  value={manualCode}
-                  onChange={(event) => setManualCode(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") {
-                      event.preventDefault();
-                      submitManual();
-                    }
-                  }}
-                  placeholder="Scan barcode and press Enter"
-                />
-              </div>
-              <Button onClick={submitManual} loading={busy} disabled={manualCode.trim() === ""}>
-                <span className="inline-flex items-center gap-2">
-                  <ScanLine className="h-4 w-4" aria-hidden="true" />
-                  Add
-                </span>
-              </Button>
-            </div>
           </section>
         </div>
       </DialogContent>

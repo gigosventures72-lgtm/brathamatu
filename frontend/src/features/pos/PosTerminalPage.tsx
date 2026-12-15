@@ -275,6 +275,7 @@ export function PosTerminalPage() {
   const [newCustomerName, setNewCustomerName] = useState("");
   const [newCustomerPhone, setNewCustomerPhone] = useState("");
   const [showBarcodeDialog, setShowBarcodeDialog] = useState(false);
+  const [barcodeEntry, setBarcodeEntry] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   const [online, setOnline] = useState(() =>
     typeof navigator === "undefined" ? true : navigator.onLine,
@@ -903,6 +904,13 @@ export function PosTerminalPage() {
     } finally {
       setLookupBusy(false);
     }
+  }
+
+  function submitBarcodeEntry() {
+    const code = barcodeEntry.trim();
+    if (code === "" || lookupBusy) return;
+    setBarcodeEntry("");
+    void lookupBarcode(code);
   }
 
   function updateLine(index: number, value: number) {
@@ -1853,7 +1861,7 @@ export function PosTerminalPage() {
                 </p>
               ))}
 
-            <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:flex-1 sm:max-w-lg">
+            <div className="flex w-full min-w-0 items-end gap-2 sm:w-auto sm:flex-1 sm:max-w-lg">
               <div className="min-w-0 flex-1">
                 <PosSearchBox
                   value={search}
@@ -1879,6 +1887,24 @@ export function PosTerminalPage() {
                     }
                   }}
                   inputRef={searchInputRef}
+                />
+              </div>
+              <div className="w-32 shrink-0 sm:w-44">
+                <Field
+                  label="Barcode"
+                  name="pos_barcode_entry"
+                  value={barcodeEntry}
+                  onChange={(event) => setBarcodeEntry(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      submitBarcodeEntry();
+                    }
+                  }}
+                  placeholder="Scan or type…"
+                  autoComplete="off"
+                  disabled={!activeTerminal || lookupBusy}
+                  hint={lookupBusy ? "Looking up…" : undefined}
                 />
               </div>
               <button
