@@ -10,6 +10,7 @@ import {
   downloadDocumentHtml,
   printDocumentHtml,
   shareDocumentHtml,
+  viewDocumentHtml,
   type BrandedDocument,
 } from "../../lib/documents/document";
 import { formatDate, formatDateTime, formatMoney } from "../../lib/formatting";
@@ -85,7 +86,7 @@ export function PortalStatementPage() {
     };
   }
 
-  function withDoc(action: "print" | "download" | "share") {
+  function withDoc(action: "preview" | "print" | "download" | "share") {
     setDocError(null);
     const built = buildDoc();
     if (!built) {
@@ -93,7 +94,10 @@ export function PortalStatementPage() {
       return;
     }
     const title = `${built.doc.kind} ${built.doc.reference}`;
-    if (action === "print") {
+    if (action === "preview") {
+      const win = viewDocumentHtml(title, built.html);
+      if (!win) setDocError("Pop-ups are blocked. Allow pop-ups to preview documents.");
+    } else if (action === "print") {
       const win = printDocumentHtml(title, built.html);
       if (!win) setDocError("Pop-ups are blocked. Allow pop-ups to print documents.");
     } else if (action === "download") {
@@ -124,6 +128,9 @@ export function PortalStatementPage() {
           </div>
           {statement && (
             <div className="flex gap-2">
+              <Button variant="secondary" onClick={() => withDoc("preview")}>
+                Preview
+              </Button>
               <Button variant="secondary" onClick={() => withDoc("print")}>
                 Print
               </Button>

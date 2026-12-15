@@ -58,6 +58,7 @@ import {
 } from "../../components/ui/dialog";
 import { CatalogueSetupCard } from "./CatalogueSetupCard";
 import { buildBarcodeLabelsSheetHtml } from "../../lib/documents/barcodeLabel";
+import { viewDocumentHtml } from "../../lib/documents/document";
 import { downloadBarcodeLabelsPdf } from "../../lib/documents/barcodeLabelsPdf";
 import { printReceiptDocument, resolvePosDevices } from "../../lib/pos/deviceConfig";
 import { usePosDevicesConfig } from "../../lib/pos/hooks";
@@ -140,18 +141,32 @@ function LabelPrintDialog({
     });
   }
 
+  function sheetItems() {
+    return [...selected].map((variantIndex) => ({
+      product,
+      variantIndex,
+      copies,
+    }));
+  }
+
+  function sheetHtml() {
+    return buildBarcodeLabelsSheetHtml(sheetItems(), {
+      paperWidthMm: deviceConfig.printer.paper_width_mm,
+    });
+  }
+
+  function preview() {
+    if (selected.size === 0) return;
+    setError(null);
+    const win = viewDocumentHtml("Barcode labels", sheetHtml());
+    if (!win) setError("Pop-ups are blocked. Allow pop-ups to preview labels.");
+  }
+
   async function print() {
     setPrinting(true);
     setError(null);
     try {
-      const items = [...selected].map((variantIndex) => ({
-        product,
-        variantIndex,
-        copies,
-      }));
-      const html = buildBarcodeLabelsSheetHtml(items, {
-        paperWidthMm: deviceConfig.printer.paper_width_mm,
-      });
+      const html = sheetHtml();
       const outcome = await printReceiptDocument("Barcode labels", html, deviceConfig);
       if (outcome === "skipped") {
         setError("Printing is disabled in POS device settings.");
@@ -233,6 +248,9 @@ function LabelPrintDialog({
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={onClose}>
               Cancel
+            </Button>
+            <Button variant="secondary" onClick={preview} disabled={selected.size === 0}>
+              Preview
             </Button>
             <Button variant="secondary" onClick={downloadPdf} loading={downloadingPdf} disabled={selected.size === 0}>
               Download PDF
@@ -1351,10 +1369,27 @@ function BarcodesPanel({ tenantId, canUpdate }: { tenantId: string; canUpdate: b
     setSelected(allSelected ? new Set() : new Set(rows.map((row) => row.key)));
   }
 
-  async function printSelected() {
-    const items = rows
+  function selectedItems() {
+    return rows
       .filter((row) => selected.has(row.key))
       .map((row) => ({ product: row.product, variantIndex: row.variantIndex, copies }));
+  }
+
+  function previewSelected() {
+    const items = selectedItems();
+    if (items.length === 0) return;
+    setError(null);
+    const win = viewDocumentHtml(
+      "Barcode labels",
+      buildBarcodeLabelsSheetHtml(items, {
+        paperWidthMm: deviceConfig.printer.paper_width_mm,
+      }),
+    );
+    if (!win) setError("Pop-ups are blocked. Allow pop-ups to preview labels.");
+  }
+
+  async function printSelected() {
+    const items = selectedItems();
     if (items.length === 0) return;
     setPrinting(true);
     setError(null);
@@ -1456,6 +1491,13 @@ function BarcodesPanel({ tenantId, canUpdate }: { tenantId: string; canUpdate: b
                   setCopies(Math.max(1, Math.min(99, Number(event.target.value) || 1)))
                 }
               />
+              <Button
+                variant="secondary"
+                onClick={previewSelected}
+                disabled={selected.size === 0}
+              >
+                Preview
+              </Button>
               <Button
                 variant="secondary"
                 onClick={printSelected}

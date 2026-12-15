@@ -209,6 +209,36 @@ export function printDocumentHtml(title: string, html: string): Window | null {
   return printWindow;
 }
 
+/**
+ * Open a document in a new window for viewing BEFORE printing. Unlike
+ * {@link printDocumentHtml} this never triggers the print dialog itself —
+ * an on-page action bar (Print / Download / Close) is injected so the user
+ * can review the document, then print, save, or dismiss it. The bar is
+ * hidden by `@media print` and the window still auto-closes after printing.
+ */
+export function viewDocumentHtml(title: string, html: string): Window | null {
+  const viewWindow = window.open("", "_blank", "width=860,height=960");
+  if (!viewWindow) return null;
+  const safeHtml = JSON.stringify(html).replace(/</g, "\\u003c");
+  const bar = `<div id="bm-view-bar" style="position:fixed;top:0;left:0;right:0;z-index:9999;display:flex;gap:8px;justify-content:center;align-items:center;padding:10px 12px;background:#111827;color:#fff;font:13px Arial,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.25)">
+<button onclick="window.print()" style="padding:8px 18px;border:0;border-radius:6px;background:#2563eb;color:#fff;font-weight:700;cursor:pointer">Print</button>
+<button onclick="var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([__bmDocHtml],{type:'text/html'}));a.download=${JSON.stringify(title)}+'.html';a.click()" style="padding:8px 18px;border:0;border-radius:6px;background:#374151;color:#fff;font-weight:600;cursor:pointer">Download</button>
+<button onclick="window.close()" style="padding:8px 18px;border:0;border-radius:6px;background:#6b7280;color:#fff;font-weight:600;cursor:pointer">Close</button>
+</div>
+<style>@media print{#bm-view-bar{display:none!important}body{padding-top:0!important}}</style>
+<script>var __bmDocHtml=${safeHtml};document.body.style.paddingTop='52px'</script>`;
+  const injected = /<\/body>/i.test(html)
+    ? html.replace(/<\/body>/i, `${bar}</body>`)
+    : `${html}${bar}`;
+  viewWindow.document.write(
+    withPrintAutoClose(injected).replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(title)}</title>`),
+  );
+  viewWindow.document.close();
+  viewWindow.opener = null;
+  viewWindow.focus();
+  return viewWindow;
+}
+
 /** Build a filesystem-safe download name from a document's kind and reference. */
 export function documentFileName(doc: Pick<BrandedDocument, "kind" | "reference">): string {
   const slug = `${doc.kind} ${doc.reference}`
