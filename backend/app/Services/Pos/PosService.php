@@ -38,6 +38,7 @@ use App\Services\Operations\ActivityContextResolver;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -3144,84 +3145,137 @@ final class PosService
     }
 
     /**
-     * Customers with an outstanding credit balance. The candidate set is
-     * bounded to customers who actually have credit sales, so balances are
-     * only computed for likely debtors — never the whole customer table.
+     * Customers with an outstanding credit balance. Balances are aggregated
+     * in SQL per customer so the debtor set is never hydrated — tenants can
+     * hold tens of thousands of customers and debtors without the directory
+     * loading every sale, payment and return into memory.
      *
      * @param  array{search?: ?string, sort?: ?string, over_limit?: mixed, page?: mixed}  $filters
      * @return array{paginator: LengthAwarePaginator, stats: array{outstanding: float, debtors: int, over_limit: int, no_limit: int, largest_balance: float, largest_name: ?string}}
      */
     private function listDebtorCustomers(Tenant $tenant, array $filters, int $perPage): array
     {
-        $candidateIds = PosSale::query()
-            ->where('tenant_id', $tenant->id)
-            ->whereIn('status', ['completed', 'partially_returned'])
-            ->whereNotNull('customer_id')
-            ->distinct()
-            ->pluck('customer_id');
+        $debtors = $this->debtorBalanceSubquery($tenant);
 
-        $customers = PosCustomer::where('tenant_id', $tenant->id)
-            ->whereIn('id', $candidateIds)
-            ->get();
-        $balances = $this->customerCreditBalances($tenant, $customers);
+        $statsQuery = DB::table('pos_customers as c')
+            ->joinSub($debtors, 'd', 'd.customer_id', '=', 'c.id')
+            ->where('c.tenant_id', $tenant->id);
 
-        $debtors = $customers
-            ->map(fn (PosCustomer $customer) => [
-                'customer' => $customer,
-                'balance' => $balances[$customer->id] ?? 0.0,
-            ])
-            ->filter(fn (array $row) => $row['balance'] > 0.004)
-            ->values();
+        $statsRow = (clone $statsQuery)->selectRaw(
+            'COUNT(*) AS debtors, '
+            .'COALESCE(SUM(d.balance), 0) AS outstanding, '
+            .'COALESCE(SUM(CASE WHEN c.credit_limit IS NOT NULL AND d.balance > c.credit_limit + 0.004 THEN 1 ELSE 0 END), 0) AS over_limit, '
+            .'COALESCE(SUM(CASE WHEN c.credit_limit IS NULL THEN 1 ELSE 0 END), 0) AS no_limit'
+        )->first();
 
-        $largest = $debtors->sortByDesc(fn (array $row) => $row['balance'])->first();
+        $largest = (clone $statsQuery)
+            ->select('c.name', 'd.balance')
+            ->orderByDesc('d.balance')
+            ->orderBy('c.id')
+            ->first();
 
         $stats = [
-            'outstanding' => round((float) $debtors->sum('balance'), 2),
-            'debtors' => $debtors->count(),
-            'over_limit' => $debtors->filter(fn (array $row) => $row['customer']->credit_limit !== null
-                && $row['balance'] > (float) $row['customer']->credit_limit + 0.004)->count(),
-            'no_limit' => $debtors->filter(fn (array $row) => $row['customer']->credit_limit === null)->count(),
-            'largest_balance' => $largest['balance'] ?? 0.0,
-            'largest_name' => $largest['customer']->name ?? null,
+            'outstanding' => round((float) ($statsRow->outstanding ?? 0), 2),
+            'debtors' => (int) ($statsRow->debtors ?? 0),
+            'over_limit' => (int) ($statsRow->over_limit ?? 0),
+            'no_limit' => (int) ($statsRow->no_limit ?? 0),
+            'largest_balance' => round((float) ($largest->balance ?? 0), 2),
+            'largest_name' => $largest->name ?? null,
         ];
 
+        $query = (clone $statsQuery);
+
         if (! empty($filters['over_limit'])) {
-            $debtors = $debtors
-                ->filter(fn (array $row) => $row['customer']->credit_limit !== null
-                    && $row['balance'] > (float) $row['customer']->credit_limit + 0.004)
-                ->values();
+            $query->whereNotNull('c.credit_limit')
+                ->whereRaw('d.balance > c.credit_limit + 0.004');
         }
 
         $search = trim((string) ($filters['search'] ?? ''));
         if ($search !== '') {
-            $term = mb_strtolower($search);
-            $debtors = $debtors
-                ->filter(fn (array $row) => str_contains(mb_strtolower((string) $row['customer']->name), $term)
-                    || str_contains(mb_strtolower((string) $row['customer']->phone), $term)
-                    || str_contains(mb_strtolower((string) $row['customer']->email), $term)
-                    || str_contains(mb_strtolower((string) $row['customer']->customer_number), $term))
-                ->values();
+            $like = '%'.$search.'%';
+            $query->where(fn ($inner) => $inner
+                ->where('c.name', 'like', $like)
+                ->orWhere('c.phone', 'like', $like)
+                ->orWhere('c.email', 'like', $like)
+                ->orWhere('c.customer_number', 'like', $like));
         }
 
-        $debtors = match ($filters['sort'] ?? 'balance') {
-            'name' => $debtors->sortBy(fn (array $row) => mb_strtolower((string) $row['customer']->name))->values(),
-            'oldest' => $debtors->sortBy(fn (array $row) => $row['customer']->created_at?->getTimestamp() ?? 0)->values(),
-            default => $debtors->sortByDesc(fn (array $row) => $row['balance'])->values(),
+        match ($filters['sort'] ?? 'balance') {
+            'name' => $query->orderBy('c.name'),
+            'oldest' => $query->orderBy('c.created_at'),
+            default => $query->orderByDesc('d.balance')->orderBy('c.id'),
         };
 
         $page = max(1, (int) ($filters['page'] ?? 1));
-        $items = $debtors
-            ->forPage($page, $perPage)
-            ->map(fn (array $row) => $this->customerPayload($row['customer'], $row['balance']))
+        $total = (clone $query)->count();
+        $rows = $query->forPage($page, $perPage)->get(['c.*', 'd.balance']);
+
+        $customers = PosCustomer::whereIn('id', $rows->pluck('id')->all())->get()->keyBy('id');
+        $items = $rows
+            ->map(fn ($row) => ($customer = $customers->get($row->id))
+                ? $this->customerPayload($customer, round((float) $row->balance, 2))
+                : null)
+            ->filter()
             ->values()
             ->all();
 
         return [
-            'paginator' => new \Illuminate\Pagination\LengthAwarePaginator($items, $debtors->count(), $perPage, $page, [
+            'paginator' => new \Illuminate\Pagination\LengthAwarePaginator($items, $total, $perPage, $page, [
                 'path' => \Illuminate\Pagination\LengthAwarePaginator::resolveCurrentPath(),
             ]),
             'stats' => $stats,
         ];
+    }
+
+    /**
+     * Per-customer outstanding credit balance as a subquery, mirroring
+     * customerCreditBalances(): sale totals less completed returns, less
+     * non-credit payments collected against those sales, plus cash/card
+     * refunds handed back, less unallocated customer payments.
+     */
+    private function debtorBalanceSubquery(Tenant $tenant): Builder
+    {
+        $returns = DB::table('pos_returns')
+            ->select('sale_id')
+            ->selectRaw('SUM(total_amount) AS returned_total')
+            ->selectRaw('SUM(CASE WHEN refund_method <> \'none\' THEN total_amount ELSE 0 END) AS refunded_total')
+            ->where('tenant_id', $tenant->id)
+            ->where('status', 'completed')
+            ->groupBy('sale_id');
+
+        $salePayments = DB::table('pos_sale_payments')
+            ->select('sale_id')
+            ->selectRaw('SUM(amount) AS paid_total')
+            ->where('tenant_id', $tenant->id)
+            ->where('method', '!=', 'credit')
+            ->whereNotNull('sale_id')
+            ->groupBy('sale_id');
+
+        $unallocated = DB::table('pos_sale_payments')
+            ->select('customer_id')
+            ->selectRaw('SUM(amount) AS unallocated_total')
+            ->where('tenant_id', $tenant->id)
+            ->whereNull('sale_id')
+            ->where('method', '!=', 'credit')
+            ->whereNotNull('customer_id')
+            ->groupBy('customer_id');
+
+        $perCustomer = DB::table('pos_sales as s')
+            ->leftJoinSub($returns, 'ret', 'ret.sale_id', '=', 's.id')
+            ->leftJoinSub($salePayments, 'pay', 'pay.sale_id', '=', 's.id')
+            ->where('s.tenant_id', $tenant->id)
+            ->whereIn('s.status', ['completed', 'partially_returned'])
+            ->whereNotNull('s.customer_id')
+            ->groupBy('s.customer_id')
+            ->select('s.customer_id')
+            ->selectRaw('SUM(s.total_amount - COALESCE(ret.returned_total, 0) - COALESCE(pay.paid_total, 0) + COALESCE(ret.refunded_total, 0)) AS sale_balance');
+
+        return DB::query()
+            ->fromSub($perCustomer, 'b')
+            ->leftJoinSub($unallocated, 'un', 'un.customer_id', '=', 'b.customer_id')
+            ->select('b.customer_id')
+            ->selectRaw('(b.sale_balance - COALESCE(un.unallocated_total, 0)) AS balance')
+            ->whereRaw('(b.sale_balance - COALESCE(un.unallocated_total, 0)) > 0.004');
     }
 
     public function createCustomer(Tenant $tenant, array $data): array
