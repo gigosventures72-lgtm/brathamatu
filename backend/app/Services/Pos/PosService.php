@@ -2767,28 +2767,40 @@ final class PosService
             ->whereBetween('created_at', [$startOfDay, $endOfDay])
             ->get(['total_amount', 'refund_method']);
 
-        // Receivables: every customer's outstanding balance.
-        $customers = PosCustomer::query()
-            ->where('tenant_id', $tenant->id)
-            ->get(['id', 'uuid', 'name', 'phone', 'email']);
-        $balances = $this->customerCreditBalances($tenant, $customers);
+        // Receivables: outstanding balances aggregated in SQL — the full
+        // customer table is never hydrated, so the summary stays fast for
+        // tenants with tens of thousands of customers.
+        $balances = $this->customerBalanceSubquery($tenant);
 
-        $debtorRows = collect($balances)
-            ->filter(fn (float $balance): bool => $balance > 0.005)
-            ->sortDesc();
+        $debtorQuery = DB::table('pos_customers as c')
+            ->joinSub($balances, 'd', 'd.customer_id', '=', 'c.id')
+            ->where('c.tenant_id', $tenant->id)
+            ->whereRaw('d.balance > 0.005');
 
-        $customerById = $customers->keyBy('id');
-        $topDebtors = $debtorRows->take(5)->map(function (float $balance, int|string $customerId) use ($customerById): array {
-            $customer = $customerById->get((int) $customerId);
+        $receivableTotals = (clone $debtorQuery)
+            ->selectRaw('COUNT(*) AS debtors, COALESCE(SUM(d.balance), 0) AS outstanding')
+            ->first();
 
-            return [
-                'id' => $customer?->uuid,
-                'name' => $customer?->name ?? 'Unknown',
-                'phone' => $customer?->phone,
-                'email' => $customer?->email,
-                'balance' => round($balance, 2),
-            ];
-        })->values()->all();
+        $topDebtors = (clone $debtorQuery)
+            ->select('c.uuid', 'c.name', 'c.phone', 'c.email', 'd.balance')
+            ->orderByDesc('d.balance')
+            ->orderBy('c.id')
+            ->limit(5)
+            ->get()
+            ->map(fn ($row): array => [
+                'id' => $row->uuid,
+                'name' => $row->name ?? 'Unknown',
+                'phone' => $row->phone,
+                'email' => $row->email,
+                'balance' => round((float) $row->balance, 2),
+            ])
+            ->all();
+
+        $customersInCredit = DB::table('pos_customers as c')
+            ->joinSub($balances, 'd', 'd.customer_id', '=', 'c.id')
+            ->where('c.tenant_id', $tenant->id)
+            ->whereRaw('d.balance < -0.005')
+            ->count();
 
         $pendingPurchases = PosPurchase::query()
             ->where('tenant_id', $tenant->id)
@@ -2852,9 +2864,9 @@ final class PosService
                 'discounted_sales' => (clone $todaySales)->where('discount_amount', '>', 0)->count(),
             ],
             'receivables' => [
-                'debtor_count' => $debtorRows->count(),
-                'total_outstanding' => round((float) $debtorRows->sum(), 2),
-                'customers_in_credit' => collect($balances)->filter(fn (float $balance): bool => $balance < -0.005)->count(),
+                'debtor_count' => (int) ($receivableTotals->debtors ?? 0),
+                'total_outstanding' => round((float) ($receivableTotals->outstanding ?? 0), 2),
+                'customers_in_credit' => $customersInCredit,
                 'top_debtors' => $topDebtors,
             ],
             'pending' => [
@@ -3155,11 +3167,12 @@ final class PosService
      */
     private function listDebtorCustomers(Tenant $tenant, array $filters, int $perPage): array
     {
-        $debtors = $this->debtorBalanceSubquery($tenant);
+        $debtors = $this->customerBalanceSubquery($tenant);
 
         $statsQuery = DB::table('pos_customers as c')
             ->joinSub($debtors, 'd', 'd.customer_id', '=', 'c.id')
-            ->where('c.tenant_id', $tenant->id);
+            ->where('c.tenant_id', $tenant->id)
+            ->whereRaw('d.balance > 0.004');
 
         $statsRow = (clone $statsQuery)->selectRaw(
             'COUNT(*) AS debtors, '
@@ -3228,12 +3241,15 @@ final class PosService
     }
 
     /**
-     * Per-customer outstanding credit balance as a subquery, mirroring
+     * Per-customer credit balance as a subquery, mirroring
      * customerCreditBalances(): sale totals less completed returns, less
      * non-credit payments collected against those sales, plus cash/card
-     * refunds handed back, less unallocated customer payments.
+     * refunds handed back, less unallocated customer payments. Covers every
+     * customer who has sales or unallocated payments — including customers
+     * in credit — so callers can filter on the balance in SQL. The full
+     * customer table is never hydrated.
      */
-    private function debtorBalanceSubquery(Tenant $tenant): Builder
+    private function customerBalanceSubquery(Tenant $tenant): Builder
     {
         $returns = DB::table('pos_returns')
             ->select('sale_id')
@@ -3260,7 +3276,7 @@ final class PosService
             ->whereNotNull('customer_id')
             ->groupBy('customer_id');
 
-        $perCustomer = DB::table('pos_sales as s')
+        $saleSide = DB::table('pos_sales as s')
             ->leftJoinSub($returns, 'ret', 'ret.sale_id', '=', 's.id')
             ->leftJoinSub($salePayments, 'pay', 'pay.sale_id', '=', 's.id')
             ->where('s.tenant_id', $tenant->id)
@@ -3270,12 +3286,28 @@ final class PosService
             ->select('s.customer_id')
             ->selectRaw('SUM(s.total_amount - COALESCE(ret.returned_total, 0) - COALESCE(pay.paid_total, 0) + COALESCE(ret.refunded_total, 0)) AS sale_balance');
 
+        // Customers enter the balance set through credit sales or through
+        // unallocated payments (money held on account with no sale yet).
+        $universe = DB::table('pos_sales')
+            ->select('customer_id')
+            ->where('tenant_id', $tenant->id)
+            ->whereIn('status', ['completed', 'partially_returned'])
+            ->whereNotNull('customer_id')
+            ->union(
+                DB::table('pos_sale_payments')
+                    ->select('customer_id')
+                    ->where('tenant_id', $tenant->id)
+                    ->whereNull('sale_id')
+                    ->where('method', '!=', 'credit')
+                    ->whereNotNull('customer_id')
+            );
+
         return DB::query()
-            ->fromSub($perCustomer, 'b')
-            ->leftJoinSub($unallocated, 'un', 'un.customer_id', '=', 'b.customer_id')
-            ->select('b.customer_id')
-            ->selectRaw('(b.sale_balance - COALESCE(un.unallocated_total, 0)) AS balance')
-            ->whereRaw('(b.sale_balance - COALESCE(un.unallocated_total, 0)) > 0.004');
+            ->fromSub($universe, 'u')
+            ->leftJoinSub($saleSide, 'b', 'b.customer_id', '=', 'u.customer_id')
+            ->leftJoinSub($unallocated, 'un', 'un.customer_id', '=', 'u.customer_id')
+            ->select('u.customer_id')
+            ->selectRaw('(COALESCE(b.sale_balance, 0) - COALESCE(un.unallocated_total, 0)) AS balance');
     }
 
     public function createCustomer(Tenant $tenant, array $data): array

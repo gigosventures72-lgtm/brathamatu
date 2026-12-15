@@ -33,6 +33,16 @@ final class DataImportCommitter
 {
     private const BATCH_SIZE = 200;
 
+    /**
+     * Per-tenant customer lookup maps (normalized phone / lowercase name to
+     * customer id), built once per chunk instead of re-scanning the whole
+     * customer table for every imported row — tenants can hold tens of
+     * thousands of customers.
+     *
+     * @var array<int, array{phone: array<string, int>, name: array<string, int>}>
+     */
+    private array $customerLookup = [];
+
     public function __construct(
         private readonly ImportTypeRegistry $types,
         private readonly TransactionalEmailService $emails,
@@ -42,6 +52,7 @@ final class DataImportCommitter
     {
         $tenant = $import->tenant;
         abort_unless(in_array($strategy, ['skip', 'update'], true), 422);
+        $this->customerLookup = [];
 
         if ($import->type === 'pos_sales') {
             $this->commitPosSales($import, $tenant, $actor, $strategy);
@@ -66,6 +77,10 @@ final class DataImportCommitter
             })
             ->orderBy('row_number')
             ->chunkById(self::BATCH_SIZE, function ($rows) use ($import, $tenant, $actor, $strategy): void {
+                // Refresh lookups each chunk so customers created or renamed
+                // by earlier rows in this import stay matchable.
+                $this->customerLookup = [];
+
                 foreach ($rows as $row) {
                     try {
                         $outcome = DB::transaction(
@@ -162,18 +177,22 @@ final class DataImportCommitter
             if ($strategy === 'skip') {
                 return 'skipped';
             }
+            $oldPhoneKey = $this->phoneKey((string) ($existing->phone ?? ''));
+            $oldNameKey = mb_strtolower((string) $existing->name);
             $existing->fill($this->customerAttributes($values));
             $existing->active = true;
             $existing->save();
+            $this->rememberCustomerWrite($tenant, $existing, $oldPhoneKey, $oldNameKey);
 
             return 'updated';
         }
 
-        PosCustomer::create([
+        $customer = PosCustomer::create([
             'tenant_id' => $tenant->id,
             ...$this->customerAttributes($values),
             'active' => true,
         ]);
+        $this->rememberCustomerWrite($tenant, $customer, null, null);
 
         return 'created';
     }
@@ -183,19 +202,72 @@ final class DataImportCommitter
      */
     private function findCustomer(Tenant $tenant, array $values): ?PosCustomer
     {
+        $lookup = $this->customerLookup($tenant);
         $phone = $this->blank($values['phone'] ?? null);
+
         if ($phone !== null) {
-            $digits = preg_replace('/\D+/', '', $phone) ?? '';
-            $match = PosCustomer::where('tenant_id', $tenant->id)->get(['id', 'name', 'phone'])
-                ->first(fn (PosCustomer $customer): bool => $this->phoneKey((string) ($customer->phone ?? '')) === $this->phoneKey($phone));
-            if ($match !== null) {
-                return PosCustomer::find($match->id);
+            $id = $lookup['phone'][$this->phoneKey($phone)] ?? null;
+            if ($id !== null) {
+                return PosCustomer::find($id);
             }
         }
 
-        return PosCustomer::where('tenant_id', $tenant->id)
-            ->whereRaw('LOWER(name) = ?', [mb_strtolower($values['name'])])
-            ->first();
+        $id = $lookup['name'][mb_strtolower($values['name'])] ?? null;
+
+        return $id !== null
+            ? PosCustomer::where('tenant_id', $tenant->id)->whereKey($id)->first()
+            : null;
+    }
+
+    /**
+     * Normalized phone digits and lowercase name mapped to customer id, so
+     * matching an import row costs a hash lookup instead of scanning every
+     * customer in the tenant.
+     *
+     * @return array{phone: array<string, int>, name: array<string, int>}
+     */
+    private function customerLookup(Tenant $tenant): array
+    {
+        return $this->customerLookup[$tenant->id] ??= (function () use ($tenant): array {
+            $phone = [];
+            $name = [];
+
+            PosCustomer::where('tenant_id', $tenant->id)
+                ->get(['id', 'name', 'phone'])
+                ->each(function (PosCustomer $customer) use (&$phone, &$name): void {
+                    // First match wins, mirroring the previous ->first()
+                    // scans over rows ordered by id.
+                    $phone[$this->phoneKey((string) ($customer->phone ?? ''))] ??= $customer->id;
+                    $name[mb_strtolower((string) $customer->name)] ??= $customer->id;
+                });
+
+            return ['phone' => $phone, 'name' => $name];
+        })();
+    }
+
+    /**
+     * Keeps the lookup maps consistent after this committer creates or
+     * updates a customer, so later rows in the same chunk still match.
+     */
+    private function rememberCustomerWrite(Tenant $tenant, PosCustomer $customer, ?string $oldPhoneKey, ?string $oldNameKey): void
+    {
+        $this->customerLookup($tenant);
+
+        $newPhoneKey = $this->phoneKey((string) ($customer->phone ?? ''));
+        $newNameKey = mb_strtolower((string) $customer->name);
+        $tenantKey = $tenant->id;
+
+        if ($oldPhoneKey !== null && $oldPhoneKey !== $newPhoneKey
+            && ($this->customerLookup[$tenantKey]['phone'][$oldPhoneKey] ?? null) === $customer->id) {
+            unset($this->customerLookup[$tenantKey]['phone'][$oldPhoneKey]);
+        }
+        if ($oldNameKey !== null && $oldNameKey !== $newNameKey
+            && ($this->customerLookup[$tenantKey]['name'][$oldNameKey] ?? null) === $customer->id) {
+            unset($this->customerLookup[$tenantKey]['name'][$oldNameKey]);
+        }
+
+        $this->customerLookup[$tenantKey]['phone'][$newPhoneKey] ??= $customer->id;
+        $this->customerLookup[$tenantKey]['name'][$newNameKey] ??= $customer->id;
     }
 
     private function phoneKey(string $phone): string
@@ -712,21 +784,24 @@ final class DataImportCommitter
      */
     private function resolveImportCustomer(Tenant $tenant, array $values): ?PosCustomer
     {
+        $lookup = $this->customerLookup($tenant);
+
         $phone = trim((string) ($values['customer_phone'] ?? ''));
         if ($phone !== '') {
             $digits = preg_replace('/\D+/', '', $phone) ?? '';
-            $match = PosCustomer::where('tenant_id', $tenant->id)->get(['id', 'phone'])
-                ->first(fn (PosCustomer $customer): bool => $this->phoneKey((string) ($customer->phone ?? '')) === $digits);
-            if ($match !== null) {
-                return PosCustomer::find($match->id);
+            $id = $lookup['phone'][$digits] ?? null;
+            if ($id !== null) {
+                return PosCustomer::find($id);
             }
         }
 
         $name = trim((string) ($values['customer_name'] ?? ''));
         if ($name !== '') {
-            return PosCustomer::where('tenant_id', $tenant->id)
-                ->whereRaw('LOWER(name) = ?', [mb_strtolower($name)])
-                ->first();
+            $id = $lookup['name'][mb_strtolower($name)] ?? null;
+
+            return $id !== null
+                ? PosCustomer::where('tenant_id', $tenant->id)->whereKey($id)->first()
+                : null;
         }
 
         return null;
