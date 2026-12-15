@@ -1198,6 +1198,7 @@ export interface PosSalePage {
     credit_total: number;
     returned: number;
     discount_total: number;
+    discounted_count: number;
   };
 }
 
@@ -1214,6 +1215,7 @@ export async function fetchPosSales(
     payment_method?: string;
     cashier?: string;
     search?: string;
+    discount?: string;
     page?: number;
     per_page?: number;
     from?: string;
@@ -1231,6 +1233,7 @@ export async function fetchPosSales(
   if (filters.payment_method) params.set("payment_method", filters.payment_method);
   if (filters.cashier) params.set("cashier", filters.cashier);
   if (filters.search) params.set("search", filters.search);
+  if (filters.discount) params.set("discount", filters.discount);
   if (filters.page) params.set("page", String(filters.page));
   if (filters.per_page) params.set("per_page", String(filters.per_page));
   if (filters.from) params.set("from", filters.from);
@@ -1255,6 +1258,7 @@ export async function fetchPosSales(
       credit_total: (stats.credit_total as number) ?? 0,
       returned: (stats.returned as number) ?? 0,
       discount_total: (stats.discount_total as number) ?? 0,
+      discounted_count: (stats.discounted_count as number) ?? 0,
     },
   };
 }

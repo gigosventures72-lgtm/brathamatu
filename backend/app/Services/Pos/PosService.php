@@ -1431,8 +1431,8 @@ final class PosService
      * database so tenants with large sales volumes never load the full
      * ledger into memory.
      *
-     * @param  array{status?: ?string, terminal_id?: ?string, activity_id?: ?string, source?: ?string, channel?: ?string, customer_id?: ?string, payment_status?: ?string, payment_method?: ?string, cashier?: ?string, search?: ?string, from?: ?string, to?: ?string}  $filters
-     * @return array{paginator: LengthAwarePaginator, stats: array{total: float, count: int, credit_total: float, returned: int, discount_total: float}}
+     * @param  array{status?: ?string, terminal_id?: ?string, activity_id?: ?string, source?: ?string, channel?: ?string, customer_id?: ?string, payment_status?: ?string, payment_method?: ?string, cashier?: ?string, search?: ?string, from?: ?string, to?: ?string, discount?: ?string}  $filters
+     * @return array{paginator: LengthAwarePaginator, stats: array{total: float, count: int, credit_total: float, returned: int, discount_total: float, discounted_count: int}}
      */
     public function listSales(Tenant $tenant, array $filters = [], int $perPage = 50): array
     {
@@ -1494,12 +1494,19 @@ final class PosService
             $this->applySalePaymentStatusFilter($query, $tenant, $paymentStatuses);
         }
 
+        $discountFilter = (string) ($filters['discount'] ?? '');
+        if (in_array($discountFilter, ['with', 'without'], true)) {
+            $discountExpr = 'discount_amount + COALESCE(loyalty_discount_amount, 0)';
+            $query->whereRaw($discountFilter === 'with' ? "{$discountExpr} > 0" : "{$discountExpr} <= 0");
+        }
+
         $statsRow = (clone $query)->reorder()->toBase()
             ->selectRaw("COALESCE(SUM(CASE WHEN status <> 'voided' THEN total_amount ELSE 0 END), 0) AS sales_total")
             ->selectRaw("COALESCE(SUM(CASE WHEN status <> 'voided' THEN 1 ELSE 0 END), 0) AS transaction_count")
             ->selectRaw("COALESCE(SUM(CASE WHEN status <> 'voided' AND payment_method IN ('credit', 'mixed') THEN total_amount ELSE 0 END), 0) AS credit_total")
             ->selectRaw("COALESCE(SUM(CASE WHEN status = 'returned' THEN 1 ELSE 0 END), 0) AS returned_count")
             ->selectRaw("COALESCE(SUM(CASE WHEN status <> 'voided' THEN discount_amount + COALESCE(loyalty_discount_amount, 0) ELSE 0 END), 0) AS discount_total")
+            ->selectRaw("COALESCE(SUM(CASE WHEN status <> 'voided' AND discount_amount + COALESCE(loyalty_discount_amount, 0) > 0 THEN 1 ELSE 0 END), 0) AS discounted_count")
             ->first();
 
         $paginator = $query->paginate($perPage);
@@ -1515,6 +1522,7 @@ final class PosService
                 'credit_total' => round((float) ($statsRow->credit_total ?? 0), 2),
                 'returned' => (int) ($statsRow->returned_count ?? 0),
                 'discount_total' => round((float) ($statsRow->discount_total ?? 0), 2),
+                'discounted_count' => (int) ($statsRow->discounted_count ?? 0),
             ],
         ];
     }

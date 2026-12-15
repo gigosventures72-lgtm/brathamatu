@@ -170,7 +170,7 @@ final class PosController extends Controller
         $perPage = min(max((int) $request->integer('per_page', 50), 1), 100);
         $result = $pos->listSales(
             $tenant,
-            $request->only(['status', 'terminal_id', 'activity_id', 'from', 'to', 'source', 'channel', 'customer_id', 'payment_status', 'payment_method', 'cashier', 'search']),
+            $request->only(['status', 'terminal_id', 'activity_id', 'from', 'to', 'source', 'channel', 'customer_id', 'payment_status', 'payment_method', 'cashier', 'search', 'discount']),
             $perPage,
         );
         $paginator = $result['paginator'];

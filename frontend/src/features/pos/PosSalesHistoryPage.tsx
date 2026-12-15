@@ -120,6 +120,7 @@ export function PosSalesHistoryPage() {
   const [paymentStatus, setPaymentStatus] = useState(() => param("balance"));
   const [paymentMethod, setPaymentMethod] = useState(() => param("method"));
   const [cashier, setCashier] = useState("");
+  const [discount, setDiscount] = useState(() => param("discount"));
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [page, setPage] = useState(1);
@@ -136,12 +137,14 @@ export function PosSalesHistoryPage() {
   const urlStatus = param("status");
   const urlBalance = param("balance");
   const urlMethod = param("method");
+  const urlDiscount = param("discount");
   useEffect(() => {
     setStatus(urlStatus);
     setPaymentStatus(urlBalance);
     setPaymentMethod(urlMethod);
+    setDiscount(urlDiscount);
     setPage(1);
-  }, [urlStatus, urlBalance, urlMethod]);
+  }, [urlStatus, urlBalance, urlMethod, urlDiscount]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 300);
@@ -169,6 +172,7 @@ export function PosSalesHistoryPage() {
     payment_method: paymentMethod || undefined,
     cashier: cashier || undefined,
     search: debouncedSearch || undefined,
+    discount: discount || undefined,
     page,
     per_page: PER_PAGE,
     from: from || undefined,
@@ -213,6 +217,7 @@ export function PosSalesHistoryPage() {
     setPaymentStatus("");
     setPaymentMethod("");
     setCashier("");
+    setDiscount("");
     setFrom("");
     setTo("");
     setPage(1);
@@ -242,6 +247,7 @@ export function PosSalesHistoryPage() {
     credit_total: 0,
     returned: 0,
     discount_total: 0,
+    discounted_count: 0,
   };
 
   const detail = detailQuery.data ?? null;
@@ -334,9 +340,9 @@ export function PosSalesHistoryPage() {
         <StatCard
           label="Discounts given"
           value={formatMoney(salesStats.discount_total)}
-          hint="Across filtered sales"
+          hint={`${salesStats.discounted_count} discounted sale${salesStats.discounted_count === 1 ? "" : "s"}`}
           loading={salesQuery.isLoading}
-          to="/pos/sales"
+          to="/pos/sales?discount=with"
         />
       </div>
 
@@ -432,6 +438,18 @@ export function PosSalesHistoryPage() {
             {paymentMethod.includes(",") && (
               <option value={paymentMethod}>Credit &amp; mixed</option>
             )}
+          </Select>
+          <Select
+            label="Discount"
+            value={discount}
+            onChange={(e) => {
+              setDiscount(e.target.value);
+              resetPage();
+            }}
+          >
+            <option value="">All sales</option>
+            <option value="with">With discount</option>
+            <option value="without">No discount</option>
           </Select>
           <Select
             label="Cashier"
