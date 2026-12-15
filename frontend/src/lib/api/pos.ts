@@ -94,6 +94,7 @@ export const posSaleItemSchema = z.object({
   unit: z.string(),
   unit_price: z.number(),
   cost_price: z.number().nullable().default(null),
+  price_overridden: z.boolean().default(false),
   line_total: z.number(),
   tax_amount: z.number(),
   discount_amount: z.number(),

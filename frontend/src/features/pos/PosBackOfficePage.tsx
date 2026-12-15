@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { BadgePercent, Timer, Undo2 } from "lucide-react";
+import { Timer, Undo2 } from "lucide-react";
 import {
   Accordion,
   AccordionContent,
@@ -11,24 +11,19 @@ import { Alert, Badge, Card, EmptyState, IconTile, PageHeader, Table } from "../
 import { useCurrentUser } from "../../lib/auth/hooks";
 import { formatDateTime, formatMoney } from "../../lib/formatting";
 import { usePosReturns } from "../../lib/pos/hooks";
-import { PosDiscountsPanel } from "./PosDiscountsPanel";
 import { PosShiftsPanel } from "./PosShiftsPanel";
 import { ProcessReturnForm } from "./posQuickActions";
 
-type PanelId = "shift" | "return" | "discounts";
+type PanelId = "shift" | "return";
 
 const BACK_OFFICE_TITLE = "POS Back Office";
-const BACK_OFFICE_SUBTITLE = "Oversee shifts, process returns and approve discount requests.";
+const BACK_OFFICE_SUBTITLE = "Oversee shifts and process returns.";
 
 export function PosBackOfficePage() {
   const { data: user } = useCurrentUser();
   const tenantId = user?.current_tenant?.id;
   const permissions = user?.permissions ?? [];
   const canManage = permissions.includes("pos.manage");
-  const canApproveDiscounts =
-    canManage ||
-    permissions.includes("pos.discount.approve") ||
-    permissions.includes("pos.sales.create");
   const canReturn = permissions.includes("pos.refund.create") || permissions.includes("pos.manage");
   const canViewShifts =
     permissions.includes("pos.shift.open") || permissions.includes("pos.shift.close") || canManage;
@@ -74,14 +69,6 @@ export function PosBackOfficePage() {
         </div>
       ),
     },
-    {
-      id: "discounts",
-      icon: <BadgePercent />,
-      title: "Discounts & approvals",
-      description: "Manage discount policies and approve cashier discount requests.",
-      visible: canApproveDiscounts,
-      content: <PosDiscountsPanel tenantId={tenantId} />,
-    },
   ];
 
   const visiblePanels = panels.filter((panel) => panel.visible);
@@ -113,7 +100,7 @@ export function PosBackOfficePage() {
         <div>
           <h2 className="text-[15px] font-semibold text-ws-text">Back office tools</h2>
           <p className="mt-0.5 text-xs text-ws-muted">
-            Expand a tool to manage shifts, returns and discount approvals.
+            Expand a tool to manage shifts and process returns.
           </p>
         </div>
 

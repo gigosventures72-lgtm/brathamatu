@@ -197,11 +197,6 @@ function useNavigation() {
           label: "Discounts",
           icon: Tags,
         },
-        canAny("pos.sales.create", "pos.manage", "pos.refund.create") && {
-          to: "/pos/back-office",
-          label: "Back office",
-          icon: CreditCard,
-        },
         canAny(
           "pos.sales.create",
           "pos.manage",
@@ -211,26 +206,6 @@ function useNavigation() {
           to: "/pos/documents",
           label: "Documents",
           icon: FileText,
-        },
-        can("pos.manage") && {
-          to: "/pos/fraud",
-          label: "POS suspicious activity",
-          icon: ShieldAlert,
-        },
-        canAny("pos.manage", "pos.reports.view") && {
-          to: "/pos/daily-summary",
-          label: "Daily summary",
-          icon: Calendar,
-        },
-        canAny("pos.manage", "pos.reports.view", "pos.shift.close") && {
-          to: "/pos/cash-differences",
-          label: "Cash differences",
-          icon: AlertTriangle,
-        },
-        can("pos.manage") && {
-          to: "/pos/terminals",
-          label: "Terminals",
-          icon: MonitorSmartphone,
         },
         canAny("pos.sales.create", "pos.manage") && {
           to: "/pos/customers",
@@ -257,14 +232,34 @@ function useNavigation() {
           label: "Stock transfers",
           icon: ArrowLeftRight,
         },
+        canAny("pos.sales.create", "pos.manage", "pos.refund.create") && {
+          to: "/pos/back-office",
+          label: "Back office",
+          icon: CreditCard,
+        },
+        canAny("pos.manage", "pos.reports.view") && {
+          to: "/pos/daily-summary",
+          label: "Daily summary",
+          icon: Calendar,
+        },
+        canAny("pos.manage", "pos.reports.view", "pos.shift.close") && {
+          to: "/pos/cash-differences",
+          label: "Cash differences",
+          icon: AlertTriangle,
+        },
         can("pos.manage") && {
-          to: "/business/imports",
-          label: "Import data",
-          icon: FileUp,
+          to: "/pos/fraud",
+          label: "Suspicious activity",
+          icon: ShieldAlert,
+        },
+        can("pos.manage") && {
+          to: "/pos/terminals",
+          label: "Terminals",
+          icon: MonitorSmartphone,
         },
         canAny("pos.manage", "tenant.update") && {
           to: "/pos/configuration",
-          label: "POS configuration",
+          label: "Configuration",
           icon: SlidersHorizontal,
         },
       ]);

@@ -746,11 +746,26 @@ export function PosSalesHistoryPage() {
         open={selectedSaleId !== null}
         onOpenChange={(open) => !open && setSelectedSaleId(null)}
       >
-        <DialogContent className="max-w-3xl">
+        <DialogContent className="max-w-4xl">
           <DialogHeader>
-            <DialogTitle>Sale {detail?.reference ?? ""}</DialogTitle>
+            <DialogTitle className="flex flex-wrap items-center gap-2">
+              Sale {detail?.reference ?? ""}
+              {detail && (
+                <>
+                  <Badge tone={statusTone(detail.status)}>
+                    {detail.status.replaceAll("_", " ")}
+                  </Badge>
+                  {detail.payment_status && (
+                    <Badge tone={paymentStatusTone(detail.payment_status)}>
+                      {detail.payment_status.replaceAll("_", " ")}
+                    </Badge>
+                  )}
+                </>
+              )}
+            </DialogTitle>
             <DialogDescription>
               {detail?.created_at ? formatDateTime(detail.created_at) : ""}
+              {detail?.branch_name ? ` · ${detail.branch_name}` : ""}
             </DialogDescription>
           </DialogHeader>
           {detailQuery.isLoading ? (
@@ -779,13 +794,21 @@ export function PosSalesHistoryPage() {
                 </div>
                 <div>
                   <p className="text-xs text-ws-faint">Customer</p>
-                  <p>{detail.customer ?? "—"}</p>
+                  {detail.customer_id ? (
+                    <Link
+                      to="/pos/customers/$customerId"
+                      params={{ customerId: detail.customer_id }}
+                      className="text-ws-info hover:underline"
+                    >
+                      {detail.customer ?? "Customer"}
+                    </Link>
+                  ) : (
+                    <p>{detail.customer ?? "—"}</p>
+                  )}
                 </div>
                 <div>
-                  <p className="text-xs text-ws-faint">Status</p>
-                  <Badge tone={statusTone(detail.status)}>
-                    {detail.status.replaceAll("_", " ")}
-                  </Badge>
+                  <p className="text-xs text-ws-faint">Sale mode</p>
+                  <p>{paymentLabel(detail.payment_method)}</p>
                 </div>
                 {detail.activity_name && (
                   <div>
@@ -806,7 +829,12 @@ export function PosSalesHistoryPage() {
               </div>
 
               <div>
-                <h3 className="mb-2 text-sm font-semibold text-ws-text">Items</h3>
+                <h3 className="mb-2 text-sm font-semibold text-ws-text">
+                  Items{" "}
+                  <span className="text-xs font-normal text-ws-faint">
+                    ({detail.items.length} line{detail.items.length === 1 ? "" : "s"})
+                  </span>
+                </h3>
                 <Table headers={["Product", "Qty", "Unit price", "Cost", "Discount", "Tax", "Total"]}>
                   {detail.items.map((item) => (
                     <tr key={item.id}>
@@ -829,7 +857,12 @@ export function PosSalesHistoryPage() {
                       <td className="px-4 py-2">
                         {item.quantity} {item.unit}
                       </td>
-                      <td className="px-4 py-2">{money(item.unit_price)}</td>
+                      <td className="px-4 py-2">
+                        {money(item.unit_price)}
+                        {item.price_overridden && (
+                          <div className="text-xs text-ws-faint">price edited</div>
+                        )}
+                      </td>
                       <td className="px-4 py-2">
                         {item.cost_price !== null ? (
                           <div>
@@ -887,6 +920,26 @@ export function PosSalesHistoryPage() {
                       <dt className="text-ws-muted">Discount</dt>
                       <dd>-{money(detail.discount_amount)}</dd>
                     </div>
+                    {detail.loyalty_discount_amount > 0 && (
+                      <div className="flex justify-between">
+                        <dt className="text-ws-muted">Loyalty discount</dt>
+                        <dd>-{money(detail.loyalty_discount_amount)}</dd>
+                      </div>
+                    )}
+                    {(detail.loyalty_points_redeemed > 0 ||
+                      detail.loyalty_points_earned > 0) && (
+                      <div className="flex justify-between">
+                        <dt className="text-ws-muted">Loyalty points</dt>
+                        <dd>
+                          {detail.loyalty_points_earned > 0 && `+${detail.loyalty_points_earned} earned`}
+                          {detail.loyalty_points_earned > 0 &&
+                            detail.loyalty_points_redeemed > 0 &&
+                            " · "}
+                          {detail.loyalty_points_redeemed > 0 &&
+                            `${detail.loyalty_points_redeemed} redeemed`}
+                        </dd>
+                      </div>
+                    )}
                     <div className="flex justify-between">
                       <dt className="text-ws-muted">Tax</dt>
                       <dd>{money(detail.tax_amount)}</dd>
@@ -905,13 +958,22 @@ export function PosSalesHistoryPage() {
                       <div className="flex justify-between font-semibold">
                         <dt>{(detail.profit_amount ?? 0) >= 0 ? "Profit" : "Loss"}</dt>
                         <dd
-                          className={
+                          className={`text-right ${
                             (detail.profit_amount ?? 0) >= 0
                               ? "text-emerald-700"
                               : "text-ws-danger"
-                          }
+                          }`}
                         >
                           {money(Math.abs(detail.profit_amount ?? 0))}
+                          {detail.total_amount > 0 && (
+                            <span className="block text-xs font-normal text-ws-faint">
+                              {(
+                                ((detail.profit_amount ?? 0) / detail.total_amount) *
+                                100
+                              ).toFixed(1)}
+                              % margin
+                            </span>
+                          )}
                         </dd>
                       </div>
                     ) : (
