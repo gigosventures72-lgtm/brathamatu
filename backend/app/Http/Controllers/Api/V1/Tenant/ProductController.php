@@ -210,9 +210,7 @@ final class ProductController extends Controller
             'supplier_ref' => ['nullable', 'string', 'max:120'],
             'cost_price' => ['nullable', 'numeric', 'min:0'],
             'discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
-            'discount_amount' => ['nullable', 'numeric', 'min:0', 'max:10000000'],
             'max_discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
-            'max_discount_amount' => ['nullable', 'numeric', 'min:0', 'max:10000000'],
             'selling_price' => ['nullable', 'numeric', 'gt:0'],
             'second_price' => ['nullable', 'numeric', 'gt:0'],
             'attributes' => ['nullable', 'array'],
@@ -264,9 +262,7 @@ final class ProductController extends Controller
                 'supplier_ref' => $data['supplier_ref'] ?? null,
                 'cost_price' => $data['cost_price'] ?? null,
                 'discount_percent' => $data['discount_percent'] ?? 0,
-                'discount_amount' => $data['discount_amount'] ?? null,
                 'max_discount_percent' => $data['max_discount_percent'] ?? null,
-                'max_discount_amount' => $data['max_discount_amount'] ?? null,
                 'source_system' => 'manual',
                 'created_by' => $request->user()->id,
             ]);
@@ -363,9 +359,7 @@ final class ProductController extends Controller
             'supplier_ref' => ['nullable', 'string', 'max:120'],
             'cost_price' => ['nullable', 'numeric', 'min:0'],
             'discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
-            'discount_amount' => ['nullable', 'numeric', 'min:0', 'max:10000000'],
             'max_discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
-            'max_discount_amount' => ['nullable', 'numeric', 'min:0', 'max:10000000'],
             'selling_price' => ['nullable', 'numeric', 'gt:0'],
             'second_price' => ['nullable', 'numeric', 'gt:0'],
             'attributes' => ['nullable', 'array'],
@@ -409,9 +403,7 @@ final class ProductController extends Controller
                 'supplier_ref' => array_key_exists('supplier_ref', $data) ? $data['supplier_ref'] : null,
                 'cost_price' => array_key_exists('cost_price', $data) ? $data['cost_price'] : null,
                 'discount_percent' => array_key_exists('discount_percent', $data) ? $data['discount_percent'] : null,
-                'discount_amount' => array_key_exists('discount_amount', $data) ? $data['discount_amount'] : null,
                 'max_discount_percent' => array_key_exists('max_discount_percent', $data) ? $data['max_discount_percent'] : null,
-                'max_discount_amount' => array_key_exists('max_discount_amount', $data) ? $data['max_discount_amount'] : null,
             ], fn ($value, $key) => array_key_exists($key, $data) || ($key === 'category_id' && $category !== null), ARRAY_FILTER_USE_BOTH));
 
             if ($product->isDirty()) {
