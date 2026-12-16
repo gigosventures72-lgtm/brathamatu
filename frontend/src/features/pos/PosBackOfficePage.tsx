@@ -41,10 +41,9 @@ import { formatDateTime, formatMoney } from "../../lib/formatting";
 import {
   useApprovePosCashDifference,
   usePosCashDifferences,
-  usePosDailySummary,
   usePosFraudIncidents,
   usePosReturns,
-  usePosShifts,
+  usePosSummary,
 } from "../../lib/pos/hooks";
 import { PosShiftsPanel } from "./PosShiftsPanel";
 import { ProcessReturnForm } from "./posQuickActions";
@@ -77,21 +76,27 @@ const TOOL_LINKS: ToolLink[] = [
     icon: <Receipt />,
     title: "Sales history",
     description: "Review every sale, voids, second-price lines and payments.",
-    permission: "pos.sales.view",
+    anyPermission: ["pos.sales.create", "pos.manage", "report.view"],
   },
   {
     to: "/pos/discounts",
     icon: <Gift />,
     title: "Discounts",
     description: "Discount policies, approvals and discounts given.",
-    permission: "pos.sales.view",
+    anyPermission: [
+      "pos.discount.create",
+      "pos.discount.approve",
+      "pos.manage",
+      "pos.sales.create",
+      "report.view",
+    ],
   },
   {
     to: "/pos/credit",
     icon: <Wallet />,
     title: "Credit & collections",
     description: "Customer credit accounts, balances and collections.",
-    permission: "pos.sales.view",
+    anyPermission: ["pos.sales.create", "pos.manage", "report.view"],
   },
   {
     to: "/pos/customers",
@@ -187,14 +192,27 @@ const TOOL_LINKS: ToolLink[] = [
   },
 ];
 
-// Highest-frequency workspaces pinned to the top so the common tasks
-// (reviewing sales, discounts, credit, customers) are one tap away.
+// Highest-frequency workspaces pinned to the top of the quick-access rail;
+// every remaining visible tool follows in directory order.
 const QUICK_LINK_DESTINATIONS = [
+  "/pos/terminal",
   "/pos/sales",
-  "/pos/discounts",
   "/pos/credit",
+  "/pos/discounts",
   "/pos/customers",
+  "/pos/loyalty",
   "/pos/documents",
+  "/pos/daily-summary",
+  "/pos/shifts",
+  "/pos/cash-differences",
+  "/pos/fraud",
+  "/pos/stocktake",
+  "/pos/transfers",
+  "/pos/purchases",
+  "/pos/suppliers",
+  "/pos/terminals",
+  "/pos/devices",
+  "/pos/configuration",
 ];
 
 export function PosBackOfficePage() {
@@ -207,16 +225,16 @@ export function PosBackOfficePage() {
     permissions.includes("pos.shift.open") ||
     permissions.includes("pos.shift.close") ||
     canManage;
-  const canViewMoney = canManage || permissions.includes("report.view");
+  const canSeeTrading =
+    permissions.includes("pos.sales.create") ||
+    canManage ||
+    permissions.includes("report.view") ||
+    canViewShifts;
 
   const [openPanel, setOpenPanel] = useState<PanelId | "">("");
   const [notice, setNotice] = useState<string | null>(null);
 
-  const daily = usePosDailySummary(tenantId, undefined);
-  const openShifts = usePosShifts(tenantId, canViewShifts, {
-    status: "open",
-    per_page: 1,
-  });
+  const summary = usePosSummary(canSeeTrading ? tenantId : undefined);
   const pendingDifferences = usePosCashDifferences(
     canManage ? (tenantId ?? null) : null,
     { status: "pending", per_page: 5 },
@@ -233,7 +251,6 @@ export function PosBackOfficePage() {
     setOpenPanel("");
   }
 
-  const totals = daily.data?.grand_totals;
   const differenceRows = pendingDifferences.data?.differences ?? [];
   const incidentRows = fraudIncidents.data?.incidents ?? [];
   const pendingDifferenceCount = pendingDifferences.data?.pagination?.total ?? 0;
@@ -281,9 +298,10 @@ export function PosBackOfficePage() {
       (!tool.anyPermission ||
         tool.anyPermission.some((permission) => permissions.includes(permission))),
   );
-  const quickLinks = QUICK_LINK_DESTINATIONS.map((to) =>
-    visibleTools.find((tool) => tool.to === to),
-  ).filter((tool): tool is ToolLink => Boolean(tool));
+  const quickOrder = new Map(QUICK_LINK_DESTINATIONS.map((to, index) => [to, index]));
+  const quickLinks = [...visibleTools].sort(
+    (a, b) => (quickOrder.get(a.to) ?? 999) - (quickOrder.get(b.to) ?? 999),
+  );
 
   return (
     <div className="space-y-8">
@@ -308,40 +326,98 @@ export function PosBackOfficePage() {
         </Alert>
       )}
 
-      {canViewMoney && (
-        <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <StatCard
-            label="Today's sales"
-            value={totals ? formatMoney(totals.total_sales) : "—"}
-            hint="Completed sales today"
-            icon={<Receipt />}
-            loading={daily.isLoading}
-            to="/pos/daily-summary"
-          />
-          <StatCard
-            label="Transactions"
-            value={totals ? totals.total_transactions.toLocaleString() : "—"}
-            hint="Sales recorded today"
-            icon={<ClipboardList />}
-            loading={daily.isLoading}
-            to="/pos/sales"
-          />
-          <StatCard
-            label="Open shifts"
-            value={openShifts.data?.pagination?.total ?? "—"}
-            hint="Tills currently trading"
-            icon={<Timer />}
-            loading={openShifts.isLoading}
-            to="/pos/shifts"
-          />
-          <StatCard
-            label="Cash reviews"
-            value={canManage ? pendingDifferenceCount : "—"}
-            hint="Pending over/short approvals"
-            icon={<Wallet />}
-            loading={canManage && pendingDifferences.isLoading}
-            to={canManage ? "/pos/cash-differences" : undefined}
-          />
+      {canSeeTrading && (
+        <section className="space-y-3">
+          <div>
+            <h2 className="text-[15px] font-semibold text-ws-text">Today at a glance</h2>
+            <p className="mt-0.5 text-xs text-ws-muted">
+              Live trading totals and receivables across every till and channel.
+            </p>
+          </div>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <StatCard
+              label="Today's sales"
+              value={
+                summary.data ? formatMoney(summary.data.today.sales_total) : "—"
+              }
+              hint="Completed sales today"
+              icon={<Receipt />}
+              loading={summary.isLoading}
+              to="/pos/daily-summary"
+            />
+            <StatCard
+              label="Transactions"
+              value={
+                summary.data ? summary.data.today.transaction_count.toLocaleString() : "—"
+              }
+              hint="Sales recorded today"
+              icon={<ClipboardList />}
+              loading={summary.isLoading}
+              to="/pos/sales"
+            />
+            <StatCard
+              label="Credit sales"
+              value={summary.data ? formatMoney(summary.data.today.credit_sales) : "—"}
+              hint="Sold on credit or part-paid today"
+              icon={<Wallet />}
+              loading={summary.isLoading}
+              to="/pos/credit"
+            />
+            <StatCard
+              label="Credit outstanding"
+              value={
+                summary.data ? formatMoney(summary.data.receivables.total_outstanding) : "—"
+              }
+              hint={
+                summary.data
+                  ? `${summary.data.receivables.debtor_count} customer${
+                      summary.data.receivables.debtor_count === 1 ? "" : "s"
+                    } in debt`
+                  : "Balances owed by customers"
+              }
+              icon={<Users />}
+              loading={summary.isLoading}
+              to="/pos/credit"
+            />
+            <StatCard
+              label="Returns today"
+              value={summary.data ? formatMoney(summary.data.today.returns_total) : "—"}
+              hint="Refunded sales today"
+              icon={<Undo2 />}
+              loading={summary.isLoading}
+              to="/pos/sales"
+            />
+            <StatCard
+              label="Discounts given"
+              value={summary.data ? formatMoney(summary.data.today.discounts_total) : "—"}
+              hint={
+                summary.data
+                  ? `Across ${summary.data.today.discounted_sales} sale${
+                      summary.data.today.discounted_sales === 1 ? "" : "s"
+                    }`
+                  : "Total discounted today"
+              }
+              icon={<Gift />}
+              loading={summary.isLoading}
+              to="/pos/discounts"
+            />
+            <StatCard
+              label="Open shifts"
+              value={summary.data ? summary.data.pending.open_shifts.toLocaleString() : "—"}
+              hint="Tills currently trading"
+              icon={<Timer />}
+              loading={summary.isLoading}
+              to="/pos/shifts"
+            />
+            <StatCard
+              label="Cash reviews"
+              value={canManage ? (pendingDifferences.data?.pagination?.total ?? 0) : "—"}
+              hint="Pending over/short approvals"
+              icon={<Wallet />}
+              loading={canManage && pendingDifferences.isLoading}
+              to={canManage ? "/pos/cash-differences" : undefined}
+            />
+          </div>
         </section>
       )}
 
@@ -444,7 +520,7 @@ export function PosBackOfficePage() {
           <div>
             <h2 className="text-[15px] font-semibold text-ws-text">Quick access</h2>
             <p className="mt-0.5 text-xs text-ws-muted">
-              The workspaces you use most, filtered to your role.
+              Every workspace you can access, one tap away — most-used first.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -470,7 +546,7 @@ export function PosBackOfficePage() {
         <div>
           <h2 className="text-[15px] font-semibold text-ws-text">Back office tools</h2>
           <p className="mt-0.5 text-xs text-ws-muted">
-            Expand a tool to manage shifts and process returns.
+            Expand Shifts or Process return to work inside the back office.
           </p>
         </div>
 

@@ -40,6 +40,7 @@ vi.mock("../lib/pos/hooks", () => ({
   useCreatePosReturn: () => ({ mutate: vi.fn(), isPending: false }),
   usePosSales: () => ({ data: { sales: [], pagination: { total: 0 } }, isLoading: false }),
   usePosDailySummary: () => ({ data: null, isLoading: false }),
+  usePosSummary: () => ({ data: null, isLoading: false }),
   usePosCashDifferences: () => ({
     data: { differences: [], pagination: { total: 0 } },
     isLoading: false,
