@@ -2179,4 +2179,85 @@ class PosTest extends TestCase
             ])
             ->assertStatus(422);
     }
+
+    public function test_terminal_scopes_limit_where_a_cashier_can_trade(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variant] = $this->tenantWithProduct();
+        $cashier = $this->memberOf($tenant, 'pos-cashier');
+
+        StockLocation::create(['tenant_id' => $tenant->id, 'name' => 'Shop floor']);
+
+        $terminalA = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals", ['name' => 'Till A'])
+            ->assertCreated()
+            ->json('data');
+        $terminalB = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals", ['name' => 'Till B'])
+            ->assertCreated()
+            ->json('data');
+
+        // Restrict the cashier to Till A only.
+        $this->as($owner, $tenant)
+            ->patchJson("/api/v1/tenants/{$tenant->uuid}/members/{$cashier->uuid}", [
+                'terminal_ids' => [$terminalA['id']],
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.terminal_scopes.0.id', $terminalA['id']);
+
+        // The terminal list only shows the allowed till.
+        $visible = $this->as($cashier, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals")
+            ->assertOk()
+            ->json('data');
+        $this->assertSame([$terminalA['id']], array_column($visible, 'id'));
+
+        // Opening a shift on the other till is rejected.
+        $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals/{$terminalB['id']}/shifts/open", [
+                'opening_float' => 500,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonPath('error.details.terminal_id.0', 'You do not have access to this terminal. Ask a manager to update your terminal access.');
+
+        // Selling directly on the other till is rejected too.
+        $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                'terminal_id' => $terminalB['id'],
+                'payment_method' => 'cash',
+                'cash_tendered' => 500,
+                'items' => [['variant_id' => $variant, 'quantity' => 1]],
+            ])
+            ->assertUnprocessable()
+            ->assertJsonPath('error.details.terminal_id.0', 'You do not have access to this terminal. Ask a manager to update your terminal access.');
+
+        // The allowed till works end to end.
+        $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals/{$terminalA['id']}/shifts/open", [
+                'opening_float' => 500,
+            ])
+            ->assertCreated();
+
+        $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                'terminal_id' => $terminalA['id'],
+                'payment_method' => 'cash',
+                'cash_tendered' => 500,
+                'items' => [['variant_id' => $variant, 'quantity' => 1]],
+            ])
+            ->assertCreated();
+
+        // Clearing the scope restores access to every terminal.
+        $this->as($owner, $tenant)
+            ->patchJson("/api/v1/tenants/{$tenant->uuid}/members/{$cashier->uuid}", [
+                'terminal_ids' => [],
+            ])
+            ->assertOk()
+            ->assertJsonCount(0, 'data.terminal_scopes');
+
+        $visible = $this->as($cashier, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals")
+            ->assertOk()
+            ->json('data');
+        $this->assertCount(2, $visible);
+    }
 }

@@ -9,6 +9,7 @@ use App\Mail\UserInvitationMail;
 use App\Models\Branch;
 use App\Models\Department;
 use App\Models\Invitation;
+use App\Models\PosTerminal;
 use App\Models\Role;
 use App\Models\Tenant;
 use App\Models\TenantActivity;
@@ -34,7 +35,7 @@ final class InvitationController extends Controller
         $this->assertCan($request, $tenant, 'tenant.users.manage');
 
         $invitations = $tenant->invitations()
-            ->with(['role', 'branch', 'branchScopes', 'activityScopes', 'departmentScopes'])
+            ->with(['role', 'branch', 'branchScopes', 'activityScopes', 'departmentScopes', 'terminalScopes'])
             ->latest()
             ->get()
             ->map(fn (Invitation $invitation) => $this->payload($invitation, $tenant));
@@ -61,6 +62,8 @@ final class InvitationController extends Controller
             'activity_ids.*' => ['required', 'string', 'distinct'],
             'department_ids' => ['sometimes', 'array', 'max:100'],
             'department_ids.*' => ['required', 'string', 'distinct'],
+            'terminal_ids' => ['sometimes', 'array', 'max:100'],
+            'terminal_ids.*' => ['required', 'string', 'distinct'],
             'permissions' => ['sometimes', 'array', 'max:20'],
             'permissions.*' => ['string', Rule::in(UserPermissionOverride::GRANTABLE_PERMISSIONS)],
             'discount_limit_percent' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:100'],
@@ -88,13 +91,16 @@ final class InvitationController extends Controller
             : array_filter([$this->resolveBranch($tenant, $data['branch_id'] ?? null)?->id]);
         $activityIds = $this->resolveActivityIds($tenant, $data['activity_ids'] ?? []);
         $departmentIds = $this->resolveDepartmentIds($tenant, $data['department_ids'] ?? []);
+        $terminalIds = array_key_exists('terminal_ids', $data)
+            ? $this->resolveTerminalIds($tenant, $data['terminal_ids'] ?? [])
+            : null;
         $role = Role::where('slug', $data['role'])->where('scope', 'tenant')->firstOrFail();
         $token = Str::random(48);
         $temporaryPassword = User::whereRaw('LOWER(email) = ?', [$email])->exists()
             ? null
             : Str::password(24);
 
-        $invitation = DB::transaction(function () use ($tenant, $email, $role, $branchIds, $activityIds, $departmentIds, $token, $temporaryPassword, $request, $data): Invitation {
+        $invitation = DB::transaction(function () use ($tenant, $email, $role, $branchIds, $activityIds, $departmentIds, $terminalIds, $token, $temporaryPassword, $request, $data): Invitation {
             $invitation = $tenant->invitations()->create([
                 'email' => $email,
                 'role_id' => $role->id,
@@ -108,7 +114,7 @@ final class InvitationController extends Controller
                 'expires_at' => now()->addDays(7),
             ]);
 
-            $this->syncScopes($invitation, $branchIds, $activityIds, $departmentIds);
+            $this->syncScopes($invitation, $branchIds, $activityIds, $departmentIds, $terminalIds);
 
             return $invitation;
         });
@@ -142,10 +148,11 @@ final class InvitationController extends Controller
             'branch_ids' => $invitation->branchScopes()->pluck('uuid')->all(),
             'activity_ids' => $invitation->activityScopes()->pluck('uuid')->all(),
             'department_ids' => $invitation->departmentScopes()->pluck('uuid')->all(),
+            'terminal_ids' => $invitation->terminalScopes()->pluck('uuid')->all(),
         ], $tenant->id);
 
         return ApiResponse::success([
-            ...$this->payload($invitation->load(['role', 'branch', 'branchScopes', 'activityScopes', 'departmentScopes']), $tenant),
+            ...$this->payload($invitation->load(['role', 'branch', 'branchScopes', 'activityScopes', 'departmentScopes', 'terminalScopes']), $tenant),
             'email_status' => $delivery->status,
         ], 201);
     }
@@ -173,6 +180,8 @@ final class InvitationController extends Controller
             'activity_ids.*' => ['required', 'string', 'distinct'],
             'department_ids' => ['sometimes', 'array', 'max:100'],
             'department_ids.*' => ['required', 'string', 'distinct'],
+            'terminal_ids' => ['sometimes', 'array', 'max:100'],
+            'terminal_ids.*' => ['required', 'string', 'distinct'],
             'permissions' => ['sometimes', 'array', 'max:20'],
             'permissions.*' => ['string', Rule::in(UserPermissionOverride::GRANTABLE_PERMISSIONS)],
             'discount_limit_percent' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:100'],
@@ -193,16 +202,20 @@ final class InvitationController extends Controller
         $departmentIds = array_key_exists('department_ids', $data)
             ? $this->resolveDepartmentIds($tenant, $data['department_ids'] ?? [])
             : null;
+        $terminalIds = array_key_exists('terminal_ids', $data)
+            ? $this->resolveTerminalIds($tenant, $data['terminal_ids'] ?? [])
+            : null;
 
-        $invitation->load(['branchScopes', 'activityScopes', 'departmentScopes']);
+        $invitation->load(['branchScopes', 'activityScopes', 'departmentScopes', 'terminalScopes']);
         $previous = [
             'role' => $invitation->role?->slug,
             'branch_ids' => $invitation->branchScopes->pluck('uuid')->values()->all(),
             'activity_ids' => $invitation->activityScopes->pluck('uuid')->values()->all(),
             'department_ids' => $invitation->departmentScopes->pluck('uuid')->values()->all(),
+            'terminal_ids' => $invitation->terminalScopes->pluck('uuid')->values()->all(),
         ];
 
-        DB::transaction(function () use ($invitation, $role, $branchIds, $activityIds, $departmentIds, $data): void {
+        DB::transaction(function () use ($invitation, $role, $branchIds, $activityIds, $departmentIds, $terminalIds, $data): void {
             $invitation->forceFill([
                 'role_id' => $role->id,
                 ...($branchIds !== null ? ['branch_id' => count($branchIds) === 1 ? $branchIds[0] : null] : []),
@@ -212,15 +225,16 @@ final class InvitationController extends Controller
                     : []),
             ])->save();
 
-            $this->syncScopes($invitation, $branchIds, $activityIds, $departmentIds);
+            $this->syncScopes($invitation, $branchIds, $activityIds, $departmentIds, $terminalIds);
         });
-        $invitation->load(['role', 'branch', 'branchScopes', 'activityScopes', 'departmentScopes']);
+        $invitation->load(['role', 'branch', 'branchScopes', 'activityScopes', 'departmentScopes', 'terminalScopes']);
 
         $audit->log('invitation.updated', $invitation, null, $previous, [
             'role' => $role->slug,
             'branch_ids' => $invitation->branchScopes->pluck('uuid')->values()->all(),
             'activity_ids' => $invitation->activityScopes->pluck('uuid')->values()->all(),
             'department_ids' => $invitation->departmentScopes->pluck('uuid')->values()->all(),
+            'terminal_ids' => $invitation->terminalScopes->pluck('uuid')->values()->all(),
         ], $tenant->id);
 
         return ApiResponse::success($this->payload($invitation, $tenant));
@@ -228,7 +242,7 @@ final class InvitationController extends Controller
 
     public function preview(Request $request, string $token): JsonResponse
     {
-        $invitation = Invitation::with(['tenant', 'role', 'branch', 'branchScopes', 'activityScopes', 'departmentScopes'])
+        $invitation = Invitation::with(['tenant', 'role', 'branch', 'branchScopes', 'activityScopes', 'departmentScopes', 'terminalScopes'])
             ->where('token_hash', hash('sha256', $token))
             ->first();
         abort_if($invitation === null, 404, 'Invitation not found.');
@@ -242,6 +256,7 @@ final class InvitationController extends Controller
             'branches' => $this->invitationBranchRecords($invitation)->pluck('name')->values(),
             'activities' => $invitation->activityScopes->pluck('name')->values(),
             'departments' => $invitation->departmentScopes->pluck('name')->values(),
+            'terminals' => $invitation->terminalScopes->pluck('name')->values(),
             'account_setup_required' => $invitation->initial_password_hash !== null,
             'status' => $invitation->status === 'pending' && $invitation->expires_at->isPast()
                 ? 'expired'
@@ -252,7 +267,7 @@ final class InvitationController extends Controller
 
     public function accept(Request $request, string $token, AuditLogger $audit): JsonResponse
     {
-        $invitation = Invitation::with(['tenant', 'role', 'branch', 'branchScopes', 'activityScopes', 'departmentScopes'])
+        $invitation = Invitation::with(['tenant', 'role', 'branch', 'branchScopes', 'activityScopes', 'departmentScopes', 'terminalScopes'])
             ->where('token_hash', hash('sha256', $token))
             ->first();
         abort_if($invitation === null, 404, 'Invitation not found.');
@@ -320,7 +335,7 @@ final class InvitationController extends Controller
         ]);
 
         $result = DB::transaction(function () use ($token, $data): array {
-            $invitation = Invitation::with(['tenant', 'role', 'branch', 'branchScopes', 'activityScopes', 'departmentScopes'])
+            $invitation = Invitation::with(['tenant', 'role', 'branch', 'branchScopes', 'activityScopes', 'departmentScopes', 'terminalScopes'])
                 ->where('token_hash', hash('sha256', $token))
                 ->lockForUpdate()
                 ->first();
@@ -509,6 +524,11 @@ final class InvitationController extends Controller
                 'id' => $department->uuid,
                 'name' => $department->name,
             ])->values(),
+            'terminal_ids' => $invitation->terminalScopes->pluck('uuid')->values(),
+            'terminals' => $invitation->terminalScopes->map(fn (PosTerminal $terminal): array => [
+                'id' => $terminal->uuid,
+                'name' => $terminal->name,
+            ])->values(),
             'permissions' => $invitation->permissions ?? [],
             'discount_limit_percent' => $invitation->discount_limit_percent !== null
                 ? (float) $invitation->discount_limit_percent
@@ -543,6 +563,7 @@ final class InvitationController extends Controller
         ?array $branchIds,
         ?array $activityIds,
         ?array $departmentIds,
+        ?array $terminalIds = null,
     ): void {
         $now = now();
 
@@ -579,6 +600,19 @@ final class InvitationController extends Controller
                     'tenant_id' => $invitation->tenant_id,
                     'invitation_id' => $invitation->id,
                     'department_id' => $departmentId,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+            }
+        }
+
+        if ($terminalIds !== null) {
+            DB::table('invitation_terminal_scopes')->where('invitation_id', $invitation->id)->delete();
+            foreach (array_unique($terminalIds) as $terminalId) {
+                DB::table('invitation_terminal_scopes')->insertOrIgnore([
+                    'tenant_id' => $invitation->tenant_id,
+                    'invitation_id' => $invitation->id,
+                    'pos_terminal_id' => $terminalId,
                     'created_at' => $now,
                     'updated_at' => $now,
                 ]);
@@ -623,6 +657,16 @@ final class InvitationController extends Controller
                 'updated_at' => $now,
             ]);
         }
+
+        foreach ($invitation->terminalScopes as $terminal) {
+            DB::table('user_terminal_scopes')->insertOrIgnore([
+                'tenant_id' => $tenant->id,
+                'user_id' => $user->id,
+                'pos_terminal_id' => $terminal->id,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        }
     }
 
     private function resolveBranchIds(Tenant $tenant, array $uuids): array
@@ -648,6 +692,15 @@ final class InvitationController extends Controller
         $uuids = array_values(array_unique($uuids));
         $ids = Department::where('tenant_id', $tenant->id)->whereIn('uuid', $uuids)->pluck('id')->all();
         abort_if(count($ids) !== count($uuids), 422, 'One or more departments do not belong to this organisation.');
+
+        return $ids;
+    }
+
+    private function resolveTerminalIds(Tenant $tenant, array $uuids): array
+    {
+        $uuids = array_values(array_unique($uuids));
+        $ids = PosTerminal::where('tenant_id', $tenant->id)->whereIn('uuid', $uuids)->pluck('id')->all();
+        abort_if(count($ids) !== count($uuids), 422, 'One or more terminals do not belong to this organisation.');
 
         return $ids;
     }

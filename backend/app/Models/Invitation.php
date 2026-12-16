@@ -55,6 +55,13 @@ class Invitation extends Model
             ->withTimestamps();
     }
 
+    public function terminalScopes(): BelongsToMany
+    {
+        return $this->belongsToMany(PosTerminal::class, 'invitation_terminal_scopes', 'invitation_id', 'pos_terminal_id')
+            ->withPivot('tenant_id')
+            ->withTimestamps();
+    }
+
     public function inviter(): BelongsTo
     {
         return $this->belongsTo(User::class, 'invited_by');

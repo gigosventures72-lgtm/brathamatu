@@ -28,7 +28,7 @@ final class PosController extends Controller
     {
         $this->assertAnyCan($request, $tenant, ['pos.manage', 'pos.sales.create', 'pos.shift.open', 'pos.shift.close']);
 
-        return ApiResponse::success($pos->listTerminals($tenant));
+        return ApiResponse::success($pos->listTerminals($tenant, $request->user()));
     }
 
     public function storeTerminal(Request $request, Tenant $tenant, PosService $pos): JsonResponse

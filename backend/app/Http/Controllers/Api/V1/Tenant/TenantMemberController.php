@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\Department;
 use App\Models\Permission;
+use App\Models\PosTerminal;
 use App\Models\Role;
 use App\Models\Tenant;
 use App\Models\TenantActivity;
@@ -15,6 +16,7 @@ use App\Models\UserActivityScope;
 use App\Models\UserBranchScope;
 use App\Models\UserDepartmentScope;
 use App\Models\UserPermissionOverride;
+use App\Models\UserTerminalScope;
 use App\Services\Audit\AuditLogger;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -35,6 +37,7 @@ final class TenantMemberController extends Controller
         $branches = Branch::where('tenant_id', $tenant->id)->get(['id', 'uuid', 'name'])->keyBy('id');
         $activities = TenantActivity::where('tenant_id', $tenant->id)->get(['id', 'uuid', 'name'])->keyBy('id');
         $departments = Department::where('tenant_id', $tenant->id)->get(['id', 'uuid', 'name'])->keyBy('id');
+        $terminals = PosTerminal::where('tenant_id', $tenant->id)->get(['id', 'uuid', 'name'])->keyBy('id');
         $manageable = $request->user()->hasPermission('tenant.users.manage', $tenant->id);
         $view = $request->query('view', 'active') === 'archived' ? 'archived' : 'active';
 
@@ -75,9 +78,14 @@ final class TenantMemberController extends Controller
             ->whereIn('user_id', $memberUserIds)
             ->get()
             ->groupBy('user_id');
+        $terminalScopes = UserTerminalScope::query()
+            ->where('tenant_id', $tenant->id)
+            ->whereIn('user_id', $memberUserIds)
+            ->get()
+            ->groupBy('user_id');
 
         $members = $memberships
-            ->map(function ($membership) use ($branches, $activities, $departments, $view, $archivedByUsers, $archivedRoleNames, $grantedPermissions, $memberRoles, $branchScopes, $activityScopes, $departmentScopes): array {
+            ->map(function ($membership) use ($branches, $activities, $departments, $terminals, $view, $archivedByUsers, $archivedRoleNames, $grantedPermissions, $memberRoles, $branchScopes, $activityScopes, $departmentScopes, $terminalScopes): array {
                 $user = $membership->user;
 
                 return [
@@ -125,6 +133,14 @@ final class TenantMemberController extends Controller
                         })
                         ->filter()
                         ->values(),
+                    'terminal_scopes' => ($terminalScopes->get($user->id) ?? collect())
+                        ->map(function ($scope) use ($terminals): ?array {
+                            $terminal = $terminals->get($scope->pos_terminal_id);
+
+                            return $terminal ? ['id' => $terminal->uuid, 'name' => $terminal->name] : null;
+                        })
+                        ->filter()
+                        ->values(),
                 ];
             })
             ->values();
@@ -146,6 +162,8 @@ final class TenantMemberController extends Controller
             'activity_ids.*' => ['string'],
             'department_ids' => ['sometimes', 'nullable', 'array'],
             'department_ids.*' => ['string'],
+            'terminal_ids' => ['sometimes', 'nullable', 'array'],
+            'terminal_ids.*' => ['string'],
             'permissions' => ['sometimes', 'array', 'max:20'],
             'permissions.*' => ['string', Rule::in(UserPermissionOverride::GRANTABLE_PERMISSIONS)],
             'discount_limit_percent' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:100'],
@@ -211,7 +229,14 @@ final class TenantMemberController extends Controller
             abort_if(count($departmentScopeIds) !== count($uuids), 422, 'One or more departments do not belong to this organisation.');
         }
 
-        DB::transaction(function () use ($tenant, $user, $roles, $branchIds, $activityScopeIds, $departmentScopeIds, $data): void {
+        $terminalScopeIds = null;
+        if (array_key_exists('terminal_ids', $data)) {
+            $uuids = array_values(array_unique($data['terminal_ids'] ?? []));
+            $terminalScopeIds = PosTerminal::where('tenant_id', $tenant->id)->whereIn('uuid', $uuids)->pluck('id')->all();
+            abort_if(count($terminalScopeIds) !== count($uuids), 422, 'One or more terminals do not belong to this organisation.');
+        }
+
+        DB::transaction(function () use ($tenant, $user, $roles, $branchIds, $activityScopeIds, $departmentScopeIds, $terminalScopeIds, $data): void {
             if ($roles !== null) {
                 DB::table('user_roles')->where('user_id', $user->id)->where('tenant_id', $tenant->id)->delete();
                 foreach ($roles as $role) {
@@ -264,6 +289,19 @@ final class TenantMemberController extends Controller
                 }
             }
 
+            if ($terminalScopeIds !== null) {
+                DB::table('user_terminal_scopes')->where('tenant_id', $tenant->id)->where('user_id', $user->id)->delete();
+                foreach ($terminalScopeIds as $terminalId) {
+                    DB::table('user_terminal_scopes')->insertOrIgnore([
+                        'tenant_id' => $tenant->id,
+                        'user_id' => $user->id,
+                        'pos_terminal_id' => $terminalId,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
+            }
+
             if (array_key_exists('permissions', $data)) {
                 UserPermissionOverride::syncGrantableOverrides(
                     $user,
@@ -307,6 +345,10 @@ final class TenantMemberController extends Controller
             $audit->log('member.department_scopes_updated', $user, null, null, ['department_count' => count($departmentScopeIds)], $tenant->id);
         }
 
+        if ($terminalScopeIds !== null) {
+            $audit->log('member.terminal_scopes_updated', $user, null, null, ['terminal_count' => count($terminalScopeIds)], $tenant->id);
+        }
+
         return ApiResponse::success($this->memberPayload($tenant, $user));
     }
 
@@ -326,6 +368,7 @@ final class TenantMemberController extends Controller
         DB::table('user_branch_scopes')->where('user_id', $user->id)->where('tenant_id', $tenant->id)->delete();
         DB::table('user_activity_scopes')->where('user_id', $user->id)->where('tenant_id', $tenant->id)->delete();
         DB::table('user_department_scopes')->where('user_id', $user->id)->where('tenant_id', $tenant->id)->delete();
+        DB::table('user_terminal_scopes')->where('user_id', $user->id)->where('tenant_id', $tenant->id)->delete();
 
         $audit->log('member.removed', $user, null, null, ['email' => $user->email], $tenant->id);
 
@@ -350,6 +393,7 @@ final class TenantMemberController extends Controller
                 'branch_ids' => $user->branchScopes()->where('tenant_id', $tenant->id)->pluck('branch_id')->all(),
                 'activity_ids' => $user->activityScopes()->where('tenant_id', $tenant->id)->pluck('tenant_activity_id')->all(),
                 'department_ids' => $user->departmentScopes()->where('tenant_id', $tenant->id)->pluck('department_id')->all(),
+                'terminal_ids' => $user->terminalScopes()->where('tenant_id', $tenant->id)->pluck('pos_terminal_id')->all(),
             ],
         ];
 
@@ -366,6 +410,7 @@ final class TenantMemberController extends Controller
             DB::table('user_branch_scopes')->where('user_id', $user->id)->where('tenant_id', $tenant->id)->delete();
             DB::table('user_activity_scopes')->where('user_id', $user->id)->where('tenant_id', $tenant->id)->delete();
             DB::table('user_department_scopes')->where('user_id', $user->id)->where('tenant_id', $tenant->id)->delete();
+            DB::table('user_terminal_scopes')->where('user_id', $user->id)->where('tenant_id', $tenant->id)->delete();
             DB::table('user_permission_overrides')->where('user_id', $user->id)->where('tenant_id', $tenant->id)->delete();
         });
 
@@ -520,6 +565,11 @@ final class TenantMemberController extends Controller
                 $department = Department::find($scope->department_id);
 
                 return $department ? ['id' => $department->uuid, 'name' => $department->name] : null;
+            })->filter()->values(),
+            'terminal_scopes' => $user->terminalScopes()->where('tenant_id', $tenant->id)->get()->map(function ($scope): ?array {
+                $terminal = PosTerminal::find($scope->pos_terminal_id);
+
+                return $terminal ? ['id' => $terminal->uuid, 'name' => $terminal->name] : null;
             })->filter()->values(),
         ];
     }

@@ -982,6 +982,7 @@ export function useCreateInvitation(tenantId: string | undefined) {
       branch_ids?: string[];
       activity_ids?: string[];
       department_ids?: string[];
+      terminal_ids?: string[];
       permissions?: string[];
       discount_limit_percent?: number | null;
     }) => invitationSchema.parse(await api.post(`/tenants/${tenantId}/invitations`, input)),
@@ -1001,6 +1002,7 @@ export function useUpdateInvitation(tenantId: string | undefined) {
       branch_ids,
       activity_ids,
       department_ids,
+      terminal_ids,
       permissions,
       discount_limit_percent,
     }: {
@@ -1009,6 +1011,7 @@ export function useUpdateInvitation(tenantId: string | undefined) {
       branch_ids?: string[];
       activity_ids?: string[];
       department_ids?: string[];
+      terminal_ids?: string[];
       permissions?: string[];
       discount_limit_percent?: number | null;
     }) =>
@@ -1018,6 +1021,7 @@ export function useUpdateInvitation(tenantId: string | undefined) {
           ...(branch_ids !== undefined ? { branch_ids } : {}),
           ...(activity_ids !== undefined ? { activity_ids } : {}),
           ...(department_ids !== undefined ? { department_ids } : {}),
+          ...(terminal_ids !== undefined ? { terminal_ids } : {}),
           ...(permissions !== undefined ? { permissions } : {}),
           ...(discount_limit_percent !== undefined ? { discount_limit_percent } : {}),
         }),
@@ -1131,6 +1135,7 @@ export function useUpdateMember(tenantId: string | undefined) {
       branch_ids,
       activity_ids,
       department_ids,
+      terminal_ids,
       permissions,
       discount_limit_percent,
     }: {
@@ -1139,6 +1144,7 @@ export function useUpdateMember(tenantId: string | undefined) {
       branch_ids?: string[];
       activity_ids?: string[];
       department_ids?: string[];
+      terminal_ids?: string[];
       permissions?: string[];
       discount_limit_percent?: number | null;
     }) =>
@@ -1148,6 +1154,7 @@ export function useUpdateMember(tenantId: string | undefined) {
           ...(branch_ids !== undefined ? { branch_ids } : {}),
           ...(activity_ids !== undefined ? { activity_ids } : {}),
           ...(department_ids !== undefined ? { department_ids } : {}),
+          ...(terminal_ids !== undefined ? { terminal_ids } : {}),
           ...(permissions !== undefined ? { permissions } : {}),
           ...(discount_limit_percent !== undefined ? { discount_limit_percent } : {}),
         }),

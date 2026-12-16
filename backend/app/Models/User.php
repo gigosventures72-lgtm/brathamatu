@@ -105,6 +105,11 @@ class User extends Authenticatable
         return $this->hasMany(UserDepartmentScope::class);
     }
 
+    public function terminalScopes(): HasMany
+    {
+        return $this->hasMany(UserTerminalScope::class);
+    }
+
     /**
      * Null means unscoped (all tenant branches); otherwise the allowed branch IDs.
      *
@@ -115,6 +120,22 @@ class User extends Authenticatable
         $ids = $this->branchScopes()
             ->where('tenant_id', $tenantId)
             ->pluck('branch_id')
+            ->all();
+
+        return $ids === [] ? null : $ids;
+    }
+
+    /**
+     * Null means unscoped (all tenant terminals); otherwise the allowed
+     * pos_terminal IDs for this tenant.
+     *
+     * @return list<int>|null
+     */
+    public function terminalScopeIds(int $tenantId): ?array
+    {
+        $ids = $this->terminalScopes()
+            ->where('tenant_id', $tenantId)
+            ->pluck('pos_terminal_id')
             ->all();
 
         return $ids === [] ? null : $ids;

@@ -33,6 +33,7 @@ import {
   usePlatformTenant,
 } from "../../lib/auth/hooks";
 import { formatDateTime } from "../../lib/formatting";
+import { usePosTerminals } from "../../lib/pos/hooks";
 import { CollapsibleForm } from "../../components/ui";
 
 function describeError(error: unknown): string {
@@ -229,6 +230,7 @@ function MemberEditor({
   branchOptions,
   activityOptions,
   departmentOptions,
+  terminalOptions,
   onDone,
   onError,
 }: {
@@ -239,6 +241,7 @@ function MemberEditor({
   branchOptions: ScopeOption[];
   activityOptions: ScopeOption[];
   departmentOptions: ScopeOption[];
+  terminalOptions: ScopeOption[];
   onDone: () => void;
   onError: (message: string) => void;
 }) {
@@ -256,6 +259,9 @@ function MemberEditor({
   );
   const [selectedDepartments, setSelectedDepartments] = useState<string[]>(
     member.department_scopes.map((scope) => scope.id),
+  );
+  const [selectedTerminals, setSelectedTerminals] = useState<string[]>(
+    member.terminal_scopes.map((scope) => scope.id),
   );
   const [selectedPermissions, setSelectedPermissions] = useState<string[]>(member.permissions);
   const [discountLimit, setDiscountLimit] = useState(
@@ -340,6 +346,13 @@ function MemberEditor({
           onChange={setSelectedDepartments}
           hint="Leave all unchecked for access to every department."
         />
+        <ScopePicker
+          label="Terminal access"
+          options={terminalOptions}
+          selectedIds={selectedTerminals}
+          onChange={setSelectedTerminals}
+          hint="POS tills this member can sell on. Leave all unchecked for every terminal."
+        />
       </div>
 
       <div>
@@ -391,6 +404,7 @@ function MemberEditor({
                 branch_ids: selectedBranches,
                 activity_ids: selectedActivities,
                 department_ids: selectedDepartments,
+                terminal_ids: selectedTerminals,
                 permissions: selectedPermissions,
                 discount_limit_percent: selectedPermissions.includes("pos.discount.create")
                   ? parseDiscountLimit(discountLimit)
@@ -456,6 +470,7 @@ function InvitationsSection({
   branchOptions,
   activityOptions,
   departmentOptions,
+  terminalOptions,
   canManage,
   invitationsError,
 }: {
@@ -465,6 +480,7 @@ function InvitationsSection({
   branchOptions: ScopeOption[];
   activityOptions: ScopeOption[];
   departmentOptions: ScopeOption[];
+  terminalOptions: ScopeOption[];
   canManage: boolean;
   invitationsError: boolean;
 }) {
@@ -478,6 +494,7 @@ function InvitationsSection({
     branch_ids: [] as string[],
     activity_ids: [] as string[],
     department_ids: [] as string[],
+    terminal_ids: [] as string[],
     allow_discount: false,
     discount_limit: "",
   });
@@ -487,6 +504,7 @@ function InvitationsSection({
     branch_ids: [] as string[],
     activity_ids: [] as string[],
     department_ids: [] as string[],
+    terminal_ids: [] as string[],
     allow_discount: false,
     discount_limit: "",
   });
@@ -517,6 +535,7 @@ function InvitationsSection({
         branch_ids: values.branch_ids,
         activity_ids: values.activity_ids,
         department_ids: values.department_ids,
+        terminal_ids: values.terminal_ids,
         permissions: values.allow_discount ? ["pos.discount.create"] : [],
         discount_limit_percent: parseDiscountLimit(values.discount_limit),
       },
@@ -528,6 +547,7 @@ function InvitationsSection({
             branch_ids: [],
             activity_ids: [],
             department_ids: [],
+            terminal_ids: [],
             allow_discount: false,
             discount_limit: "",
           });
@@ -550,6 +570,7 @@ function InvitationsSection({
         branch_ids: editValues.branch_ids,
         activity_ids: editValues.activity_ids,
         department_ids: editValues.department_ids,
+        terminal_ids: editValues.terminal_ids,
         permissions: editValues.allow_discount ? ["pos.discount.create"] : [],
         discount_limit_percent: parseDiscountLimit(editValues.discount_limit),
       },
@@ -604,7 +625,7 @@ function InvitationsSection({
               ))}
             </Select>
             <div className="sm:col-span-2">
-              <div className="grid gap-4 sm:grid-cols-3">
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <ScopePicker
                   label="Branch access"
                   options={branchOptions}
@@ -625,6 +646,13 @@ function InvitationsSection({
                   selectedIds={values.department_ids}
                   onChange={(department_ids) => setValues((v) => ({ ...v, department_ids }))}
                   hint="Leave all unchecked for every department."
+                />
+                <ScopePicker
+                  label="Terminal access"
+                  options={terminalOptions}
+                  selectedIds={values.terminal_ids}
+                  onChange={(terminal_ids) => setValues((v) => ({ ...v, terminal_ids }))}
+                  hint="POS tills this member can sell on. Leave all unchecked for every terminal."
                 />
               </div>
               <label className="mt-4 flex items-center gap-2 text-sm text-gray-700">
@@ -724,6 +752,12 @@ function InvitationsSection({
                           {invitation.departments.map((department) => department.name).join(", ")}
                         </p>
                       )}
+                      {invitation.terminals.length > 0 && (
+                        <p className="text-xs text-gray-500">
+                          Terminals:{" "}
+                          {invitation.terminals.map((terminal) => terminal.name).join(", ")}
+                        </p>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-gray-600">
                       {invitation.expires_at ? formatDateTime(invitation.expires_at) : "—"}
@@ -744,6 +778,7 @@ function InvitationsSection({
                               branch_ids: invitation.branch_ids,
                               activity_ids: invitation.activity_ids,
                               department_ids: invitation.department_ids,
+                              terminal_ids: invitation.terminal_ids,
                               allow_discount:
                                 invitation.permissions.includes("pos.discount.create"),
                               discount_limit:
@@ -812,7 +847,7 @@ function InvitationsSection({
                                 </option>
                               ))}
                             </Select>
-                            <div className="grid gap-4 sm:grid-cols-3">
+                            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                               <ScopePicker
                                 label="Branch access"
                                 options={branchOptions}
@@ -839,6 +874,15 @@ function InvitationsSection({
                                   setEditValues((current) => ({ ...current, department_ids }))
                                 }
                                 hint="Leave all unchecked for every department."
+                              />
+                              <ScopePicker
+                                label="Terminal access"
+                                options={terminalOptions}
+                                selectedIds={editValues.terminal_ids}
+                                onChange={(terminal_ids) =>
+                                  setEditValues((current) => ({ ...current, terminal_ids }))
+                                }
+                                hint="POS tills this member can sell on. Leave all unchecked for every terminal."
                               />
                             </div>
                             <label className="flex items-center gap-2 text-sm text-gray-700">
@@ -938,6 +982,7 @@ export function TeamPage() {
   const branches = useBranches(tenantId, canManage);
   const activities = useTenantActivities(tenantId, canManage);
   const departments = useDepartments(tenantId);
+  const terminals = usePosTerminals(tenantId, canManage);
   const invitations = useInvitations(tenantId, canManage);
   const restore = useRestoreMember(tenantId);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -967,6 +1012,10 @@ export function TeamPage() {
   const departmentOptions = (departments.data ?? []).map((department) => ({
     id: department.id,
     name: department.name,
+  }));
+  const terminalOptions = (terminals.data ?? []).map((terminal) => ({
+    id: terminal.id,
+    name: terminal.name,
   }));
   const isOwner = user?.roles.some((role) => role.slug === "business-owner") ?? false;
   const assignableRoles = (roles.data ?? []).filter(
@@ -1101,6 +1150,12 @@ export function TeamPage() {
                     {member.branch_scopes.length === 0
                       ? "All branches"
                       : member.branch_scopes.map((scope) => scope.name).join(", ")}
+                    {member.terminal_scopes.length > 0 && (
+                      <p className="text-xs text-gray-500">
+                        Terminals:{" "}
+                        {member.terminal_scopes.map((scope) => scope.name).join(", ")}
+                      </p>
+                    )}
                   </td>
                   <td className="px-4 py-3">
                     <Badge tone={statusTone(member.status)}>{member.status}</Badge>
@@ -1130,6 +1185,7 @@ export function TeamPage() {
                         branchOptions={branchOptions}
                         activityOptions={activityOptions}
                         departmentOptions={departmentOptions}
+                        terminalOptions={terminalOptions}
                         onDone={() => setEditingId(null)}
                         onError={(message) => setError(message)}
                       />
@@ -1152,6 +1208,7 @@ export function TeamPage() {
           branchOptions={branchOptions}
           activityOptions={activityOptions}
           departmentOptions={departmentOptions}
+          terminalOptions={terminalOptions}
           canManage={canManage}
           invitationsError={invitations.isError}
         />

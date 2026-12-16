@@ -58,14 +58,35 @@ final class PosService
         private readonly LoyaltyService $loyalty,
     ) {}
 
-    public function listTerminals(Tenant $tenant): array
+    public function listTerminals(Tenant $tenant, ?User $user = null): array
     {
+        $scopeIds = $user?->terminalScopeIds($tenant->id);
+
         return PosTerminal::where('tenant_id', $tenant->id)
+            ->when($scopeIds !== null, fn ($query) => $query->whereIn('id', $scopeIds))
             ->with('tenant.paymentSettings')
             ->orderBy('name')
             ->get()
             ->map(fn (PosTerminal $terminal) => $this->terminalPayload($terminal))
             ->all();
+    }
+
+    /**
+     * Cashiers restricted to specific tills (via member terminal scopes) may
+     * only trade on those terminals. Unscoped users (null) keep full access.
+     */
+    private function assertTerminalScopeAllows(User $user, Tenant $tenant, ?PosTerminal $terminal): void
+    {
+        if ($terminal === null) {
+            return;
+        }
+
+        $scopeIds = $user->terminalScopeIds($tenant->id);
+        if ($scopeIds !== null && ! in_array($terminal->id, $scopeIds, true)) {
+            throw ValidationException::withMessages([
+                'terminal_id' => ['You do not have access to this terminal. Ask a manager to update your terminal access.'],
+            ]);
+        }
     }
 
     public function listActivities(Tenant $tenant, string $terminalUuid, User $user): array
@@ -80,6 +101,8 @@ final class PosService
                 'terminal_id' => ['Select a POS terminal belonging to this business.'],
             ]);
         }
+
+        $this->assertTerminalScopeAllows($user, $tenant, $terminal);
 
         $activities = $this->activityContext->activeActivities($tenant, $user);
         $assignedIds = $this->activityContext->assignedActivityIds($tenant, $terminal)
@@ -134,6 +157,10 @@ final class PosService
                 throw ValidationException::withMessages([
                     'terminal_id' => ['Select a POS terminal belonging to this business.'],
                 ]);
+            }
+
+            if ($user !== null) {
+                $this->assertTerminalScopeAllows($user, $tenant, $terminal);
             }
         }
 
@@ -429,6 +456,7 @@ final class PosService
 
     public function openShift(PosTerminal $terminal, array $data, User $user, ?string $idempotencyKey = null): array
     {
+        $this->assertTerminalScopeAllows($user, $terminal->tenant, $terminal);
         $this->operatingHours->assertOpen($terminal->tenant, 'open a shift', $user, $terminal);
 
         $hash = $idempotencyKey === null ? null : hash('sha256', json_encode([
@@ -912,6 +940,8 @@ final class PosService
         if (! $terminal || $terminal->tenant_id !== $tenant->id) {
             throw ValidationException::withMessages(['terminal_id' => ['Terminal not found.']]);
         }
+
+        $this->assertTerminalScopeAllows($user, $tenant, $terminal);
 
         $activity = $this->activityContext->resolve($tenant, $terminal, $data['activity_id'] ?? null, $user);
         $activityResolution = null;

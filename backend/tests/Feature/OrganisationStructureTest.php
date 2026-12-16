@@ -376,6 +376,57 @@ class OrganisationStructureTest extends TestCase
             ->assertJsonPath('data.active_branch.id', $allowed->uuid);
     }
 
+    public function test_invitation_terminal_scopes_are_stored_and_applied_on_acceptance(): void
+    {
+        Mail::fake();
+        $tenant = Tenant::create(['name' => 'Acme Retail', 'status' => 'active']);
+        $owner = $this->memberOf($tenant);
+        $terminalA = PosTerminal::create(['tenant_id' => $tenant->id, 'name' => 'Till A', 'status' => 'active']);
+        $terminalB = PosTerminal::create(['tenant_id' => $tenant->id, 'name' => 'Till B', 'status' => 'active']);
+
+        $created = $this->as($owner, $tenant)->postJson("/api/v1/tenants/{$tenant->uuid}/invitations", [
+            'email' => 'till.cashier@example.test',
+            'role' => 'pos-cashier',
+            'terminal_ids' => [$terminalA->uuid],
+        ])->assertCreated()
+            ->assertJsonPath('data.terminal_ids.0', $terminalA->uuid)
+            ->assertJsonPath('data.terminals.0.id', $terminalA->uuid)
+            ->json('data');
+
+        $invitation = Invitation::where('uuid', $created['id'])->firstOrFail();
+        $this->assertDatabaseHas('invitation_terminal_scopes', [
+            'invitation_id' => $invitation->id,
+            'pos_terminal_id' => $terminalA->id,
+        ]);
+
+        // Terminals from another organisation are rejected.
+        $otherTenant = Tenant::create(['name' => 'Other business', 'status' => 'active']);
+        $foreignTerminal = PosTerminal::create(['tenant_id' => $otherTenant->id, 'name' => 'Foreign till', 'status' => 'active']);
+        $this->as($owner, $tenant)->postJson("/api/v1/tenants/{$tenant->uuid}/invitations", [
+            'email' => 'foreign.till@example.test',
+            'role' => 'pos-cashier',
+            'terminal_ids' => [$foreignTerminal->uuid],
+        ])->assertUnprocessable();
+
+        $token = $this->queuedInvitationToken('till.cashier@example.test');
+        $invitee = User::factory()->create(['email' => 'till.cashier@example.test']);
+        $this->app->make('auth')->forgetGuards();
+        $this->withToken($invitee->createToken('test')->plainTextToken)
+            ->postJson("/api/v1/invitations/{$token}/accept")
+            ->assertOk();
+
+        $this->assertDatabaseHas('user_terminal_scopes', [
+            'user_id' => $invitee->id,
+            'tenant_id' => $tenant->id,
+            'pos_terminal_id' => $terminalA->id,
+        ]);
+        $this->assertDatabaseMissing('user_terminal_scopes', [
+            'user_id' => $invitee->id,
+            'pos_terminal_id' => $terminalB->id,
+        ]);
+        $this->assertSame([$terminalA->id], $invitee->fresh()->terminalScopeIds($tenant->id));
+    }
+
     private function memberOf(Tenant $tenant, string $role = 'business-owner'): User
     {
         $user = User::factory()->create();
