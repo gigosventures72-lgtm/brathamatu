@@ -86,7 +86,6 @@ import { ThemeSwitcher } from "./ThemeSwitcher";
 import { useApplyWorkspaceTheme } from "../lib/workspace-theme";
 import posBackdropImage from "../assets/home/pos.webp";
 import stocktakingBackdropImage from "../assets/home/stocktaking.webp";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "./ui/dialog";
 import { AppShellNavigationMenuContext } from "./AppShellNavigationMenu";
 import "../lib/pwa-installation";
 
@@ -1365,6 +1364,53 @@ function ProfileMenu({
   );
 }
 
+function MobileNavDrawer({
+  sections,
+  pathname,
+  badges,
+  onClose,
+  className = "lg:hidden",
+}: {
+  sections: NavSection[];
+  pathname: string;
+  badges?: Record<string, number>;
+  onClose: () => void;
+  /** Extra classes for the overlay wrapper — immersive shells show it at every width. */
+  className?: string;
+}) {
+  return (
+    <div className={`fixed inset-0 z-50 ${className}`}>
+      <button
+        type="button"
+        aria-label="Close menu"
+        className="absolute inset-0 bg-ws-bg/70 backdrop-blur-sm"
+        onClick={onClose}
+      />
+      <aside
+        id="app-navigation-drawer"
+        className="ws-chrome drawer-in absolute inset-y-0 left-0 w-[284px] max-w-[85vw] border-r border-ws-line bg-ws-sunken shadow-ws-pop"
+      >
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close menu"
+          className="absolute right-3 top-4 z-10 flex h-8 w-8 items-center justify-center rounded-lg text-ws-muted hover:bg-ws-raised"
+        >
+          <X className="h-4 w-4" />
+        </button>
+        <Sidebar
+          sections={sections}
+          pathname={pathname}
+          collapsed={false}
+          mobile
+          badges={badges}
+          onNavigate={onClose}
+        />
+      </aside>
+    </div>
+  );
+}
+
 function PosWorkspaceLocked({ tenantName }: { tenantName: string }) {
   return (
     <div className="ws flex min-h-screen items-center justify-center p-6">
@@ -1671,32 +1717,22 @@ export function AppShell({
 
   if (immersive) {
     return (
-      <Dialog open={mobileOpen} onOpenChange={setMobileOpen}>
-        <AppShellNavigationMenuContext.Provider
-          value={{ isOpen: mobileOpen, open: () => setMobileOpen(true) }}
-        >
-          <div className="h-screen supports-[height:100dvh]:h-dvh">
-            {children}
-            <DialogContent
-              id="app-navigation-drawer"
-              className="ws-chrome !left-0 !top-0 !flex !h-[100dvh] !w-[min(320px,85vw)] !max-w-none !translate-x-0 !translate-y-0 !gap-0 !rounded-none !border-0 !bg-ws-sunken !p-0 text-ws-text shadow-ws-pop"
-            >
-              <DialogHeader className="sr-only">
-                <DialogTitle>Main navigation</DialogTitle>
-                <DialogDescription>Navigate to business, POS, and account pages.</DialogDescription>
-              </DialogHeader>
-              <Sidebar
-                sections={sections}
-                pathname={pathname}
-                collapsed={false}
-                mobile
-                badges={sidebarBadges}
-                onNavigate={() => setMobileOpen(false)}
-              />
-            </DialogContent>
-          </div>
-        </AppShellNavigationMenuContext.Provider>
-      </Dialog>
+      <AppShellNavigationMenuContext.Provider
+        value={{ isOpen: mobileOpen, open: () => setMobileOpen(true) }}
+      >
+        <div className="h-screen supports-[height:100dvh]:h-dvh">
+          {children}
+          {mobileOpen && (
+            <MobileNavDrawer
+              sections={sections}
+              pathname={pathname}
+              badges={sidebarBadges}
+              onClose={() => setMobileOpen(false)}
+              className=""
+            />
+          )}
+        </div>
+      </AppShellNavigationMenuContext.Provider>
     );
   }
 
@@ -1722,35 +1758,12 @@ export function AppShell({
 
         {/* Mobile drawer */}
         {mobileOpen && (
-          <div className="fixed inset-0 z-50 lg:hidden">
-            <button
-              type="button"
-              aria-label="Close menu"
-              className="absolute inset-0 bg-ws-bg/70 backdrop-blur-sm"
-              onClick={() => setMobileOpen(false)}
-            />
-            <aside
-              id="app-navigation-drawer"
-              className="ws-chrome drawer-in absolute inset-y-0 left-0 w-[284px] max-w-[85vw] border-r border-ws-line bg-ws-sunken shadow-ws-pop"
-            >
-              <button
-                type="button"
-                onClick={() => setMobileOpen(false)}
-                aria-label="Close menu"
-                className="absolute right-3 top-4 z-10 flex h-8 w-8 items-center justify-center rounded-lg text-ws-muted hover:bg-ws-raised"
-              >
-                <X className="h-4 w-4" />
-              </button>
-              <Sidebar
-                sections={sections}
-                pathname={pathname}
-                collapsed={false}
-                mobile
-                badges={sidebarBadges}
-                onNavigate={() => setMobileOpen(false)}
-              />
-            </aside>
-          </div>
+          <MobileNavDrawer
+            sections={sections}
+            pathname={pathname}
+            badges={sidebarBadges}
+            onClose={() => setMobileOpen(false)}
+          />
         )}
 
         <div className="relative flex min-w-0 flex-1 flex-col">
