@@ -929,6 +929,37 @@ final class PosService
         return $payload;
     }
 
+    /**
+     * After a credit collection commits, fire STK pushes for any mpesa tenders
+     * that chose the STK channel. Runs outside the DB transaction so the
+     * provider HTTP call never holds row locks.
+     *
+     * @param  array<string, mixed>  $payload
+     * @param  list<PosSalePayment>  $createdPayments
+     * @return array<string, mixed>
+     */
+    private function attachCollectionMpesaResult(array $payload, array $createdPayments, ?string $phone): array
+    {
+        $mpesa = $this->mpesa->pushForTenders(collect($createdPayments), $phone);
+        if ($mpesa === null) {
+            return $payload;
+        }
+
+        $payload['mpesa'] = $mpesa;
+        $tenders = collect($createdPayments)->keyBy('uuid');
+        foreach ($payload['payments'] ?? [] as $index => $payment) {
+            $tender = $tenders->get($payment['id'] ?? '');
+            if ($tender !== null) {
+                $payload['payments'][$index]['status'] = $tender->status;
+                $payload['payments'][$index]['provider_reference'] = $tender->provider_reference;
+                $payload['payments'][$index]['reference'] = $tender->reference;
+                $payload['payments'][$index]['phone'] = $tender->phone;
+            }
+        }
+
+        return $payload;
+    }
+
     private function createSaleWithinTransaction(
         Tenant $tenant,
         array $data,
@@ -2126,11 +2157,15 @@ final class PosService
             ]);
         }
 
-        return DB::transaction(function () use ($tenant, $sale, $data, $user, $method, $amount): array {
-            $this->allocateCustomerPayment($tenant, $sale->customer, $sale, $amount, $method, $data, $user);
+        $createdPayments = [];
+        $payload = DB::transaction(function () use ($tenant, $sale, $data, $user, $method, $amount, &$createdPayments): array {
+            $result = $this->allocateCustomerPayment($tenant, $sale->customer, $sale, $amount, $method, $data, $user);
+            $createdPayments = $result['payments'];
 
             return $this->salePayload($sale->fresh(['items.variant.product', 'payments', 'receipt', 'terminal', 'activity', 'shift', 'user', 'customer', 'discountRequest', 'returns', 'branch']), $this->canViewSaleProfit($user, $tenant));
         });
+
+        return $this->attachCollectionMpesaResult($payload, $createdPayments, $data['phone'] ?? null);
     }
 
     /**
@@ -2185,7 +2220,8 @@ final class PosService
             ]);
         }
 
-        return DB::transaction(function () use ($tenant, $customer, $tenders, $user): array {
+        $createdPayments = [];
+        $response = DB::transaction(function () use ($tenant, $customer, $tenders, $user, &$createdPayments): array {
             $allocated = [];
             $unallocated = 0.0;
             foreach ($tenders as $tender) {
@@ -2200,6 +2236,7 @@ final class PosService
                 );
                 $allocated = array_merge($allocated, $result['allocated']);
                 $unallocated = round($unallocated + $result['unallocated'], 2);
+                $createdPayments = array_merge($createdPayments, $result['payments']);
             }
 
             return [
@@ -2209,6 +2246,13 @@ final class PosService
                 'balance' => $this->customerCreditBalance($customer->fresh()),
             ];
         });
+
+        $mpesa = $this->mpesa->pushForTenders(collect($createdPayments), null);
+        if ($mpesa !== null) {
+            $response['mpesa'] = $mpesa;
+        }
+
+        return $response;
     }
 
     /**
@@ -2218,7 +2262,7 @@ final class PosService
      * kept as unallocated account credit.
      *
      * @param  array<string, mixed>  $data
-     * @return array{allocated: list<array{sale_id: string, amount: float}>, unallocated: float}
+     * @return array{allocated: list<array{sale_id: string, amount: float}>, unallocated: float, payments: list<PosSalePayment>}
      */
     private function allocateCustomerPayment(
         Tenant $tenant,
@@ -2231,6 +2275,7 @@ final class PosService
     ): array {
         $remaining = $amount;
         $allocated = [];
+        $createdPayments = [];
 
         $targets = [];
         if ($prioritySale !== null) {
@@ -2260,7 +2305,7 @@ final class PosService
                 continue;
             }
             $portion = round(min($remaining, $balance), 2);
-            PosSalePayment::create([
+            $createdPayments[] = PosSalePayment::create([
                 'tenant_id' => $tenant->id,
                 'sale_id' => $target->id,
                 'customer_id' => $customer?->id,
@@ -2286,9 +2331,9 @@ final class PosService
                 // Walk-in sale with no customer: keep the surplus on the sale
                 // itself, matching historical behaviour.
                 if ($prioritySale === null) {
-                    return ['allocated' => $allocated, 'unallocated' => 0.0];
+                    return ['allocated' => $allocated, 'unallocated' => 0.0, 'payments' => $createdPayments];
                 }
-                PosSalePayment::create([
+                $createdPayments[] = PosSalePayment::create([
                     'tenant_id' => $tenant->id,
                     'sale_id' => $prioritySale?->id,
                     'activity_id' => $prioritySale?->activity_id,
@@ -2305,7 +2350,7 @@ final class PosService
                 ]);
                 $allocated[] = ['sale_id' => $prioritySale->uuid, 'amount' => $remaining];
             } else {
-                PosSalePayment::create([
+                $createdPayments[] = PosSalePayment::create([
                     'tenant_id' => $tenant->id,
                     'sale_id' => null,
                     'customer_id' => $customer->id,
@@ -2325,7 +2370,7 @@ final class PosService
             }
         }
 
-        return ['allocated' => $allocated, 'unallocated' => $unallocated];
+        return ['allocated' => $allocated, 'unallocated' => $unallocated, 'payments' => $createdPayments];
     }
 
     private function latestOpenShift(Tenant $tenant): ?PosShift

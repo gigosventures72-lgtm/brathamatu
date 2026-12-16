@@ -5,8 +5,11 @@ namespace App\Services\Pos;
 use App\Models\Payment;
 use App\Models\PosSale;
 use App\Models\PosSalePayment;
+use App\Models\Tenant;
 use App\Services\Payments\Providers\MpesaDarajaProvider;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Throwable;
 
 /**
@@ -26,7 +29,15 @@ final class PosMpesaService
      */
     public function isConfigured(PosSale $sale): bool
     {
-        $settings = $sale->tenant?->paymentSettings;
+        return $sale->tenant !== null && $this->isConfiguredForTenant($sale->tenant);
+    }
+
+    /**
+     * Whether the tenant has usable Daraja credentials configured.
+     */
+    public function isConfiguredForTenant(Tenant $tenant): bool
+    {
+        $settings = $tenant->paymentSettings;
         if ($settings === null) {
             return false;
         }
@@ -73,7 +84,52 @@ final class PosMpesaService
 
         $instructions = [];
         foreach ($tenders as $tender) {
-            $instructions[] = $this->pushTender($sale, $tender, $phone);
+            $instructions[] = $this->pushTender($sale->tenant, $tender, $phone);
+        }
+
+        return count($instructions) === 1 ? $instructions[0] : ['pushes' => $instructions];
+    }
+
+    /**
+     * Push STK prompts for an explicit set of tenders — used by credit
+     * collections where the money may be split across several invoices or
+     * sit unallocated on the customer's account.
+     *
+     * @param  Collection<int, PosSalePayment>  $tenders
+     * @return array<string, mixed>|null Instructions payload for the API response.
+     */
+    public function pushForTenders(Collection $tenders, ?string $phone): ?array
+    {
+        $stk = $tenders
+            ->filter(fn (PosSalePayment $tender): bool => $tender->method === 'mpesa'
+                && $tender->status === 'recorded'
+                && ($tender->mpesa_channel ?? 'stk') === 'stk')
+            ->values();
+
+        if ($stk->isEmpty()) {
+            return null;
+        }
+
+        $tenant = $stk->first()->tenant;
+        if ($tenant === null || ! $this->isConfiguredForTenant($tenant)) {
+            return null;
+        }
+
+        $instructions = [];
+        foreach ($stk as $tender) {
+            $tenderPhone = $tender->phone ?: $phone;
+            if ($tenderPhone === null || trim((string) $tenderPhone) === '') {
+                $tender->update(['status' => 'failed']);
+                $instructions[] = [
+                    'status' => 'failed',
+                    'payment_id' => $tender->uuid,
+                    'amount' => (float) $tender->amount,
+                    'message' => 'An M-Pesa phone number is required to send the STK push.',
+                ];
+
+                continue;
+            }
+            $instructions[] = $this->pushTender($tenant, $tender, (string) $tenderPhone);
         }
 
         return count($instructions) === 1 ? $instructions[0] : ['pushes' => $instructions];
@@ -173,16 +229,16 @@ final class PosMpesaService
      */
     private function verifyWithDaraja(PosSalePayment $tender, string $checkoutRequestId): string
     {
-        $sale = $tender->sale()->with('tenant')->first();
+        $tenant = $tender->tenant;
 
-        if (! $sale || ! $sale->tenant) {
+        if ($tenant === null) {
             return 'unknown';
         }
 
         // Unsaved stub — resolveCredentials only reads tenant_id + tenant.
         $stub = new Payment;
-        $stub->tenant_id = $sale->tenant_id;
-        $stub->setRelation('tenant', $sale->tenant);
+        $stub->tenant_id = $tender->tenant_id;
+        $stub->setRelation('tenant', $tenant);
 
         try {
             $result = $this->provider->queryStkPush($stub, $checkoutRequestId);
@@ -214,15 +270,16 @@ final class PosMpesaService
     /**
      * @return array<string, mixed>
      */
-    private function pushTender(PosSale $sale, PosSalePayment $tender, string $phone): array
+    private function pushTender(Tenant $tenant, PosSalePayment $tender, string $phone): array
     {
         // The payments table is stocktake-scoped, so the provider gets an
         // unsaved stub carrying only the fields initiate() reads.
         $stub = new Payment;
-        $stub->tenant_id = $sale->tenant_id;
-        $stub->setRelation('tenant', $sale->tenant);
+        $stub->tenant_id = $tenant->id;
+        $stub->setRelation('tenant', $tenant);
         $stub->amount = (float) $tender->amount;
-        $stub->internal_reference = $sale->reference;
+        $stub->internal_reference = $tender->sale?->reference
+            ?? 'CREDIT-'.Str::upper(Str::random(6));
         $stub->uuid = $tender->uuid;
         $stub->purpose = 'pos_sale';
 
@@ -230,7 +287,7 @@ final class PosMpesaService
             $initiation = $this->provider->initiate($stub, ['phone' => $phone]);
         } catch (Throwable $e) {
             Log::warning('POS M-Pesa STK push failed', [
-                'sale' => $sale->uuid,
+                'tenant' => $tenant->id,
                 'payment' => $tender->uuid,
                 'error' => $e->getMessage(),
             ]);

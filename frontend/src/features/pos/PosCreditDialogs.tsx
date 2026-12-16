@@ -744,6 +744,10 @@ export function CollectPaymentDialog({
       setError("Enter a payment amount greater than zero.");
       return;
     }
+    if (method === "mpesa" && mpesaChannel === "stk" && phone.trim() === "") {
+      setError("Enter the customer's M-Pesa phone number to send the STK push.");
+      return;
+    }
     recordPayment.mutate(
       {
         saleId: sale.id,
@@ -836,7 +840,6 @@ export function CollectPaymentDialog({
                 onChange={setMpesaChannel}
                 info={mpesaInfo}
                 name="collect_mpesa_channel"
-                stkHint="Recorded as an STK payment — no prompt is sent from this screen."
               />
             )}
             {method === "mpesa" && mpesaChannel === "stk" && (
@@ -925,6 +928,17 @@ export function RecordCustomerPaymentDialog({
       setError("Enter a payment amount greater than zero.");
       return;
     }
+    if (method === "mpesa" && mpesaChannel === "stk" && phone.trim() === "") {
+      setError("Enter the customer's M-Pesa phone number to send the STK push.");
+      return;
+    }
+    if (
+      method === "mixed" &&
+      split.some((row) => row.method === "mpesa" && row.mpesa_channel === "stk" && !row.phone.trim())
+    ) {
+      setError("Enter the M-Pesa phone number for every STK tender.");
+      return;
+    }
 
     let input:
       | {
@@ -996,6 +1010,9 @@ export function RecordCustomerPaymentDialog({
           }
           if (data.unallocated > 0.004) {
             parts.push(`${formatMoney(data.unallocated, currency)} kept as account credit`);
+          }
+          if (data.mpesa?.message) {
+            parts.push(data.mpesa.message);
           }
           setResult(parts.join(" · "));
           setAmount("");
@@ -1135,7 +1152,6 @@ export function RecordCustomerPaymentDialog({
                     name={`split_mpesa_channel_${index}`}
                     value={row.mpesa_channel}
                     info={mpesaInfo}
-                    stkHint="Recorded as an STK payment — no prompt is sent from this screen."
                     onChange={(channel) =>
                       setSplit((current) =>
                         current.map((item, position) =>
@@ -1188,7 +1204,6 @@ export function RecordCustomerPaymentDialog({
                 onChange={setMpesaChannel}
                 info={mpesaInfo}
                 name="customer_payment_mpesa_channel"
-                stkHint="Recorded as an STK payment — no prompt is sent from this screen."
               />
             )}
             {method === "mpesa" && mpesaChannel === "stk" && (

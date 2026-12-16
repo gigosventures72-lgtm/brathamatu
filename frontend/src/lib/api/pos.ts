@@ -846,6 +846,17 @@ export const posCustomerPaymentResultSchema = z.object({
   allocated: z.array(z.object({ sale_id: z.string(), amount: z.number() })).default([]),
   unallocated: z.number(),
   balance: z.number(),
+  mpesa: z
+    .object({
+      status: z.string(),
+      message: z.string().optional(),
+      checkout_request_id: z.string().optional(),
+      payment_id: z.string().optional(),
+      amount: z.number().optional(),
+      pushes: z.array(z.record(z.string(), z.unknown())).optional(),
+    })
+    .nullable()
+    .optional(),
 });
 export type PosCustomerPaymentResult = z.infer<typeof posCustomerPaymentResultSchema>;
 
