@@ -16,6 +16,7 @@ vi.mock("../lib/auth/hooks", () => ({
       current_tenant: { id: "tenant-1" },
       permissions: [
         "pos.sales.create",
+        "pos.sales.view",
         "pos.manage",
         "pos.refund.create",
         "pos.discount.approve",
@@ -31,19 +32,29 @@ vi.mock("../lib/auth/hooks", () => ({
 }));
 
 vi.mock("../lib/pos/hooks", () => ({
-  usePosShifts: () => ({ data: [], isLoading: false }),
+  usePosShifts: () => ({ data: { shifts: [], pagination: { total: 0 } }, isLoading: false }),
   useClosePosShift: () => ({ mutate: vi.fn(), isPending: false }),
   useReconcilePosShift: () => ({ mutate: vi.fn(), isPending: false }),
   usePosShiftReconciliation: () => ({ data: null, isLoading: false }),
-  usePosReturns: () => ({ data: [], isLoading: false }),
+  usePosReturns: () => ({ data: { returns: [], pagination: { total: 0 } }, isLoading: false }),
   useCreatePosReturn: () => ({ mutate: vi.fn(), isPending: false }),
-  usePosSales: () => ({ data: [], isLoading: false }),
-  usePosDiscountPolicies: () => ({ data: [], isLoading: false }),
-  usePosDiscountRequests: () => ({ data: [], isLoading: false, refetch: vi.fn() }),
-  useCreatePosDiscountPolicy: () => ({ mutate: vi.fn(), isPending: false }),
-  useUpdatePosDiscountPolicy: () => ({ mutate: vi.fn(), isPending: false }),
-  useApprovePosDiscountRequest: () => ({ mutate: vi.fn(), isPending: false }),
-  useRejectPosDiscountRequest: () => ({ mutate: vi.fn(), isPending: false }),
+  usePosSales: () => ({ data: { sales: [], pagination: { total: 0 } }, isLoading: false }),
+  usePosDailySummary: () => ({ data: null, isLoading: false }),
+  usePosCashDifferences: () => ({
+    data: { differences: [], pagination: { total: 0 } },
+    isLoading: false,
+  }),
+  useApprovePosCashDifference: () => ({ mutate: vi.fn(), isPending: false }),
+  usePosFraudIncidents: () => ({
+    data: { incidents: [], pagination: { total: 0 } },
+    isLoading: false,
+  }),
+  usePosSuppliers: () => ({ data: { suppliers: [] }, isLoading: false }),
+  useCreatePosCustomer: () => ({ mutate: vi.fn(), isPending: false }),
+  useCreatePosSupplier: () => ({ mutate: vi.fn(), isPending: false }),
+  useCreatePosPurchase: () => ({ mutate: vi.fn(), isPending: false }),
+  useUpdatePosPurchase: () => ({ mutate: vi.fn(), isPending: false }),
+  useCreatePosTransfer: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
 function renderPage() {
@@ -58,27 +69,45 @@ function renderPage() {
 }
 
 describe("PosBackOfficePage", () => {
-  it("renders the header and the shift, return and discount panels", () => {
+  it("renders the header, quick access links and the shift and return panels", () => {
     renderPage();
 
     expect(screen.getByRole("heading", { name: "POS Back Office" })).toBeInTheDocument();
-    expect(screen.getByText(/Oversee shifts, process returns/)).toBeInTheDocument();
+
+    // Quick access exposes the everyday workspaces (each also appears in
+    // the full tools directory, so match any rendered link).
+    const salesLinks = screen.getAllByRole("link", { name: /Sales history/ });
+    expect(salesLinks.some((link) => link.getAttribute("href") === "/pos/sales")).toBe(true);
+    const discountLinks = screen.getAllByRole("link", { name: /Discounts/ });
+    expect(discountLinks.some((link) => link.getAttribute("href") === "/pos/discounts")).toBe(true);
 
     // Panels exist as collapsed rows.
     expect(screen.getByText("Shifts")).toBeInTheDocument();
     expect(screen.getByText("Process return")).toBeInTheDocument();
-    expect(screen.getByText("Discounts & approvals")).toBeInTheDocument();
   });
 
-  it("no longer lists operational modules that live on the dashboard", () => {
+  it("lists every POS tool in the directory, filtered by permission", () => {
+    renderPage();
+
+    expect(screen.getByRole("heading", { name: "All POS tools" })).toBeInTheDocument();
+    expect(
+      screen.getAllByRole("link", { name: /Sell at the till/ })[0],
+    ).toHaveAttribute("href", "/pos/terminal");
+    expect(
+      screen.getAllByRole("link", { name: /Credit & collections/ })[0],
+    ).toHaveAttribute("href", "/pos/credit");
+    expect(
+      screen.getAllByRole("link", { name: /Suspicious activity/ })[0],
+    ).toHaveAttribute("href", "/pos/fraud");
+  });
+
+  it("does not render quick-create forms that moved to dedicated workspaces", () => {
     renderPage();
 
     expect(screen.queryByText("New customer")).not.toBeInTheDocument();
     expect(screen.queryByText("New supplier")).not.toBeInTheDocument();
     expect(screen.queryByText("Record purchase")).not.toBeInTheDocument();
     expect(screen.queryByText("New transfer")).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /Customers/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /Stock transfers/ })).not.toBeInTheDocument();
   });
 
   it("expands a panel and collapses again on cancel", async () => {

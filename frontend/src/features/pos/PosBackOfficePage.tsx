@@ -179,6 +179,16 @@ const TOOL_LINKS: ToolLink[] = [
   },
 ];
 
+// Highest-frequency workspaces pinned to the top so the common tasks
+// (reviewing sales, discounts, credit, customers) are one tap away.
+const QUICK_LINK_DESTINATIONS = [
+  "/pos/sales",
+  "/pos/discounts",
+  "/pos/credit",
+  "/pos/customers",
+  "/pos/documents",
+];
+
 export function PosBackOfficePage() {
   const { data: user } = useCurrentUser();
   const tenantId = user?.current_tenant?.id;
@@ -260,6 +270,9 @@ export function PosBackOfficePage() {
   const visibleTools = TOOL_LINKS.filter(
     (tool) => !tool.permission || permissions.includes(tool.permission),
   );
+  const quickLinks = QUICK_LINK_DESTINATIONS.map((to) =>
+    visibleTools.find((tool) => tool.to === to),
+  ).filter((tool): tool is ToolLink => Boolean(tool));
 
   return (
     <div className="space-y-8">
@@ -412,6 +425,33 @@ export function PosBackOfficePage() {
               </Link>
             </Card>
           )}
+        </section>
+      )}
+
+      {quickLinks.length > 0 && (
+        <section className="space-y-3">
+          <div>
+            <h2 className="text-[15px] font-semibold text-ws-text">Quick access</h2>
+            <p className="mt-0.5 text-xs text-ws-muted">
+              The workspaces you use most, filtered to your role.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {quickLinks.map((tool) => (
+              <Link
+                key={tool.to}
+                to={tool.to}
+                className="ws-card group inline-flex items-center gap-2 rounded-full py-2 pl-2.5 pr-4 text-sm font-medium text-ws-text transition-all duration-300 hover:-translate-y-0.5 hover:shadow-ws-pop"
+              >
+                <IconTile>{tool.icon}</IconTile>
+                {tool.title}
+                <ChevronRight
+                  className="h-3.5 w-3.5 text-ws-muted transition-transform group-hover:translate-x-0.5"
+                  aria-hidden="true"
+                />
+              </Link>
+            ))}
+          </div>
         </section>
       )}
 
