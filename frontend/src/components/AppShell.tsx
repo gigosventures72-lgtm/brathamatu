@@ -151,13 +151,8 @@ function useNavigation() {
             label: "Reviews & approvals",
             icon: ClipboardList,
           },
-        includeCommissionStocktake &&
-          hasStocktakingModule &&
-          canAny(...TENANT_STOCKTAKE_VIEW_PERMISSIONS, "pos.manage") && {
-            to: "/pos/stocktake",
-            label: "Commission stock-take",
-            icon: ClipboardList,
-          },
+            // Commission stock-take (/pos/stocktake) is intentionally not a
+            // sidebar item — it lives inside the POS back office hub.
       ]);
     const stocktakeNavSecondary = () =>
       add([
@@ -178,90 +173,15 @@ function useNavigation() {
             icon: Settings,
           },
       ]);
-    // Single source of truth for the Point of sale module nav so the section
-    // is identical in the unified POS workspace and in legacy workspaces that
-    // upgraded to BrathaMatu POS.
+    // The Point of sale section points at the back office hub, which lists
+    // every POS workspace — keeping the full link set here duplicated the
+    // same destinations in two places.
     const posNavItems = () =>
       add([
-        can("pos.sales.create") && {
-          to: "/pos/terminal",
-          label: "POS Terminal",
-          icon: ShoppingCart,
-        },
-        can("pos.sales.create") && {
-          to: "/pos/sales",
-          label: "Sales history",
-          icon: Receipt,
-        },
-        canAny("pos.sales.create", "pos.manage", "pos.discount.approve", "pos.discount.create") && {
-          to: "/pos/discounts",
-          label: "Discounts",
-          icon: Tags,
-        },
-        canAny(
-          "pos.sales.create",
-          "pos.manage",
-          "pos.refund.create",
-          "inventory.movement.create",
-        ) && {
-          to: "/pos/documents",
-          label: "Documents",
-          icon: FileText,
-        },
-        canAny("pos.sales.create", "pos.manage") && {
-          to: "/pos/customers",
-          label: "Customers",
-          icon: Users,
-        },
-        canAny("pos.sales.create", "pos.manage") && {
-          to: "/pos/loyalty",
-          label: "Loyalty program",
-          icon: Gift,
-        },
-        can("pos.manage") && {
-          to: "/pos/suppliers",
-          label: "Suppliers",
-          icon: Truck,
-        },
-        can("pos.manage") && {
-          to: "/pos/purchases",
-          label: "Purchases",
-          icon: ShoppingBag,
-        },
-        canAny("pos.manage", "inventory.movement.create") && {
-          to: "/pos/transfers",
-          label: "Stock transfers",
-          icon: ArrowLeftRight,
-        },
         canAny("pos.sales.create", "pos.manage", "pos.refund.create") && {
           to: "/pos/back-office",
           label: "Back office",
           icon: CreditCard,
-        },
-        canAny("pos.manage", "pos.reports.view") && {
-          to: "/pos/daily-summary",
-          label: "Daily summary",
-          icon: Calendar,
-        },
-        canAny("pos.manage", "pos.reports.view", "pos.shift.close") && {
-          to: "/pos/cash-differences",
-          label: "Cash differences",
-          icon: AlertTriangle,
-        },
-        can("pos.manage") && {
-          to: "/pos/fraud",
-          label: "Suspicious activity",
-          icon: ShieldAlert,
-        },
-        can("pos.manage") && {
-          to: "/pos/terminals",
-          label: "Terminals",
-          icon: MonitorSmartphone,
-        },
-        canAny("pos.manage", "tenant.update") && {
-          to: "/pos/configuration",
-          label: "Configuration",
-          icon: SlidersHorizontal,
         },
       ]);
     if (isPlatform) {
