@@ -1,23 +1,183 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { Timer, Undo2 } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import {
+  ArrowLeftRight,
+  BarChart3,
+  ChevronRight,
+  ClipboardList,
+  FileText,
+  Gift,
+  MonitorSmartphone,
+  Receipt,
+  Settings,
+  ShieldAlert,
+  Store,
+  Timer,
+  Truck,
+  Undo2,
+  Users,
+  Wallet,
+} from "lucide-react";
 import {
   Accordion,
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
 } from "../../components/ui/accordion";
-import { Alert, Badge, Card, EmptyState, IconTile, PageHeader, Table } from "../../components/ui";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  IconTile,
+  PageHeader,
+  StatCard,
+  Table,
+} from "../../components/ui";
 import { useCurrentUser } from "../../lib/auth/hooks";
 import { formatDateTime, formatMoney } from "../../lib/formatting";
-import { usePosReturns } from "../../lib/pos/hooks";
+import {
+  useApprovePosCashDifference,
+  usePosCashDifferences,
+  usePosDailySummary,
+  usePosFraudIncidents,
+  usePosReturns,
+  usePosShifts,
+} from "../../lib/pos/hooks";
 import { PosShiftsPanel } from "./PosShiftsPanel";
 import { ProcessReturnForm } from "./posQuickActions";
 
 type PanelId = "shift" | "return";
 
 const BACK_OFFICE_TITLE = "POS Back Office";
-const BACK_OFFICE_SUBTITLE = "Oversee shifts and process returns.";
+const BACK_OFFICE_SUBTITLE =
+  "Run the till operation — trading snapshot, cash checks, shifts, returns and every POS tool in one place.";
+
+interface ToolLink {
+  to: string;
+  icon: ReactNode;
+  title: string;
+  description: string;
+  permission?: string;
+}
+
+const TOOL_LINKS: ToolLink[] = [
+  {
+    to: "/pos/terminal",
+    icon: <Store />,
+    title: "Sell at the till",
+    description: "Open the point of sale terminal to serve customers.",
+    permission: "pos.sales.create",
+  },
+  {
+    to: "/pos/sales",
+    icon: <Receipt />,
+    title: "Sales history",
+    description: "Review every sale, voids, second-price lines and payments.",
+    permission: "pos.sales.view",
+  },
+  {
+    to: "/pos/discounts",
+    icon: <Gift />,
+    title: "Discounts",
+    description: "Discount policies, approvals and discounts given.",
+    permission: "pos.sales.view",
+  },
+  {
+    to: "/pos/credit",
+    icon: <Wallet />,
+    title: "Credit & collections",
+    description: "Customer credit accounts, balances and collections.",
+    permission: "pos.sales.view",
+  },
+  {
+    to: "/pos/customers",
+    icon: <Users />,
+    title: "Customers",
+    description: "Customer directory, profiles and statements.",
+  },
+  {
+    to: "/pos/loyalty",
+    icon: <Gift />,
+    title: "Loyalty",
+    description: "Points programme, earn rules and adjustments.",
+  },
+  {
+    to: "/pos/suppliers",
+    icon: <Truck />,
+    title: "Suppliers",
+    description: "Supplier directory and profiles.",
+  },
+  {
+    to: "/pos/purchases",
+    icon: <ClipboardList />,
+    title: "Purchases",
+    description: "Record stock purchases and receive deliveries.",
+    permission: "pos.manage",
+  },
+  {
+    to: "/pos/transfers",
+    icon: <ArrowLeftRight />,
+    title: "Stock transfers",
+    description: "Move stock between branches and warehouses.",
+    permission: "pos.manage",
+  },
+  {
+    to: "/pos/daily-summary",
+    icon: <BarChart3 />,
+    title: "Daily summary",
+    description: "End-of-day trading totals per terminal.",
+  },
+  {
+    to: "/pos/cash-differences",
+    icon: <Wallet />,
+    title: "Cash differences",
+    description: "Review, approve, reject and redeem till variances.",
+    permission: "pos.manage",
+  },
+  {
+    to: "/pos/fraud",
+    icon: <ShieldAlert />,
+    title: "Suspicious activity",
+    description: "Fraud and anomaly alerts raised at the tills.",
+    permission: "pos.manage",
+  },
+  {
+    to: "/pos/documents",
+    icon: <FileText />,
+    title: "Documents",
+    description: "Invoices, quotes and printable documents.",
+  },
+  {
+    to: "/pos/stocktake",
+    icon: <ClipboardList />,
+    title: "POS stocktake",
+    description: "Stock counts scoped to the POS catalogue.",
+  },
+  {
+    to: "/pos/terminals",
+    icon: <MonitorSmartphone />,
+    title: "Terminals",
+    description: "Till devices, branches and terminal profiles.",
+    permission: "pos.manage",
+  },
+  {
+    to: "/pos/devices",
+    icon: <Settings />,
+    title: "Devices & printing",
+    description: "Scanners, receipt printers and device settings.",
+    permission: "pos.manage",
+  },
+  {
+    to: "/pos/configuration",
+    icon: <Settings />,
+    title: "POS configuration",
+    description: "Till behaviour, receipts and operational settings.",
+    permission: "pos.manage",
+  },
+];
 
 export function PosBackOfficePage() {
   const { data: user } = useCurrentUser();
@@ -26,15 +186,40 @@ export function PosBackOfficePage() {
   const canManage = permissions.includes("pos.manage");
   const canReturn = permissions.includes("pos.refund.create") || permissions.includes("pos.manage");
   const canViewShifts =
-    permissions.includes("pos.shift.open") || permissions.includes("pos.shift.close") || canManage;
+    permissions.includes("pos.shift.open") ||
+    permissions.includes("pos.shift.close") ||
+    canManage;
+  const canViewMoney = canManage || permissions.includes("report.view");
 
   const [openPanel, setOpenPanel] = useState<PanelId | "">("");
   const [notice, setNotice] = useState<string | null>(null);
+
+  const daily = usePosDailySummary(tenantId, undefined);
+  const openShifts = usePosShifts(tenantId, canViewShifts, {
+    status: "open",
+    per_page: 1,
+  });
+  const pendingDifferences = usePosCashDifferences(
+    canManage ? (tenantId ?? null) : null,
+    { status: "pending", per_page: 5 },
+  );
+  const fraudIncidents = usePosFraudIncidents(
+    canManage ? (tenantId ?? null) : null,
+    { status: "open", per_page: 5 },
+    canManage,
+  );
+  const approveDifference = useApprovePosCashDifference(tenantId);
 
   function handleSuccess(message: string) {
     setNotice(message);
     setOpenPanel("");
   }
+
+  const totals = daily.data?.grand_totals;
+  const differenceRows = pendingDifferences.data?.differences ?? [];
+  const incidentRows = fraudIncidents.data?.incidents ?? [];
+  const pendingDifferenceCount = pendingDifferences.data?.pagination?.total ?? 0;
+  const openIncidentCount = fraudIncidents.data?.pagination?.total ?? 0;
 
   const panels: Array<{
     id: PanelId;
@@ -48,7 +233,7 @@ export function PosBackOfficePage() {
       id: "shift",
       icon: <Timer />,
       title: "Shifts",
-      description: "Close open shifts, reconcile takings and review cash variance.",
+      description: "Open and close shifts, reconcile takings and review cash variance.",
       visible: canViewShifts,
       content: <PosShiftsPanel tenantId={tenantId} />,
     },
@@ -72,6 +257,9 @@ export function PosBackOfficePage() {
   ];
 
   const visiblePanels = panels.filter((panel) => panel.visible);
+  const visibleTools = TOOL_LINKS.filter(
+    (tool) => !tool.permission || permissions.includes(tool.permission),
+  );
 
   return (
     <div className="space-y-8">
@@ -94,6 +282,137 @@ export function PosBackOfficePage() {
             </button>
           </span>
         </Alert>
+      )}
+
+      {canViewMoney && (
+        <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <StatCard
+            label="Today's sales"
+            value={totals ? formatMoney(totals.total_sales) : "—"}
+            hint="Completed sales today"
+            icon={<Receipt />}
+            loading={daily.isLoading}
+            to="/pos/daily-summary"
+          />
+          <StatCard
+            label="Transactions"
+            value={totals ? totals.total_transactions.toLocaleString() : "—"}
+            hint="Sales recorded today"
+            icon={<ClipboardList />}
+            loading={daily.isLoading}
+            to="/pos/sales"
+          />
+          <StatCard
+            label="Open shifts"
+            value={openShifts.data?.pagination?.total ?? "—"}
+            hint="Tills currently trading"
+            icon={<Timer />}
+            loading={openShifts.isLoading}
+            to="/pos/shifts"
+          />
+          <StatCard
+            label="Cash reviews"
+            value={canManage ? pendingDifferenceCount : "—"}
+            hint="Pending over/short approvals"
+            icon={<Wallet />}
+            loading={canManage && pendingDifferences.isLoading}
+            to={canManage ? "/pos/cash-differences" : undefined}
+          />
+        </section>
+      )}
+
+      {canManage && (pendingDifferenceCount > 0 || openIncidentCount > 0) && (
+        <section className="grid gap-4 lg:grid-cols-2">
+          {pendingDifferenceCount > 0 && (
+            <Card
+              title="Cash differences awaiting review"
+              description="Approve verified variances or investigate shortages."
+            >
+              <ul className="divide-y divide-ws-line">
+                {differenceRows.map((difference) => (
+                  <li key={difference.id} className="flex items-center justify-between gap-3 py-2.5">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-ws-text">
+                        {difference.user_name ?? "Cashier"} · {difference.terminal_name ?? "Till"}
+                      </p>
+                      <p className="text-xs text-ws-muted">
+                        {difference.type === "shortage" ? "Shortage" : "Overage"} of{" "}
+                        {formatMoney(difference.amount, "KES")}
+                        {difference.reason ? ` — ${difference.reason}` : ""}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <Badge tone={difference.type === "shortage" ? "red" : "green"}>
+                        {difference.type}
+                      </Badge>
+                      <Button
+                        variant="secondary"
+                        loading={
+                          approveDifference.isPending &&
+                          approveDifference.variables === difference.id
+                        }
+                        onClick={() => approveDifference.mutate(difference.id)}
+                      >
+                        Approve
+                      </Button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              {pendingDifferenceCount > differenceRows.length && (
+                <Link
+                  to="/pos/cash-differences"
+                  className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-ws-info hover:underline"
+                >
+                  View all {pendingDifferenceCount} pending
+                  <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              )}
+            </Card>
+          )}
+
+          {openIncidentCount > 0 && (
+            <Card
+              title="Suspicious activity"
+              description="Open fraud and anomaly alerts from the tills."
+            >
+              <ul className="divide-y divide-ws-line">
+                {incidentRows.map((incident) => (
+                  <li key={incident.id} className="flex items-center justify-between gap-3 py-2.5">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-ws-text">{incident.title}</p>
+                      <p className="text-xs text-ws-muted">
+                        {incident.actor?.name ?? "Unknown"}
+                        {incident.terminal?.name ? ` · ${incident.terminal.name}` : ""}
+                        {incident.last_seen_at ? ` · ${formatDateTime(incident.last_seen_at)}` : ""}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <Badge
+                        tone={
+                          incident.severity === "critical" || incident.severity === "high"
+                            ? "red"
+                            : incident.severity === "medium"
+                              ? "amber"
+                              : "gray"
+                        }
+                      >
+                        {incident.severity}
+                      </Badge>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <Link
+                to="/pos/fraud"
+                className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-ws-info hover:underline"
+              >
+                Review all {openIncidentCount} open alerts
+                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            </Card>
+          )}
+        </section>
       )}
 
       <section className="space-y-3">
@@ -141,6 +460,40 @@ export function PosBackOfficePage() {
             ))}
           </Accordion>
         )}
+      </section>
+
+      <section className="space-y-3">
+        <div>
+          <h2 className="text-[15px] font-semibold text-ws-text">All POS tools</h2>
+          <p className="mt-0.5 text-xs text-ws-muted">
+            Every point-of-sale workspace, filtered to what your role can access.
+          </p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {visibleTools.map((tool) => (
+            <Link
+              key={tool.to}
+              to={tool.to}
+              className="ws-card group flex items-start gap-3 rounded-2xl p-4 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-ws-pop"
+            >
+              <IconTile>{tool.icon}</IconTile>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center justify-between gap-2">
+                  <span className="block truncate text-sm font-semibold text-ws-text">
+                    {tool.title}
+                  </span>
+                  <ChevronRight
+                    className="h-4 w-4 shrink-0 text-ws-faint transition-transform group-hover:translate-x-0.5 group-hover:text-ws-info"
+                    aria-hidden="true"
+                  />
+                </span>
+                <span className="mt-1 line-clamp-2 block text-xs text-ws-muted">
+                  {tool.description}
+                </span>
+              </span>
+            </Link>
+          ))}
+        </div>
       </section>
     </div>
   );
