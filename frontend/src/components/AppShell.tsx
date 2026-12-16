@@ -10,12 +10,14 @@ import {
   Building2,
   Calendar,
   CalendarClock,
+  Check,
   ChevronDown,
   ChevronsLeft,
   ChevronsRight,
   CircleHelp,
   ClipboardCheck,
   ClipboardList,
+  CloudSun,
   Coins,
   CreditCard,
   Download,
@@ -30,6 +32,7 @@ import {
   HandCoins,
   Image,
   LayoutDashboard,
+  Leaf,
   LifeBuoy,
   ListTree,
   LogOut,
@@ -37,6 +40,7 @@ import {
   Megaphone,
   Menu,
   MonitorSmartphone,
+  Moon,
   Package,
   PackageSearch,
   Plug,
@@ -50,6 +54,7 @@ import {
   ShoppingCart,
   SlidersHorizontal,
   Store,
+  Sun,
   Tags,
   Truck,
   User,
@@ -72,6 +77,7 @@ import { TENANT_STOCKTAKE_VIEW_PERMISSIONS } from "../lib/auth/permissions";
 import { formatOperatingMode } from "../lib/formatting";
 import { publicSiteUrl } from "../lib/publicSite";
 import { useNotifications } from "../lib/reporting/hooks";
+import { setWorkspaceTheme, useWorkspaceTheme, type WorkspaceTheme } from "../lib/workspace-theme";
 import { useConnectionStatus } from "../lib/offline/hooks";
 import { Badge, PageLoader } from "./ui";
 import { SetupAssistant } from "./SetupAssistant";
@@ -1194,6 +1200,13 @@ function CommandSearch({ sections, onClose }: { sections: NavSection[]; onClose:
   );
 }
 
+const THEME_OPTIONS: Array<{ value: WorkspaceTheme; label: string; Icon: LucideIcon }> = [
+  { value: "midnight", label: "Dark navy", Icon: Moon },
+  { value: "dusk", label: "Blue-grey", Icon: CloudSun },
+  { value: "day", label: "Light", Icon: Sun },
+  { value: "original", label: "Original green", Icon: Leaf },
+];
+
 function ProfileMenu({
   name,
   email,
@@ -1212,6 +1225,7 @@ function ProfileMenu({
   canAccessSupport: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const workspaceTheme = useWorkspaceTheme();
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -1258,7 +1272,7 @@ function ProfileMenu({
       {open && (
         <div
           role="menu"
-          className="ws-card pop-in origin-top-right absolute right-0 top-full z-50 mt-2 w-64 p-2 shadow-ws-pop"
+          className="ws-card pop-in origin-top-right absolute right-0 top-full z-50 mt-2 w-72 p-2 shadow-ws-pop"
         >
           <div className="border-b border-ws-line px-3 pb-3 pt-2">
             <p className="truncate text-sm font-medium text-ws-text">{name}</p>
@@ -1275,6 +1289,34 @@ function ProfileMenu({
                 ))}
               </div>
             )}
+          </div>
+          <div className="border-b border-ws-line px-3 pb-2.5 pt-1">
+            <p className="px-1 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-ws-faint">
+              Appearance
+            </p>
+            <div role="radiogroup" aria-label="Workspace look" className="grid grid-cols-2 gap-1">
+              {THEME_OPTIONS.map(({ value, label, Icon }) => {
+                const selected = workspaceTheme === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={selected}
+                    onClick={() => setWorkspaceTheme(value)}
+                    className={`flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] transition-colors ${
+                      selected
+                        ? "bg-ws-gold-soft font-semibold text-ws-text"
+                        : "text-ws-muted hover:bg-ws-raised hover:text-ws-text"
+                    }`}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" aria-hidden />
+                    <span className="flex-1 truncate text-left">{label}</span>
+                    {selected && <Check className="h-3.5 w-3.5 shrink-0 text-ws-gold" aria-hidden />}
+                  </button>
+                );
+              })}
+            </div>
           </div>
           <div className="py-1">
             <Link
@@ -1826,8 +1868,6 @@ export function AppShell({
               )}
 
               <HeaderConnectionStatus />
-
-              <ThemeSwitcher className="hidden sm:flex" />
 
               <div className="flex items-center gap-1.5 rounded-full border border-ws-line-strong bg-ws-surface p-1">
                 {hasPosModule && !isPlatform && (
