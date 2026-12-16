@@ -607,6 +607,73 @@ class PosTest extends TestCase
             ->assertJsonCount(0, 'data');
     }
 
+    public function test_pos_summary_scopes_to_the_callers_active_branch(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variantId] = $this->tenantWithProduct();
+        StockLocation::create(['tenant_id' => $tenant->id, 'name' => 'Shop floor']);
+
+        $branchA = Branch::create(['tenant_id' => $tenant->id, 'name' => 'Westlands', 'status' => 'active']);
+        $branchB = Branch::create(['tenant_id' => $tenant->id, 'name' => 'Eastlands', 'status' => 'active']);
+
+        $openTill = function (string $name, Branch $branch) use ($owner, $tenant): array {
+            $terminal = $this->as($owner, $tenant)
+                ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals", [
+                    'name' => $name,
+                    'branch_id' => $branch->uuid,
+                ])
+                ->assertCreated()
+                ->json('data');
+            $this->as($owner, $tenant)
+                ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals/{$terminal['id']}/shifts/open", [])
+                ->assertCreated();
+
+            return $terminal;
+        };
+        $sell = function (array $terminal) use ($owner, $tenant, $variantId): void {
+            $this->as($owner, $tenant)
+                ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                    'terminal_id' => $terminal['id'],
+                    'items' => [['variant_id' => $variantId, 'quantity' => 1]],
+                ])
+                ->assertCreated();
+        };
+
+        $tillA = $openTill('Westlands Till', $branchA);
+        $tillB = $openTill('Eastlands Till', $branchB);
+        $sell($tillA);
+        $sell($tillB);
+
+        $allBranches = $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/summary")
+            ->assertOk()
+            ->json('data.today');
+        $this->assertSame(2, $allBranches['transaction_count']);
+
+        $this->as($owner, $tenant)
+            ->patchJson("/api/v1/tenants/{$tenant->uuid}/me/active-branch", [
+                'branch_id' => $branchA->uuid,
+            ])
+            ->assertOk();
+
+        $branchOnly = $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/summary")
+            ->assertOk()
+            ->json('data.today');
+        $this->assertSame(1, $branchOnly['transaction_count']);
+        $this->assertEquals($allBranches['sales_total'] / 2, $branchOnly['sales_total']);
+
+        $this->as($owner, $tenant)
+            ->patchJson("/api/v1/tenants/{$tenant->uuid}/me/active-branch", ['branch_id' => null])
+            ->assertOk();
+        $this->assertSame(
+            2,
+            $this->as($owner, $tenant)
+                ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/summary")
+                ->assertOk()
+                ->json('data.today.transaction_count'),
+        );
+    }
+
     public function test_sale_fails_explicitly_when_catalogue_selling_price_is_not_configured(): void
     {
         ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variantId] = $this->tenantWithProduct();

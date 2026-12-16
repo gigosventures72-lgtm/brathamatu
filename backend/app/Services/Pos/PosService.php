@@ -3201,24 +3201,39 @@ final class PosService
         ];
     }
 
-    public function posSummary(Tenant $tenant): array
+    public function posSummary(Tenant $tenant, ?int $branchId = null): array
     {
         $startOfDay = Carbon::today()->startOfDay();
         $endOfDay = Carbon::today()->endOfDay();
 
+        // When the caller pinned a branch in the workspace switcher, every
+        // branch-attributable figure below is scoped to it. Receivables stay
+        // tenant-wide because customers are not branch-bound.
+        $inBranch = fn ($query) => $branchId === null
+            ? $query
+            : $query->where('branch_id', $branchId);
+        $saleInBranch = fn ($query) => $branchId === null
+            ? $query
+            : $query->whereHas('sale', fn ($sale) => $sale->where('branch_id', $branchId));
+        $shiftInBranch = fn ($query) => $branchId === null
+            ? $query
+            : $query->whereHas('terminal', fn ($terminal) => $terminal->where('branch_id', $branchId));
+
         // Money received today. Payment rows are authoritative; legacy sales
         // without payment rows fall back to their payment_method.
-        $payments = PosSalePayment::query()
-            ->where('tenant_id', $tenant->id)
-            ->whereBetween('created_at', [$startOfDay, $endOfDay])
-            ->get(['method', 'amount', 'collection_type']);
+        $payments = $saleInBranch(
+            PosSalePayment::query()
+                ->where('tenant_id', $tenant->id)
+                ->whereBetween('created_at', [$startOfDay, $endOfDay])
+        )->get(['method', 'amount', 'collection_type']);
 
-        $legacySales = PosSale::query()
-            ->where('tenant_id', $tenant->id)
-            ->whereBetween('created_at', [$startOfDay, $endOfDay])
-            ->whereIn('status', ['completed', 'partially_returned', 'returned'])
-            ->whereDoesntHave('payments')
-            ->get(['payment_method', 'total_amount']);
+        $legacySales = $inBranch(
+            PosSale::query()
+                ->where('tenant_id', $tenant->id)
+                ->whereBetween('created_at', [$startOfDay, $endOfDay])
+                ->whereIn('status', ['completed', 'partially_returned', 'returned'])
+                ->whereDoesntHave('payments')
+        )->get(['payment_method', 'total_amount']);
 
         $tenders = $payments
             ->where('collection_type', '!=', 'credit_collection')
@@ -3244,16 +3259,19 @@ final class PosService
             return round((float) $rows->where('method', $method)->sum('amount'), 2);
         };
 
-        $todaySales = PosSale::query()
-            ->where('tenant_id', $tenant->id)
-            ->whereBetween('created_at', [$startOfDay, $endOfDay])
-            ->whereIn('status', ['completed', 'partially_returned', 'returned']);
+        $todaySales = $inBranch(
+            PosSale::query()
+                ->where('tenant_id', $tenant->id)
+                ->whereBetween('created_at', [$startOfDay, $endOfDay])
+                ->whereIn('status', ['completed', 'partially_returned', 'returned'])
+        );
 
-        $todayReturns = PosReturn::query()
-            ->where('tenant_id', $tenant->id)
-            ->where('status', 'completed')
-            ->whereBetween('created_at', [$startOfDay, $endOfDay])
-            ->get(['total_amount', 'refund_method']);
+        $todayReturns = $inBranch(
+            PosReturn::query()
+                ->where('tenant_id', $tenant->id)
+                ->where('status', 'completed')
+                ->whereBetween('created_at', [$startOfDay, $endOfDay])
+        )->get(['total_amount', 'refund_method']);
 
         // Receivables: outstanding balances aggregated in SQL — the full
         // customer table is never hydrated, so the summary stays fast for
@@ -3290,19 +3308,23 @@ final class PosService
             ->whereRaw('d.balance < -0.005')
             ->count();
 
-        $pendingPurchases = PosPurchase::query()
-            ->where('tenant_id', $tenant->id)
-            ->where('status', 'ordered')
+        $pendingPurchases = $inBranch(
+            PosPurchase::query()
+                ->where('tenant_id', $tenant->id)
+                ->where('status', 'ordered')
+        )
             ->selectRaw('COUNT(*) AS aggregate, COALESCE(SUM(total_amount), 0) AS total')
             ->first();
 
         // Last 7 days of sales for the trend chart — zero-filled so the
         // chart always shows a continuous week.
         $weekStart = Carbon::today()->subDays(6)->startOfDay();
-        $dailyRows = PosSale::query()
-            ->where('tenant_id', $tenant->id)
-            ->where('created_at', '>=', $weekStart)
-            ->whereIn('status', ['completed', 'partially_returned', 'returned'])
+        $dailyRows = $inBranch(
+            PosSale::query()
+                ->where('tenant_id', $tenant->id)
+                ->where('created_at', '>=', $weekStart)
+                ->whereIn('status', ['completed', 'partially_returned', 'returned'])
+        )
             ->selectRaw('DATE(created_at) AS day, COALESCE(SUM(total_amount), 0) AS total, COUNT(*) AS transactions')
             ->groupBy('day')
             ->orderBy('day')
@@ -3360,18 +3382,22 @@ final class PosService
             'pending' => [
                 'purchase_orders' => (int) ($pendingPurchases->aggregate ?? 0),
                 'purchase_orders_total' => round((float) ($pendingPurchases->total ?? 0), 2),
-                'discount_requests' => PosDiscountRequest::query()
+                'discount_requests' => $inBranch(
+                    PosDiscountRequest::query()
+                        ->where('tenant_id', $tenant->id)
+                        ->where('status', 'pending')
+                )->count(),
+                'cash_differences' => ($branchId === null
+                    ? PosCashDifference::query()
+                    : PosCashDifference::query()->whereHas('shift.terminal', fn ($terminal) => $terminal->where('branch_id', $branchId)))
                     ->where('tenant_id', $tenant->id)
                     ->where('status', 'pending')
                     ->count(),
-                'cash_differences' => PosCashDifference::query()
-                    ->where('tenant_id', $tenant->id)
-                    ->where('status', 'pending')
-                    ->count(),
-                'open_shifts' => PosShift::query()
-                    ->where('tenant_id', $tenant->id)
-                    ->where('status', 'open')
-                    ->count(),
+                'open_shifts' => $shiftInBranch(
+                    PosShift::query()
+                        ->where('tenant_id', $tenant->id)
+                        ->where('status', 'open')
+                )->count(),
             ],
             'analytics' => [
                 'trend_7d' => $trend,

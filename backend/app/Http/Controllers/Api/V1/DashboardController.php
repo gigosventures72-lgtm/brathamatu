@@ -43,6 +43,7 @@ final class DashboardController extends Controller
             || $user->hasPermission('branch.update', $tenant->id)
         );
         $canViewCatalogue = $tenant !== null && $user->hasPermission('catalogue.view', $tenant->id);
+        $activeBranchId = $tenant !== null ? $user->activeBranchId($tenant->id) : null;
 
         $catalogue = $canViewCatalogue
             ? Catalogue::query()->where('tenant_id', $tenant->id)->latest('id')->first()
@@ -54,6 +55,7 @@ final class DashboardController extends Controller
         $discountedSalesToday = $tenant !== null && $tenant->hasRequestedModule('pos')
             ? PosSale::query()
                 ->where('tenant_id', $tenant->id)
+                ->when($activeBranchId !== null, fn ($query) => $query->where('branch_id', $activeBranchId))
                 ->where('created_at', '>=', Carbon::today())
                 ->where('created_at', '<', Carbon::today()->addDay())
                 ->whereIn('status', ['completed', 'partially_returned', 'returned'])

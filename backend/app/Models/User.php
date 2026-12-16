@@ -141,6 +141,19 @@ class User extends Authenticatable
         return $ids === [] ? null : $ids;
     }
 
+    /**
+     * The branch the user pinned through the workspace switcher, or null for
+     * "all branches". A deactivated branch falls back to the unscoped view.
+     */
+    public function activeBranchId(int $tenantId): ?int
+    {
+        return $this->memberships()
+            ->where('tenant_id', $tenantId)
+            ->where('status', 'active')
+            ->whereHas('activeBranch', fn ($query) => $query->where('status', 'active'))
+            ->value('active_branch_id');
+    }
+
     public function activeTenants(): Collection
     {
         return Tenant::whereIn('id', $this->memberships()->where('status', 'active')->pluck('tenant_id'))->get();
