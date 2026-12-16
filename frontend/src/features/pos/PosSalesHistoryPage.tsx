@@ -99,6 +99,30 @@ function paymentLabel(method: string | null | undefined): string {
   return method === "mpesa" ? "M-Pesa" : method.charAt(0).toUpperCase() + method.slice(1);
 }
 
+/**
+ * Human-readable breakdown of how a sale was paid — one entry per tender,
+ * including the M-Pesa channel (STK push / Paybill / Till) and any pending
+ * or failed STK status.
+ */
+function salePaymentSummary(sale: PosSale): string {
+  const payments = sale.payments ?? [];
+  if (payments.length === 0) {
+    return paymentLabel(sale.payment_method);
+  }
+  return payments
+    .map((payment) => {
+      let label = paymentLabel(payment.method);
+      if (payment.method === "mpesa" && payment.mpesa_channel) {
+        label += ` · ${MPESA_CHANNEL_LABELS[payment.mpesa_channel]}`;
+      }
+      if (payment.status && !["recorded", "confirmed"].includes(payment.status)) {
+        label += ` (${payment.status})`;
+      }
+      return label;
+    })
+    .join(" + ");
+}
+
 function paymentStatusTone(status: string | null | undefined): "green" | "amber" | "red" | "gray" {
   if (status === "paid") return "green";
   if (status === "partial") return "amber";
@@ -544,7 +568,9 @@ export function PosSalesHistoryPage() {
                   </td>
                   <td className="px-4 py-3">{sale.user ?? "—"}</td>
                   <td className="px-4 py-3">{sale.customer ?? "—"}</td>
-                  <td className="px-4 py-3">{paymentLabel(sale.payment_method)}</td>
+                  <td className="px-4 py-3">
+                    <span className="text-sm">{salePaymentSummary(sale)}</span>
+                  </td>
                   <td className="px-4 py-3">
                     {(sale.balance_due ?? 0) > 0.004 ? (
                       <Badge tone="amber">
@@ -814,8 +840,8 @@ export function PosSalesHistoryPage() {
                   )}
                 </div>
                 <div className="min-w-0">
-                  <p className="text-xs text-ws-faint">Sale mode</p>
-                  <p className="break-words">{paymentLabel(detail.payment_method)}</p>
+                  <p className="text-xs text-ws-faint">Paid via</p>
+                  <p className="break-words">{salePaymentSummary(detail)}</p>
                 </div>
                 {detail.activity_name && (
                   <div className="min-w-0">
@@ -926,6 +952,10 @@ export function PosSalesHistoryPage() {
                             {payment.collection_type === "credit_collection"
                               ? " · credit collection"
                               : ""}
+                            {payment.status && !["recorded", "confirmed"].includes(payment.status)
+                              ? ` · ${payment.status}`
+                              : ""}
+                            {payment.phone ? ` · ${payment.phone}` : ""}
                             {payment.reference ? ` · ${payment.reference}` : ""}
                           </span>
                           <span className="shrink-0">{money(payment.amount)}</span>
