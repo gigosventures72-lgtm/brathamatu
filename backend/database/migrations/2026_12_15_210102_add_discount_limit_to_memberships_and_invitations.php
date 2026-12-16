@@ -9,7 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('tenant_memberships', function (Blueprint $table): void {
-            $table->decimal('discount_limit_percent', 5, 2)->nullable()->after('active_branch_id');
+            $table->decimal('discount_limit_percent', 5, 2)->nullable();
         });
 
         Schema::table('invitations', function (Blueprint $table): void {

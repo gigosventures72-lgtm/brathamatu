@@ -556,9 +556,7 @@ export function PosSalesHistoryPage() {
                         <p className="mt-0.5 truncate text-xs text-ws-faint">
                           {sale.created_at ? formatDateTime(sale.created_at) : "—"}
                           {sale.terminal_name ? ` · ${sale.terminal_name}` : ""}
-                          {sale.source === "external"
-                            ? ` · ${sale.channel ?? "External"}`
-                            : ""}
+                          {sale.source === "external" ? ` · ${sale.channel ?? "External"}` : ""}
                         </p>
                       </div>
                       <div className="flex shrink-0 flex-col items-end gap-1.5">
@@ -584,7 +582,7 @@ export function PosSalesHistoryPage() {
                         </Badge>
                       )}
                       {discountTotal > 0.004 && (
-                        <span className="text-xs font-medium text-emerald-700">
+                        <span className="text-xs font-medium text-ws-success">
                           −{formatMoney(discountTotal, sale.currency)} discount
                         </span>
                       )}

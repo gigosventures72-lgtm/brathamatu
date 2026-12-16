@@ -67,7 +67,7 @@ function ChecklistItem({ done, title, detail }: { done: boolean; title: string; 
       <span
         className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[11px] font-bold ${
           done
-            ? "border-ws-gold/40 bg-ws-gold-soft text-ws-gold"
+            ? "border-ws-gold bg-ws-gold text-ws-gold-ink"
             : "border-ws-line-strong bg-ws-raised text-ws-faint"
         }`}
         aria-hidden
@@ -83,7 +83,7 @@ function ChecklistItem({ done, title, detail }: { done: boolean; title: string; 
 }
 
 const primaryLink =
-  "inline-flex items-center rounded-full bg-ws-gold px-4 py-2 text-sm font-medium text-ws-gold-ink shadow-[inset_0_1px_0_oklch(1_0_0/0.35)] hover:brightness-105";
+  "inline-flex items-center rounded-full border-b-[3px] border-ws-gold-deep bg-ws-gold px-4 py-2 text-sm font-bold text-ws-gold-ink hover:brightness-105";
 
 const setupStepIcons: Record<string, ReactNode> = {
   "business-profile": <Store />,
@@ -720,8 +720,8 @@ export function DashboardPage() {
                         onClick={() => openSetupStep(step)}
                         className={`flex h-full w-full items-start gap-3 rounded-xl border p-3 text-left transition-all hover:-translate-y-0.5 disabled:opacity-60 ${
                           isNext
-                            ? "border-ws-info/50 bg-ws-info-soft/60 hover:border-ws-info/70 hover:bg-ws-info-soft"
-                            : "border-ws-line bg-ws-sunken/50 hover:border-ws-info/30 hover:bg-ws-raised"
+                            ? "border-ws-info bg-ws-info-soft"
+                            : "border-ws-line bg-ws-sunken hover:border-ws-gold hover:bg-ws-raised"
                         }`}
                       >
                         <span
@@ -787,7 +787,7 @@ export function DashboardPage() {
               ].map((text, index) => (
                 <li
                   key={text}
-                  className="flex gap-3 rounded-xl border border-ws-line bg-ws-sunken/50 p-3 text-sm text-ws-muted"
+                  className="flex gap-3 rounded-xl border border-ws-line bg-ws-sunken p-3 text-sm font-medium text-ws-muted"
                 >
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-ws-gold-soft text-xs font-semibold text-ws-gold">
                     {index + 1}
@@ -835,7 +835,7 @@ export function DashboardPage() {
             <section aria-labelledby="business-analytics" className="space-y-4">
               <h2
                 id="business-analytics"
-                className="font-display text-lg font-semibold tracking-tight text-ws-text"
+                className="font-display text-lg font-bold tracking-tight text-ws-text"
               >
                 Business analytics
               </h2>

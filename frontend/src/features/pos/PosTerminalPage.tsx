@@ -1055,11 +1055,12 @@ export function PosTerminalPage() {
     setCart((current) => {
       const next = [...current];
       const line = next[index];
-      const restored = line.second_price !== null && line.second_price !== undefined && line.second_price > 0
-        ? (line.price_type ?? "standard") === "second"
-          ? line.second_price
-          : line.standard_price
-        : line.standard_price;
+      const restored =
+        line.second_price !== null && line.second_price !== undefined && line.second_price > 0
+          ? (line.price_type ?? "standard") === "second"
+            ? line.second_price
+            : line.standard_price
+          : line.standard_price;
       if (restored === null || restored === undefined || restored <= 0) return current;
       next[index] = {
         ...line,
@@ -2865,7 +2866,10 @@ export function PosTerminalPage() {
                               </p>
                               {line.price_overridden && (
                                 <p className="mt-0.5 text-[10px] font-bold text-amber-600">
-                                  Custom price{line.standard_price ? ` · catalogue ${money(line.standard_price, currency)}` : ""}
+                                  Custom price
+                                  {line.standard_price
+                                    ? ` · catalogue ${money(line.standard_price, currency)}`
+                                    : ""}
                                 </p>
                               )}
                             </div>
@@ -4364,7 +4368,11 @@ export function PosTerminalPage() {
                     autoFocus
                     value={detailsCustomPrice}
                     onChange={(event) => setDetailsCustomPrice(event.target.value)}
-                    placeholder={detailsVariant.selling_price !== null ? String(detailsVariant.selling_price) : "0.00"}
+                    placeholder={
+                      detailsVariant.selling_price !== null
+                        ? String(detailsVariant.selling_price)
+                        : "0.00"
+                    }
                     className="w-full rounded-lg border border-ws-line bg-white px-3 py-2 text-sm text-ws-text focus:border-amber-500 focus:outline-none"
                   />
                 </label>

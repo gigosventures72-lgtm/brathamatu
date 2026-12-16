@@ -188,7 +188,7 @@ export function PlatformDashboard() {
           }
         >
           {data ? (
-            <div className="grid items-center gap-6 sm:grid-cols-[auto_1fr]">
+            <div className="grid items-center gap-6 sm:grid-cols-[auto_minmax(0,1fr)]">
               <GlowDonut
                 data={tenantSlices}
                 centerValue={data.tenants.total.toLocaleString("en-KE")}
@@ -198,16 +198,16 @@ export function PlatformDashboard() {
               <div className="space-y-3">
                 <DonutLegend data={tenantSlices} />
                 {verifiedShare !== null && (
-                  <div className="rounded-xl border border-ws-line bg-ws-sunken/50 px-4 py-3">
-                    <div className="flex items-center justify-between text-xs text-ws-muted">
+                  <div className="rounded-xl bg-ws-raised px-4 py-3">
+                    <div className="flex items-center justify-between text-xs font-bold text-ws-muted">
                       <span>Verified users</span>
-                      <span className="font-medium text-ws-text tabular-nums">
+                      <span className="font-bold text-ws-text tabular-nums">
                         {verifiedShare}%
                       </span>
                     </div>
-                    <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-ws-raised">
+                    <div className="mt-2 h-2 overflow-hidden rounded-full bg-ws-sunken">
                       <div
-                        className="h-full rounded-full bg-ws-gold shadow-ws-glow"
+                        className="h-full rounded-full bg-ws-gold"
                         style={{ width: `${verifiedShare}%` }}
                       />
                     </div>
@@ -252,7 +252,7 @@ export function PlatformDashboard() {
         <section aria-labelledby="platform-analytics" className="space-y-4">
           <h2
             id="platform-analytics"
-            className="font-display text-lg font-semibold tracking-tight text-ws-text"
+            className="font-display text-lg font-bold tracking-tight text-ws-text"
           >
             Platform analytics
           </h2>

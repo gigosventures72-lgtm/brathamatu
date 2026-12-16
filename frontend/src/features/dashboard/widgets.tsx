@@ -7,6 +7,7 @@ import {
   GlowDonut,
   RankedBars,
   TrendArea,
+  TrendBars,
   formatMetric,
 } from "../../components/charts";
 import { Alert, Skeleton, StatCard } from "../../components/ui";
@@ -34,8 +35,10 @@ export function Panel({
     <section className={`ws-card flex flex-col ${className}`}>
       <header className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5">
         <div className="min-w-0">
-          <h2 className="text-[15px] font-semibold text-ws-text">{title}</h2>
-          {description && <p className="mt-0.5 text-xs text-ws-muted">{description}</p>}
+          <h2 className="text-[15px] font-bold text-ws-text">{title}</h2>
+          {description && (
+            <p className="mt-0.5 text-xs font-semibold text-ws-muted">{description}</p>
+          )}
         </div>
         {actions}
       </header>
@@ -61,7 +64,7 @@ export function PillSelect({
       <select
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="h-8 rounded-full border border-ws-line-strong !bg-ws-raised px-3 pr-7 text-xs text-ws-text outline-none hover:border-ws-info/40 focus:border-ws-info/60"
+        className="h-8 rounded-full border border-ws-line-strong !bg-ws-raised px-3 pr-7 text-xs font-bold text-ws-text outline-none hover:border-ws-gold focus:border-ws-gold"
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>
@@ -77,7 +80,7 @@ export function PanelLink({ to, children }: { to: string; children: ReactNode })
   return (
     <Link
       to={to}
-      className="inline-flex items-center gap-1 rounded-full border border-ws-line-strong px-3 py-1.5 text-xs font-medium text-ws-text transition-colors hover:border-ws-info/40 hover:text-ws-info"
+      className="inline-flex items-center gap-1 shrink-0 rounded-full border border-ws-line-strong bg-ws-raised px-3 py-1.5 text-xs font-bold text-ws-text transition-colors hover:border-ws-gold hover:text-ws-gold"
     >
       {children}
       <ArrowUpRight className="h-3.5 w-3.5" />
@@ -156,7 +159,13 @@ export function AnalyticsSection({
             ) : undefined
           }
         >
-          {series ? <TrendArea points={series.points} format={series.format} /> : <ChartEmpty />}
+          {!series ? (
+            <ChartEmpty />
+          ) : series.points.length > 0 && series.points.length <= 14 ? (
+            <TrendBars points={series.points} format={series.format} height={260} />
+          ) : (
+            <TrendArea points={series.points} format={series.format} />
+          )}
         </Panel>
 
         <Panel
@@ -214,8 +223,10 @@ export function AnalyticsSection({
                 )}
               </span>
               <div className="min-w-0">
-                <p className="text-sm font-medium text-ws-text">{insight.title}</p>
-                <p className="mt-0.5 text-xs leading-relaxed text-ws-muted">{insight.detail}</p>
+                <p className="text-sm font-bold text-ws-text">{insight.title}</p>
+                <p className="mt-0.5 text-xs font-medium leading-relaxed text-ws-muted">
+                  {insight.detail}
+                </p>
               </div>
             </div>
           ))}
@@ -261,7 +272,7 @@ export function JobStatusPanel({
       ) : data.length === 0 ? (
         <ChartEmpty>No stock-taking jobs yet</ChartEmpty>
       ) : (
-        <div className="grid items-center gap-6 md:grid-cols-[auto_1fr]">
+        <div className="grid items-center gap-6 md:grid-cols-[auto_minmax(0,1fr)]">
           <GlowDonut
             data={data}
             centerValue={total.toLocaleString("en-KE")}
@@ -310,22 +321,22 @@ export function RecentJobsTable({
         <div className="ws-scroll -mx-5 overflow-x-auto">
           <table className="min-w-full text-sm">
             <thead>
-              <tr className="border-b border-ws-line text-left text-xs text-ws-muted">
-                <th scope="col" className="px-5 pb-3 font-medium">
+              <tr className="border-b border-ws-line-strong text-left text-xs text-ws-muted">
+                <th scope="col" className="px-5 pb-3 font-bold">
                   Job
                 </th>
                 {showTenant && (
-                  <th scope="col" className="px-3 pb-3 font-medium">
+                  <th scope="col" className="px-3 pb-3 font-bold">
                     Business
                   </th>
                 )}
-                <th scope="col" className="px-3 pb-3 font-medium">
+                <th scope="col" className="px-3 pb-3 font-bold">
                   Deadline
                 </th>
-                <th scope="col" className="px-3 pb-3 text-right font-medium">
+                <th scope="col" className="px-3 pb-3 text-right font-bold">
                   Value
                 </th>
-                <th scope="col" className="px-5 pb-3 font-medium">
+                <th scope="col" className="px-5 pb-3 font-bold">
                   Status
                 </th>
               </tr>
@@ -334,18 +345,18 @@ export function RecentJobsTable({
               {jobs.map((job) => {
                 const link = jobLink(job);
                 return (
-                  <tr key={job.id} className="transition-colors hover:bg-ws-raised/50">
+                  <tr key={job.id} className="transition-colors hover:bg-ws-raised">
                     <td className="px-5 py-3">
                       <Link
                         to={link.to}
                         params={link.params}
                         className="group flex items-center gap-3"
                       >
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-ws-line-strong bg-ws-raised text-[10px] font-semibold text-ws-gold">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-ws-raised text-[10px] font-bold text-ws-text">
                           {job.reference.slice(-3)}
                         </span>
                         <span className="min-w-0">
-                          <span className="block truncate font-medium text-ws-text group-hover:text-ws-info">
+                          <span className="block truncate font-bold text-ws-text group-hover:text-ws-gold">
                             {job.title}
                           </span>
                           <span className="block truncate text-xs text-ws-faint">
@@ -362,7 +373,7 @@ export function RecentJobsTable({
                     <td className="whitespace-nowrap px-3 py-3 text-ws-muted">
                       {job.deadline_at ? formatDate(job.deadline_at) : "—"}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-3 text-right text-ws-text tabular-nums">
+                    <td className="whitespace-nowrap px-3 py-3 text-right font-bold text-ws-text tabular-nums">
                       {formatMoney(job.quote_total ?? job.provisional_total, job.currency)}
                     </td>
                     <td className="px-5 py-3">
@@ -411,7 +422,7 @@ export function AttentionCenter({
       description="Actionable items across your workspace"
       actions={
         total > 0 ? (
-          <span className="rounded-full border border-ws-warning/30 bg-ws-warning-soft px-3 py-1 text-xs font-medium text-ws-warning">
+          <span className="rounded-full border border-ws-warning bg-ws-warning-soft px-3 py-1 text-xs font-bold text-ws-warning">
             {total} item{total === 1 ? "" : "s"}
           </span>
         ) : undefined
@@ -432,7 +443,7 @@ export function AttentionCenter({
             <CheckCircle2 className="h-4 w-4" />
           </span>
           <div className="min-w-0">
-            <p className="text-sm font-medium text-ws-text">All clear</p>
+            <p className="text-sm font-bold text-ws-text">All clear</p>
             <p className="text-xs text-ws-muted">
               Nothing needs your attention right now — new items will appear here.
             </p>
@@ -467,14 +478,14 @@ export function AttentionCenter({
                     {item.icon}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium text-ws-text group-hover:text-ws-info">
+                    <span className="block truncate text-sm font-bold text-ws-text group-hover:text-ws-gold">
                       {item.label}
                     </span>
                     {item.detail && (
                       <span className="block truncate text-xs text-ws-faint">{item.detail}</span>
                     )}
                   </span>
-                  <span className="shrink-0 rounded-full bg-ws-raised px-2.5 py-1 font-mono text-xs tabular-nums text-ws-text">
+                  <span className="shrink-0 rounded-full bg-ws-raised px-2.5 py-1 text-xs font-bold tabular-nums text-ws-text">
                     {item.count}
                   </span>
                 </Link>
@@ -497,17 +508,17 @@ export function QuickBar({ actions }: { actions: QuickAction[] }) {
   return (
     <nav
       aria-label="Quick actions"
-      className="ws-scroll sticky top-16 z-30 -mx-1 flex gap-2 overflow-x-auto rounded-2xl border border-ws-line bg-ws-bg/85 px-2 py-2 backdrop-blur-xl"
+      className="ws-scroll sticky top-16 z-30 -mx-1 flex gap-2 overflow-x-auto rounded-2xl border border-b-[3px] border-ws-line bg-ws-surface px-2 py-2"
     >
       {actions.map((action) => (
         <Link
           key={action.to}
           to={action.to}
           title={action.description}
-          className="group flex shrink-0 items-center gap-2 rounded-full border border-ws-line-strong bg-ws-surface py-1.5 pl-1.5 pr-3.5 text-xs font-medium text-ws-text transition-colors hover:border-ws-info/40 hover:text-ws-info"
+          className="group flex shrink-0 items-center gap-2 rounded-full border border-ws-line-strong bg-ws-raised py-1.5 pl-1.5 pr-3.5 text-xs font-bold text-ws-text transition-colors hover:border-ws-gold hover:text-ws-gold"
         >
           <span
-            className="flex h-7 w-7 items-center justify-center rounded-full bg-ws-gold-soft text-ws-gold [&_svg]:h-3.5 [&_svg]:w-3.5"
+            className="flex h-7 w-7 items-center justify-center rounded-full bg-ws-gold text-ws-gold-ink [&_svg]:h-3.5 [&_svg]:w-3.5"
             aria-hidden
           >
             {action.icon}
@@ -536,7 +547,7 @@ export function QuickActions({
           <Link
             key={action.to}
             to={action.to}
-            className="group flex items-start gap-3 rounded-xl border border-ws-line bg-ws-sunken/50 p-3 transition-all hover:-translate-y-0.5 hover:border-ws-info/30 hover:bg-ws-raised"
+            className="group flex items-start gap-3 rounded-xl border border-ws-line bg-ws-sunken p-3 transition-all hover:-translate-y-0.5 hover:border-ws-gold hover:bg-ws-raised"
           >
             <span
               className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-ws-gold-soft text-ws-gold [&_svg]:h-4 [&_svg]:w-4"
@@ -545,10 +556,10 @@ export function QuickActions({
               {action.icon}
             </span>
             <span className="min-w-0">
-              <span className="block text-sm font-medium text-ws-text group-hover:text-ws-info">
+              <span className="block text-sm font-bold text-ws-text group-hover:text-ws-gold">
                 {action.label}
               </span>
-              <span className="block text-xs text-ws-muted">{action.description}</span>
+              <span className="block text-xs font-medium text-ws-muted">{action.description}</span>
             </span>
           </Link>
         ))}

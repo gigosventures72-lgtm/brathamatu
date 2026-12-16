@@ -24,3 +24,15 @@ cd <repository-name>
 npm i
 npm run dev
 ```
+
+## Local full-stack (frontend + Laravel API)
+
+This repo also contains the Laravel backend in `backend/` (PHP 8.4, MySQL/MariaDB, Redis).
+
+```sh
+./scripts/setup.sh   # one-time: composer install, .env, npm install, migrate --seed
+./scripts/dev.sh     # starts the API on :8000 and the frontend dev server
+```
+
+Demo logins (password `Password1!`): `superadmin@brathamatu.test` (platform super admin),
+`owner@demosupermarket.test` (tenant owner), `cashier@demosupermarket.test` (POS).

@@ -28,13 +28,13 @@ export function Button({
   loading?: boolean;
 }) {
   const base =
-    "inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-medium transition-all duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ws-gold disabled:cursor-not-allowed disabled:opacity-55 sm:py-2";
+    "inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold transition-all duration-150 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ws-gold disabled:cursor-not-allowed disabled:opacity-55 sm:py-2";
   const variants = {
     primary:
-      "bg-ws-gold text-ws-gold-ink shadow-[inset_0_1px_0_oklch(1_0_0/0.35),0_6px_20px_-8px_color-mix(in_oklch,var(--ws-gold)_60%,transparent)] hover:brightness-105",
+      "border-b-[3px] border-ws-gold-deep bg-ws-gold text-ws-gold-ink hover:brightness-105",
     secondary:
-      "border border-ws-line-strong bg-ws-raised/60 text-ws-text hover:border-ws-info/40 hover:bg-ws-info-soft hover:text-ws-info",
-    danger: "bg-ws-danger text-ws-gold-ink hover:brightness-110",
+      "border border-b-[3px] border-ws-line-strong bg-ws-surface text-ws-text hover:bg-ws-raised",
+    danger: "bg-ws-danger text-ws-gold-ink hover:brightness-105",
     ghost: "text-ws-muted hover:bg-ws-raised hover:text-ws-text",
   };
   return (
@@ -123,7 +123,7 @@ export function Spinner({ className = "h-5 w-5" }: { className?: string }) {
 }
 
 const controlClass =
-  "block w-full rounded-xl border bg-ws-sunken px-3.5 py-2.5 text-sm text-ws-text shadow-[inset_0_1px_2px_oklch(0.2_0.02_168/0.06)] transition-[border-color,box-shadow] duration-150 placeholder:text-ws-faint hover:border-ws-line-strong focus:border-ws-info/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25 disabled:opacity-60";
+  "block w-full rounded-xl border bg-ws-sunken px-3.5 py-2.5 text-sm font-medium text-ws-text transition-[border-color,box-shadow] duration-150 placeholder:text-ws-faint hover:border-ws-line-strong focus:border-ws-info/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25 disabled:opacity-60";
 
 export function Field({
   label,
@@ -147,7 +147,7 @@ export function Field({
     <div className="space-y-1.5">
       <label
         htmlFor={inputId}
-        className={`ws-field-label block text-[13px] font-medium text-ws-muted ${
+        className={`ws-field-label block text-[13px] font-semibold text-ws-muted ${
           props.required ? "ws-required" : ""
         }`}
       >
@@ -202,7 +202,7 @@ export function Select({
     <div className="space-y-1.5">
       <label
         htmlFor={selectId}
-        className={`ws-field-label block text-[13px] font-medium text-ws-muted ${
+        className={`ws-field-label block text-[13px] font-semibold text-ws-muted ${
           props.required ? "ws-required" : ""
         }`}
       >
@@ -252,14 +252,16 @@ export function PageHeader({
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
         {eyebrow && (
-          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-ws-gold">
+          <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-ws-gold">
             {eyebrow}
           </p>
         )}
-        <h1 className="font-display text-[1.7rem] font-semibold leading-tight tracking-tight text-ws-text">
+        <h1 className="font-display text-[1.8rem] font-bold leading-tight tracking-tight text-ws-text">
           {title}
         </h1>
-        {description && <p className="mt-1.5 max-w-2xl text-sm text-ws-muted">{description}</p>}
+        {description && (
+          <p className="mt-1.5 max-w-2xl text-sm font-medium text-ws-muted">{description}</p>
+        )}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -278,8 +280,8 @@ export function IconTile({
       aria-hidden
       className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-colors [&_svg]:transition-transform [&_svg]:duration-200 ${
         tone === "gold"
-          ? "border-ws-gold/30 bg-gradient-to-br from-ws-gold-soft to-transparent text-ws-gold group-hover:-rotate-3"
-          : "border-ws-line-strong bg-ws-raised text-ws-muted"
+          ? "border-transparent bg-ws-gold text-ws-gold-ink"
+          : "border-transparent bg-ws-raised text-ws-text"
       } [&_svg]:h-4 [&_svg]:w-4`}
     >
       {children}
@@ -318,26 +320,20 @@ export function StatCard({
   const hasRouter = useHasRouter();
   const card = (
     <div
-      className={`ws-card group relative overflow-hidden transition-all duration-300 hover:-translate-y-0.5 hover:shadow-ws-pop ${
-        accent ? "border-ws-gold/25" : ""
-      } ${to ? "cursor-pointer" : ""}`}
+      className={`${accent ? "ws-hero" : "ws-card"} group relative h-full overflow-hidden transition-transform duration-200 hover:-translate-y-0.5 ${
+        to ? "cursor-pointer" : ""
+      }`}
     >
-      {accent && (
-        <span
-          aria-hidden
-          className="pointer-events-none absolute -right-10 -top-12 h-32 w-32 rounded-full bg-ws-gold/20 blur-3xl"
-        />
-      )}
       <div className="relative px-5 pb-4 pt-4">
         <header className="flex items-start justify-between gap-3">
-          <p className="text-[13px] font-medium text-ws-muted">{label}</p>
+          <p className="text-[13px] font-semibold text-ws-muted">{label}</p>
           {icon && <IconTile tone={accent ? "gold" : "neutral"}>{icon}</IconTile>}
         </header>
         {loading ? (
           <div className="skeleton mt-3 h-8 w-28 rounded-lg" />
         ) : (
           <p
-            className={`mt-2 font-display font-semibold leading-none tracking-tight text-ws-text tabular-nums ${
+            className={`mt-2 font-display font-bold leading-none tracking-tight text-ws-text tabular-nums ${
               typeof value === "string" && value.length > 10
                 ? "text-xl sm:text-2xl"
                 : "text-2xl sm:text-[1.9rem]"
@@ -348,7 +344,7 @@ export function StatCard({
         )}
       </div>
       {(hint || footer) && (
-        <div className="relative flex items-center justify-between gap-2 border-t border-ws-line px-5 py-2.5 text-xs text-ws-muted">
+        <div className="relative flex items-center justify-between gap-2 border-t border-ws-line px-5 py-2.5 text-xs font-semibold text-ws-muted">
           {hint && <span className="truncate">{hint}</span>}
           {footer}
         </div>
@@ -359,7 +355,7 @@ export function StatCard({
     return (
       <a
         href={to}
-        className="block rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ws-gold"
+        className="block h-full rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ws-gold"
       >
         {card}
       </a>
@@ -369,7 +365,7 @@ export function StatCard({
     return (
       <a
         href={to}
-        className="block rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ws-gold"
+        className="block h-full rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ws-gold"
       >
         {card}
       </a>
@@ -386,7 +382,7 @@ export function StatCard({
         to={path}
         search={search}
         hash={hash}
-        className="block rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ws-gold"
+        className="block h-full rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ws-gold"
       >
         {card}
       </Link>
@@ -428,16 +424,16 @@ export function Table({
   return (
     <div className="ws-card ws-scroll overflow-x-auto">
       <table
-        className="min-w-full text-sm [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-ws-raised/60 [&_td]:text-ws-text/90"
+        className="min-w-full text-sm [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-ws-raised [&_td]:text-ws-text"
         style={minWidth ? { minWidth } : undefined}
       >
         <thead>
-          <tr className="border-b border-ws-line bg-ws-sunken/50">
+          <tr className="border-b border-ws-line-strong bg-ws-sunken">
             {headers.map((header, index) => (
               <th
                 key={index}
                 scope="col"
-                className="whitespace-nowrap px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-ws-faint"
+                className="whitespace-nowrap px-4 py-3 text-left text-[11px] font-bold uppercase tracking-[0.08em] text-ws-muted"
               >
                 {header}
               </th>
@@ -453,18 +449,18 @@ export function Table({
 
 const alertStyles = {
   error: {
-    box: "border-ws-danger/30 bg-ws-danger-soft text-red-800",
+    box: "border-ws-danger bg-ws-danger-soft text-ws-danger",
     Icon: XCircle,
   },
   warning: {
-    box: "border-ws-warning/30 bg-ws-warning-soft text-ws-warning",
+    box: "border-ws-warning bg-ws-warning-soft text-ws-warning",
     Icon: AlertTriangle,
   },
   success: {
-    box: "border-ws-success/30 bg-ws-success-soft text-green-800",
+    box: "border-ws-success bg-ws-success-soft text-ws-success",
     Icon: CheckCircle2,
   },
-  info: { box: "border-ws-info/30 bg-ws-info-soft text-blue-800", Icon: Info },
+  info: { box: "border-ws-info bg-ws-info-soft text-ws-info", Icon: Info },
 } satisfies Record<string, { box: string; Icon: LucideIcon }>;
 
 export function Alert({
@@ -478,7 +474,7 @@ export function Alert({
   return (
     <div
       role={kind === "error" ? "alert" : "status"}
-      className={`flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm ${box}`}
+      className={`flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm font-semibold ${box}`}
     >
       <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
       <div className="min-w-0">{children}</div>
@@ -508,8 +504,10 @@ export function Card({
           <div className="flex min-w-0 items-center gap-3">
             {icon && <IconTile>{icon}</IconTile>}
             <div className="min-w-0">
-              {title && <h2 className="text-[15px] font-semibold text-ws-text">{title}</h2>}
-              {description && <p className="mt-0.5 text-xs text-ws-muted">{description}</p>}
+              {title && <h2 className="text-[15px] font-bold text-ws-text">{title}</h2>}
+              {description && (
+                <p className="mt-0.5 text-xs font-medium text-ws-muted">{description}</p>
+              )}
             </div>
           </div>
           {actions}
@@ -528,7 +526,7 @@ export function Badge({
   children: ReactNode;
 }) {
   const tones = {
-    gray: "border-ws-line-strong bg-ws-raised text-ws-muted",
+    gray: "border-ws-line-strong bg-ws-raised text-ws-text",
     green: "border-ws-success/25 bg-ws-success-soft text-ws-success",
     red: "border-ws-danger/25 bg-ws-danger-soft text-ws-danger",
     amber: "border-ws-warning/25 bg-ws-warning-soft text-ws-warning",
@@ -536,7 +534,7 @@ export function Badge({
   };
   return (
     <span
-      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium ${tones[tone]}`}
+      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-semibold ${tones[tone]}`}
     >
       {children}
     </span>
@@ -553,13 +551,13 @@ export function EmptyState({
   icon?: ReactNode;
 }) {
   return (
-    <div className="rounded-3xl border border-dashed border-ws-line-strong bg-gradient-to-b from-ws-sunken/60 to-transparent px-6 py-12 text-center">
+    <div className="rounded-3xl border border-dashed border-ws-line-strong bg-ws-sunken px-6 py-12 text-center">
       {icon && (
         <span className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-2xl border border-ws-line-strong bg-ws-surface text-ws-faint [&_svg]:h-5 [&_svg]:w-5">
           {icon}
         </span>
       )}
-      <p className="text-sm font-medium text-ws-text">{title}</p>
+      <p className="text-sm font-bold text-ws-text">{title}</p>
       {description && <p className="mx-auto mt-1 max-w-md text-sm text-ws-muted">{description}</p>}
     </div>
   );

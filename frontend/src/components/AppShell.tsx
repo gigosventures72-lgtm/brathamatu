@@ -76,6 +76,8 @@ import { useConnectionStatus } from "../lib/offline/hooks";
 import { Badge, PageLoader } from "./ui";
 import { SetupAssistant } from "./SetupAssistant";
 import { ModuleGuide } from "./ModuleGuide";
+import { ThemeSwitcher } from "./ThemeSwitcher";
+import { useApplyWorkspaceTheme } from "../lib/workspace-theme";
 import posBackdropImage from "../assets/home/pos.webp";
 import stocktakingBackdropImage from "../assets/home/stocktaking.webp";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "./ui/dialog";
@@ -1065,6 +1067,15 @@ export function Sidebar({
         )}
       </nav>
 
+      <div className="border-t border-ws-line p-3">
+        {!collapsed && (
+          <p className="px-1 pb-2 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-ws-faint">
+            Appearance
+          </p>
+        )}
+        <ThemeSwitcher className={collapsed ? "flex-col" : "w-full justify-between"} />
+      </div>
+
       {!mobile && collapsed && onToggle && (
         <div className="border-t border-ws-line p-3">
           <button
@@ -1521,6 +1532,7 @@ export function AppShell({
     [unread],
   );
 
+  const workspaceTheme = useApplyWorkspaceTheme();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -1702,7 +1714,12 @@ export function AppShell({
         <div className="relative flex min-w-0 flex-1 flex-col">
           {/* Premium photographic backdrop — faint enough that cards and text
               stay fully readable; module images reflect the tenant's plan. */}
-          <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+          <div
+            className={`pointer-events-none absolute inset-0 overflow-hidden ${
+              workspaceTheme === "original" ? "" : "hidden"
+            }`}
+            aria-hidden="true"
+          >
             {hasPosModule && (
               <img
                 src={posBackdropImage}
@@ -1719,7 +1736,13 @@ export function AppShell({
             )}
             <div className="absolute inset-0 bg-gradient-to-b from-ws-bg/45 via-ws-bg/60 to-ws-bg/80" />
           </div>
-          <header className="ws-chrome sticky top-0 z-40 border-b border-ws-line bg-ws-bg/80 backdrop-blur-2xl">
+          <header
+            className={
+              workspaceTheme === "original"
+                ? "ws-chrome sticky top-0 z-40 border-b border-ws-line bg-ws-bg/80 backdrop-blur-2xl"
+                : "ws-topbar sticky top-0 z-40 border-b-[3px] border-ws-edge"
+            }
+          >
             <div className="flex h-16 items-center gap-3 px-4 sm:px-6 lg:px-8">
               <button
                 type="button"
@@ -1803,6 +1826,8 @@ export function AppShell({
               )}
 
               <HeaderConnectionStatus />
+
+              <ThemeSwitcher className="hidden sm:flex" />
 
               <div className="flex items-center gap-1.5 rounded-full border border-ws-line-strong bg-ws-surface p-1">
                 {hasPosModule && !isPlatform && (
