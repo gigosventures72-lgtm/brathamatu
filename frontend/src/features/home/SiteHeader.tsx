@@ -49,7 +49,7 @@ export function SiteHeader({ hasSession }: { hasSession: boolean }) {
             </Link>
           ))}
           <Link to="/marketplace" className={navLinkClass} activeOptions={{ exact: true }}>
-            Shop
+            Marketplace
           </Link>
           <Link to="/download" search={{}} className={navLinkClass} activeOptions={{ exact: true }}>
             Downloads
@@ -109,7 +109,7 @@ export function SiteHeader({ hasSession }: { hasSession: boolean }) {
               className="rounded-lg px-3 py-3 text-[0.95rem] text-foreground hover:bg-muted"
               activeOptions={{ exact: true }}
             >
-              Shop
+              Marketplace
             </Link>
             <Link
               to="/download"
