@@ -5,6 +5,7 @@ import {
   ChevronDown,
   ChevronRight,
   ClipboardList,
+  Keyboard,
   LogOut,
   Menu,
   Minus,
@@ -79,7 +80,12 @@ import {
 import { PosSearchBox } from "./PosSearchBox";
 import { BarcodeScanDialog } from "./BarcodeScanDialog";
 import { PhoneScanDialog } from "../../components/PhoneScanDialog";
-import { POS_SHORTCUT_HELP, resolvePosShortcut, type PosShortcutAction } from "./posKeyboard";
+import {
+  POS_SHORTCUT_GROUPS,
+  POS_SHORTCUT_HELP,
+  resolvePosShortcut,
+  type PosShortcutAction,
+} from "./posKeyboard";
 import { PosDiscountDialog, type AppliedDiscount } from "./PosDiscountDialog";
 import { ModuleGuide } from "../../components/ModuleGuide";
 import type { CreateSaleInput, PosCustomer, PosSale } from "../../lib/api/pos";
@@ -1730,6 +1736,15 @@ export function PosTerminalPage() {
             </span>
           </div>
           <ModuleGuide />
+          <button
+            type="button"
+            onClick={() => setShowShortcutHelp(true)}
+            aria-label="Keyboard shortcuts"
+            title="Keyboard shortcuts (F12)"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
+          >
+            <Keyboard className="h-4 w-4" aria-hidden="true" />
+          </button>
           <button
             type="button"
             onClick={() => setShowNotificationsDialog(true)}
@@ -3670,41 +3685,58 @@ export function PosTerminalPage() {
           <DialogHeader>
             <DialogTitle>Keyboard shortcuts</DialogTitle>
             <DialogDescription>
-              Every POS action available from the keyboard. Shortcuts never bypass permissions or
-              manager approvals.
+              Every POS action available from the keyboard. Shortcuts pause while you type in a
+              field or while a dialog is open, and they never bypass permissions or manager
+              approvals.
             </DialogDescription>
           </DialogHeader>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-400">
-                  <th className="py-2 pr-3 font-semibold">Keys</th>
-                  <th className="py-2 pr-3 font-semibold">Action</th>
-                  <th className="py-2 font-semibold">Context</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {POS_SHORTCUT_HELP.map((entry) => (
-                  <tr key={`${entry.keys}-${entry.action}`}>
-                    <td className="py-2 pr-3">
-                      <kbd className="rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-slate-700">
-                        {entry.keys}
-                      </kbd>
-                    </td>
-                    <td className="py-2 pr-3 text-slate-700">
-                      {entry.action}
-                      {entry.permission && (
-                        <span className="block text-[10px] text-slate-400">
-                          Requires {entry.permission}
+          <div className="space-y-4">
+            {POS_SHORTCUT_GROUPS.map((group) => {
+              const entries = POS_SHORTCUT_HELP.filter((entry) => entry.group === group.id);
+              if (entries.length === 0) return null;
+              return (
+                <section key={group.id}>
+                  <h3 className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-400">
+                    {group.label}
+                  </h3>
+                  <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+                    {entries.map((entry) => (
+                      <li
+                        key={`${entry.keys}-${entry.action}`}
+                        className="flex items-center gap-3 px-3 py-2"
+                      >
+                        <kbd className="w-32 shrink-0 truncate rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-center font-mono text-[11px] font-semibold text-slate-700">
+                          {entry.keys}
+                        </kbd>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-medium text-slate-700">
+                            {entry.action}
+                          </span>
+                          {entry.permission && (
+                            <span className="block text-[10px] text-slate-400">
+                              {entry.permission === "pos.sales.create"
+                                ? "Available to anyone who can sell"
+                                : `Requires ${entry.permission}`}
+                            </span>
+                          )}
                         </span>
-                      )}
-                    </td>
-                    <td className="py-2 text-xs text-slate-400">{entry.context}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                        <span className="hidden shrink-0 text-[10px] text-slate-400 sm:block">
+                          {entry.context}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              );
+            })}
           </div>
+          <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
+            Tip: press <kbd className="rounded border border-amber-300 bg-white px-1 font-mono">F6</kbd>{" "}
+            to enter cart mode, then use the arrow keys, <kbd className="rounded border border-amber-300 bg-white px-1 font-mono">+</kbd>{" "}
+            <kbd className="rounded border border-amber-300 bg-white px-1 font-mono">-</kbd> and{" "}
+            <kbd className="rounded border border-amber-300 bg-white px-1 font-mono">Del</kbd> to
+            edit the order without touching the mouse.
+          </p>
         </DialogContent>
       </Dialog>
 

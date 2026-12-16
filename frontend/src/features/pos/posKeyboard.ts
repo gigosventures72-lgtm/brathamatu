@@ -210,77 +210,113 @@ export interface PosShortcutHelpEntry {
   keys: string;
   action: string;
   context: string;
+  group: "selling" | "cart" | "payment" | "keypad" | "general";
   permission?: string;
 }
 
 /** The shortcuts actually implemented — rendered by the F12 help dialog. */
 export const POS_SHORTCUT_HELP: PosShortcutHelpEntry[] = [
-  { keys: "F1", action: "Focus product search", context: "Anywhere on the terminal" },
-  { keys: "F2", action: "Open customer selector", context: "Cart / checkout" },
+  // Selling
+  { keys: "F1", action: "Focus product search", context: "Anywhere on the terminal", group: "selling" },
+  { keys: "F5", action: "Refresh the product catalogue", context: "Anywhere on the terminal", group: "selling" },
+  { keys: "F9", action: "Open barcode scanner entry", context: "Anywhere on the terminal", group: "selling" },
+  {
+    keys: "Arrow Up / Down",
+    action: "Move the highlighted product suggestion",
+    context: "Search field",
+    group: "selling",
+  },
+  { keys: "Home / End", action: "Highlight first / last suggestion", context: "Search field", group: "selling" },
+  { keys: "Page Up / Page Down", action: "Jump ~8 suggestions", context: "Search field", group: "selling" },
+  {
+    keys: "Enter",
+    action: "Add highlighted product (exact barcode match wins)",
+    context: "Search field",
+    group: "selling",
+  },
+  {
+    keys: "Escape",
+    action: "Close suggestions",
+    context: "Search field",
+    group: "selling",
+  },
+  // Cart
+  { keys: "F2", action: "Open customer selector", context: "Cart / checkout", group: "cart" },
+  { keys: "F6", action: "Enter cart keyboard mode", context: "Cart with items", group: "cart" },
+  { keys: "F7", action: "Hold the current sale", context: "Cart with items", group: "cart" },
   {
     keys: "F3",
     action: "Set exact quantity for the active cart line",
     context: "Cart keyboard mode (F6)",
+    group: "cart",
   },
   {
     keys: "F4",
     action: "Request or manage a discount",
     context: "Cart with items",
     permission: "pos.sales.create",
+    group: "cart",
   },
-  { keys: "F5", action: "Refresh the product catalogue", context: "Anywhere on the terminal" },
-  { keys: "F6", action: "Enter cart keyboard mode", context: "Cart with items" },
-  { keys: "F7", action: "Hold the current sale", context: "Cart with items" },
-  {
-    keys: "F8",
-    action: "Proceed to payment / complete the sale",
-    context: "Cart with items and open shift",
-  },
-  { keys: "F9", action: "Open barcode scanner entry", context: "Anywhere on the terminal" },
-  { keys: "F10", action: "Print or reprint the last receipt", context: "After a completed sale" },
-  { keys: "F12", action: "Show this shortcut help", context: "Anywhere on the terminal" },
-  {
-    keys: "Arrow Up / Down",
-    action: "Move the highlighted product suggestion",
-    context: "Search field",
-  },
-  { keys: "Home / End", action: "Highlight first / last suggestion", context: "Search field" },
-  { keys: "Page Up / Page Down", action: "Jump ~8 suggestions", context: "Search field" },
-  {
-    keys: "Enter",
-    action: "Add highlighted product (exact barcode match wins)",
-    context: "Search field",
-  },
-  {
-    keys: "Escape",
-    action: "Close suggestions / exit cart mode / close dialogs",
-    context: "Search, cart, dialogs",
-  },
-  { keys: "Tab", action: "Move to the next POS control", context: "Anywhere" },
-  { keys: "Arrow keys", action: "Move between cart lines", context: "Cart keyboard mode (F6)" },
+  { keys: "Arrow keys", action: "Move between cart lines", context: "Cart keyboard mode (F6)", group: "cart" },
   {
     keys: "+ / -",
     action: "Increase / decrease quantity of the active line",
     context: "Cart keyboard mode (F6)",
+    group: "cart",
   },
   {
     keys: "Delete",
     action: "Remove the active line (asks for confirmation)",
     context: "Cart keyboard mode (F6)",
+    group: "cart",
   },
   {
     keys: "Enter",
     action: "Set exact quantity for the active line",
     context: "Cart keyboard mode (F6)",
+    group: "cart",
   },
+  {
+    keys: "Escape",
+    action: "Exit cart mode / return to search",
+    context: "Cart keyboard mode (F6)",
+    group: "cart",
+  },
+  // Payment & receipts
+  {
+    keys: "F8",
+    action: "Proceed to payment / complete the sale",
+    context: "Cart with items and open shift",
+    group: "payment",
+  },
+  {
+    keys: "F10",
+    action: "Print or reprint the last receipt",
+    context: "After a completed sale",
+    group: "payment",
+  },
+  // Keypad
   {
     keys: "0–9 . Backspace",
     action: "Type into the numeric keypad",
     context: "Quantity / cash keypad open",
+    group: "keypad",
   },
   {
     keys: "Enter / Escape",
     action: "Confirm / cancel keypad input",
     context: "Quantity / cash keypad open",
+    group: "keypad",
   },
+  // General
+  { keys: "Tab", action: "Move to the next POS control", context: "Anywhere", group: "general" },
+  { keys: "F12", action: "Show this shortcut help", context: "Anywhere on the terminal", group: "general" },
+];
+
+export const POS_SHORTCUT_GROUPS: Array<{ id: PosShortcutHelpEntry["group"]; label: string }> = [
+  { id: "selling", label: "Selling" },
+  { id: "cart", label: "Cart & order" },
+  { id: "payment", label: "Payment & receipts" },
+  { id: "keypad", label: "On-screen keypad" },
+  { id: "general", label: "General" },
 ];
