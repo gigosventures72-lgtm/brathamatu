@@ -225,6 +225,7 @@ final class PosController extends Controller
             'items.*.unit_price' => ['prohibited'],
             'items.*.tax_amount' => ['nullable', 'numeric', 'min:0'],
             'items.*.discount_amount' => ['nullable', 'numeric', 'min:0'],
+            'items.*.price_type' => ['nullable', Rule::in(['standard', 'second'])],
             'sale_discount_amount' => ['nullable', 'numeric', 'min:0'],
             'discount_request_id' => ['nullable', 'string', 'max:64'],
             'loyalty_redeem_points' => ['nullable', 'integer', 'min:0'],
@@ -261,6 +262,7 @@ final class PosController extends Controller
             'items.*.quantity' => ['required', 'numeric', 'gt:0'],
             'items.*.unit_price' => ['nullable', 'numeric', 'gt:0'],
             'items.*.discount_amount' => ['nullable', 'numeric', 'min:0'],
+            'items.*.price_type' => ['nullable', Rule::in(['standard', 'second'])],
         ]);
 
         return ApiResponse::success(

@@ -115,6 +115,10 @@ interface CartLine {
   item_kind?: PosItemKind;
   unit_price: number;
   below_cost?: boolean;
+  price_type?: "standard" | "second";
+  standard_price?: number | null;
+  second_price?: number | null;
+  cost_price?: number | null;
   options: Array<{ id: string; label: string; price: number }>;
   tax_amount: number;
   discount_amount: number;
@@ -271,6 +275,7 @@ export function PosTerminalPage() {
   const [profileContext, setProfileContext] = useState<Record<string, string>>({});
   const [detailsProduct, setDetailsProduct] = useState<PosProduct | null>(null);
   const [detailsVariantId, setDetailsVariantId] = useState("");
+  const [detailsPriceType, setDetailsPriceType] = useState<"standard" | "second">("standard");
   const [selectedOptionIds, setSelectedOptionIds] = useState<string[]>([]);
   const [confirmNewOrder, setConfirmNewOrder] = useState(false);
   const [showOrderTypeDialog, setShowOrderTypeDialog] = useState(false);
@@ -761,8 +766,10 @@ export function PosTerminalPage() {
   const detailsVariant = detailsProduct?.variants.find(
     (variant) => variant.id === detailsVariantId,
   );
+  const detailsPrice =
+    detailsPriceType === "second" ? (detailsVariant?.second_price ?? null) : (detailsVariant?.selling_price ?? null);
   const detailsBelowCost = atOrBelowCostPrice(
-    detailsVariant?.selling_price ?? null,
+    detailsPrice,
     variantCostPrice(detailsVariant?.attributes, detailsProduct?.cost_price),
   );
   const detailsOptions = detailsProduct?.pos_options ?? [];
@@ -806,6 +813,7 @@ export function PosTerminalPage() {
     scannedBarcode?: string,
     selectedVariantId?: string,
     selectedOptionIds: string[] = [],
+    requestedPriceType: "standard" | "second" = "standard",
   ): boolean {
     setError(null);
     const variants = product.variants.filter((variant) => variant.status === "active");
@@ -822,13 +830,28 @@ export function PosTerminalPage() {
       setError(`${product.name} has no active variant to sell.`);
       return false;
     }
-    if (variant.selling_price === null || variant.selling_price <= 0) {
-      setError(
-        `No selling price is configured for ${product.name}. Set a catalogue variant retail_price, selling_price, unit_price or price before selling.`,
-      );
-      return false;
+    const priceType = requestedPriceType === "second" ? "second" : "standard";
+    const standardPrice = variant.selling_price;
+    const secondPrice = variant.second_price ?? null;
+    let unitPrice: number;
+    if (priceType === "second") {
+      if (secondPrice === null || secondPrice <= 0) {
+        setError(
+          `No second price is configured for ${product.name}. Set a second price on the product's catalogue details first.`,
+        );
+        return false;
+      }
+      unitPrice = secondPrice;
+    } else {
+      if (standardPrice === null || standardPrice <= 0) {
+        setError(
+          `No selling price is configured for ${product.name}. Set a catalogue variant retail_price, selling_price, unit_price or price before selling.`,
+        );
+        return false;
+      }
+      unitPrice = standardPrice;
     }
-    const unitPrice = variant.selling_price;
+    const lineCostPrice = variantCostPrice(variant.attributes, product.cost_price);
     const options = product.pos_options.filter((option) => selectedOptionIds.includes(option.id));
     if (options.length !== new Set(selectedOptionIds).size) {
       setError(
@@ -849,6 +872,7 @@ export function PosTerminalPage() {
     const existingIndex = cart.findIndex(
       (line) =>
         line.variant_id === variant.id &&
+        (line.price_type ?? "standard") === priceType &&
         line.options
           .map((option) => option.id)
           .sort()
@@ -880,10 +904,11 @@ export function PosTerminalPage() {
           unit,
           item_kind: classifyPosItem(product.tracking_mode, unit),
           unit_price: unitPrice,
-          below_cost: atOrBelowCostPrice(
-            unitPrice,
-            variantCostPrice(variant.attributes, product.cost_price),
-          ),
+          below_cost: atOrBelowCostPrice(unitPrice, lineCostPrice),
+          price_type: priceType,
+          standard_price: standardPrice,
+          second_price: secondPrice,
+          cost_price: lineCostPrice,
           options,
           tax_amount: 0,
           discount_amount: 0,
@@ -900,6 +925,7 @@ export function PosTerminalPage() {
     const firstVariant = product.variants.find((variant) => variant.status === "active");
     setDetailsProduct(product);
     setDetailsVariantId(firstVariant?.id ?? "");
+    setDetailsPriceType("standard");
     setSelectedOptionIds([]);
   }
 
@@ -950,6 +976,23 @@ export function PosTerminalPage() {
 
   function removeLine(index: number) {
     setCart((current) => current.filter((_, position) => position !== index));
+  }
+
+  function toggleLinePriceType(index: number) {
+    setCart((current) => {
+      const next = [...current];
+      const line = next[index];
+      const switchingToSecond = (line.price_type ?? "standard") !== "second";
+      const targetPrice = switchingToSecond ? line.second_price : line.standard_price;
+      if (targetPrice === null || targetPrice === undefined || targetPrice <= 0) return current;
+      next[index] = {
+        ...line,
+        price_type: switchingToSecond ? "second" : "standard",
+        unit_price: targetPrice,
+        below_cost: atOrBelowCostPrice(targetPrice, line.cost_price ?? null),
+      };
+      return next;
+    });
   }
 
   function handleCreateTerminal() {
@@ -1106,6 +1149,7 @@ export function PosTerminalPage() {
         options: line.options.map((option) => option.id),
         tax_amount: line.tax_amount,
         discount_amount: line.discount_amount,
+        price_type: line.price_type ?? "standard",
       })),
     };
 
@@ -2692,7 +2736,7 @@ export function PosTerminalPage() {
                     const isKeyTarget = cartNavActive && index === activeCartIndex;
                     return (
                       <li
-                        key={`${line.variant_id}:${line.options
+                        key={`${line.variant_id}:${line.price_type ?? "standard"}:${line.options
                           .map((option) => option.id)
                           .sort()
                           .join("|")}`}
@@ -2798,27 +2842,52 @@ export function PosTerminalPage() {
                             </p>
                           </div>
                         </div>
-                        {canGiveDiscount && (
-                          <button
-                            type="button"
-                            disabled={discountAllowanceBlocked}
-                            title={
-                              discountAllowanceBlocked
-                                ? DISCOUNT_LIMIT_MESSAGE
-                                : "Apply a discount to this item"
-                            }
-                            onClick={() => openDiscountPad(index)}
-                            className={`mt-1.5 rounded-full border px-2.5 py-1 text-[10px] font-bold transition disabled:opacity-40 ${
-                              line.discount_amount > 0
-                                ? "border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                                : "border-slate-200 text-slate-500 hover:border-amber-400 hover:text-slate-800"
-                            }`}
-                          >
-                            {line.discount_amount > 0
-                              ? `Discount −${money(line.discount_amount, currency)}`
-                              : "Add discount"}
-                          </button>
-                        )}
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                          {line.second_price !== null &&
+                            line.second_price !== undefined &&
+                            line.second_price > 0 && (
+                              <button
+                                type="button"
+                                aria-pressed={(line.price_type ?? "standard") === "second"}
+                                title={
+                                  (line.price_type ?? "standard") === "second"
+                                    ? `Switch back to standard price ${money(line.standard_price ?? 0, currency)}`
+                                    : `Charge the second price ${money(line.second_price, currency)} instead`
+                                }
+                                onClick={() => toggleLinePriceType(index)}
+                                className={`rounded-full border px-2.5 py-1 text-[10px] font-bold transition ${
+                                  (line.price_type ?? "standard") === "second"
+                                    ? "border-indigo-300 bg-indigo-50 text-indigo-700 hover:bg-indigo-100"
+                                    : "border-slate-200 text-slate-500 hover:border-indigo-300 hover:text-indigo-700"
+                                }`}
+                              >
+                                {(line.price_type ?? "standard") === "second"
+                                  ? "2nd price"
+                                  : `Use 2nd price · ${money(line.second_price, currency)}`}
+                              </button>
+                            )}
+                          {canGiveDiscount && (
+                            <button
+                              type="button"
+                              disabled={discountAllowanceBlocked}
+                              title={
+                                discountAllowanceBlocked
+                                  ? DISCOUNT_LIMIT_MESSAGE
+                                  : "Apply a discount to this item"
+                              }
+                              onClick={() => openDiscountPad(index)}
+                              className={`rounded-full border px-2.5 py-1 text-[10px] font-bold transition disabled:opacity-40 ${
+                                line.discount_amount > 0
+                                  ? "border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                                  : "border-slate-200 text-slate-500 hover:border-amber-400 hover:text-slate-800"
+                              }`}
+                            >
+                              {line.discount_amount > 0
+                                ? `Discount −${money(line.discount_amount, currency)}`
+                                : "Add discount"}
+                            </button>
+                          )}
+                        </div>
                       </li>
                     );
                   })}
@@ -3978,6 +4047,7 @@ export function PosTerminalPage() {
                 value={detailsVariantId}
                 onChange={(event) => {
                   setDetailsVariantId(event.target.value);
+                  setDetailsPriceType("standard");
                   setSelectedOptionIds([]);
                 }}
               >
@@ -4002,6 +4072,50 @@ export function PosTerminalPage() {
                   ))}
               </Select>
             )}
+          {detailsVariant && (detailsVariant.second_price ?? 0) > 0 && (
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-semibold text-ws-text">Price</legend>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  aria-pressed={detailsPriceType === "standard"}
+                  onClick={() => setDetailsPriceType("standard")}
+                  className={`rounded-lg border px-3 py-2 text-left text-sm transition ${
+                    detailsPriceType === "standard"
+                      ? "border-amber-500 bg-amber-50 font-bold text-amber-900"
+                      : "border-ws-line bg-white text-ws-text hover:border-ws-line-strong"
+                  }`}
+                >
+                  Standard
+                  <span className="block text-xs font-medium text-ws-muted">
+                    {detailsVariant.selling_price !== null
+                      ? money(detailsVariant.selling_price)
+                      : "not set"}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={detailsPriceType === "second"}
+                  onClick={() => setDetailsPriceType("second")}
+                  className={`rounded-lg border px-3 py-2 text-left text-sm transition ${
+                    detailsPriceType === "second"
+                      ? "border-amber-500 bg-amber-50 font-bold text-amber-900"
+                      : "border-ws-line bg-white text-ws-text hover:border-ws-line-strong"
+                  }`}
+                >
+                  Second price
+                  <span className="block text-xs font-medium text-ws-muted">
+                    {money(detailsVariant.second_price ?? 0)}
+                  </span>
+                </button>
+              </div>
+              {detailsPriceType === "second" && (
+                <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
+                  This line will be recorded and reported to your admins as a second-price sale.
+                </p>
+              )}
+            </fieldset>
+          )}
           {detailsProduct && detailsBelowCost && (
             <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
               This selling price is at or below the cost price — the sale will run at zero or
@@ -4058,7 +4172,13 @@ export function PosTerminalPage() {
               onClick={() => {
                 if (
                   detailsProduct &&
-                  addToCart(detailsProduct, undefined, detailsVariantId, selectedOptionIds)
+                  addToCart(
+                    detailsProduct,
+                    undefined,
+                    detailsVariantId,
+                    selectedOptionIds,
+                    detailsPriceType,
+                  )
                 ) {
                   setDetailsProduct(null);
                 }

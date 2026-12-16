@@ -109,6 +109,7 @@ const initialProductValues = {
   discount_percent: "",
   max_discount_percent: "",
   selling_price: "",
+  second_price: "",
   tracking_mode: "quantity",
 };
 
@@ -499,6 +500,7 @@ function ProductsPanel({
         discount_percent: values.discount_percent ? Number(values.discount_percent) : 0,
         max_discount_percent: values.max_discount_percent ? Number(values.max_discount_percent) : null,
         selling_price: values.selling_price ? Number(values.selling_price) : null,
+        second_price: values.second_price ? Number(values.second_price) : null,
         tracking_mode: values.tracking_mode,
         ...(sellableActivities.length > 1
           ? {
@@ -670,6 +672,11 @@ function ProductsPanel({
                         }
                       >
                         {product.selling_price != null ? formatKes(product.selling_price) : "—"}
+                        {product.second_price != null && (
+                          <div className="text-xs text-indigo-600">
+                            2nd {formatKes(product.second_price)}
+                          </div>
+                        )}
                         {variantBelowCost && !priceBelowCost && (
                           <span
                             className="ml-1.5 inline-flex items-center rounded-full bg-red-100 px-1.5 py-0.5 text-[10px] font-semibold text-red-700"
@@ -1011,6 +1018,29 @@ function ProductsPanel({
                     values.selling_price !== "" &&
                     values.cost_price !== "" &&
                     atOrBelowCostPrice(Number(values.selling_price), Number(values.cost_price))
+                      ? "danger"
+                      : "default"
+                  }
+                />
+                <Field
+                  label="Second price (KSh)"
+                  name="product_second_price"
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={values.second_price}
+                  onChange={(e) => set("second_price", e.target.value)}
+                  hint={
+                    values.second_price !== "" &&
+                    values.cost_price !== "" &&
+                    atOrBelowCostPrice(Number(values.second_price), Number(values.cost_price))
+                      ? "At or below cost price — zero or negative margin."
+                      : "Optional — cashiers can charge this alternate price; sales are reported to admins"
+                  }
+                  hintTone={
+                    values.second_price !== "" &&
+                    values.cost_price !== "" &&
+                    atOrBelowCostPrice(Number(values.second_price), Number(values.cost_price))
                       ? "danger"
                       : "default"
                   }

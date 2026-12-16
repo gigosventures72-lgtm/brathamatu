@@ -329,6 +329,113 @@ class PosTest extends TestCase
             ->assertJsonPath('data.total_amount', 235);
     }
 
+    public function test_second_price_sales_are_recorded_discounted_and_reported_to_admins(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variantId] = $this->tenantWithProduct();
+        StockLocation::create(['tenant_id' => $tenant->id, 'name' => 'Shop floor']);
+        $variant = ProductVariant::where('uuid', $variantId)->firstOrFail();
+        $variant->update(['attributes' => ['retail_price' => 120, 'second_price' => 100]]);
+        $variant->product->update(['discount_percent' => 10]);
+
+        $terminal = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals", ['name' => 'Till 1'])
+            ->assertCreated()
+            ->json('data');
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals/{$terminal['id']}/shifts/open", [])
+            ->assertCreated();
+
+        // The product search exposes the alternate price to the till.
+        $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/products?terminal_id={$terminal['id']}&search=Sugar")
+            ->assertOk()
+            ->assertJsonPath('data.products.0.variants.0.second_price', 100);
+
+        // Selling at the second price uses that price, keeps discount logic
+        // and flags the line for sales history.
+        $sale = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                'terminal_id' => $terminal['id'],
+                'items' => [[
+                    'variant_id' => $variantId,
+                    'quantity' => 2,
+                    'price_type' => 'second',
+                ]],
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.used_second_price', true)
+            ->assertJsonPath('data.items.0.price_type', 'second')
+            ->assertJsonPath('data.items.0.unit_price', 100)
+            ->assertJsonPath('data.items.0.line_total', 200)
+            // 10% catalogue product discount still applies on the second price.
+            ->assertJsonPath('data.items.0.discount_amount', 20)
+            ->assertJsonPath('data.total_amount', 180)
+            ->json('data');
+
+        // Sales history repeats the price-tier marker for admins.
+        $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/sales/{$sale['id']}")
+            ->assertOk()
+            ->assertJsonPath('data.used_second_price', true)
+            ->assertJsonPath('data.items.0.price_type', 'second');
+
+        // A standard-price sale on the same product is not flagged.
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                'terminal_id' => $terminal['id'],
+                'items' => [[
+                    'variant_id' => $variantId,
+                    'quantity' => 1,
+                ]],
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.used_second_price', false)
+            ->assertJsonPath('data.items.0.price_type', 'standard')
+            ->assertJsonPath('data.items.0.unit_price', 120);
+
+        // The admin was notified about the second-price sale.
+        $this->assertDatabaseHas('notifications', [
+            'tenant_id' => $tenant->id,
+            'user_id' => $owner->id,
+            'type' => 'pos_alerts',
+        ]);
+        $notification = Notification::query()
+            ->where('tenant_id', $tenant->id)
+            ->where('user_id', $owner->id)
+            ->where('type', 'pos_alerts')
+            ->latest('id')
+            ->firstOrFail();
+        $this->assertSame('pos_second_price_sale', $notification->data['event'] ?? null);
+        $this->assertSame($sale['reference'], $notification->data['sale_reference'] ?? null);
+    }
+
+    public function test_second_price_sale_fails_when_no_second_price_is_configured(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variantId] = $this->tenantWithProduct();
+        StockLocation::create(['tenant_id' => $tenant->id, 'name' => 'Shop floor']);
+
+        $terminal = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals", ['name' => 'Till 1'])
+            ->assertCreated()
+            ->json('data');
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals/{$terminal['id']}/shifts/open", [])
+            ->assertCreated();
+
+        $rejected = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                'terminal_id' => $terminal['id'],
+                'items' => [[
+                    'variant_id' => $variantId,
+                    'quantity' => 1,
+                    'price_type' => 'second',
+                ]],
+            ])
+            ->assertStatus(422);
+
+        $this->assertStringContainsString('second price', mb_strtolower(json_encode($rejected->json())));
+    }
+
     public function test_cashier_cannot_see_cost_price_or_profit_on_sales(): void
     {
         ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variantId] = $this->tenantWithProduct();

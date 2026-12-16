@@ -266,6 +266,7 @@ final class PosService
                     ])->values(),
                     'barcode' => $primaryBarcode?->barcode,
                     'selling_price' => $this->configuredSellingPrice($variant, $activity),
+                    'second_price' => $this->configuredSecondPrice($variant),
                 ];
             })->values();
             $primary = $variants->first();
@@ -816,7 +817,7 @@ final class PosService
             'sale' => $data,
         ], JSON_UNESCAPED_SLASHES));
 
-        $payload = DB::transaction(function () use ($tenant, $data, $user, $idempotencyKey, $hash): array {
+        $outcome = DB::transaction(function () use ($tenant, $data, $user, $idempotencyKey, $hash): array {
             if ($idempotencyKey !== null) {
                 $existing = PosSale::where('tenant_id', $tenant->id)
                     ->where('idempotency_key', $idempotencyKey)
@@ -829,22 +830,33 @@ final class PosService
                         ]);
                     }
 
-                    return $this->salePayload($existing->fresh([
-                        'items.variant.product',
-                        'payments',
-                        'receipt',
-                        'terminal',
-                        'activity',
-                        'shift',
-                        'user',
-                        'customer',
-                        'discountRequest',
-                    ]), $this->canViewSaleProfit($user, $tenant));
+                    return [
+                        'created' => false,
+                        'payload' => $this->salePayload($existing->fresh([
+                            'items.variant.product',
+                            'payments',
+                            'receipt',
+                            'terminal',
+                            'activity',
+                            'shift',
+                            'user',
+                            'customer',
+                            'discountRequest',
+                        ]), $this->canViewSaleProfit($user, $tenant)),
+                    ];
                 }
             }
 
-            return $this->createSaleWithinTransaction($tenant, $data, $user, $idempotencyKey, $hash);
+            return [
+                'created' => true,
+                'payload' => $this->createSaleWithinTransaction($tenant, $data, $user, $idempotencyKey, $hash),
+            ];
         });
+
+        $payload = $outcome['payload'];
+        if ($outcome['created'] && ($payload['used_second_price'] ?? false)) {
+            $this->notifySecondPriceSaleAdmins($tenant, $payload, $user);
+        }
 
         return $this->attachMpesaResult($tenant, $payload, $data['mpesa_phone'] ?? null);
     }
@@ -957,14 +969,24 @@ final class PosService
                 throw ValidationException::withMessages(['items' => ['Item quantities must be greater than zero.']]);
             }
 
-            $unitPrice = $this->configuredSellingPrice($variant, $activity);
-            if ($unitPrice === null) {
-                throw ValidationException::withMessages([
-                    'items' => ["No selling price is configured for {$variant->product->name}. Add a retail_price, selling_price, unit_price or price to the catalogue variant before selling."],
-                ]);
-            }
-            if ($unitPrice <= 0) {
-                throw ValidationException::withMessages(['items' => ['Item prices must be greater than zero.']]);
+            $priceType = ($item['price_type'] ?? null) === 'second' ? 'second' : 'standard';
+            if ($priceType === 'second') {
+                $unitPrice = $this->configuredSecondPrice($variant);
+                if ($unitPrice === null || $unitPrice <= 0) {
+                    throw ValidationException::withMessages([
+                        'items' => ["No second price is configured for {$variant->product->name}. Set a second price on the catalogue variant before selling at it."],
+                    ]);
+                }
+            } else {
+                $unitPrice = $this->configuredSellingPrice($variant, $activity);
+                if ($unitPrice === null) {
+                    throw ValidationException::withMessages([
+                        'items' => ["No selling price is configured for {$variant->product->name}. Add a retail_price, selling_price, unit_price or price to the catalogue variant before selling."],
+                    ]);
+                }
+                if ($unitPrice <= 0) {
+                    throw ValidationException::withMessages(['items' => ['Item prices must be greater than zero.']]);
+                }
             }
             $priceOverridden = false;
 
@@ -1002,6 +1024,7 @@ final class PosService
                 'unit_price' => $unitPrice,
                 'cost_price' => $variant->product->cost_price !== null ? (float) $variant->product->cost_price : null,
                 'price_overridden' => $priceOverridden,
+                'price_type' => $priceType,
                 'options' => $options,
                 'line_total' => $lineTotal,
                 'tax_amount' => $tax,
@@ -1185,6 +1208,7 @@ final class PosService
                 'unit_price' => $line['unit_price'],
                 'cost_price' => $line['cost_price'] ?? null,
                 'price_overridden' => $line['price_overridden'],
+                'price_type' => $line['price_type'] ?? 'standard',
                 'options' => $line['options'],
                 'line_total' => $line['line_total'],
                 'tax_amount' => $line['tax_amount'],
@@ -1671,7 +1695,10 @@ final class PosService
                 throw ValidationException::withMessages(['items' => ['Item quantities must be greater than zero.']]);
             }
 
-            $cataloguePrice = $this->configuredSellingPrice($variant, $activity);
+            $priceType = ($item['price_type'] ?? null) === 'second' ? 'second' : 'standard';
+            $cataloguePrice = $priceType === 'second'
+                ? $this->configuredSecondPrice($variant)
+                : $this->configuredSellingPrice($variant, $activity);
             $customPrice = $item['unit_price'] ?? null;
             $priceOverridden = $customPrice !== null && $customPrice !== ''
                 && $cataloguePrice !== null
@@ -1686,7 +1713,9 @@ final class PosService
                 : $cataloguePrice;
             if ($unitPrice === null) {
                 throw ValidationException::withMessages([
-                    'items' => ["No selling price is configured for {$variant->product->name}. Add a retail_price, selling_price, unit_price or price to the catalogue variant before selling."],
+                    'items' => [$priceType === 'second'
+                        ? "No second price is configured for {$variant->product->name}. Set a second price on the catalogue variant before selling at it."
+                        : "No selling price is configured for {$variant->product->name}. Add a retail_price, selling_price, unit_price or price to the catalogue variant before selling."],
                 ]);
             }
             if ($unitPrice <= 0) {
@@ -1715,6 +1744,7 @@ final class PosService
                 'unit_price' => $unitPrice,
                 'cost_price' => $variant->product->cost_price !== null ? (float) $variant->product->cost_price : null,
                 'price_overridden' => $customPrice !== null && $customPrice !== '',
+                'price_type' => $priceOverridden ? 'standard' : $priceType,
                 'line_total' => $lineTotal,
                 'discount_amount' => $discount,
             ];
@@ -1801,6 +1831,7 @@ final class PosService
                     'unit_price' => $line['unit_price'],
                     'cost_price' => $line['cost_price'] ?? null,
                     'price_overridden' => $line['price_overridden'],
+                    'price_type' => $line['price_type'] ?? 'standard',
                     'line_total' => $line['line_total'],
                     'tax_amount' => 0,
                     'discount_amount' => $line['discount_amount'],
@@ -1834,6 +1865,9 @@ final class PosService
 
         if ($creditAmount > 0) {
             $this->notifyCreditSaleAdmins($tenant, $result, $customer, $creditAmount, $user);
+        }
+        if ($result['used_second_price'] ?? false) {
+            $this->notifySecondPriceSaleAdmins($tenant, $result, $user);
         }
 
         return $result;
@@ -1887,6 +1921,51 @@ final class PosService
                 'total_amount' => (float) $salePayload['total_amount'],
                 'balance_due' => (float) $salePayload['balance_due'],
                 'due_date' => $salePayload['due_date'] ?? null,
+                'recorded_by' => $user->name,
+            ],
+            $tenant->id,
+        );
+    }
+
+    /**
+     * Alert tenant admins whenever a sale charges the alternate "second
+     * price" on any line, so reduced-rate selling is never silent.
+     *
+     * @param  array<string, mixed>  $salePayload
+     */
+    private function notifySecondPriceSaleAdmins(Tenant $tenant, array $salePayload, User $user): void
+    {
+        $admins = User::query()
+            ->whereHas('memberships', fn ($query) => $query
+                ->where('tenant_id', $tenant->id)
+                ->where('status', 'active'))
+            ->whereHas('roles', fn ($query) => $query
+                ->where('user_roles.tenant_id', $tenant->id)
+                ->whereIn('roles.slug', ['business-owner', 'business-admin', 'pos-manager']))
+            ->get();
+
+        if ($admins->isEmpty()) {
+            return;
+        }
+
+        $secondPriceItems = collect($salePayload['items'] ?? [])
+            ->filter(fn (array $item): bool => ($item['price_type'] ?? 'standard') === 'second')
+            ->map(fn (array $item): string => "{$item['product_name']} × ".rtrim(rtrim(number_format((float) $item['quantity'], 3, '.', ''), '0'), '.').' @ '.number_format((float) $item['unit_price'], 2))
+            ->implode('; ');
+
+        $this->notifications->notify(
+            $admins,
+            'pos_alerts',
+            "Second price used — {$salePayload['reference']}",
+            "{$user->name} recorded sale {$salePayload['reference']} charging the second "
+                .'price on: '.$secondPriceItems.'. Review it under Sales history.',
+            [
+                'event' => 'pos_second_price_sale',
+                'sale_id' => $salePayload['id'],
+                'sale_reference' => $salePayload['reference'],
+                'items' => $secondPriceItems,
+                'total_amount' => (float) ($salePayload['total_amount'] ?? 0),
+                'currency' => $salePayload['currency'] ?? null,
                 'recorded_by' => $user->name,
             ],
             $tenant->id,
@@ -4374,6 +4453,23 @@ final class PosService
         return null;
     }
 
+    /**
+     * The optional second selling price configured on a variant. Unlike the
+     * primary price it is not activity-scoped — it is a single alternate tier
+     * the cashier can choose per line.
+     */
+    private function configuredSecondPrice(ProductVariant $variant): ?float
+    {
+        foreach (['second_price', 'second_selling_price'] as $key) {
+            $raw = $variant->attributes[$key] ?? null;
+            if (is_numeric($raw) && is_finite((float) $raw) && (float) $raw > 0) {
+                return round((float) $raw, 2);
+            }
+        }
+
+        return null;
+    }
+
     private function saleBarcode(ProductVariant $variant, ?string $requestedBarcode): ?string
     {
         if ($requestedBarcode !== null && $requestedBarcode !== '') {
@@ -4675,6 +4771,9 @@ final class PosService
             'profile_context' => $sale->profile_context ?? null,
             'discount_request_id' => $sale->discountRequest?->uuid,
             'discount_reason' => $sale->discount_reason,
+            'used_second_price' => $sale->items->contains(
+                fn (PosSaleItem $item): bool => ($item->price_type ?? 'standard') === 'second',
+            ),
             'created_at' => $sale->created_at?->toIso8601String(),
             'items' => $sale->items->map(fn (PosSaleItem $item) => [
                 'id' => $item->uuid,
@@ -4691,6 +4790,7 @@ final class PosService
                         : ($item->variant?->product?->cost_price !== null ? (float) $item->variant->product->cost_price : null))
                     : null,
                 'price_overridden' => (bool) ($item->price_overridden ?? false),
+                'price_type' => $item->price_type ?? 'standard',
                 'line_total' => (float) $item->line_total,
                 'tax_amount' => (float) $item->tax_amount,
                 'discount_amount' => (float) $item->discount_amount,

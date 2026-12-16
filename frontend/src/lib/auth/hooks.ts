@@ -1226,6 +1226,7 @@ export interface ProductInput {
   discount_percent?: number | null;
   max_discount_percent?: number | null;
   selling_price?: number | null;
+  second_price?: number | null;
   attributes?: Record<string, unknown> | null;
   activities?: Array<{
     id: string;

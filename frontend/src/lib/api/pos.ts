@@ -95,6 +95,7 @@ export const posSaleItemSchema = z.object({
   unit_price: z.number(),
   cost_price: z.number().nullable().default(null),
   price_overridden: z.boolean().default(false),
+  price_type: z.enum(["standard", "second"]).default("standard"),
   line_total: z.number(),
   tax_amount: z.number(),
   discount_amount: z.number(),
@@ -157,6 +158,7 @@ export const posSaleSchema = z.object({
   profile_context: z.record(z.string(), z.unknown()).nullable().optional(),
   discount_request_id: nullableString,
   discount_reason: nullableString,
+  used_second_price: z.boolean().default(false),
   mpesa: z
     .object({
       status: z.string(),
@@ -201,6 +203,7 @@ export const posProductVariantSchema = z.object({
     .default([]),
   barcode: nullableString,
   selling_price: z.number().nullable(),
+  second_price: z.number().nullable().default(null),
 });
 export type PosProductVariant = z.infer<typeof posProductVariantSchema>;
 
@@ -545,6 +548,7 @@ export const createSaleItemInputSchema = z.object({
   options: z.array(z.string().max(80)).max(30).optional(),
   tax_amount: z.number().min(0).optional(),
   discount_amount: z.number().min(0).optional(),
+  price_type: z.enum(["standard", "second"]).optional(),
 });
 export type CreateSaleItemInput = z.infer<typeof createSaleItemInputSchema>;
 
@@ -581,6 +585,7 @@ export const externalSaleItemInputSchema = z.object({
   quantity: z.number().positive("Quantity must be greater than zero"),
   unit_price: z.number().positive().optional(),
   discount_amount: z.number().min(0).optional(),
+  price_type: z.enum(["standard", "second"]).optional(),
 });
 export type ExternalSaleItemInput = z.infer<typeof externalSaleItemInputSchema>;
 

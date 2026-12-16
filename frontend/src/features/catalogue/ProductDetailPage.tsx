@@ -172,6 +172,10 @@ function EditProductForm({
       product.selling_price !== undefined && product.selling_price !== null
         ? String(product.selling_price)
         : "",
+    second_price:
+      product.second_price !== undefined && product.second_price !== null
+        ? String(product.second_price)
+        : "",
   });
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -225,6 +229,7 @@ function EditProductForm({
           discount_percent: values.discount_percent ? Number(values.discount_percent) : 0,
           max_discount_percent: values.max_discount_percent ? Number(values.max_discount_percent) : null,
           selling_price: values.selling_price ? Number(values.selling_price) : null,
+          second_price: values.second_price ? Number(values.second_price) : null,
         },
       },
       {
@@ -387,6 +392,29 @@ function EditProductForm({
                 values.selling_price !== "" &&
                 values.cost_price !== "" &&
                 atOrBelowCostPrice(Number(values.selling_price), Number(values.cost_price))
+                  ? "danger"
+                  : "default"
+              }
+            />
+            <Field
+              label="Second price (KSh)"
+              name="edit_second_price"
+              type="number"
+              min="0"
+              step="any"
+              value={values.second_price}
+              onChange={(e) => set("second_price", e.target.value)}
+              hint={
+                values.second_price !== "" &&
+                values.cost_price !== "" &&
+                atOrBelowCostPrice(Number(values.second_price), Number(values.cost_price))
+                  ? "At or below cost price — zero or negative margin."
+                  : "Optional alternate price cashiers can choose per sale — sales are recorded and reported to admins"
+              }
+              hintTone={
+                values.second_price !== "" &&
+                values.cost_price !== "" &&
+                atOrBelowCostPrice(Number(values.second_price), Number(values.cost_price))
                   ? "danger"
                   : "default"
               }

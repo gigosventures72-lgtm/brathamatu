@@ -649,6 +649,7 @@ export function PosSalesHistoryPage() {
                           {sale.channel ?? (sale.source === "external" ? "External" : "POS")}
                         </span>
                         {sale.source === "external" && <Badge tone="gray">external</Badge>}
+                        {sale.used_second_price && <Badge tone="blue">2nd price</Badge>}
                       </div>
                     </td>
                     <td className="px-4 py-3">{formatMoney(sale.total_amount, sale.currency)}</td>
@@ -764,6 +765,7 @@ export function PosSalesHistoryPage() {
                       {detail.payment_status.replaceAll("_", " ")}
                     </Badge>
                   )}
+                  {detail.used_second_price && <Badge tone="blue">2nd price used</Badge>}
                 </>
               )}
             </DialogTitle>
@@ -873,6 +875,9 @@ export function PosSalesHistoryPage() {
                       </td>
                       <td className="px-4 py-2">
                         {money(item.unit_price)}
+                        {item.price_type === "second" && (
+                          <div className="text-xs font-semibold text-indigo-600">2nd price</div>
+                        )}
                         {item.price_overridden && (
                           <div className="text-xs text-ws-faint">price edited</div>
                         )}

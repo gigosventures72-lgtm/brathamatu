@@ -212,6 +212,7 @@ final class ProductController extends Controller
             'discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'max_discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'selling_price' => ['nullable', 'numeric', 'gt:0'],
+            'second_price' => ['nullable', 'numeric', 'gt:0'],
             'attributes' => ['nullable', 'array'],
             'pos_options' => ['sometimes', 'array', 'max:30'],
             'pos_options.*.id' => ['required', 'string', 'max:80', 'regex:/^[a-z0-9][a-z0-9_-]*$/', 'distinct'],
@@ -295,6 +296,7 @@ final class ProductController extends Controller
                 'attributes' => array_merge(
                     $data['attributes'] ?? [],
                     isset($data['selling_price']) ? ['retail_price' => (float) $data['selling_price']] : [],
+                    isset($data['second_price']) ? ['second_price' => round((float) $data['second_price'], 2)] : [],
                 ),
                 'status' => ($data['status'] ?? 'active') === 'discontinued' ? 'inactive' : ($data['status'] ?? 'active'),
             ]);
@@ -359,6 +361,7 @@ final class ProductController extends Controller
             'discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'max_discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'selling_price' => ['nullable', 'numeric', 'gt:0'],
+            'second_price' => ['nullable', 'numeric', 'gt:0'],
             'attributes' => ['nullable', 'array'],
             'pos_options' => ['sometimes', 'array', 'max:30'],
             'pos_options.*.id' => ['required', 'string', 'max:80', 'regex:/^[a-z0-9][a-z0-9_-]*$/', 'distinct'],
@@ -425,6 +428,14 @@ final class ProductController extends Controller
                             $incomingAttributes[$priceKey] = $existingAttributes[$priceKey];
                         }
                     }
+                    // The second price is editable: keep the stored value only
+                    // when the client did not resend it inside attributes.
+                    if (
+                        array_key_exists('second_price', $existingAttributes)
+                        && ! array_key_exists('second_price', $incomingAttributes)
+                    ) {
+                        $incomingAttributes['second_price'] = $existingAttributes['second_price'];
+                    }
                     $variantChanges['attributes'] = $incomingAttributes;
                 }
                 if (! empty($data['base_unit'])) {
@@ -472,6 +483,19 @@ final class ProductController extends Controller
                         is_array($variantChanges['attributes'] ?? null) ? $variantChanges['attributes'] : $existingAttributes,
                         ['retail_price' => $requestedPrice],
                     );
+                }
+
+                // The second price is the one price admins can set, change or
+                // clear after creation — it is the alternate till price tier.
+                if (array_key_exists('second_price', $data)) {
+                    $attributes = $variantChanges['attributes']
+                        ?? ($variant->attributes ?? []);
+                    if ($data['second_price'] === null) {
+                        unset($attributes['second_price']);
+                    } else {
+                        $attributes['second_price'] = round((float) $data['second_price'], 2);
+                    }
+                    $variantChanges['attributes'] = $attributes;
                 }
 
                 if ($variantChanges !== []) {
@@ -643,6 +667,7 @@ final class ProductController extends Controller
             'reorder_level' => ['nullable', 'numeric', 'min:0'],
             'cost_price' => ['nullable', 'numeric', 'min:0'],
             'selling_price' => ['required', 'numeric', 'gt:0'],
+            'second_price' => ['nullable', 'numeric', 'gt:0'],
             'barcode' => ['nullable', 'string', 'max:80', Rule::unique('product_barcodes', 'barcode')->where('tenant_id', $tenant->id)],
             'barcode_type' => ['nullable', Rule::in(['ean13', 'upc', 'code128', 'internal'])],
             'generate_barcode' => ['nullable', 'boolean'],
@@ -675,6 +700,9 @@ final class ProductController extends Controller
             $attributes = ['retail_price' => (float) $data['selling_price']];
             if (isset($data['cost_price'])) {
                 $attributes['cost_price'] = (float) $data['cost_price'];
+            }
+            if (isset($data['second_price'])) {
+                $attributes['second_price'] = round((float) $data['second_price'], 2);
             }
 
             $variant = ProductVariant::create([
@@ -875,6 +903,7 @@ final class ProductController extends Controller
             'packaging_factor' => $primary?->packaging_factor !== null ? (float) $primary->packaging_factor : null,
             'reorder_level' => $primary?->reorder_level !== null ? (float) $primary->reorder_level : null,
             'selling_price' => $this->configuredSellingPrice($primary),
+            'second_price' => $this->configuredSecondPrice($primary),
             'activities' => $product->activities->map(fn ($activity): array => [
                 'id' => $activity->uuid,
                 'name' => $activity->name,
@@ -1019,6 +1048,18 @@ final class ProductController extends Controller
     private function configuredSellingPrice(?ProductVariant $variant): ?float
     {
         foreach (['retail_price', 'selling_price', 'unit_price', 'price'] as $key) {
+            $price = $variant?->attributes[$key] ?? null;
+            if (is_numeric($price) && is_finite((float) $price) && (float) $price > 0) {
+                return round((float) $price, 2);
+            }
+        }
+
+        return null;
+    }
+
+    private function configuredSecondPrice(?ProductVariant $variant): ?float
+    {
+        foreach (['second_price', 'second_selling_price'] as $key) {
             $price = $variant?->attributes[$key] ?? null;
             if (is_numeric($price) && is_finite((float) $price) && (float) $price > 0) {
                 return round((float) $price, 2);

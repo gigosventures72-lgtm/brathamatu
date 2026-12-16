@@ -43,6 +43,7 @@ final class CatalogueImportProcessor
         'discount_percent' => 'Product discount (%)',
         'max_discount_percent' => 'Max discount limit (%)',
         'selling_price' => 'Selling price',
+        'second_price' => 'Second price',
         'quantity' => 'Opening stock quantity (base units)',
     ];
 
@@ -66,6 +67,7 @@ final class CatalogueImportProcessor
         'discount_percent' => ['product discount', 'discount %', 'discount percent', 'discount', 'promo discount'],
         'max_discount_percent' => ['max discount', 'discount limit', 'maximum discount', 'max discount %', 'discount cap', 'staff discount limit'],
         'selling_price' => ['selling price', 'sale price', 'sales price', 'retail price', 'unit price', 'price', 'selling', 'retail'],
+        'second_price' => ['second price', 'second selling price', 'alternate price', 'alt price', 'price 2', 'wholesale price', 'bulk price'],
         'quantity' => ['quantity', 'opening stock', 'opening stock quantity', 'opening quantity', 'stock quantity', 'qty', 'on hand', 'on-hand quantity', 'initial stock'],
     ];
 
@@ -496,9 +498,13 @@ final class CatalogueImportProcessor
                         ->first();
 
                     $sellingPrice = $this->value($data, $mapping, 'selling_price');
+                    $secondPrice = $this->value($data, $mapping, 'second_price');
                     $variantAttributes = $subcategoryName !== '' ? ['subcategory' => $subcategoryName] : [];
                     if (is_numeric($sellingPrice) && (float) $sellingPrice > 0) {
                         $variantAttributes['retail_price'] = round((float) $sellingPrice, 2);
+                    }
+                    if (is_numeric($secondPrice) && (float) $secondPrice > 0) {
+                        $variantAttributes['second_price'] = round((float) $secondPrice, 2);
                     }
 
                     if ($variant === null) {
@@ -788,6 +794,11 @@ final class CatalogueImportProcessor
         $selling = $this->value($data, $mapping, 'selling_price');
         if ($selling !== '' && (! is_numeric($selling) || (float) $selling <= 0)) {
             $errors[] = 'Selling price must be a positive number.';
+        }
+
+        $second = $this->value($data, $mapping, 'second_price');
+        if ($second !== '' && (! is_numeric($second) || (float) $second <= 0)) {
+            $errors[] = 'Second price must be a positive number.';
         }
 
         $quantity = $this->value($data, $mapping, 'quantity');

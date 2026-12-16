@@ -30,6 +30,7 @@ function makeProduct(id: string, name: string, barcode?: string): PosProduct {
         barcodes: barcode ? [{ id: `${id}-bc`, barcode, type: "ean13", is_primary: true }] : [],
         barcode: barcode ?? null,
         selling_price: 100,
+        second_price: null,
       },
     ],
   };

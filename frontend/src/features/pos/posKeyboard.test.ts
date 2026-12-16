@@ -195,6 +195,7 @@ function makeProduct(overrides: Partial<PosProduct> = {}): PosProduct {
         barcodes: [{ id: "bc-1", barcode: "6001234000017", type: "ean13", is_primary: true }],
         barcode: "6001234000017",
         selling_price: 70,
+        second_price: null,
       },
     ],
     ...overrides,
