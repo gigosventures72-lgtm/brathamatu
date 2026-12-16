@@ -39,6 +39,7 @@ import {
 } from "../../lib/documents/document";
 import { formatDateTime, formatMoney, formatStatusLabel } from "../../lib/formatting";
 import { usePosPurchases, usePosReturns, usePosSales, usePosTransfers } from "../../lib/pos/hooks";
+import { MPESA_CHANNEL_LABELS } from "./MpesaChannelSelect";
 
 type DocKind = "invoice" | "purchase-order" | "goods-received" | "return-note" | "stock-transfer";
 type DocAction = "print" | "download" | "share";
@@ -182,7 +183,7 @@ export function PosDocumentsPage() {
         },
       ],
       payments: detail.payments.map((payment) => ({
-        label: `${paymentLabel(payment.method)}${payment.collection_type === "credit_collection" ? " · credit collection" : ""}${payment.reference ? ` · ${payment.reference}` : ""}`,
+        label: `${paymentLabel(payment.method)}${payment.method === "mpesa" && payment.mpesa_channel ? ` · ${MPESA_CHANNEL_LABELS[payment.mpesa_channel]}` : ""}${payment.collection_type === "credit_collection" ? " · credit collection" : ""}${payment.reference ? ` · ${payment.reference}` : ""}`,
         value: formatMoney(payment.amount, detail.currency),
       })),
       notes: detail.notes ?? null,

@@ -51,6 +51,9 @@ final class PosMpesaService
             ->where('sale_id', $sale->id)
             ->where('method', 'mpesa')
             ->where('status', 'recorded')
+            ->where(fn ($query) => $query
+                ->whereNull('mpesa_channel')
+                ->orWhere('mpesa_channel', 'stk'))
             ->get();
 
         if ($tenders->isEmpty() || ! $this->isConfigured($sale)) {

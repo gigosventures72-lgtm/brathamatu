@@ -1218,6 +1218,7 @@ final class PosService
                 'sale_id' => $sale->id,
                 'activity_id' => $activity?->id,
                 'method' => $payment['method'],
+                'mpesa_channel' => $payment['mpesa_channel'] ?? null,
                 'amount' => $payment['amount'],
                 'reference' => $payment['reference'],
                 'user_id' => $user->id,
@@ -1413,6 +1414,9 @@ final class PosService
                 'method' => $payment['method'],
                 'amount' => round((float) $payment['amount'], 2),
                 'reference' => $payment['reference'] ?? null,
+                'mpesa_channel' => $payment['method'] === 'mpesa'
+                    ? ($this->mpesaChannel($payment['mpesa_channel'] ?? null) ?? 'stk')
+                    : null,
             ], $providedPayments);
             $paidCents = array_sum(array_map(
                 fn (array $payment): int => (int) round($payment['amount'] * 100),
@@ -1470,8 +1474,26 @@ final class PosService
             $method,
             $tendered,
             $method === 'cash' ? round(($tendered ?? 0) - $totalAmount, 2) : 0.0,
-            [['method' => $method, 'amount' => $totalAmount, 'reference' => null]],
+            [[
+                'method' => $method,
+                'amount' => $totalAmount,
+                'reference' => $method === 'mpesa'
+                    ? $this->blankToNull($data['mpesa_reference'] ?? null)
+                    : null,
+                'mpesa_channel' => $method === 'mpesa'
+                    ? ($this->mpesaChannel($data['mpesa_channel'] ?? null) ?? 'stk')
+                    : null,
+            ]],
         ];
+    }
+
+    /**
+     * Normalise an M-Pesa tender channel. Only the three supported channels
+     * are kept; anything else falls back to the caller's default.
+     */
+    private function mpesaChannel(mixed $channel): ?string
+    {
+        return in_array($channel, ['stk', 'paybill', 'till'], true) ? $channel : null;
     }
 
     /**
@@ -1842,6 +1864,7 @@ final class PosService
                     'sale_id' => $sale->id,
                     'activity_id' => $activity?->id,
                     'method' => $payment['method'],
+                    'mpesa_channel' => $payment['mpesa_channel'] ?? null,
                     'amount' => $payment['amount'],
                     'reference' => $payment['reference'],
                     'user_id' => $user->id,
@@ -2133,6 +2156,7 @@ final class PosService
                     'amount' => round((float) ($payment['amount'] ?? 0), 2),
                     'reference' => $payment['reference'] ?? null,
                     'phone' => $payment['phone'] ?? null,
+                    'mpesa_channel' => $payment['mpesa_channel'] ?? null,
                 ];
             }
         } else {
@@ -2141,6 +2165,7 @@ final class PosService
                 'amount' => round((float) ($data['amount'] ?? 0), 2),
                 'reference' => $data['reference'] ?? null,
                 'phone' => $data['phone'] ?? null,
+                'mpesa_channel' => $data['mpesa_channel'] ?? null,
             ];
         }
 
@@ -2241,6 +2266,9 @@ final class PosService
                 'customer_id' => $customer?->id,
                 'activity_id' => $target->activity_id,
                 'method' => $method,
+                'mpesa_channel' => $method === 'mpesa'
+                    ? ($this->mpesaChannel($data['mpesa_channel'] ?? null) ?? 'stk')
+                    : null,
                 'collection_type' => 'credit_collection',
                 'amount' => $portion,
                 'reference' => $this->blankToNull($data['reference'] ?? null),
@@ -2265,6 +2293,9 @@ final class PosService
                     'sale_id' => $prioritySale?->id,
                     'activity_id' => $prioritySale?->activity_id,
                     'method' => $method,
+                    'mpesa_channel' => $method === 'mpesa'
+                        ? ($this->mpesaChannel($data['mpesa_channel'] ?? null) ?? 'stk')
+                        : null,
                     'collection_type' => 'credit_collection',
                     'amount' => $remaining,
                     'reference' => $this->blankToNull($data['reference'] ?? null),
@@ -2280,6 +2311,9 @@ final class PosService
                     'customer_id' => $customer->id,
                     'activity_id' => null,
                     'method' => $method,
+                    'mpesa_channel' => $method === 'mpesa'
+                        ? ($this->mpesaChannel($data['mpesa_channel'] ?? null) ?? 'stk')
+                        : null,
                     'collection_type' => 'credit_collection',
                     'amount' => $remaining,
                     'reference' => $this->blankToNull($data['reference'] ?? null),
@@ -3716,6 +3750,7 @@ final class PosService
                 'sale_id' => $payment->sale?->uuid,
                 'sale_reference' => $payment->sale?->reference,
                 'method' => $payment->method,
+                'mpesa_channel' => $payment->mpesa_channel,
                 'collection_type' => $payment->collection_type,
                 'amount' => (float) $payment->amount,
                 'reference' => $payment->reference,
@@ -4699,6 +4734,8 @@ final class PosService
             'configured' => $configured,
             'environment' => $settings?->environment ?? 'sandbox',
             'transaction_type' => $settings?->transaction_type ?? 'CustomerPayBillOnline',
+            'shortcode' => $settings?->shortcode,
+            'account_reference' => $settings?->account_reference,
         ];
     }
 
@@ -4829,6 +4866,7 @@ final class PosService
             'payments' => $sale->payments->map(fn (PosSalePayment $payment) => [
                 'id' => $payment->uuid,
                 'method' => $payment->method,
+                'mpesa_channel' => $payment->mpesa_channel,
                 'collection_type' => $payment->collection_type,
                 'amount' => (float) $payment->amount,
                 'reference' => $payment->reference,

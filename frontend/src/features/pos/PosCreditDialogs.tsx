@@ -19,6 +19,11 @@ import {
   useRecordPosCustomerPayment,
   useRecordPosSalePayment,
 } from "../../lib/pos/hooks";
+import {
+  MpesaChannelSelect,
+  useMpesaChannelInfo,
+  type MpesaChannel,
+} from "./MpesaChannelSelect";
 
 function errorText(error: unknown, fallback: string): string {
   return error instanceof ApiError ? error.message : fallback;
@@ -178,8 +183,11 @@ export function NewCreditSaleDialog({
   const [taxAmount, setTaxAmount] = useState("");
   const [paymentMode, setPaymentMode] = useState<PaymentMode>("credit");
   const [paidMethod, setPaidMethod] = useState<"cash" | "mpesa" | "card">("cash");
+  const [paidMpesaChannel, setPaidMpesaChannel] = useState<MpesaChannel>("stk");
+  const [paidMpesaReference, setPaidMpesaReference] = useState("");
   const [paidAmount, setPaidAmount] = useState("");
   const [cashTendered, setCashTendered] = useState("");
+  const mpesaInfo = useMpesaChannelInfo(tenantId);
   const [lines, setLines] = useState<CartLine[]>([]);
   const [error, setError] = useState<string | null>(null);
 
@@ -317,7 +325,16 @@ export function NewCreditSaleDialog({
         payment_method: "mixed",
         customer_id: customerId || undefined,
         payments: [
-          { method: paidMethod, amount: paid },
+          {
+            method: paidMethod,
+            amount: paid,
+            ...(paidMethod === "mpesa"
+              ? {
+                  mpesa_channel: paidMpesaChannel,
+                  reference: paidMpesaReference.trim() || undefined,
+                }
+              : {}),
+          },
           { method: "credit" as const, amount: creditPortion },
         ],
         items,
@@ -328,6 +345,11 @@ export function NewCreditSaleDialog({
         customer_id: customerId || undefined,
         items,
       };
+      if (paidMethod === "mpesa") {
+        payload.mpesa_channel = paidMpesaChannel;
+        payload.mpesa_reference =
+          paidMpesaChannel !== "stk" ? paidMpesaReference.trim() || undefined : undefined;
+      }
       if (paidMethod === "cash") {
         const tendered = Number(cashTendered);
         payload.cash_tendered = Number.isFinite(tendered) && tendered >= total ? tendered : total;
@@ -576,6 +598,27 @@ export function NewCreditSaleDialog({
               </Select>
             )}
 
+            {(paymentMode === "part" || paymentMode === "paid") && paidMethod === "mpesa" && (
+              <>
+                <MpesaChannelSelect
+                  value={paidMpesaChannel}
+                  onChange={setPaidMpesaChannel}
+                  info={mpesaInfo}
+                  name="paid_mpesa_channel"
+                  stkHint="Recorded as an STK payment — no prompt is sent from this screen."
+                />
+                {paidMpesaChannel !== "stk" && (
+                  <Field
+                    label="M-Pesa confirmation code"
+                    name="paid_mpesa_reference"
+                    value={paidMpesaReference}
+                    onChange={(event) => setPaidMpesaReference(event.target.value)}
+                    placeholder="e.g. QGH7X2KM4P"
+                  />
+                )}
+              </>
+            )}
+
             {paymentMode === "part" && (
               <Field
                 label="Amount paid now"
@@ -684,10 +727,12 @@ export function CollectPaymentDialog({
 }) {
   const recordPayment = useRecordPosSalePayment(tenantId);
   const [method, setMethod] = useState<"cash" | "mpesa" | "card">("cash");
+  const [mpesaChannel, setMpesaChannel] = useState<MpesaChannel>("stk");
   const [amount, setAmount] = useState("");
   const [reference, setReference] = useState("");
   const [phone, setPhone] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const mpesaInfo = useMpesaChannelInfo(tenantId);
 
   const balance = sale?.balance_due ?? 0;
 
@@ -706,7 +751,8 @@ export function CollectPaymentDialog({
           method,
           amount: Math.round(value * 100) / 100,
           reference: reference.trim() || undefined,
-          phone: method === "mpesa" ? phone.trim() || undefined : undefined,
+          phone: method === "mpesa" && mpesaChannel === "stk" ? phone.trim() || undefined : undefined,
+          mpesa_channel: method === "mpesa" ? mpesaChannel : undefined,
         },
       },
       {
@@ -785,6 +831,15 @@ export function CollectPaymentDialog({
               hint="Amounts above the balance become credit on the customer's account."
             />
             {method === "mpesa" && (
+              <MpesaChannelSelect
+                value={mpesaChannel}
+                onChange={setMpesaChannel}
+                info={mpesaInfo}
+                name="collect_mpesa_channel"
+                stkHint="Recorded as an STK payment — no prompt is sent from this screen."
+              />
+            )}
+            {method === "mpesa" && mpesaChannel === "stk" && (
               <Field
                 label="M-Pesa phone"
                 name="phone"
@@ -836,17 +891,25 @@ export function RecordCustomerPaymentDialog({
   const recordPayment = useRecordPosCustomerPayment(tenantId);
   const [pickedCustomer, setPickedCustomer] = useState<PosCustomer | null>(null);
   const [method, setMethod] = useState<"cash" | "mpesa" | "card" | "mixed">("cash");
+  const [mpesaChannel, setMpesaChannel] = useState<MpesaChannel>("stk");
   const [amount, setAmount] = useState("");
   const [reference, setReference] = useState("");
   const [phone, setPhone] = useState("");
   const [split, setSplit] = useState<
-    Array<{ method: "cash" | "mpesa" | "card"; amount: string; reference: string; phone: string }>
+    Array<{
+      method: "cash" | "mpesa" | "card";
+      amount: string;
+      reference: string;
+      phone: string;
+      mpesa_channel: MpesaChannel;
+    }>
   >([
-    { method: "cash", amount: "", reference: "", phone: "" },
-    { method: "mpesa", amount: "", reference: "", phone: "" },
+    { method: "cash", amount: "", reference: "", phone: "", mpesa_channel: "stk" },
+    { method: "mpesa", amount: "", reference: "", phone: "", mpesa_channel: "stk" },
   ]);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
+  const mpesaInfo = useMpesaChannelInfo(tenantId);
 
   const activeCustomer = customer ?? pickedCustomer;
 
@@ -864,13 +927,20 @@ export function RecordCustomerPaymentDialog({
     }
 
     let input:
-      | { method: "cash" | "mpesa" | "card"; amount: number; reference?: string; phone?: string }
+      | {
+          method: "cash" | "mpesa" | "card";
+          amount: number;
+          reference?: string;
+          phone?: string;
+          mpesa_channel?: MpesaChannel;
+        }
       | {
           payments: Array<{
             method: "cash" | "mpesa" | "card";
             amount: number;
             reference?: string;
             phone?: string;
+            mpesa_channel?: MpesaChannel;
           }>;
         };
     if (method === "mixed") {
@@ -878,7 +948,11 @@ export function RecordCustomerPaymentDialog({
         method: row.method,
         amount: Math.round(Number(row.amount || 0) * 100) / 100,
         reference: row.reference.trim() || undefined,
-        phone: row.method === "mpesa" ? row.phone.trim() || undefined : undefined,
+        phone:
+          row.method === "mpesa" && row.mpesa_channel === "stk"
+            ? row.phone.trim() || undefined
+            : undefined,
+        mpesa_channel: row.method === "mpesa" ? row.mpesa_channel : undefined,
       }));
       if (tenders.some((tender) => !Number.isFinite(tender.amount) || tender.amount <= 0)) {
         setError("Enter an amount greater than zero for every split tender.");
@@ -901,7 +975,9 @@ export function RecordCustomerPaymentDialog({
         method,
         amount: Math.round(value * 100) / 100,
         reference: reference.trim() || undefined,
-        phone: method === "mpesa" ? phone.trim() || undefined : undefined,
+        phone:
+          method === "mpesa" && mpesaChannel === "stk" ? phone.trim() || undefined : undefined,
+        mpesa_channel: method === "mpesa" ? mpesaChannel : undefined,
       };
     }
 
@@ -991,7 +1067,7 @@ export function RecordCustomerPaymentDialog({
                 onClick={() =>
                   setSplit((current) => [
                     ...current,
-                    { method: "card", amount: "", reference: "", phone: "" },
+                    { method: "card", amount: "", reference: "", phone: "", mpesa_channel: "stk" },
                   ])
                 }
               >
@@ -1054,6 +1130,22 @@ export function RecordCustomerPaymentDialog({
                   placeholder="Optional"
                 />
                 {row.method === "mpesa" && (
+                  <MpesaChannelSelect
+                    label={`M-Pesa channel ${index + 1}`}
+                    name={`split_mpesa_channel_${index}`}
+                    value={row.mpesa_channel}
+                    info={mpesaInfo}
+                    stkHint="Recorded as an STK payment — no prompt is sent from this screen."
+                    onChange={(channel) =>
+                      setSplit((current) =>
+                        current.map((item, position) =>
+                          position === index ? { ...item, mpesa_channel: channel } : item,
+                        ),
+                      )
+                    }
+                  />
+                )}
+                {row.method === "mpesa" && row.mpesa_channel === "stk" && (
                   <Field
                     label={`M-Pesa phone ${index + 1}`}
                     name={`split_phone_${index}`}
@@ -1091,6 +1183,15 @@ export function RecordCustomerPaymentDialog({
         ) : (
           <>
             {method === "mpesa" && (
+              <MpesaChannelSelect
+                value={mpesaChannel}
+                onChange={setMpesaChannel}
+                info={mpesaInfo}
+                name="customer_payment_mpesa_channel"
+                stkHint="Recorded as an STK payment — no prompt is sent from this screen."
+              />
+            )}
+            {method === "mpesa" && mpesaChannel === "stk" && (
               <Field
                 label="M-Pesa phone"
                 name="customer_payment_phone"

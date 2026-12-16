@@ -205,10 +205,13 @@ final class PosController extends Controller
             'payment_method' => ['sometimes', 'string', 'in:cash,mpesa,card,mixed'],
             'cash_tendered' => ['nullable', 'numeric', 'min:0'],
             'mpesa_phone' => ['nullable', 'string', 'max:30'],
+            'mpesa_channel' => ['nullable', 'string', Rule::in(['stk', 'paybill', 'till'])],
+            'mpesa_reference' => ['nullable', 'string', 'max:100'],
             'payments' => ['required_if:payment_method,mixed', 'array', 'min:2'],
             'payments.*.method' => ['required_with:payments', 'string', 'in:cash,mpesa,card'],
             'payments.*.amount' => ['required_with:payments', 'numeric', 'gt:0'],
             'payments.*.reference' => ['nullable', 'string', 'max:100'],
+            'payments.*.mpesa_channel' => ['nullable', 'string', Rule::in(['stk', 'paybill', 'till'])],
             'currency' => ['sometimes', 'string', 'size:3'],
             'notes' => ['nullable', 'string', 'max:1000'],
             'profile_context' => ['sometimes', 'nullable', 'array'],
@@ -250,10 +253,13 @@ final class PosController extends Controller
             'external_reference' => ['nullable', 'string', 'max:120'],
             'payment_method' => ['required', 'string', 'in:cash,mpesa,card,mixed,credit'],
             'cash_tendered' => ['nullable', 'numeric', 'min:0'],
+            'mpesa_channel' => ['nullable', 'string', Rule::in(['stk', 'paybill', 'till'])],
+            'mpesa_reference' => ['nullable', 'string', 'max:100'],
             'payments' => ['required_if:payment_method,mixed', 'array', 'min:2'],
             'payments.*.method' => ['required_with:payments', 'string', 'in:cash,mpesa,card,credit'],
             'payments.*.amount' => ['required_with:payments', 'numeric', 'gt:0'],
             'payments.*.reference' => ['nullable', 'string', 'max:100'],
+            'payments.*.mpesa_channel' => ['nullable', 'string', Rule::in(['stk', 'paybill', 'till'])],
             'tax_amount' => ['nullable', 'numeric', 'min:0'],
             'currency' => ['sometimes', 'string', 'size:3'],
             'notes' => ['nullable', 'string', 'max:1000'],
@@ -279,6 +285,7 @@ final class PosController extends Controller
             'amount' => ['required', 'numeric', 'gt:0'],
             'reference' => ['nullable', 'string', 'max:100'],
             'phone' => ['nullable', 'string', 'max:30'],
+            'mpesa_channel' => ['nullable', 'string', Rule::in(['stk', 'paybill', 'till'])],
         ]);
 
         return ApiResponse::success($pos->recordSalePayment($tenant, $sale, $data, $request->user()));
@@ -626,11 +633,13 @@ final class PosController extends Controller
             'amount' => ['required_without:payments', 'numeric', 'gt:0'],
             'reference' => ['nullable', 'string', 'max:100'],
             'phone' => ['nullable', 'string', 'max:30'],
+            'mpesa_channel' => ['nullable', 'string', Rule::in(['stk', 'paybill', 'till'])],
             'payments' => ['nullable', 'array', 'min:2', 'max:3'],
             'payments.*.method' => ['required', 'string', 'in:cash,mpesa,card', 'distinct'],
             'payments.*.amount' => ['required', 'numeric', 'gt:0'],
             'payments.*.reference' => ['nullable', 'string', 'max:100'],
             'payments.*.phone' => ['nullable', 'string', 'max:30'],
+            'payments.*.mpesa_channel' => ['nullable', 'string', Rule::in(['stk', 'paybill', 'till'])],
         ]);
 
         return ApiResponse::success($pos->recordCustomerPayment($tenant, $customer, $data, $request->user()), 201);

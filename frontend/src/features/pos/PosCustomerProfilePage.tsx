@@ -73,6 +73,7 @@ import {
   RecordCustomerPaymentDialog,
 } from "./PosCreditDialogs";
 import { PortalAccessDialog } from "./PortalAccessDialog";
+import { MPESA_CHANNEL_LABELS } from "./MpesaChannelSelect";
 import { AdjustPointsDialog } from "./PosLoyaltyPage";
 
 function errorText(error: unknown, fallback: string): string {
@@ -405,6 +406,11 @@ export function PosCustomerProfilePage() {
                     </td>
                     <td className="px-4 py-3">
                       {PAYMENT_METHOD_LABELS[payment.method] ?? payment.method}
+                      {payment.method === "mpesa" && payment.mpesa_channel && (
+                        <span className="ml-1 text-ws-faint">
+                          · {MPESA_CHANNEL_LABELS[payment.mpesa_channel]}
+                        </span>
+                      )}
                       {payment.collection_type === "credit_collection" && (
                         <span className="ml-2">
                           <Badge tone="blue">credit collection</Badge>

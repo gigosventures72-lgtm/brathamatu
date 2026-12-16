@@ -52,6 +52,7 @@ import {
   RecordCustomerPaymentDialog,
 } from "./PosCreditDialogs";
 import { SaleReceiptActions } from "./PosCustomerProfilePage";
+import { MPESA_CHANNEL_LABELS } from "./MpesaChannelSelect";
 
 const PER_PAGE = 50;
 
@@ -919,6 +920,9 @@ export function PosSalesHistoryPage() {
                         <li key={payment.id} className="flex items-start justify-between gap-3">
                           <span className="min-w-0 break-words">
                             {paymentLabel(payment.method)}
+                            {payment.method === "mpesa" && payment.mpesa_channel
+                              ? ` · ${MPESA_CHANNEL_LABELS[payment.mpesa_channel]}`
+                              : ""}
                             {payment.collection_type === "credit_collection"
                               ? " · credit collection"
                               : ""}

@@ -49,6 +49,8 @@ export const posTerminalSchema = z.object({
       configured: z.boolean(),
       environment: z.string(),
       transaction_type: z.string(),
+      shortcode: nullableString.optional(),
+      account_reference: nullableString.optional(),
     })
     .optional(),
   current_shift: z
@@ -106,6 +108,7 @@ export type PosSaleItem = z.infer<typeof posSaleItemSchema>;
 export const posSalePaymentSchema = z.object({
   id: z.string(),
   method: z.enum(["cash", "mpesa", "card", "credit"]),
+  mpesa_channel: z.enum(["stk", "paybill", "till"]).nullable().optional(),
   collection_type: nullableString.optional(),
   amount: z.number(),
   reference: nullableString,
@@ -564,12 +567,15 @@ export const createSaleInputSchema = z.object({
   payment_method: z.enum(["cash", "mpesa", "card", "mixed"]).optional(),
   cash_tendered: z.number().min(0).optional(),
   mpesa_phone: z.string().max(30).optional(),
+  mpesa_channel: z.enum(["stk", "paybill", "till"]).optional(),
+  mpesa_reference: z.string().max(100).optional(),
   payments: z
     .array(
       z.object({
         method: z.enum(["cash", "mpesa", "card"]),
         amount: z.number().positive(),
         reference: z.string().max(100).optional(),
+        mpesa_channel: z.enum(["stk", "paybill", "till"]).optional(),
       }),
     )
     .min(2)
@@ -599,12 +605,15 @@ export const createExternalSaleInputSchema = z.object({
   external_reference: z.string().max(120).optional(),
   payment_method: z.enum(["cash", "mpesa", "card", "mixed", "credit"]).optional(),
   cash_tendered: z.number().min(0).optional(),
+  mpesa_channel: z.enum(["stk", "paybill", "till"]).optional(),
+  mpesa_reference: z.string().max(100).optional(),
   payments: z
     .array(
       z.object({
         method: z.enum(["cash", "mpesa", "card", "credit"]),
         amount: z.number().positive(),
         reference: z.string().max(100).optional(),
+        mpesa_channel: z.enum(["stk", "paybill", "till"]).optional(),
       }),
     )
     .min(2)
@@ -621,6 +630,7 @@ export const recordSalePaymentInputSchema = z.object({
   amount: z.number().positive("Amount must be greater than zero"),
   reference: z.string().max(100).optional(),
   phone: z.string().max(30).optional(),
+  mpesa_channel: z.enum(["stk", "paybill", "till"]).optional(),
 });
 export type RecordSalePaymentInput = z.infer<typeof recordSalePaymentInputSchema>;
 
@@ -629,6 +639,7 @@ export const customerPaymentTenderSchema = z.object({
   amount: z.number().positive("Each tender amount must be greater than zero"),
   reference: z.string().max(100).optional(),
   phone: z.string().max(30).optional(),
+  mpesa_channel: z.enum(["stk", "paybill", "till"]).optional(),
 });
 export type CustomerPaymentTender = z.infer<typeof customerPaymentTenderSchema>;
 
@@ -638,6 +649,7 @@ export const recordCustomerPaymentInputSchema = z
     amount: z.number().positive().optional(),
     reference: z.string().max(100).optional(),
     phone: z.string().max(30).optional(),
+    mpesa_channel: z.enum(["stk", "paybill", "till"]).optional(),
     payments: z.array(customerPaymentTenderSchema).min(2).max(3).optional(),
   })
   .refine((value) => (value.payments?.length ? true : Boolean(value.method && value.amount)), {
@@ -760,6 +772,7 @@ export const posCustomerPaymentSchema = z.object({
   sale_id: nullableString,
   sale_reference: nullableString,
   method: z.string(),
+  mpesa_channel: z.enum(["stk", "paybill", "till"]).nullable().optional(),
   collection_type: nullableString.optional(),
   amount: z.number(),
   reference: nullableString,

@@ -1002,4 +1002,79 @@ class PosCreditExternalSalesTest extends TestCase
         $this->assertSame('Sugar 1kg', $summary['analytics']['top_products'][0]['product_name']);
         $this->assertEquals(360.0, $summary['analytics']['top_products'][0]['total_amount']);
     }
+
+    public function test_mpesa_channel_is_recorded_on_tenders_across_sale_and_collection_endpoints(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variantId, 'customer' => $customerId] = $this->tenantWithProductAndCustomer();
+        $terminal = $this->openTill($tenant, $owner);
+
+        // Till sale — single M-Pesa tender via Paybill with a confirmation code.
+        $paybillSale = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                'terminal_id' => $terminal['id'],
+                'payment_method' => 'mpesa',
+                'mpesa_channel' => 'paybill',
+                'mpesa_reference' => 'QGH123ABC',
+                'items' => [['variant_id' => $variantId, 'quantity' => 1]],
+            ])
+            ->assertCreated()
+            ->json('data');
+        $this->assertSame('paybill', $paybillSale['payments'][0]['mpesa_channel']);
+        $this->assertSame('QGH123ABC', $paybillSale['payments'][0]['reference']);
+
+        // Till sale — split tender where the M-Pesa leg uses the Till channel.
+        $mixedSale = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                'terminal_id' => $terminal['id'],
+                'payment_method' => 'mixed',
+                'cash_tendered' => 70,
+                'payments' => [
+                    ['method' => 'cash', 'amount' => 70],
+                    ['method' => 'mpesa', 'amount' => 50, 'mpesa_channel' => 'till', 'reference' => 'TILL9'],
+                ],
+                'items' => [['variant_id' => $variantId, 'quantity' => 1]],
+            ])
+            ->assertCreated()
+            ->json('data');
+        $mpesaLeg = collect($mixedSale['payments'])->firstWhere('method', 'mpesa');
+        $this->assertSame('till', $mpesaLeg['mpesa_channel']);
+        $this->assertSame('TILL9', $mpesaLeg['reference']);
+
+        // Collection against a credit sale keeps the chosen channel.
+        $creditSale = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/external-sales", [
+                'customer_id' => $customerId,
+                'payment_method' => 'credit',
+                'items' => [['variant_id' => $variantId, 'quantity' => 1]],
+            ])
+            ->assertCreated()
+            ->json('data');
+
+        $collected = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales/{$creditSale['id']}/payments", [
+                'method' => 'mpesa',
+                'amount' => 120,
+                'mpesa_channel' => 'till',
+                'reference' => 'COLL-TILL',
+            ])
+            ->assertOk()
+            ->json('data');
+        $collection = collect($collected['payments'])->firstWhere('collection_type', 'credit_collection');
+        $this->assertSame('till', $collection['mpesa_channel']);
+
+        // Standalone customer payment accepts a channel on single and split tenders.
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/customers/{$customerId}/payments", [
+                'method' => 'mpesa',
+                'amount' => 50,
+                'mpesa_channel' => 'paybill',
+            ])
+            ->assertCreated();
+        $this->assertDatabaseHas('pos_sale_payments', [
+            'tenant_id' => $tenant->id,
+            'customer_id' => PosCustomer::where('uuid', $customerId)->value('id'),
+            'method' => 'mpesa',
+            'mpesa_channel' => 'paybill',
+        ]);
+    }
 }

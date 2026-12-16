@@ -88,6 +88,7 @@ import {
 } from "./posKeyboard";
 import { PosDiscountDialog, type AppliedDiscount } from "./PosDiscountDialog";
 import { ModuleGuide } from "../../components/ModuleGuide";
+import { MpesaChannelSelect, type MpesaChannel } from "./MpesaChannelSelect";
 import type { CreateSaleInput, PosCustomer, PosSale } from "../../lib/api/pos";
 import { getCheckoutOptionGuide } from "../../lib/pos/industryOptions";
 import { buildReceiptHtml } from "../../lib/documents/receipt";
@@ -128,6 +129,7 @@ interface MixedPaymentLine {
   method: "cash" | "mpesa" | "card";
   amount: string;
   reference: string;
+  mpesa_channel: MpesaChannel;
 }
 
 interface HeldOrder {
@@ -244,10 +246,12 @@ export function PosTerminalPage() {
   const [cart, setCart] = useState<CartLine[]>([]);
   const [paymentMethod, setPaymentMethod] = useState<"cash" | "mpesa" | "card" | "mixed">("cash");
   const [mpesaPhone, setMpesaPhone] = useState("");
+  const [mpesaChannel, setMpesaChannel] = useState<MpesaChannel>("stk");
+  const [mpesaReference, setMpesaReference] = useState("");
   const [cashTendered, setCashTendered] = useState("");
   const [mixedPayments, setMixedPayments] = useState<MixedPaymentLine[]>([
-    { method: "cash", amount: "", reference: "" },
-    { method: "mpesa", amount: "", reference: "" },
+    { method: "cash", amount: "", reference: "", mpesa_channel: "stk" },
+    { method: "mpesa", amount: "", reference: "", mpesa_channel: "stk" },
   ]);
   const [orderNote, setOrderNote] = useState("");
   const [showOrderNote, setShowOrderNote] = useState(false);
@@ -743,6 +747,14 @@ export function PosTerminalPage() {
       cashReceived >= cashAllocation);
   const paymentValid =
     paymentMethod === "cash" ? cashReceived >= payableTotal : mixedPaymentValid;
+  const mpesaChannelInfo = activeTerminal?.mpesa_stk
+    ? {
+        shortcode: activeTerminal.mpesa_stk.shortcode ?? null,
+        account_reference: activeTerminal.mpesa_stk.account_reference ?? null,
+        transaction_type: activeTerminal.mpesa_stk.transaction_type,
+        stk_configured: activeTerminal.mpesa_stk.configured,
+      }
+    : undefined;
   const currency = lastSale?.currency ?? "KES";
 
   const searchResults = productsQuery.data?.products ?? [];
@@ -1101,7 +1113,14 @@ export function PosTerminalPage() {
     const mpesaInvolved =
       paymentMethod === "mpesa" ||
       (paymentMethod === "mixed" && mixedPayments.some((payment) => payment.method === "mpesa"));
-    if (mpesaInvolved && mpesaPhone.trim() === "") {
+    const stkTenderUsed =
+      paymentMethod === "mpesa"
+        ? mpesaChannel === "stk"
+        : paymentMethod === "mixed" &&
+          mixedPayments.some(
+            (payment) => payment.method === "mpesa" && payment.mpesa_channel === "stk",
+          );
+    if (stkTenderUsed && mpesaPhone.trim() === "") {
       setError("Enter the customer's M-Pesa phone number to send the STK push.");
       return;
     }
@@ -1124,9 +1143,11 @@ export function PosTerminalPage() {
           : `pos-${tenantId}-${activeTerminal.id}-${Date.now()}-${Math.random().toString(36).slice(2)}`,
       payment_method: paymentMethod,
       mpesa_phone:
-        paymentMethod === "mpesa" ||
-        (paymentMethod === "mixed" && mixedPayments.some((payment) => payment.method === "mpesa"))
-          ? mpesaPhone.trim() || undefined
+        mpesaInvolved && stkTenderUsed ? mpesaPhone.trim() || undefined : undefined,
+      mpesa_channel: paymentMethod === "mpesa" ? mpesaChannel : undefined,
+      mpesa_reference:
+        paymentMethod === "mpesa" && mpesaChannel !== "stk"
+          ? mpesaReference.trim() || undefined
           : undefined,
       cash_tendered:
         paymentMethod === "cash"
@@ -1140,6 +1161,7 @@ export function PosTerminalPage() {
               method: line.method,
               amount: Number(line.amount),
               reference: line.reference.trim() || undefined,
+              mpesa_channel: line.method === "mpesa" ? line.mpesa_channel : undefined,
             }))
           : undefined,
       items: cart.map((line) => ({
@@ -1171,6 +1193,8 @@ export function PosTerminalPage() {
         }
         setCashTendered("");
         setMpesaPhone("");
+        setMpesaChannel("stk");
+        setMpesaReference("");
         setPaymentMethod("cash");
         setOrderNote("");
         setShowOrderNote(false);
@@ -1305,6 +1329,9 @@ export function PosTerminalPage() {
     setRedeemPoints("");
     setPaymentMethod("cash");
     setCashTendered("");
+    setMpesaPhone("");
+    setMpesaChannel("stk");
+    setMpesaReference("");
     setOrderNote("");
     setShowOrderNote(false);
     setCustomer(null);
@@ -3074,9 +3101,15 @@ export function PosTerminalPage() {
                   <option value="card">Card</option>
                   <option value="mixed">Mixed / split</option>
                 </Select>
-                {(paymentMethod === "mpesa" ||
-                  (paymentMethod === "mixed" &&
-                    mixedPayments.some((payment) => payment.method === "mpesa"))) && (
+                {paymentMethod === "mpesa" && (
+                  <MpesaChannelSelect
+                    value={mpesaChannel}
+                    onChange={setMpesaChannel}
+                    info={mpesaChannelInfo}
+                    name="mpesa_channel"
+                  />
+                )}
+                {paymentMethod === "mpesa" && mpesaChannel === "stk" && (
                   <Field
                     label="M-Pesa phone number"
                     name="mpesa_phone"
@@ -3088,9 +3121,18 @@ export function PosTerminalPage() {
                     hint="An STK push prompt will be sent to this number to approve the payment."
                   />
                 )}
-                {(paymentMethod === "mpesa" ||
-                  (paymentMethod === "mixed" &&
-                    mixedPayments.some((payment) => payment.method === "mpesa"))) &&
+                {paymentMethod === "mpesa" && mpesaChannel !== "stk" && (
+                  <Field
+                    label="M-Pesa confirmation code"
+                    name="mpesa_reference"
+                    value={mpesaReference}
+                    onChange={(event) => setMpesaReference(event.target.value)}
+                    placeholder="e.g. QGH7X2KM4P"
+                    hint="The code the customer receives after paying — kept for reconciliation."
+                  />
+                )}
+                {paymentMethod === "mpesa" &&
+                  mpesaChannel === "stk" &&
                   activeTerminal?.mpesa_stk?.configured === false && (
                     <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
                       M-Pesa STK is not configured for this business — the sale will be recorded
@@ -3130,7 +3172,7 @@ export function PosTerminalPage() {
                         onClick={() =>
                           setMixedPayments((current) => [
                             ...current,
-                            { method: "card", amount: "", reference: "" },
+                            { method: "card", amount: "", reference: "", mpesa_channel: "stk" },
                           ])
                         }
                       >
@@ -3189,7 +3231,27 @@ export function PosTerminalPage() {
                               ),
                             )
                           }
+                          hint={
+                            line.method === "mpesa" && line.mpesa_channel !== "stk"
+                              ? "M-Pesa confirmation code"
+                              : undefined
+                          }
                         />
+                        {line.method === "mpesa" && (
+                          <MpesaChannelSelect
+                            label={`M-Pesa channel ${index + 1}`}
+                            name={`mixed_mpesa_channel_${index}`}
+                            value={line.mpesa_channel}
+                            info={mpesaChannelInfo}
+                            onChange={(channel) =>
+                              setMixedPayments((current) =>
+                                current.map((item, row) =>
+                                  row === index ? { ...item, mpesa_channel: channel } : item,
+                                ),
+                              )
+                            }
+                          />
+                        )}
                         <Button
                           variant="danger"
                           disabled={mixedPayments.length <= 2}
@@ -3201,6 +3263,30 @@ export function PosTerminalPage() {
                         </Button>
                       </div>
                     ))}
+                    {mixedPayments.some(
+                      (line) => line.method === "mpesa" && line.mpesa_channel === "stk",
+                    ) && (
+                      <Field
+                        label="M-Pesa phone number"
+                        name="mpesa_phone"
+                        type="tel"
+                        inputMode="tel"
+                        value={mpesaPhone}
+                        onChange={(event) => setMpesaPhone(event.target.value)}
+                        placeholder="0712 345 678"
+                        hint="An STK push prompt will be sent to this number for each STK tender."
+                      />
+                    )}
+                    {mixedPayments.some(
+                      (line) => line.method === "mpesa" && line.mpesa_channel === "stk",
+                    ) &&
+                      activeTerminal?.mpesa_stk?.configured === false && (
+                        <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
+                          M-Pesa STK is not configured for this business — the sale will be
+                          recorded without an STK prompt. Ask a manager to add Daraja credentials
+                          in Settings → M-Pesa.
+                        </p>
+                      )}
                     <p className="text-xs text-slate-400">
                       Split total: {money(mixedTotalCents / 100, currency)} of{" "}
                       {money(payableTotal, currency)}.
