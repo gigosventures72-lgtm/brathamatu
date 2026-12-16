@@ -173,11 +173,15 @@ function useNavigation() {
             icon: Settings,
           },
       ]);
-    // The Point of sale section points at the back office hub, which lists
-    // every POS workspace — keeping the full link set here duplicated the
-    // same destinations in two places.
+    // The Point of sale section keeps the till and the back office hub;
+    // every other POS workspace lives inside the back office tools directory.
     const posNavItems = () =>
       add([
+        can("pos.sales.create") && {
+          to: "/pos/terminal",
+          label: "POS Terminal",
+          icon: ShoppingCart,
+        },
         canAny("pos.sales.create", "pos.manage", "pos.refund.create") && {
           to: "/pos/back-office",
           label: "Back office",
