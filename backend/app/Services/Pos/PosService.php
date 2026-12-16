@@ -1591,7 +1591,7 @@ final class PosService
      * database so tenants with large sales volumes never load the full
      * ledger into memory.
      *
-     * @param  array{status?: ?string, terminal_id?: ?string, activity_id?: ?string, source?: ?string, channel?: ?string, customer_id?: ?string, payment_status?: ?string, payment_method?: ?string, cashier?: ?string, search?: ?string, from?: ?string, to?: ?string, discount?: ?string}  $filters
+     * @param  array{status?: ?string, terminal_id?: ?string, activity_id?: ?string, source?: ?string, channel?: ?string, customer_id?: ?string, payment_status?: ?string, payment_method?: ?string, cashier?: ?string, cashier_id?: ?string, search?: ?string, from?: ?string, to?: ?string, discount?: ?string}  $filters
      * @return array{paginator: LengthAwarePaginator, stats: array{total: float, count: int, credit_total: float, returned: int, discount_total: float, discounted_count: int}}
      */
     public function listSales(Tenant $tenant, array $filters = [], int $perPage = 50, bool $includeCostProfit = true): array
@@ -1632,6 +1632,10 @@ final class PosService
 
         if (! empty($filters['cashier'])) {
             $query->whereHas('user', fn ($user) => $user->where('name', $filters['cashier']));
+        }
+
+        if (! empty($filters['cashier_id'])) {
+            $query->whereHas('user', fn ($user) => $user->where('uuid', $filters['cashier_id']));
         }
 
         $search = trim((string) ($filters['search'] ?? ''));

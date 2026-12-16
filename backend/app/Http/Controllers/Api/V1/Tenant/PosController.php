@@ -173,7 +173,7 @@ final class PosController extends Controller
             || $user->hasPermission('report.view', $tenant->id);
         $result = $pos->listSales(
             $tenant,
-            $request->only(['status', 'terminal_id', 'activity_id', 'from', 'to', 'source', 'channel', 'customer_id', 'payment_status', 'payment_method', 'cashier', 'search', 'discount']),
+            $request->only(['status', 'terminal_id', 'activity_id', 'from', 'to', 'source', 'channel', 'customer_id', 'payment_status', 'payment_method', 'cashier', 'cashier_id', 'search', 'discount']),
             $perPage,
             $includeCostProfit,
         );

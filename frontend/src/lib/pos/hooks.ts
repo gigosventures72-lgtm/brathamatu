@@ -215,6 +215,7 @@ export function usePosSales(
     payment_status?: string;
     payment_method?: string;
     cashier?: string;
+    cashier_id?: string;
     search?: string;
     discount?: string;
     page?: number;

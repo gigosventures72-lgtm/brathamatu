@@ -563,6 +563,50 @@ class PosTest extends TestCase
             ->assertJsonPath('data.profit_amount', 20);
     }
 
+    public function test_sales_history_can_be_filtered_to_a_single_cashier_by_user_uuid(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variantId] = $this->tenantWithProduct();
+        StockLocation::create(['tenant_id' => $tenant->id, 'name' => 'Shop floor']);
+        $terminal = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals", ['name' => 'Till 1'])
+            ->assertCreated()
+            ->json('data');
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals/{$terminal['id']}/shifts/open", [])
+            ->assertCreated();
+
+        $cashier = $this->memberOf($tenant, 'pos-cashier');
+        $payload = [
+            'terminal_id' => $terminal['id'],
+            'items' => [['variant_id' => $variantId, 'quantity' => 1]],
+        ];
+        $ownerSale = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", $payload)
+            ->assertCreated()
+            ->json('data.id');
+        $cashierSale = $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", $payload)
+            ->assertCreated()
+            ->json('data.id');
+
+        $this->as($cashier, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/sales?cashier_id={$cashier->uuid}")
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $cashierSale);
+
+        $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/sales?cashier_id={$owner->uuid}")
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $ownerSale);
+
+        $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/sales?cashier_id=".str()->ulid())
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+    }
+
     public function test_sale_fails_explicitly_when_catalogue_selling_price_is_not_configured(): void
     {
         ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variantId] = $this->tenantWithProduct();

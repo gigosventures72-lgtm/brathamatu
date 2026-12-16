@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { requireAuth } from "@/app/routeGuards";
 import { AppShell } from "@/components/AppShell";
-import { RequireTenant } from "@/components/Guards";
+import { RequireNotPosCashier, RequireTenant } from "@/components/Guards";
 import { ProductDetailPage } from "@/features/catalogue/ProductDetailPage";
 
 // Client-only: guards and pages read the stored session from the browser.
@@ -16,7 +16,9 @@ export const Route = createFileRoute("/business/catalogue/products/$productId")(
     return (
       <AppShell>
         <RequireTenant>
-          <ProductDetailPage autoEdit={edit === true} />
+          <RequireNotPosCashier>
+            <ProductDetailPage autoEdit={edit === true} />
+          </RequireNotPosCashier>
         </RequireTenant>
       </AppShell>
     );

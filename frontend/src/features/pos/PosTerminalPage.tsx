@@ -1975,13 +1975,15 @@ export function PosTerminalPage() {
                   Barcode <strong>{unknownBarcode}</strong> is not in your catalogue. Set it up so
                   it can be sold.
                 </span>
-                <Link
-                  to="/business/catalogue"
-                  search={{ search: unknownBarcode, add_barcode: unknownBarcode }}
-                  className="font-semibold underline underline-offset-2"
-                >
-                  Add to catalogue
-                </Link>
+                {!isPosCashier(user) && (
+                  <Link
+                    to="/business/catalogue"
+                    search={{ search: unknownBarcode, add_barcode: unknownBarcode }}
+                    className="font-semibold underline underline-offset-2"
+                  >
+                    Add to catalogue
+                  </Link>
+                )}
               </span>
             </Alert>
           )}

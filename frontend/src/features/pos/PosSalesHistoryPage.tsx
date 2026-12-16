@@ -149,6 +149,7 @@ export function PosSalesHistoryPage() {
   const [paymentStatus, setPaymentStatus] = useState(() => param("balance"));
   const [paymentMethod, setPaymentMethod] = useState(() => param("method"));
   const [cashier, setCashier] = useState("");
+  const [mineOnly, setMineOnly] = useState(false);
   const [discount, setDiscount] = useState(() => param("discount"));
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -203,7 +204,8 @@ export function PosSalesHistoryPage() {
     source: source || undefined,
     payment_status: paymentStatus || undefined,
     payment_method: paymentMethod || undefined,
-    cashier: cashier || undefined,
+    cashier: mineOnly ? undefined : cashier || undefined,
+    cashier_id: mineOnly ? user?.id : undefined,
     search: debouncedSearch || undefined,
     discount: discount || undefined,
     page,
@@ -250,6 +252,7 @@ export function PosSalesHistoryPage() {
     setPaymentStatus("");
     setPaymentMethod("");
     setCashier("");
+    setMineOnly(false);
     setDiscount("");
     setFrom("");
     setTo("");
@@ -488,13 +491,20 @@ export function PosSalesHistoryPage() {
           </Select>
           <Select
             label="Cashier"
-            value={cashier}
+            value={mineOnly ? "__mine__" : cashier}
             onChange={(e) => {
-              setCashier(e.target.value);
+              if (e.target.value === "__mine__") {
+                setMineOnly(true);
+                setCashier("");
+              } else {
+                setMineOnly(false);
+                setCashier(e.target.value);
+              }
               resetPage();
             }}
           >
             <option value="">All cashiers</option>
+            {user?.id && <option value="__mine__">My sales</option>}
             {cashiers.map((name) => (
               <option key={name} value={name}>
                 {name}

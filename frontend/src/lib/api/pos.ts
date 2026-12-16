@@ -1247,6 +1247,7 @@ export async function fetchPosSales(
     payment_status?: string;
     payment_method?: string;
     cashier?: string;
+    cashier_id?: string;
     search?: string;
     discount?: string;
     page?: number;
@@ -1265,6 +1266,7 @@ export async function fetchPosSales(
   if (filters.payment_status) params.set("payment_status", filters.payment_status);
   if (filters.payment_method) params.set("payment_method", filters.payment_method);
   if (filters.cashier) params.set("cashier", filters.cashier);
+  if (filters.cashier_id) params.set("cashier_id", filters.cashier_id);
   if (filters.search) params.set("search", filters.search);
   if (filters.discount) params.set("discount", filters.discount);
   if (filters.page) params.set("page", String(filters.page));

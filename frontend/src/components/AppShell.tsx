@@ -74,6 +74,7 @@ import {
 } from "../lib/auth/hooks";
 import { TENANT_STOCKTAKE_VIEW_PERMISSIONS } from "../lib/auth/permissions";
 import { formatOperatingMode } from "../lib/formatting";
+import { isPosCashier } from "../lib/pos/contactPrivacy";
 import { publicSiteUrl } from "../lib/publicSite";
 import { useNotifications } from "../lib/reporting/hooks";
 import { setWorkspaceTheme, useWorkspaceTheme, type WorkspaceTheme } from "../lib/workspace-theme";
@@ -115,6 +116,7 @@ function useNavigation() {
     const permissions = new Set(user?.permissions ?? []);
     const can = (permission: string) => permissions.has(permission);
     const canAny = (...required: string[]) => required.some(can);
+    const posCashier = isPosCashier(user);
     const currentTenant = user?.current_tenant ?? null;
     const hasStocktakingModule = currentTenant?.requested_modules.includes("stocktaking") ?? false;
     const hasPosModule =
@@ -346,11 +348,12 @@ function useNavigation() {
           id: "products-inventory",
           label: "Products & inventory",
           items: add([
-            can("catalogue.view") && {
-              to: "/business/catalogue",
-              label: "Catalogue",
-              icon: Tags,
-            },
+            can("catalogue.view") &&
+              !posCashier && {
+                to: "/business/catalogue",
+                label: "Catalogue",
+                icon: Tags,
+              },
             can("inventory.view") && {
               to: "/business/inventory",
               label: "Inventory",
@@ -439,11 +442,12 @@ function useNavigation() {
             label: "Branches & locations",
             icon: Store,
           },
-          can("catalogue.view") && {
-            to: "/business/catalogue",
-            label: "Catalogue",
-            icon: Tags,
-          },
+          can("catalogue.view") &&
+            !posCashier && {
+              to: "/business/catalogue",
+              label: "Catalogue",
+              icon: Tags,
+            },
           can("inventory.view") && {
             to: "/business/inventory",
             label: "Inventory",

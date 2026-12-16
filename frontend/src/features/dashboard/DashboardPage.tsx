@@ -34,6 +34,7 @@ import {
 import { TENANT_STOCKTAKE_VIEW_PERMISSIONS } from "../../lib/auth/permissions";
 import { useAnalytics } from "../../lib/reporting/hooks";
 import { useTenantStocktakeJobs } from "../../lib/stocktake/hooks";
+import { isPosCashier } from "../../lib/pos/contactPrivacy";
 import { usePosSummary } from "../../lib/pos/hooks";
 import { useInventorySummary } from "../../lib/inventory/hooks";
 import { useMarketplaceSellerStatus, useSellerListings } from "../../lib/marketplace/hooks";
@@ -117,7 +118,7 @@ export function DashboardPage() {
     workspace === "tenant" && hasStocktakingModule && TENANT_STOCKTAKE_VIEW_PERMISSIONS.some(can);
   const canViewPos = hasPosModule && canAny("pos.sales.create", "pos.manage");
   const canViewBranches = can("branch.view");
-  const canViewCatalogue = can("catalogue.view");
+  const canViewCatalogue = can("catalogue.view") && !isPosCashier(user);
   const canManageTeam = can("tenant.users.manage");
   const guidedSetupSteps = [
     "business-profile",
