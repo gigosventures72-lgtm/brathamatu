@@ -436,6 +436,75 @@ class PosTest extends TestCase
         $this->assertStringContainsString('second price', mb_strtolower(json_encode($rejected->json())));
     }
 
+    public function test_fixed_amount_product_discount_and_custom_price_are_recorded_and_reported(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variantId] = $this->tenantWithProduct();
+        StockLocation::create(['tenant_id' => $tenant->id, 'name' => 'Shop floor']);
+        $variant = ProductVariant::where('uuid', $variantId)->firstOrFail();
+        $variant->update(['attributes' => ['retail_price' => 200]]);
+        $variant->product->update(['discount_amount' => 50]);
+
+        $terminal = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals", ['name' => 'Till 1'])
+            ->assertCreated()
+            ->json('data');
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals/{$terminal['id']}/shifts/open", [])
+            ->assertCreated();
+
+        // A fixed-amount product discount applies per unit at the till.
+        $sale = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                'terminal_id' => $terminal['id'],
+                'items' => [[
+                    'variant_id' => $variantId,
+                    'quantity' => 2,
+                ]],
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.items.0.unit_price', 200)
+            ->assertJsonPath('data.items.0.line_total', 400)
+            // 2 × KES 50 fixed discount = KES 100 off.
+            ->assertJsonPath('data.items.0.discount_amount', 100)
+            ->assertJsonPath('data.total_amount', 300)
+            ->json('data');
+
+        // A cashier-entered unit price overrides the catalogue price, is
+        // recorded on the line and flagged for admins.
+        $custom = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                'terminal_id' => $terminal['id'],
+                'items' => [[
+                    'variant_id' => $variantId,
+                    'quantity' => 1,
+                    'unit_price' => 150,
+                ]],
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.used_custom_price', true)
+            ->assertJsonPath('data.items.0.price_overridden', true)
+            ->assertJsonPath('data.items.0.unit_price', 150)
+            // Fixed product discount still applies on the custom price.
+            ->assertJsonPath('data.items.0.discount_amount', 50)
+            ->assertJsonPath('data.total_amount', 100)
+            ->json('data');
+
+        $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/sales/{$custom['id']}")
+            ->assertOk()
+            ->assertJsonPath('data.used_custom_price', true)
+            ->assertJsonPath('data.items.0.price_overridden', true);
+
+        $notification = Notification::query()
+            ->where('tenant_id', $tenant->id)
+            ->where('user_id', $owner->id)
+            ->where('type', 'pos_alerts')
+            ->latest('id')
+            ->firstOrFail();
+        $this->assertSame('pos_price_override_sale', $notification->data['event'] ?? null);
+        $this->assertSame($custom['reference'], $notification->data['sale_reference'] ?? null);
+    }
+
     public function test_cashier_cannot_see_cost_price_or_profit_on_sales(): void
     {
         ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variantId] = $this->tenantWithProduct();

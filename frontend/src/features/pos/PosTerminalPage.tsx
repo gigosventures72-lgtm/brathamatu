@@ -117,6 +117,7 @@ interface CartLine {
   unit_price: number;
   below_cost?: boolean;
   price_type?: "standard" | "second";
+  price_overridden?: boolean;
   standard_price?: number | null;
   second_price?: number | null;
   cost_price?: number | null;
@@ -279,7 +280,10 @@ export function PosTerminalPage() {
   const [profileContext, setProfileContext] = useState<Record<string, string>>({});
   const [detailsProduct, setDetailsProduct] = useState<PosProduct | null>(null);
   const [detailsVariantId, setDetailsVariantId] = useState("");
-  const [detailsPriceType, setDetailsPriceType] = useState<"standard" | "second">("standard");
+  const [detailsPriceType, setDetailsPriceType] = useState<"standard" | "second" | "custom">("standard");
+  const [detailsCustomPrice, setDetailsCustomPrice] = useState("");
+  const [priceEditIndex, setPriceEditIndex] = useState<number | null>(null);
+  const [priceEditValue, setPriceEditValue] = useState("");
   const [selectedOptionIds, setSelectedOptionIds] = useState<string[]>([]);
   const [confirmNewOrder, setConfirmNewOrder] = useState(false);
   const [showOrderTypeDialog, setShowOrderTypeDialog] = useState(false);
@@ -779,7 +783,13 @@ export function PosTerminalPage() {
     (variant) => variant.id === detailsVariantId,
   );
   const detailsPrice =
-    detailsPriceType === "second" ? (detailsVariant?.second_price ?? null) : (detailsVariant?.selling_price ?? null);
+    detailsPriceType === "custom"
+      ? Number(detailsCustomPrice) > 0
+        ? Number(detailsCustomPrice)
+        : null
+      : detailsPriceType === "second"
+        ? (detailsVariant?.second_price ?? null)
+        : (detailsVariant?.selling_price ?? null);
   const detailsBelowCost = atOrBelowCostPrice(
     detailsPrice,
     variantCostPrice(detailsVariant?.attributes, detailsProduct?.cost_price),
@@ -825,7 +835,8 @@ export function PosTerminalPage() {
     scannedBarcode?: string,
     selectedVariantId?: string,
     selectedOptionIds: string[] = [],
-    requestedPriceType: "standard" | "second" = "standard",
+    requestedPriceType: "standard" | "second" | "custom" = "standard",
+    customPrice?: number | null,
   ): boolean {
     setError(null);
     const variants = product.variants.filter((variant) => variant.status === "active");
@@ -842,7 +853,7 @@ export function PosTerminalPage() {
       setError(`${product.name} has no active variant to sell.`);
       return false;
     }
-    const priceType = requestedPriceType === "second" ? "second" : "standard";
+    let priceType: "standard" | "second" = requestedPriceType === "second" ? "second" : "standard";
     const standardPrice = variant.selling_price;
     const secondPrice = variant.second_price ?? null;
     let unitPrice: number;
@@ -862,6 +873,16 @@ export function PosTerminalPage() {
         return false;
       }
       unitPrice = standardPrice;
+    }
+    const priceOverridden = requestedPriceType === "custom";
+    if (priceOverridden) {
+      const custom = customPrice !== null && customPrice !== undefined ? Number(customPrice) : NaN;
+      if (!Number.isFinite(custom) || custom <= 0) {
+        setError("Enter a selling price greater than zero for the custom price.");
+        return false;
+      }
+      unitPrice = Math.round(custom * 100) / 100;
+      priceType = "standard";
     }
     const lineCostPrice = variantCostPrice(variant.attributes, product.cost_price);
     const options = product.pos_options.filter((option) => selectedOptionIds.includes(option.id));
@@ -885,6 +906,8 @@ export function PosTerminalPage() {
       (line) =>
         line.variant_id === variant.id &&
         (line.price_type ?? "standard") === priceType &&
+        (line.price_overridden === true) === priceOverridden &&
+        (!priceOverridden || Math.abs(line.unit_price - unitPrice) < 0.005) &&
         line.options
           .map((option) => option.id)
           .sort()
@@ -918,6 +941,7 @@ export function PosTerminalPage() {
           unit_price: unitPrice,
           below_cost: atOrBelowCostPrice(unitPrice, lineCostPrice),
           price_type: priceType,
+          price_overridden: priceOverridden || undefined,
           standard_price: standardPrice,
           second_price: secondPrice,
           cost_price: lineCostPrice,
@@ -934,6 +958,7 @@ export function PosTerminalPage() {
   }
 
   function openProductDetails(product: PosProduct) {
+    setDetailsCustomPrice("");
     const firstVariant = product.variants.find((variant) => variant.status === "active");
     setDetailsProduct(product);
     setDetailsVariantId(firstVariant?.id ?? "");
@@ -1002,6 +1027,45 @@ export function PosTerminalPage() {
         price_type: switchingToSecond ? "second" : "standard",
         unit_price: targetPrice,
         below_cost: atOrBelowCostPrice(targetPrice, line.cost_price ?? null),
+      };
+      return next;
+    });
+  }
+
+  function applyLinePrice(index: number, rawValue: string) {
+    const value = Number(rawValue);
+    setCart((current) => {
+      const next = [...current];
+      const line = next[index];
+      if (!Number.isFinite(value) || value <= 0) return current;
+      next[index] = {
+        ...line,
+        unit_price: Math.round(value * 100) / 100,
+        price_type: "standard",
+        price_overridden: true,
+        below_cost: atOrBelowCostPrice(value, line.cost_price ?? null),
+      };
+      return next;
+    });
+    setPriceEditIndex(null);
+    setPriceEditValue("");
+  }
+
+  function resetLinePrice(index: number) {
+    setCart((current) => {
+      const next = [...current];
+      const line = next[index];
+      const restored = line.second_price !== null && line.second_price !== undefined && line.second_price > 0
+        ? (line.price_type ?? "standard") === "second"
+          ? line.second_price
+          : line.standard_price
+        : line.standard_price;
+      if (restored === null || restored === undefined || restored <= 0) return current;
+      next[index] = {
+        ...line,
+        unit_price: restored,
+        price_overridden: undefined,
+        below_cost: atOrBelowCostPrice(restored, line.cost_price ?? null),
       };
       return next;
     });
@@ -1172,6 +1236,7 @@ export function PosTerminalPage() {
         tax_amount: line.tax_amount,
         discount_amount: line.discount_amount,
         price_type: line.price_type ?? "standard",
+        unit_price: line.price_overridden ? line.unit_price : undefined,
       })),
     };
 
@@ -2763,7 +2828,7 @@ export function PosTerminalPage() {
                     const isKeyTarget = cartNavActive && index === activeCartIndex;
                     return (
                       <li
-                        key={`${line.variant_id}:${line.price_type ?? "standard"}:${line.options
+                        key={`${line.variant_id}:${line.price_type ?? "standard"}:${line.price_overridden ? `custom:${line.unit_price}` : "catalogue"}:${line.options
                           .map((option) => option.id)
                           .sort()
                           .join("|")}`}
@@ -2798,6 +2863,11 @@ export function PosTerminalPage() {
                                   ? ` · ${line.options.map((option) => option.label).join(", ")}`
                                   : ""}
                               </p>
+                              {line.price_overridden && (
+                                <p className="mt-0.5 text-[10px] font-bold text-amber-600">
+                                  Custom price{line.standard_price ? ` · catalogue ${money(line.standard_price, currency)}` : ""}
+                                </p>
+                              )}
                             </div>
                           </div>
                           <button
@@ -2893,6 +2963,26 @@ export function PosTerminalPage() {
                                   : `Use 2nd price · ${money(line.second_price, currency)}`}
                               </button>
                             )}
+                          <button
+                            type="button"
+                            aria-pressed={priceEditIndex === index}
+                            title={
+                              line.price_overridden
+                                ? "Change the custom price or reset to catalogue price"
+                                : "Sell this line at a different price"
+                            }
+                            onClick={() => {
+                              setPriceEditIndex(priceEditIndex === index ? null : index);
+                              setPriceEditValue(String(line.unit_price));
+                            }}
+                            className={`rounded-full border px-2.5 py-1 text-[10px] font-bold transition ${
+                              line.price_overridden
+                                ? "border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100"
+                                : "border-slate-200 text-slate-500 hover:border-amber-400 hover:text-slate-800"
+                            }`}
+                          >
+                            {line.price_overridden ? "Custom price" : "Set price"}
+                          </button>
                           {canGiveDiscount && (
                             <button
                               type="button"
@@ -2915,6 +3005,57 @@ export function PosTerminalPage() {
                             </button>
                           )}
                         </div>
+                        {priceEditIndex === index && (
+                          <div className="mt-2 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50/60 px-2.5 py-2">
+                            <span className="text-[10px] font-bold uppercase tracking-wide text-amber-700">
+                              Unit price
+                            </span>
+                            <input
+                              type="number"
+                              min="0"
+                              step="any"
+                              inputMode="decimal"
+                              autoFocus
+                              value={priceEditValue}
+                              onChange={(event) => setPriceEditValue(event.target.value)}
+                              onKeyDown={(event) => {
+                                if (event.key === "Enter") applyLinePrice(index, priceEditValue);
+                                if (event.key === "Escape") {
+                                  setPriceEditIndex(null);
+                                  setPriceEditValue("");
+                                }
+                              }}
+                              className="h-8 w-28 rounded-lg border border-amber-300 bg-white px-2 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-400"
+                              aria-label={`Custom unit price for ${line.product_name}`}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => applyLinePrice(index, priceEditValue)}
+                              className="rounded-lg bg-amber-500 px-2.5 py-1.5 text-[10px] font-bold text-white hover:bg-amber-600"
+                            >
+                              Apply
+                            </button>
+                            {line.price_overridden && (
+                              <button
+                                type="button"
+                                onClick={() => resetLinePrice(index)}
+                                className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-[10px] font-bold text-slate-600 hover:bg-white"
+                              >
+                                Reset
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setPriceEditIndex(null);
+                                setPriceEditValue("");
+                              }}
+                              className="text-[10px] font-bold text-slate-400 hover:text-slate-600"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        )}
                       </li>
                     );
                   })}
@@ -4158,10 +4299,10 @@ export function PosTerminalPage() {
                   ))}
               </Select>
             )}
-          {detailsVariant && (detailsVariant.second_price ?? 0) > 0 && (
+          {detailsVariant && (
             <fieldset className="space-y-2">
               <legend className="text-sm font-semibold text-ws-text">Price</legend>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-3 gap-2">
                 <button
                   type="button"
                   aria-pressed={detailsPriceType === "standard"}
@@ -4179,25 +4320,63 @@ export function PosTerminalPage() {
                       : "not set"}
                   </span>
                 </button>
+                {(detailsVariant.second_price ?? 0) > 0 && (
+                  <button
+                    type="button"
+                    aria-pressed={detailsPriceType === "second"}
+                    onClick={() => setDetailsPriceType("second")}
+                    className={`rounded-lg border px-3 py-2 text-left text-sm transition ${
+                      detailsPriceType === "second"
+                        ? "border-amber-500 bg-amber-50 font-bold text-amber-900"
+                        : "border-ws-line bg-white text-ws-text hover:border-ws-line-strong"
+                    }`}
+                  >
+                    Second price
+                    <span className="block text-xs font-medium text-ws-muted">
+                      {money(detailsVariant.second_price ?? 0)}
+                    </span>
+                  </button>
+                )}
                 <button
                   type="button"
-                  aria-pressed={detailsPriceType === "second"}
-                  onClick={() => setDetailsPriceType("second")}
+                  aria-pressed={detailsPriceType === "custom"}
+                  onClick={() => setDetailsPriceType("custom")}
                   className={`rounded-lg border px-3 py-2 text-left text-sm transition ${
-                    detailsPriceType === "second"
+                    detailsPriceType === "custom"
                       ? "border-amber-500 bg-amber-50 font-bold text-amber-900"
                       : "border-ws-line bg-white text-ws-text hover:border-ws-line-strong"
                   }`}
                 >
-                  Second price
-                  <span className="block text-xs font-medium text-ws-muted">
-                    {money(detailsVariant.second_price ?? 0)}
-                  </span>
+                  Custom price
+                  <span className="block text-xs font-medium text-ws-muted">Enter any amount</span>
                 </button>
               </div>
+              {detailsPriceType === "custom" && (
+                <label className="block space-y-1">
+                  <span className="text-xs font-semibold text-ws-muted">
+                    Custom unit price ({currency})
+                  </span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    inputMode="decimal"
+                    autoFocus
+                    value={detailsCustomPrice}
+                    onChange={(event) => setDetailsCustomPrice(event.target.value)}
+                    placeholder={detailsVariant.selling_price !== null ? String(detailsVariant.selling_price) : "0.00"}
+                    className="w-full rounded-lg border border-ws-line bg-white px-3 py-2 text-sm text-ws-text focus:border-amber-500 focus:outline-none"
+                  />
+                </label>
+              )}
               {detailsPriceType === "second" && (
                 <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
                   This line will be recorded and reported to your admins as a second-price sale.
+                </p>
+              )}
+              {detailsPriceType === "custom" && (
+                <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
+                  The custom price is recorded on the sale and your admins are notified.
                 </p>
               )}
             </fieldset>
@@ -4264,6 +4443,7 @@ export function PosTerminalPage() {
                     detailsVariantId,
                     selectedOptionIds,
                     detailsPriceType,
+                    detailsPriceType === "custom" ? Number(detailsCustomPrice) : null,
                   )
                 ) {
                   setDetailsProduct(null);

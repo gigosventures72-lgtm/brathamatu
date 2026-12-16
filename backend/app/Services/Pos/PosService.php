@@ -885,6 +885,9 @@ final class PosService
         if ($outcome['created'] && ($payload['used_second_price'] ?? false)) {
             $this->notifySecondPriceSaleAdmins($tenant, $payload, $user);
         }
+        if ($outcome['created'] && ($payload['used_custom_price'] ?? false)) {
+            $this->notifyPriceOverrideSaleAdmins($tenant, $payload, $user);
+        }
 
         return $this->attachMpesaResult($tenant, $payload, $data['mpesa_phone'] ?? null);
     }
@@ -1050,6 +1053,17 @@ final class PosService
                 }
             }
             $priceOverridden = false;
+            $customPrice = isset($item['unit_price']) && $item['unit_price'] !== null && $item['unit_price'] !== ''
+                ? round((float) $item['unit_price'], 2)
+                : null;
+            if ($customPrice !== null) {
+                if ($customPrice <= 0) {
+                    throw ValidationException::withMessages(['items' => ['Item prices must be greater than zero.']]);
+                }
+                $unitPrice = $customPrice;
+                $priceType = 'standard';
+                $priceOverridden = true;
+            }
 
             $options = $this->resolveProductOptions($variant->product, $item['options'] ?? []);
             $optionTotal = array_sum(array_column($options, 'price'));
@@ -1067,12 +1081,9 @@ final class PosService
             $taxAmount += $tax;
             $discountAmount += $discount;
 
-            // Catalogue-configured product discount applies automatically at
-            // the till on top of any manual line discount.
-            $productDiscountPct = (float) ($variant->product->discount_percent ?? 0);
-            $autoDiscount = $productDiscountPct > 0
-                ? round(min($lineTotal * $productDiscountPct / 100, $lineTotal), 2)
-                : 0.0;
+            // Catalogue-configured product discount (percent or fixed amount)
+            // applies automatically at the till on top of any manual line discount.
+            $autoDiscount = $this->catalogueAutoDiscount($variant->product, $lineTotal, $quantity);
 
             $lines[] = [
                 'variant' => $variant,
@@ -1420,6 +1431,17 @@ final class PosService
             $productCap = $line['variant']?->product?->max_discount_percent;
             if ($productCap !== null && (float) $productCap > 0 && (float) $productCap < 100) {
                 $cap = $cap === null ? (float) $productCap : min($cap, (float) $productCap);
+            }
+
+            // A fixed product discount limit is an absolute ceiling that always
+            // applies, independent of any percentage cap.
+            $productAmountCap = $line['variant']?->product?->max_discount_amount;
+            if ($productAmountCap !== null && (float) $productAmountCap > 0) {
+                if ($effective > (float) $productAmountCap + 0.005) {
+                    throw ValidationException::withMessages([
+                        'items' => ["The discount on {$line['product_name']} exceeds the ".number_format((float) $productAmountCap, 2).' limit for this product. Ask a manager to approve a larger discount.'],
+                    ]);
+                }
             }
             if ($cap === null || $cap >= 100.0) {
                 continue;
@@ -1953,6 +1975,9 @@ final class PosService
         if ($result['used_second_price'] ?? false) {
             $this->notifySecondPriceSaleAdmins($tenant, $result, $user);
         }
+        if ($result['used_custom_price'] ?? false) {
+            $this->notifyPriceOverrideSaleAdmins($tenant, $result, $user);
+        }
 
         return $result;
     }
@@ -2048,6 +2073,66 @@ final class PosService
                 'sale_id' => $salePayload['id'],
                 'sale_reference' => $salePayload['reference'],
                 'items' => $secondPriceItems,
+                'total_amount' => (float) ($salePayload['total_amount'] ?? 0),
+                'currency' => $salePayload['currency'] ?? null,
+                'recorded_by' => $user->name,
+            ],
+            $tenant->id,
+        );
+    }
+
+    /**
+     * The catalogue-configured product discount for a line: a fixed amount
+     * takes precedence over a percentage when both are set.
+     */
+    private function catalogueAutoDiscount(Product $product, float $lineTotal, float $quantity): float
+    {
+        $amount = $product->discount_amount !== null ? (float) $product->discount_amount : 0.0;
+        if ($amount > 0) {
+            // A fixed product discount is per unit sold.
+            return round(min($amount * $quantity, $lineTotal), 2);
+        }
+
+        $percent = (float) ($product->discount_percent ?? 0);
+
+        return $percent > 0 ? round(min($lineTotal * $percent / 100, $lineTotal), 2) : 0.0;
+    }
+
+    /**
+     * Alert tenant admins whenever a sale line was charged a cashier-entered
+     * price instead of the catalogue price, so price overrides are never silent.
+     */
+    private function notifyPriceOverrideSaleAdmins(Tenant $tenant, array $salePayload, User $user): void
+    {
+        $admins = User::query()
+            ->whereHas('memberships', fn ($query) => $query
+                ->where('tenant_id', $tenant->id)
+                ->where('status', 'active'))
+            ->whereHas('roles', fn ($query) => $query
+                ->where('user_roles.tenant_id', $tenant->id)
+                ->whereIn('roles.slug', ['business-owner', 'business-admin', 'pos-manager']))
+            ->get();
+
+        if ($admins->isEmpty()) {
+            return;
+        }
+
+        $overriddenItems = collect($salePayload['items'] ?? [])
+            ->filter(fn (array $item): bool => (bool) ($item['price_overridden'] ?? false))
+            ->map(fn (array $item): string => "{$item['product_name']} × ".rtrim(rtrim(number_format((float) $item['quantity'], 3, '.', ''), '0'), '.').' @ '.number_format((float) $item['unit_price'], 2))
+            ->implode('; ');
+
+        $this->notifications->notify(
+            $admins,
+            'pos_alerts',
+            "Custom price used — {$salePayload['reference']}",
+            "{$user->name} recorded sale {$salePayload['reference']} charging a custom "
+                .'price on: '.$overriddenItems.'. Review it under Sales history.',
+            [
+                'event' => 'pos_price_override_sale',
+                'sale_id' => $salePayload['id'],
+                'sale_reference' => $salePayload['reference'],
+                'items' => $overriddenItems,
                 'total_amount' => (float) ($salePayload['total_amount'] ?? 0),
                 'currency' => $salePayload['currency'] ?? null,
                 'recorded_by' => $user->name,
@@ -4885,6 +4970,9 @@ final class PosService
             'discount_reason' => $sale->discount_reason,
             'used_second_price' => $sale->items->contains(
                 fn (PosSaleItem $item): bool => ($item->price_type ?? 'standard') === 'second',
+            ),
+            'used_custom_price' => $sale->items->contains(
+                fn (PosSaleItem $item): bool => (bool) ($item->price_overridden ?? false),
             ),
             'created_at' => $sale->created_at?->toIso8601String(),
             'items' => $sale->items->map(fn (PosSaleItem $item) => [

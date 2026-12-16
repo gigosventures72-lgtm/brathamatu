@@ -551,6 +551,7 @@ export const createSaleItemInputSchema = z.object({
   options: z.array(z.string().max(80)).max(30).optional(),
   tax_amount: z.number().min(0).optional(),
   discount_amount: z.number().min(0).optional(),
+  unit_price: z.number().positive().optional(),
   price_type: z.enum(["standard", "second"]).optional(),
 });
 export type CreateSaleItemInput = z.infer<typeof createSaleItemInputSchema>;

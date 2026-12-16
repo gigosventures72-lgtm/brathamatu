@@ -3,10 +3,12 @@
 namespace Tests\Feature;
 
 use App\Models\BusinessCapability;
+use App\Models\Notification;
 use App\Models\PosDiscountRequest;
 use App\Models\PosSale;
 use App\Models\PosShift;
 use App\Models\PosTerminal;
+use App\Models\ProductVariant;
 use App\Models\Tenant;
 use App\Models\TenantEntitlement;
 use App\Models\User;
@@ -324,12 +326,14 @@ class PosDiscountTest extends TestCase
         $this->assertEquals(60.0, $sale['items'][0]['discount_amount']);
     }
 
-    public function test_client_supplied_selling_price_is_rejected_at_pos(): void
+    public function test_client_supplied_selling_price_is_recorded_and_reported_at_pos(): void
     {
         $context = $this->posTenant();
         ['tenant' => $tenant, 'cashier' => $cashier] = $context;
 
-        $response = $this->as($cashier, $tenant)
+        // Cashiers may charge a different price, but the override is recorded
+        // on the line and reported to tenant admins.
+        $sale = $this->as($cashier, $tenant)
             ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", $this->salePayload(
                 $context['terminal'],
                 $context['variant'],
@@ -341,8 +345,19 @@ class PosDiscountTest extends TestCase
                     ]],
                 ],
             ))
-            ->assertStatus(422);
-        $this->assertArrayHasKey('items.0.unit_price', $response->json('error.details') ?? []);
+            ->assertCreated()
+            ->assertJsonPath('data.used_custom_price', true)
+            ->assertJsonPath('data.items.0.price_overridden', true)
+            ->assertJsonPath('data.items.0.unit_price', 120)
+            ->json('data');
+
+        $notification = Notification::query()
+            ->where('tenant_id', $tenant->id)
+            ->where('type', 'pos_alerts')
+            ->latest('id')
+            ->firstOrFail();
+        $this->assertSame('pos_price_override_sale', $notification->data['event'] ?? null);
+        $this->assertSame($sale['reference'], $notification->data['sale_reference'] ?? null);
     }
 
     public function test_discount_policy_limits_require_approval_above_the_ceiling(): void
@@ -1175,6 +1190,36 @@ class PosDiscountTest extends TestCase
                 'payment_method' => 'cash',
                 'cash_tendered' => 1000,
                 'items' => [['variant_id' => $context['variant'], 'quantity' => 2, 'discount_amount' => 200]],
+            ])
+            ->assertCreated();
+    }
+
+    public function test_product_fixed_discount_limit_caps_manual_discounts(): void
+    {
+        $context = $this->posTenant();
+        ['tenant' => $tenant, 'cashier' => $cashier] = $context;
+
+        // Absolute per-line cap of KES 100 on manual discounts for this product.
+        $variant = ProductVariant::where('uuid', $context['variant'])->firstOrFail();
+        $variant->product->update(['max_discount_amount' => 100]);
+
+        // KES 150 manual discount exceeds the KES 100 product cap.
+        $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                'terminal_id' => $context['terminal']->uuid,
+                'payment_method' => 'cash',
+                'cash_tendered' => 2000,
+                'items' => [['variant_id' => $context['variant'], 'quantity' => 1, 'discount_amount' => 150]],
+            ])
+            ->assertUnprocessable();
+
+        // KES 100 is exactly at the cap and allowed.
+        $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                'terminal_id' => $context['terminal']->uuid,
+                'payment_method' => 'cash',
+                'cash_tendered' => 2000,
+                'items' => [['variant_id' => $context['variant'], 'quantity' => 1, 'discount_amount' => 100]],
             ])
             ->assertCreated();
     }

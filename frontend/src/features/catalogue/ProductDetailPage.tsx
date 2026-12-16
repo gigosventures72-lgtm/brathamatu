@@ -164,9 +164,17 @@ function EditProductForm({
       product.discount_percent !== undefined && product.discount_percent !== null
         ? String(product.discount_percent)
         : "",
+    discount_amount:
+      product.discount_amount !== undefined && product.discount_amount !== null
+        ? String(product.discount_amount)
+        : "",
     max_discount_percent:
       product.max_discount_percent !== undefined && product.max_discount_percent !== null
         ? String(product.max_discount_percent)
+        : "",
+    max_discount_amount:
+      product.max_discount_amount !== undefined && product.max_discount_amount !== null
+        ? String(product.max_discount_amount)
         : "",
     selling_price:
       product.selling_price !== undefined && product.selling_price !== null
@@ -227,7 +235,9 @@ function EditProductForm({
           supplier_ref: values.supplier_ref || null,
           cost_price: values.cost_price ? Number(values.cost_price) : null,
           discount_percent: values.discount_percent ? Number(values.discount_percent) : 0,
+          discount_amount: values.discount_amount ? Number(values.discount_amount) : null,
           max_discount_percent: values.max_discount_percent ? Number(values.max_discount_percent) : null,
+          max_discount_amount: values.max_discount_amount ? Number(values.max_discount_amount) : null,
           selling_price: values.selling_price ? Number(values.selling_price) : null,
           second_price: values.second_price ? Number(values.second_price) : null,
         },
@@ -358,7 +368,17 @@ function EditProductForm({
               step="any"
               value={values.discount_percent}
               onChange={(e) => set("discount_percent", e.target.value)}
-              hint="Auto-applied to every POS sale of this product"
+              hint="Auto-applied to every POS sale of this product — or set an amount below"
+            />
+            <Field
+              label="Product discount amount (KSh)"
+              name="edit_discount_amount"
+              type="number"
+              min="0"
+              step="any"
+              value={values.discount_amount}
+              onChange={(e) => set("discount_amount", e.target.value)}
+              hint="Fixed KSh off each unit — takes precedence over the % when set"
             />
             <Field
               label="Max staff discount (%)"
@@ -370,6 +390,16 @@ function EditProductForm({
               value={values.max_discount_percent}
               onChange={(e) => set("max_discount_percent", e.target.value)}
               hint="Cashiers can't discount beyond this % without approval"
+            />
+            <Field
+              label="Max staff discount amount (KSh)"
+              name="edit_max_discount_amount"
+              type="number"
+              min="0"
+              step="any"
+              value={values.max_discount_amount}
+              onChange={(e) => set("max_discount_amount", e.target.value)}
+              hint="Absolute cap on manual discounts per line — applies alongside the % limit"
             />
             <Field
               label="Selling price (KSh)"

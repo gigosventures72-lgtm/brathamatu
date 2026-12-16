@@ -107,7 +107,9 @@ const initialProductValues = {
   reorder_level: "",
   cost_price: "",
   discount_percent: "",
+  discount_amount: "",
   max_discount_percent: "",
+  max_discount_amount: "",
   selling_price: "",
   second_price: "",
   tracking_mode: "quantity",
@@ -498,7 +500,9 @@ function ProductsPanel({
         reorder_level: values.reorder_level ? Number(values.reorder_level) : null,
         cost_price: values.cost_price ? Number(values.cost_price) : null,
         discount_percent: values.discount_percent ? Number(values.discount_percent) : 0,
+        discount_amount: values.discount_amount ? Number(values.discount_amount) : null,
         max_discount_percent: values.max_discount_percent ? Number(values.max_discount_percent) : null,
+        max_discount_amount: values.max_discount_amount ? Number(values.max_discount_amount) : null,
         selling_price: values.selling_price ? Number(values.selling_price) : null,
         second_price: values.second_price ? Number(values.second_price) : null,
         tracking_mode: values.tracking_mode,
@@ -984,7 +988,18 @@ function ProductsPanel({
                   value={values.discount_percent}
                   error={fieldErrors.discount_percent}
                   onChange={(e) => set("discount_percent", e.target.value)}
-                  hint="Auto-applied to every POS sale of this product"
+                  hint="Auto-applied to every POS sale of this product — or set an amount below"
+                />
+                <Field
+                  label="Product discount amount (KSh)"
+                  name="product_discount_amount"
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={values.discount_amount}
+                  error={fieldErrors.discount_amount}
+                  onChange={(e) => set("discount_amount", e.target.value)}
+                  hint="Fixed KSh off each unit — takes precedence over the % when set"
                 />
                 <Field
                   label="Max staff discount (%)"
@@ -997,6 +1012,17 @@ function ProductsPanel({
                   error={fieldErrors.max_discount_percent}
                   onChange={(e) => set("max_discount_percent", e.target.value)}
                   hint="Cashiers can't discount this product beyond this % without approval"
+                />
+                <Field
+                  label="Max staff discount amount (KSh)"
+                  name="product_max_discount_amount"
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={values.max_discount_amount}
+                  error={fieldErrors.max_discount_amount}
+                  onChange={(e) => set("max_discount_amount", e.target.value)}
+                  hint="Absolute cap on manual discounts per line — applies alongside the % limit"
                 />
                 <Field
                   label="Selling price (KSh)"

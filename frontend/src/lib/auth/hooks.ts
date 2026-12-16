@@ -1231,7 +1231,9 @@ export interface ProductInput {
   supplier_ref?: string | null;
   cost_price?: number | null;
   discount_percent?: number | null;
+  discount_amount?: number | null;
   max_discount_percent?: number | null;
+  max_discount_amount?: number | null;
   selling_price?: number | null;
   second_price?: number | null;
   attributes?: Record<string, unknown> | null;
