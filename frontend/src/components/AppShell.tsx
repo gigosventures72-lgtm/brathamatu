@@ -1732,9 +1732,7 @@ export function AppShell({
           {/* Premium photographic backdrop — faint enough that cards and text
               stay fully readable; module images reflect the tenant's plan. */}
           <div
-            className={`pointer-events-none absolute inset-0 overflow-hidden ${
-              workspaceTheme === "original" ? "" : "hidden"
-            }`}
+            className="pointer-events-none absolute inset-0 overflow-hidden"
             aria-hidden="true"
           >
             {hasPosModule && (
