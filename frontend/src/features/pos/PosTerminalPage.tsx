@@ -81,6 +81,7 @@ import { BarcodeScanDialog } from "./BarcodeScanDialog";
 import { PhoneScanDialog } from "../../components/PhoneScanDialog";
 import { POS_SHORTCUT_HELP, resolvePosShortcut, type PosShortcutAction } from "./posKeyboard";
 import { PosDiscountDialog, type AppliedDiscount } from "./PosDiscountDialog";
+import { ModuleGuide } from "../../components/ModuleGuide";
 import type { CreateSaleInput, PosCustomer, PosSale } from "../../lib/api/pos";
 import { getCheckoutOptionGuide } from "../../lib/pos/industryOptions";
 import { buildReceiptHtml } from "../../lib/documents/receipt";
@@ -1728,6 +1729,7 @@ export function PosTerminalPage() {
               {online ? "Online" : "Offline"}
             </span>
           </div>
+          <ModuleGuide />
           <button
             type="button"
             onClick={() => setShowNotificationsDialog(true)}

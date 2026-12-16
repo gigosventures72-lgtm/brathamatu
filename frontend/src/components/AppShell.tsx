@@ -75,6 +75,7 @@ import { useNotifications } from "../lib/reporting/hooks";
 import { useConnectionStatus } from "../lib/offline/hooks";
 import { Badge, PageLoader } from "./ui";
 import { SetupAssistant } from "./SetupAssistant";
+import { ModuleGuide } from "./ModuleGuide";
 import posBackdropImage from "../assets/home/pos.webp";
 import stocktakingBackdropImage from "../assets/home/stocktaking.webp";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "./ui/dialog";
@@ -1913,6 +1914,7 @@ export function AppShell({
                     </span>
                   )}
                 </Link>
+                <ModuleGuide />
                 {canAccessSupport && (
                   <Link
                     to="/support"
