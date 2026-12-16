@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Ban, HandCoins, Plus, UserPlus } from "lucide-react";
+import { Ban, ChevronRight, HandCoins, Plus, UserPlus } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { useRouteSearch } from "../../lib/router-search";
 import {
@@ -384,6 +384,7 @@ export function PosSalesHistoryPage() {
         }
       >
         <div className="stagger mb-4 grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
+          <div className="col-span-2 md:col-span-1">
           <Field
             label="Search"
             type="search"
@@ -394,6 +395,7 @@ export function PosSalesHistoryPage() {
             }}
             placeholder="Reference, receipt, cashier, customer"
           />
+          </div>
           <Select
             label="Status"
             value={status}
@@ -528,6 +530,75 @@ export function PosSalesHistoryPage() {
           />
         ) : (
           <>
+            {/* Card list on phones and small tablets — the wide table needs
+                horizontal scrolling, so small screens get tappable cards. */}
+            <div className="space-y-3 md:hidden">
+              {sales.map((sale) => {
+                const discountTotal =
+                  sale.discount_amount + (sale.loyalty_discount_amount ?? 0);
+                return (
+                  <button
+                    key={sale.id}
+                    type="button"
+                    onClick={() => setSelectedSaleId(sale.id)}
+                    className="ws-card block w-full p-4 text-left transition hover:border-ws-line-strong"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-ws-text">
+                          {sale.reference}
+                          {sale.receipt_number && (
+                            <span className="ml-2 text-xs font-normal text-ws-faint">
+                              RCP {sale.receipt_number}
+                            </span>
+                          )}
+                        </p>
+                        <p className="mt-0.5 truncate text-xs text-ws-faint">
+                          {sale.created_at ? formatDateTime(sale.created_at) : "—"}
+                          {sale.terminal_name ? ` · ${sale.terminal_name}` : ""}
+                          {sale.source === "external"
+                            ? ` · ${sale.channel ?? "External"}`
+                            : ""}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 flex-col items-end gap-1.5">
+                        <Badge tone={statusTone(sale.status)}>
+                          {sale.status.replaceAll("_", " ")}
+                        </Badge>
+                        <span className="text-sm font-bold text-ws-text">
+                          {formatMoney(sale.total_amount, sale.currency)}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ws-muted">
+                      <span className="truncate">{salePaymentSummary(sale)}</span>
+                      {sale.user && <span className="truncate">· {sale.user}</span>}
+                      {sale.customer && (
+                        <span className="truncate text-ws-info">· {sale.customer}</span>
+                      )}
+                    </div>
+                    <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                      {(sale.balance_due ?? 0) > 0.004 && (
+                        <Badge tone="amber">
+                          {formatMoney(sale.balance_due ?? 0, sale.currency)} due
+                        </Badge>
+                      )}
+                      {discountTotal > 0.004 && (
+                        <span className="text-xs font-medium text-emerald-700">
+                          −{formatMoney(discountTotal, sale.currency)} discount
+                        </span>
+                      )}
+                      {sale.used_second_price && <Badge tone="blue">2nd price</Badge>}
+                      <ChevronRight
+                        className="ml-auto h-4 w-4 shrink-0 text-ws-faint"
+                        aria-hidden="true"
+                      />
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="hidden md:block">
             <Table
               headers={[
                 "Reference",
@@ -608,6 +679,7 @@ export function PosSalesHistoryPage() {
                 </tr>
               ))}
             </Table>
+            </div>
             {pagination.last_page > 1 && (
               <div className="mt-4 flex items-center justify-between text-xs text-ws-muted">
                 <span>
