@@ -241,7 +241,7 @@ export function CatalogueSetupCard({
                 id="setup_notes"
                 rows={3}
                 maxLength={2000}
-                placeholder="Anything we should know — brands, units, variants…"
+                placeholder="Anything we should know — brands, units, varieties…"
                 value={notes}
                 onChange={(event) => setNotes(event.target.value)}
                 className="block w-full rounded-xl border border-ws-line-strong bg-ws-sunken px-3.5 py-2.5 text-sm text-ws-text shadow-[inset_0_1px_2px_oklch(0.2_0.02_168/0.06)] transition-colors placeholder:text-ws-faint hover:border-ws-line-strong focus:border-ws-info/60 focus:outline-none focus:ring-2 focus:ring-ws-gold/25"

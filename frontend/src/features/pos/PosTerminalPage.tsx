@@ -4276,7 +4276,7 @@ export function PosTerminalPage() {
           {detailsProduct &&
             detailsProduct.variants.filter((variant) => variant.status === "active").length > 1 && (
               <Select
-                label="Variant"
+                label="Variety"
                 name="pos_details_variant"
                 value={detailsVariantId}
                 onChange={(event) => {

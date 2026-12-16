@@ -209,7 +209,7 @@ function LabelPrintDialog({
         <DialogHeader>
           <DialogTitle>Print barcode labels</DialogTitle>
           <DialogDescription>
-            {product.name} — select variants and how many labels each.
+            {product.name} — select varieties and how many labels each.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
@@ -244,7 +244,7 @@ function LabelPrintDialog({
             })}
           </div>
           <Field
-            label="Copies per variant"
+            label="Copies per variety"
             name="label_copies"
             type="number"
             min={1}
@@ -671,7 +671,7 @@ function ProductsPanel({
                           priceBelowCost
                             ? "Selling price is at or below cost"
                             : variantBelowCost
-                              ? "A variant sells at or below cost"
+                              ? "A variety sells at or below cost"
                               : undefined
                         }
                       >
@@ -684,7 +684,7 @@ function ProductsPanel({
                         {variantBelowCost && !priceBelowCost && (
                           <span
                             className="ml-1.5 inline-flex items-center rounded-full bg-red-100 px-1.5 py-0.5 text-[10px] font-semibold text-red-700"
-                            title="A variant sells at or below cost"
+                            title="A variety sells at or below cost"
                           >
                             variant
                           </span>
@@ -832,7 +832,7 @@ function ProductsPanel({
                   onChange={(e) => set("sku", e.target.value)}
                 />
                 <Field
-                  label="Variant name"
+                  label="Variety name"
                   name="product_variant"
                   placeholder="e.g. 500 ml"
                   value={values.variant_name}
@@ -1691,7 +1691,7 @@ function BarcodesPanel({ tenantId, canUpdate }: { tenantId: string; canUpdate: b
         title="Barcodes"
         actions={
           <span className="text-xs text-gray-500">
-            {products.data ? `${rows.length} variant${rows.length === 1 ? "" : "s"} on this page` : ""}
+            {products.data ? `${rows.length} ${rows.length === 1 ? "variety" : "varieties"} on this page` : ""}
           </span>
         }
       >
@@ -1703,7 +1703,7 @@ function BarcodesPanel({ tenantId, canUpdate }: { tenantId: string; canUpdate: b
             <Field
               label="Search"
               name="barcode_search"
-              placeholder="Product, variant, SKU or barcode"
+              placeholder="Product, variety, SKU or barcode"
               value={filters.search}
               onChange={(event) =>
                 setFilters((current) => ({ ...current, search: event.target.value, page: 1 }))
@@ -1805,7 +1805,7 @@ function BarcodesPanel({ tenantId, canUpdate }: { tenantId: string; canUpdate: b
               title={filters.missingOnly ? "No missing barcodes" : "No products yet"}
               description={
                 filters.missingOnly
-                  ? "Every variant on this page already has a barcode."
+                  ? "Every variety on this page already has a barcode."
                   : "Add products or import your catalogue to manage barcodes here."
               }
             />
@@ -1813,7 +1813,7 @@ function BarcodesPanel({ tenantId, canUpdate }: { tenantId: string; canUpdate: b
           {products.data && rows.length > 0 && (
             <>
               <Table
-                headers={["", "Product", "Variant", "SKU", "Barcode", "Type", "Status"]}
+                headers={["", "Product", "Variety", "SKU", "Barcode", "Type", "Status"]}
               >
                 <tr className="bg-gray-50">
                   <td className="px-4 py-2">
@@ -1822,7 +1822,7 @@ function BarcodesPanel({ tenantId, canUpdate }: { tenantId: string; canUpdate: b
                       checked={allSelected}
                       onChange={toggleAll}
                       className="h-4 w-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500"
-                      aria-label="Select all variants"
+                      aria-label="Select all varieties"
                     />
                   </td>
                   <td className="px-4 py-2 text-xs font-semibold text-gray-500" colSpan={6}>
@@ -2850,7 +2850,7 @@ export function CataloguePage() {
           <StatCard
             label="Barcodes"
             value={data.barcodes_count}
-            hint="Across all sellable variants"
+            hint="Across all sellable varieties"
             to="/business/catalogue?tab=products"
           />
           <Button

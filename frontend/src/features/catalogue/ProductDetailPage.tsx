@@ -272,7 +272,7 @@ function EditProductForm({
               onChange={(e) => set("sku", e.target.value)}
             />
             <Field
-              label="Variant name"
+              label="Variety name"
               name="edit_variant"
               value={values.variant_name}
               onChange={(e) => set("variant_name", e.target.value)}
@@ -610,7 +610,7 @@ function AddVariantForm({ tenantId, product }: { tenantId: string; product: Prod
     setValues((current) => ({ ...current, [key]: event.target.value }));
 
   return (
-    <CollapsibleForm label="Add variant">
+    <CollapsibleForm label="Add variety">
       <form
         className="space-y-4"
         onSubmit={(event) => {
@@ -647,11 +647,11 @@ function AddVariantForm({ tenantId, product }: { tenantId: string; product: Prod
         {error && <Alert kind="error">{error}</Alert>}
         <p className="text-xs text-gray-500">
           Sell the same item in another form — e.g. &quot;per kg&quot; and &quot;500g pack&quot; —
-          each with its own unit and price. Each variant appears as a separate sellable item at POS.
+          each with its own unit and price. Each variety appears as a separate sellable item at POS.
         </p>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field
-            label="Variant name"
+            label="Variety name"
             name="new_variant_name"
             required
             value={values.variant_name}
@@ -673,7 +673,7 @@ function AddVariantForm({ tenantId, product }: { tenantId: string; product: Prod
             name="new_variant_unit"
             value={values.base_unit}
             onChange={set("base_unit")}
-            hint="The unit this variant is counted and sold in — kg for weighed meat, pack or piece for fixed amounts"
+            hint="The unit this variety is counted and sold in — kg for weighed meat, pack or piece for fixed amounts"
           >
             {(units.data?.units ?? []).map((unit) => (
               <option key={unit.code} value={unit.code}>
@@ -733,7 +733,7 @@ function AddVariantForm({ tenantId, product }: { tenantId: string; product: Prod
           Auto-generate barcode if left blank
         </label>
         <Button type="submit" variant="secondary" loading={createVariant.isPending}>
-          Add variant
+          Add variety
         </Button>
       </form>
     </CollapsibleForm>
@@ -1017,7 +1017,7 @@ export function ProductDetailPage({ autoEdit = false }: { autoEdit?: boolean }) 
               : `Base unit: ${item.base_unit ?? "—"}`}
           </p>
         </Card>
-        <Card title="Variants">
+        <Card title="Varieties">
           <p className="text-2xl font-semibold text-gray-900">{item.variants_count}</p>
         </Card>
         <Card title="In stock">
@@ -1064,7 +1064,7 @@ export function ProductDetailPage({ autoEdit = false }: { autoEdit?: boolean }) 
         </Card>
       </div>
 
-      <Card title="Variants">
+      <Card title="Varieties">
         <div className="space-y-3">
           {item.variants.map((variant) => {
             const variantPrice = attributeSellingPrice(variant.attributes);
