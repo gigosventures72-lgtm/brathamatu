@@ -30,7 +30,7 @@ import {
   usePosLoyalty,
   useUpdatePosLoyaltyConfig,
 } from "../../lib/pos/hooks";
-import { isPosCashier, maskPhoneNumber } from "../../lib/pos/contactPrivacy";
+import { isPosCashier, maskEmail, maskPhoneNumber } from "../../lib/pos/contactPrivacy";
 
 function errorText(err: unknown, fallback: string): string {
   return err instanceof ApiError ? err.message : fallback;
@@ -44,6 +44,8 @@ export function PosLoyaltyPage() {
   const canManage = permissions.includes("pos.manage");
   const displayPhone = (value: string | null | undefined): string =>
     (isPosCashier(user) ? maskPhoneNumber(value) : value) || "—";
+  const displayEmail = (value: string | null | undefined): string =>
+    (isPosCashier(user) ? maskEmail(value) : value) || "—";
 
   const loyalty = usePosLoyalty(canView ? tenantId : undefined);
   const [search, setSearch] = useState("");
@@ -223,7 +225,7 @@ export function PosLoyaltyPage() {
                     )}
                   </td>
                   <td className="px-4 py-3 text-ws-muted">
-                    {customer.phone ? displayPhone(customer.phone) : (customer.email ?? "—")}
+                    {customer.phone ? displayPhone(customer.phone) : displayEmail(customer.email)}
                   </td>
                   <td className="px-4 py-3">
                     <Badge tone={customer.points_balance > 0 ? "green" : "gray"}>

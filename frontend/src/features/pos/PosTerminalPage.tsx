@@ -65,7 +65,7 @@ import {
   usePosShifts,
   usePosTerminals,
 } from "../../lib/pos/hooks";
-import { isPosCashier, maskPhoneNumber } from "../../lib/pos/contactPrivacy";
+import { isPosCashier, maskEmail, maskPhoneNumber } from "../../lib/pos/contactPrivacy";
 import { PosNumPad } from "./PosNumPad";
 import {
   cartItemInsights,
@@ -182,6 +182,8 @@ export function PosTerminalPage() {
   const canSell = user?.permissions.includes("pos.sales.create") ?? false;
   const displayPhone = (value: string | null | undefined): string | null =>
     isPosCashier(user) ? maskPhoneNumber(value) || null : (value ?? null);
+  const displayEmail = (value: string | null | undefined): string | null =>
+    isPosCashier(user) ? maskEmail(value) || null : (value ?? null);
   const hasPosModule =
     tenantRegistration?.operating_mode === "brathamatu_pos" ||
     (tenantRegistration?.requested_modules.includes("pos") ?? false);
@@ -3857,7 +3859,7 @@ export function PosTerminalPage() {
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-slate-800">{item.name}</p>
                       <p className="truncate text-xs text-slate-400">
-                        {displayPhone(item.phone) ?? item.email ?? "No contact"}
+                        {displayPhone(item.phone) ?? displayEmail(item.email) ?? "No contact"}
                       </p>
                     </div>
                     <span className="shrink-0 text-xs font-semibold text-amber-600">Select</span>

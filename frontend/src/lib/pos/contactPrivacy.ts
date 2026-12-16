@@ -29,3 +29,21 @@ export function maskPhoneNumber(value: string | null | undefined): string {
   if (trimmed.length <= 7) return trimmed;
   return `${trimmed.slice(0, 4)}•••${trimmed.slice(-3)}`;
 }
+
+/**
+ * Mask an email for cashier eyes: keep the first two characters of the local
+ * part and the full domain (e.g. `jo•••@gmail.com`). Non-email values fall
+ * back to the phone-style mask.
+ */
+export function maskEmail(value: string | null | undefined): string {
+  if (value === null || value === undefined) return "";
+  const trimmed = value.trim();
+  const at = trimmed.indexOf("@");
+  if (at <= 0) {
+    return trimmed.length <= 7 ? trimmed : `${trimmed.slice(0, 4)}•••`;
+  }
+  const local = trimmed.slice(0, at);
+  const domain = trimmed.slice(at + 1);
+  const visible = local.length <= 2 ? local.slice(0, 1) : local.slice(0, 2);
+  return `${visible}•••@${domain}`;
+}

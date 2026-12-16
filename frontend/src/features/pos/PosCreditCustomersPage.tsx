@@ -19,7 +19,7 @@ import { useCurrentUser } from "../../lib/auth/hooks";
 import type { PosCustomer } from "../../lib/api/pos";
 import { formatDate, formatMoney } from "../../lib/formatting";
 import { usePosCustomers } from "../../lib/pos/hooks";
-import { isPosCashier, maskPhoneNumber } from "../../lib/pos/contactPrivacy";
+import { isPosCashier, maskEmail, maskPhoneNumber } from "../../lib/pos/contactPrivacy";
 import { RecordCustomerPaymentDialog } from "./PosCreditDialogs";
 
 function balanceOf(customer: PosCustomer): number {
@@ -50,6 +50,8 @@ export function PosCreditCustomersPanel() {
     false;
   const displayPhone = (value: string | null | undefined): string | null =>
     isPosCashier(user) ? maskPhoneNumber(value) || null : (value ?? null);
+  const displayEmail = (value: string | null | undefined): string | null =>
+    isPosCashier(user) ? maskEmail(value) || null : (value ?? null);
 
   const searchParams = useRouteSearch();
   const urlOverLimit = searchParams.overlimit === "1" || searchParams.overlimit === "true";
@@ -190,7 +192,9 @@ export function PosCreditCustomersPanel() {
                         <td className="px-4 py-3">
                           <p className="font-medium text-ws-text">{customer.name}</p>
                           <p className="text-xs text-ws-muted">
-                            {[displayPhone(customer.phone), customer.email].filter(Boolean).join(" · ") || "—"}
+                            {[displayPhone(customer.phone), displayEmail(customer.email)]
+                    .filter(Boolean)
+                    .join(" · ") || "—"}
                           </p>
                           {!customer.active ? (
                             <Badge tone="gray">

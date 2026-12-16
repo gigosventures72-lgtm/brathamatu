@@ -46,7 +46,7 @@ import {
   usePosTerminals,
   useVoidPosSale,
 } from "../../lib/pos/hooks";
-import { isPosCashier, maskPhoneNumber } from "../../lib/pos/contactPrivacy";
+import { isPosCashier, maskEmail, maskPhoneNumber } from "../../lib/pos/contactPrivacy";
 import {
   CollectPaymentDialog,
   NewCreditSaleDialog,
@@ -137,6 +137,8 @@ export function PosSalesHistoryPage() {
   const cashierMasked = isPosCashier(user);
   const displayPhone = (value: string | null | undefined): string =>
     (cashierMasked ? maskPhoneNumber(value) : value) || "—";
+  const displayEmail = (value: string | null | undefined): string =>
+    (cashierMasked ? maskEmail(value) : value) || "—";
   const searchParams = useRouteSearch();
   const param = (key: string) =>
     typeof searchParams[key] === "string" ? (searchParams[key] as string) : "";
@@ -836,7 +838,7 @@ export function PosSalesHistoryPage() {
                           {customer.name}
                         </Link>
                         <p className="truncate text-xs text-ws-faint">
-                          {customer.phone ? displayPhone(customer.phone) : (customer.email ?? "—")}
+                          {customer.phone ? displayPhone(customer.phone) : displayEmail(customer.email)}
                         </p>
                       </div>
                       <div className="text-right">

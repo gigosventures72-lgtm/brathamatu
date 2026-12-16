@@ -11,7 +11,7 @@ import {
 import { ApiError } from "../../lib/api/client";
 import { useCurrentUser } from "../../lib/auth/hooks";
 import { formatMoney } from "../../lib/formatting";
-import { isPosCashier, maskPhoneNumber } from "../../lib/pos/contactPrivacy";
+import { isPosCashier, maskEmail, maskPhoneNumber } from "../../lib/pos/contactPrivacy";
 import { atOrBelowCostPrice, variantCostPrice } from "../../lib/pricing";
 import type { PosCustomer, PosProduct, PosSale } from "../../lib/api/pos";
 import {
@@ -58,6 +58,8 @@ function CustomerCombobox({
   const { data: user } = useCurrentUser();
   const displayPhone = (value: string | null | undefined): string | null =>
     isPosCashier(user) ? maskPhoneNumber(value) || null : (value ?? null);
+  const displayEmail = (value: string | null | undefined): string | null =>
+    isPosCashier(user) ? maskEmail(value) || null : (value ?? null);
   const search = usePosCustomers(tenantId, {
     search: debounced || undefined,
     per_page: 20,
@@ -132,7 +134,9 @@ function CustomerCombobox({
                   >
                     <span className="font-medium">{item.name}</span>
                     <span className="ml-2 text-xs text-ws-faint">
-                      {[item.customer_number, displayPhone(item.phone), item.email].filter(Boolean).join(" · ")}
+                      {[item.customer_number, displayPhone(item.phone), displayEmail(item.email)]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </span>
                     {(item.credit_balance ?? 0) > 0.004 ? (
                       <span className="ml-2 text-xs text-ws-danger">

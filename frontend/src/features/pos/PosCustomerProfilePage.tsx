@@ -75,7 +75,7 @@ import {
 import { PortalAccessDialog } from "./PortalAccessDialog";
 import { MPESA_CHANNEL_LABELS } from "./MpesaChannelSelect";
 import { AdjustPointsDialog } from "./PosLoyaltyPage";
-import { isPosCashier, maskPhoneNumber } from "../../lib/pos/contactPrivacy";
+import { isPosCashier, maskEmail, maskPhoneNumber } from "../../lib/pos/contactPrivacy";
 
 function errorText(error: unknown, fallback: string): string {
   return error instanceof ApiError ? error.message : fallback;
@@ -114,6 +114,8 @@ export function PosCustomerProfilePage() {
   const canAdminister = permissions.includes("tenant.users.manage");
   const displayPhone = (value: string | null | undefined): string | null =>
     isPosCashier(user) ? maskPhoneNumber(value) || null : (value ?? null);
+  const displayEmail = (value: string | null | undefined): string | null =>
+    isPosCashier(user) ? maskEmail(value) || null : (value ?? null);
 
   const [saleDialogOpen, setSaleDialogOpen] = useState(false);
   const [collectSale, setCollectSale] = useState<PosSale | null>(null);
@@ -181,7 +183,7 @@ export function PosCustomerProfilePage() {
           [
             customer.customer_number ? `Customer no. ${customer.customer_number}` : null,
             displayPhone(customer.phone),
-            customer.email,
+            displayEmail(customer.email),
             customer.address,
           ]
             .filter(Boolean)
@@ -532,7 +534,7 @@ export function PosCustomerProfilePage() {
                   <Mail className="mt-0.5 h-4 w-4 shrink-0 text-ws-faint" />
                   <div>
                     <dt className="text-xs text-ws-faint">Email</dt>
-                    <dd className="text-ws-text">{customer.email ?? "—"}</dd>
+                    <dd className="text-ws-text">{displayEmail(customer.email) ?? "—"}</dd>
                   </div>
                 </div>
                 <div className="flex items-start gap-3">
