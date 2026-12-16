@@ -427,17 +427,20 @@ final class ProductController extends Controller
                     $variantChanges['name'] = $data['variant_name'];
                 }
                 if (array_key_exists('attributes', $data)) {
-                    // Price keys are immutable: preserve the stored values even
-                    // when a client resends the attributes array without them.
+                    // Selling prices are editable: a resent price key wins,
+                    // while keys the client omitted keep their stored values.
                     $incomingAttributes = $data['attributes'];
                     $existingAttributes = $variant->attributes ?? [];
                     foreach (self::PRICE_ATTRIBUTE_KEYS as $priceKey) {
-                        if (array_key_exists($priceKey, $existingAttributes)) {
+                        if (
+                            ! array_key_exists($priceKey, $incomingAttributes)
+                            && array_key_exists($priceKey, $existingAttributes)
+                        ) {
                             $incomingAttributes[$priceKey] = $existingAttributes[$priceKey];
                         }
                     }
-                    // The second price is editable: keep the stored value only
-                    // when the client did not resend it inside attributes.
+                    // The second price keeps its stored value when the client
+                    // did not resend it inside attributes.
                     if (
                         array_key_exists('second_price', $existingAttributes)
                         && ! array_key_exists('second_price', $incomingAttributes)
@@ -473,23 +476,9 @@ final class ProductController extends Controller
 
                 if (isset($data['selling_price'])) {
                     $existingAttributes = $variant->attributes ?? [];
-                    $existingPrice = null;
-                    foreach (self::PRICE_ATTRIBUTE_KEYS as $priceKey) {
-                        $raw = $existingAttributes[$priceKey] ?? null;
-                        if (is_numeric($raw) && (float) $raw > 0) {
-                            $existingPrice = round((float) $raw, 2);
-                            break;
-                        }
-                    }
-                    $requestedPrice = round((float) $data['selling_price'], 2);
-                    if ($existingPrice !== null && abs($existingPrice - $requestedPrice) > 0.004) {
-                        throw ValidationException::withMessages([
-                            'selling_price' => ['Selling prices cannot be changed after a product is created.'],
-                        ]);
-                    }
                     $variantChanges['attributes'] = array_merge(
                         is_array($variantChanges['attributes'] ?? null) ? $variantChanges['attributes'] : $existingAttributes,
-                        ['retail_price' => $requestedPrice],
+                        ['retail_price' => round((float) $data['selling_price'], 2)],
                     );
                 }
 
@@ -761,8 +750,7 @@ final class ProductController extends Controller
      * Catalogue pricing rules:
      * - A business with a single active branch sells each product at one price,
      *   so priced POS checkout options (extra selling prices) are rejected.
-     * - Selling prices are write-once: after creation they cannot be changed
-     *   through product updates. The POS always charges the catalogue price.
+     * - Selling prices are editable after creation through product updates.
      */
     private function assertPricingRules(Tenant $tenant, array $data, ?Product $product = null): void
     {
@@ -801,60 +789,6 @@ final class ProductController extends Controller
 
         if ($product === null) {
             return;
-        }
-
-        $variant = $product->variants()->orderBy('id')->first();
-
-        if ($variant !== null && isset($data['attributes']) && is_array($data['attributes'])) {
-            $existingAttributes = $variant->attributes ?? [];
-            // A product created without a price may still receive its first one;
-            // once a price exists it is immutable.
-            $existingHasPrice = collect(self::PRICE_ATTRIBUTE_KEYS)->contains(
-                fn (string $key): bool => isset($existingAttributes[$key])
-                    && is_numeric($existingAttributes[$key])
-                    && (float) $existingAttributes[$key] > 0,
-            );
-            if ($existingHasPrice) {
-                foreach (self::PRICE_ATTRIBUTE_KEYS as $priceKey) {
-                    if (
-                        array_key_exists($priceKey, $data['attributes'])
-                        && (float) ($data['attributes'][$priceKey] ?? 0) !== (float) ($existingAttributes[$priceKey] ?? 0)
-                    ) {
-                        throw ValidationException::withMessages([
-                            'attributes' => ['Selling prices cannot be changed after a product is created.'],
-                        ]);
-                    }
-                }
-            }
-        }
-
-        if (! empty($data['variant_prices'])) {
-            throw ValidationException::withMessages([
-                'variant_prices' => ['Activity selling prices cannot be changed after a product is created.'],
-            ]);
-        }
-
-        foreach (($data['activities'] ?? []) as $setting) {
-            if (! is_array($setting)) {
-                continue;
-            }
-            $activityUuid = $setting['id'] ?? $setting['activity_id'] ?? null;
-            if (! is_string($activityUuid) || $activityUuid === '') {
-                continue;
-            }
-            $intended = isset($setting['price_override']) && $setting['price_override'] !== '' && $setting['price_override'] !== null
-                ? round((float) $setting['price_override'], 2)
-                : null;
-            $current = $product->activities()
-                ->where('tenant_activities.uuid', $activityUuid)
-                ->first()?->pivot->price_override;
-            $current = $current !== null ? round((float) $current, 2) : null;
-
-            if ($intended !== $current) {
-                throw ValidationException::withMessages([
-                    'activities' => ['Activity selling prices cannot be changed after a product is created.'],
-                ]);
-            }
         }
     }
 

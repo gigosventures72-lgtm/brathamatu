@@ -46,6 +46,7 @@ import {
   usePosTerminals,
   useVoidPosSale,
 } from "../../lib/pos/hooks";
+import { isPosCashier, maskPhoneNumber } from "../../lib/pos/contactPrivacy";
 import {
   CollectPaymentDialog,
   NewCreditSaleDialog,
@@ -133,6 +134,9 @@ function paymentStatusTone(status: string | null | undefined): "green" | "amber"
 export function PosSalesHistoryPage() {
   const { data: user, isLoading } = useCurrentUser();
   const tenantId = user?.current_tenant?.id;
+  const cashierMasked = isPosCashier(user);
+  const displayPhone = (value: string | null | undefined): string =>
+    (cashierMasked ? maskPhoneNumber(value) : value) || "—";
   const searchParams = useRouteSearch();
   const param = (key: string) =>
     typeof searchParams[key] === "string" ? (searchParams[key] as string) : "";
@@ -822,7 +826,7 @@ export function PosSalesHistoryPage() {
                           {customer.name}
                         </Link>
                         <p className="truncate text-xs text-ws-faint">
-                          {customer.phone ?? customer.email ?? "—"}
+                          {customer.phone ? displayPhone(customer.phone) : (customer.email ?? "—")}
                         </p>
                       </div>
                       <div className="text-right">
@@ -1025,7 +1029,7 @@ export function PosSalesHistoryPage() {
                             {payment.status && !["recorded", "confirmed"].includes(payment.status)
                               ? ` · ${payment.status}`
                               : ""}
-                            {payment.phone ? ` · ${payment.phone}` : ""}
+                            {payment.phone ? ` · ${displayPhone(payment.phone)}` : ""}
                             {payment.reference ? ` · ${payment.reference}` : ""}
                           </span>
                           <span className="shrink-0">{money(payment.amount)}</span>

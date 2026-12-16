@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { requireAuth } from "@/app/routeGuards";
 import { AppShell } from "@/components/AppShell";
-import { RequireTenant } from "@/components/Guards";
+import { RequirePermission, RequireTenant } from "@/components/Guards";
 import { PosSuppliersPage } from "@/features/pos/PosSuppliersPage";
 
 // Client-only: guards and pages read the stored session from the browser.
@@ -11,7 +11,9 @@ export const Route = createFileRoute("/pos/suppliers")({
   component: () => (
     <AppShell>
       <RequireTenant>
-        <PosSuppliersPage />
+        <RequirePermission permission="pos.manage">
+          <PosSuppliersPage />
+        </RequirePermission>
       </RequireTenant>
     </AppShell>
   ),

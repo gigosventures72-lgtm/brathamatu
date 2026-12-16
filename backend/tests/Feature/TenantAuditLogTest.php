@@ -72,11 +72,10 @@ class TenantAuditLogTest extends TestCase
             ->assertJsonPath('data.0.actor', $owner->name)
             ->assertJsonPath('meta.total', 1);
 
-        // Cashiers can see the same tenant trail.
+        // Cashiers cannot see the tenant audit trail.
         $this->as($cashier, $tenant)
             ->getJson("/api/v1/tenants/{$tenant->uuid}/audit-logs")
-            ->assertOk()
-            ->assertJsonCount(1, 'data');
+            ->assertForbidden();
 
         // Filters narrow the trail.
         $this->as($owner, $tenant)

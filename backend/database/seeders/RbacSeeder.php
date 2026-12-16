@@ -149,14 +149,15 @@ class RbacSeeder extends Seeder
             $role->permissions()->sync($ids);
         }
 
-        // Every tenant workspace role may view its own business audit trail.
+        // Every tenant workspace role may view its own business audit trail —
+        // except POS cashiers, who must not see activity logs.
         $auditPermission = Permission::where('slug', 'tenant.audit.view')->first();
         if ($auditPermission !== null) {
             Role::whereIn('slug', [
                 'business-owner', 'business-admin', 'business-finance-manager',
                 'branch-manager', 'inventory-manager', 'stock-controller',
                 'department-manager', 'job-requester', 'results-reviewer',
-                'tenant-auditor', 'pos-manager', 'pos-cashier', 'tenant-read-only',
+                'tenant-auditor', 'pos-manager', 'tenant-read-only',
             ])->get()->each(function (Role $role) use ($auditPermission): void {
                 $role->permissions()->syncWithoutDetaching([$auditPermission->id]);
             });

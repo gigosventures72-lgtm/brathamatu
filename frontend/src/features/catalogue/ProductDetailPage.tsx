@@ -415,7 +415,7 @@ function EditProductForm({
                 atOrBelowCostPrice(Number(values.selling_price), Number(values.cost_price))
                   ? "At or below cost price — zero or negative margin."
                   : product.selling_price != null
-                    ? "Locked after first set — POS always uses this price"
+                    ? "Standard till price — update it any time; changes apply to new sales"
                     : "Required before the product can be sold at POS"
               }
               hintTone={
@@ -553,8 +553,7 @@ function EditProductForm({
                 Sell in activities
               </legend>
               <p className="text-xs text-gray-500">
-                The item only appears in the POS for the activities you select. Activity price
-                overrides are set at creation and cannot be changed here.
+                The item only appears in the POS for the activities you select.
               </p>
               <div className="flex flex-wrap gap-3">
                 {sellableActivities.map((activity) => {

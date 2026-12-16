@@ -115,6 +115,7 @@ const TOOL_LINKS: ToolLink[] = [
     icon: <Truck />,
     title: "Suppliers",
     description: "Supplier directory and profiles.",
+    permission: "pos.manage",
   },
   {
     to: "/pos/purchases",
@@ -168,6 +169,7 @@ const TOOL_LINKS: ToolLink[] = [
     icon: <ClipboardList />,
     title: "POS stocktake",
     description: "Stock counts scoped to the POS catalogue.",
+    anyPermission: ["pos.manage", "stocktake.request.create"],
   },
   {
     to: "/pos/terminals",

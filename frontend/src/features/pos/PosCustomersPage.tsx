@@ -26,6 +26,7 @@ import { useCurrentUser } from "../../lib/auth/hooks";
 import { formatDateTime, formatMoney } from "../../lib/formatting";
 import type { PosCustomer } from "../../lib/api/pos";
 import { usePosCustomers, useUpdatePosCustomer } from "../../lib/pos/hooks";
+import { isPosCashier, maskPhoneNumber } from "../../lib/pos/contactPrivacy";
 import { NewCustomerForm } from "./posQuickActions";
 import { PosCreditCustomersPanel } from "./PosCreditCustomersPage";
 
@@ -38,6 +39,8 @@ export function PosCustomersPage() {
   const canView = permissions.includes("pos.sales.create") || permissions.includes("pos.manage");
   // Customer edits and credit limits are tenant-admin actions.
   const canAdminister = permissions.includes("tenant.users.manage");
+  const displayPhone = (value: string | null | undefined) =>
+    isPosCashier(user) ? maskPhoneNumber(value) || "—" : (value ?? "—");
 
   const searchParams = useRouteSearch();
   const urlShow = typeof searchParams.show === "string" ? searchParams.show : "";
@@ -291,7 +294,7 @@ export function PosCustomersPage() {
                           </div>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-ws-muted">{customer.phone ?? "—"}</td>
+                      <td className="px-4 py-3 text-ws-muted">{displayPhone(customer.phone)}</td>
                       <td className="px-4 py-3 text-ws-muted">{customer.email ?? "—"}</td>
                       <td className="px-4 py-3">
                         {balance > 0.004 ? (
