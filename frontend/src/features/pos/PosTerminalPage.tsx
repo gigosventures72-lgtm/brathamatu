@@ -3543,16 +3543,12 @@ export function PosTerminalPage() {
           </div>
 
           <div className="sticky bottom-0 z-10 shrink-0 border-t border-slate-200 bg-white px-4 py-3 shadow-[0_-4px_12px_-6px_rgb(0_0_0/0.15)] lg:static lg:shadow-none">
-            {numPad ? (
+            {numPad && numPad.mode !== "discount" ? (
               <PosNumPad
                 title={
                   numPad.mode === "quantity"
                     ? `Quantity — ${padLine?.product_name ?? "item"}`
-                    : numPad.mode === "discount"
-                      ? numPad.lineIndex === null
-                        ? "Sale discount — whole checkout"
-                        : `Discount — ${padLine?.product_name ?? "item"}`
-                      : "Cash tendered"
+                    : "Cash tendered"
                 }
                 value={numPad.draft}
                 onKey={handleNumPadKey}
@@ -3961,6 +3957,31 @@ export function PosTerminalPage() {
               </button>
             ))}
           </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={numPad?.mode === "discount"}
+        onOpenChange={(open) => {
+          if (!open) setNumPad(null);
+        }}
+      >
+        <DialogContent className="border-ws-line bg-ws-surface text-ws-text sm:max-w-sm">
+          {numPad?.mode === "discount" && (
+            <PosNumPad
+              title={
+                numPad.lineIndex === null
+                  ? "Sale discount — whole checkout"
+                  : `Discount — ${padLine?.product_name ?? "item"}`
+              }
+              value={numPad.draft}
+              onKey={handleNumPadKey}
+              onCancel={() => setNumPad(null)}
+              onDone={handleNumPadDone}
+              doneDisabled={numPadDoneDisabled}
+              decimalAllowed
+            />
+          )}
         </DialogContent>
       </Dialog>
 

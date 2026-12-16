@@ -165,7 +165,6 @@ function useNavigation() {
         label: "Platform",
         items: add([
           { to: "/platform", label: "Operations overview", icon: Gauge },
-          { to: "/marketplace", label: "Marketplace", icon: Store },
           can("tenant.view") && { to: "/platform/tenants", label: "Tenants", icon: Building2 },
           can("tenant.view") && { to: "/platform/referrals", label: "Referrals", icon: Gift },
           can("agents.manage") && { to: "/platform/agents", label: "Agents", icon: HandCoins },
@@ -331,7 +330,6 @@ function useNavigation() {
           label: "Overview",
           items: add([
             { to: "/app", label: "Business dashboard", icon: LayoutDashboard },
-            { to: "/marketplace", label: "Marketplace", icon: Store },
           ]),
         },
         {
@@ -436,7 +434,6 @@ function useNavigation() {
         label: "Business",
         items: add([
           { to: "/app", label: "Dashboard", icon: LayoutDashboard },
-          { to: "/marketplace", label: "Marketplace", icon: Store },
           can("branch.view") && {
             to: "/business/locations",
             label: "Branches & locations",
@@ -514,7 +511,6 @@ function useNavigation() {
         label: "Workforce",
         items: add([
           { to: "/app", label: "My dashboard", icon: LayoutDashboard },
-          { to: "/marketplace", label: "Marketplace", icon: Store },
           { to: "/workforce/profile", label: "My profile", icon: User },
           can("assignment.view") && {
             to: "/workforce/assignments",
@@ -530,6 +526,7 @@ function useNavigation() {
       id: "account",
       label: "Account",
       items: add([
+        { to: "/marketplace", label: "Shop", icon: Store },
         { to: "/notifications", label: "Notifications", icon: Bell },
         { to: "/profile", label: "Profile", icon: User },
         { to: "/pwa-install", label: "Install app", icon: MonitorSmartphone },

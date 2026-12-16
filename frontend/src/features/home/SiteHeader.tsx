@@ -48,6 +48,9 @@ export function SiteHeader({ hasSession }: { hasSession: boolean }) {
               {item.label}
             </Link>
           ))}
+          <Link to="/marketplace" className={navLinkClass} activeOptions={{ exact: true }}>
+            Shop
+          </Link>
           <Link to="/download" search={{}} className={navLinkClass} activeOptions={{ exact: true }}>
             Downloads
           </Link>
@@ -100,6 +103,14 @@ export function SiteHeader({ hasSession }: { hasSession: boolean }) {
                 {item.label}
               </Link>
             ))}
+            <Link
+              to="/marketplace"
+              onClick={() => setOpen(false)}
+              className="rounded-lg px-3 py-3 text-[0.95rem] text-foreground hover:bg-muted"
+              activeOptions={{ exact: true }}
+            >
+              Shop
+            </Link>
             <Link
               to="/download"
               search={{}}

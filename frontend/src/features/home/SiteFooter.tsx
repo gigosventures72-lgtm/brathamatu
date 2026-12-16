@@ -104,6 +104,11 @@ export function SiteFooter() {
           </p>
           <ul className="mt-4 space-y-3">
             <li>
+              <Link to="/marketplace" className={linkClass}>
+                Shop
+              </Link>
+            </li>
+            <li>
               <Link to="/app" className={linkClass}>
                 Dashboard
               </Link>
