@@ -1,7 +1,23 @@
 import { Link } from "@tanstack/react-router";
-import { ChevronRight, CalendarClock, Settings, Tags, ClipboardList } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import {
+  ChevronRight,
+  CalendarClock,
+  ScanLine,
+  Settings,
+  Tags,
+  ClipboardList,
+} from "lucide-react";
 import { useCurrentUser } from "../../lib/auth/hooks";
-import { Alert, Card, PageHeader, PageLoader } from "../../components/ui";
+import { Alert, Button, Card, Field, PageHeader, PageLoader, Select } from "../../components/ui";
+import { ApiError } from "../../lib/api/client";
+import {
+  DEFAULT_POS_DEVICES,
+  fetchPosDevices,
+  updatePosDevices,
+  type PosDevicesConfig,
+} from "../../lib/api/tenant-settings";
 
 interface ConfigLink {
   to: string;
@@ -29,6 +45,14 @@ const CONFIG_LINKS: ConfigLink[] = [
     permissions: ["catalogue.view"],
   },
   {
+    to: "/pos/devices",
+    label: "Devices & printing",
+    description:
+      "Receipt printer and barcode scanner settings shared by tills and stocktake counters.",
+    icon: ScanLine,
+    permissions: ["pos.manage", "tenant.update"],
+  },
+  {
     to: "/settings",
     label: "Module access",
     description:
@@ -38,9 +62,47 @@ const CONFIG_LINKS: ConfigLink[] = [
   },
 ];
 
+const SCANNER_MODES = [
+  { value: "auto", label: "Automatic — keyboard wedge scanner (recommended)" },
+  { value: "keyboard-wedge", label: "Keyboard wedge scanner" },
+  { value: "camera", label: "Camera scanning" },
+] as const;
+
 export function StocktakeConfigurationPage() {
   const { data: user, isLoading } = useCurrentUser();
+  const tenantId = user?.current_tenant?.id;
   const permissions = user?.permissions ?? [];
+  const canUpdateDevices =
+    permissions.includes("tenant.update") || permissions.includes("pos.manage");
+
+  const queryClient = useQueryClient();
+  const devicesQueryKey = ["tenants", tenantId, "settings", "pos-devices"];
+  const devicesQuery = useQuery({
+    queryKey: devicesQueryKey,
+    queryFn: () => fetchPosDevices(tenantId as string),
+    enabled: Boolean(tenantId),
+    retry: false,
+  });
+  const [devices, setDevices] = useState<PosDevicesConfig>(DEFAULT_POS_DEVICES);
+  const [deviceError, setDeviceError] = useState<string | null>(null);
+  const [deviceNotice, setDeviceNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (devicesQuery.data) setDevices(devicesQuery.data);
+  }, [devicesQuery.data]);
+
+  const saveDevices = useMutation({
+    mutationFn: () => updatePosDevices(tenantId as string, devices),
+    onSuccess: (result) => {
+      queryClient.setQueryData(devicesQueryKey, result);
+      setDeviceError(null);
+      setDeviceNotice("Counting device settings saved for this business.");
+    },
+    onError: (err) =>
+      setDeviceError(
+        err instanceof ApiError ? err.message : "Could not save device settings.",
+      ),
+  });
 
   if (isLoading) return <PageLoader label="Loading stocktaking configuration…" />;
   if (!user?.current_tenant?.id) {
@@ -81,6 +143,100 @@ export function StocktakeConfigurationPage() {
           </Link>
           .
         </p>
+      </Card>
+
+      <Card
+        title="Counting devices"
+        description="Barcode scanning options used on stocktake count screens. These settings are shared with POS tills for this business."
+        icon={<ScanLine />}
+      >
+        {devicesQuery.isLoading ? (
+          <PageLoader label="Loading device settings…" />
+        ) : devicesQuery.isError ? (
+          <Alert kind="error">Device settings could not be loaded.</Alert>
+        ) : (
+          <div className="space-y-4">
+            {deviceError && <Alert kind="error">{deviceError}</Alert>}
+            {deviceNotice && <Alert kind="success">{deviceNotice}</Alert>}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Select
+                label="Scanner mode"
+                value={devices.scanner.mode}
+                disabled={!canUpdateDevices}
+                onChange={(event) =>
+                  setDevices({
+                    ...devices,
+                    scanner: {
+                      ...devices.scanner,
+                      mode: event.target.value as PosDevicesConfig["scanner"]["mode"],
+                    },
+                  })
+                }
+              >
+                {SCANNER_MODES.map((mode) => (
+                  <option key={mode.value} value={mode.value}>
+                    {mode.label}
+                  </option>
+                ))}
+              </Select>
+              <Field
+                label="Scan terminator"
+                name="stocktake_scanner_suffix"
+                value={devices.scanner.suffix}
+                disabled={!canUpdateDevices}
+                onChange={(event) =>
+                  setDevices({
+                    ...devices,
+                    scanner: { ...devices.scanner, suffix: event.target.value },
+                  })
+                }
+                placeholder="Enter"
+                hint="Most scanners send Enter after each barcode."
+              />
+            </div>
+            <label className="flex items-start gap-3 rounded-xl border border-ws-line bg-ws-sunken/50 p-3 text-sm text-ws-text">
+              <input
+                type="checkbox"
+                checked={devices.scanner.phone_enabled}
+                disabled={!canUpdateDevices}
+                onChange={(event) =>
+                  setDevices({
+                    ...devices,
+                    scanner: { ...devices.scanner, phone_enabled: event.target.checked },
+                  })
+                }
+                className="mt-0.5 h-4 w-4 rounded border-ws-line"
+              />
+              <span>
+                <span className="block font-medium">Enable phone scanner (QR code)</span>
+                <span className="mt-1 block text-xs leading-relaxed text-ws-muted">
+                  Count screens and tills show a <strong>Phone scan</strong> button. A team member
+                  scans the QR code with their phone camera and every barcode they scan is sent
+                  straight to that screen — ideal for stocktake crews.
+                </span>
+              </span>
+            </label>
+            <div className="flex flex-wrap items-center gap-3">
+              {canUpdateDevices && (
+                <Button onClick={() => saveDevices.mutate()} loading={saveDevices.isPending}>
+                  Save counting device settings
+                </Button>
+              )}
+              <Link
+                to="/pos/devices"
+                className="text-xs font-medium text-ws-muted underline-offset-4 hover:text-ws-info hover:underline"
+              >
+                Receipt printer &amp; full device settings →
+              </Link>
+            </div>
+            {!canUpdateDevices && (
+              <p className="text-xs text-ws-muted">
+                You can view these settings, but only an administrator or POS manager can change
+                them.
+              </p>
+            )}
+          </div>
+        )}
       </Card>
 
       <Card title="Configuration areas">
