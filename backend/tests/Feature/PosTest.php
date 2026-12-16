@@ -713,10 +713,7 @@ class PosTest extends TestCase
         ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variantId, 'product' => $productId] = $this->tenantWithProduct();
         StockLocation::create(['tenant_id' => $tenant->id, 'name' => 'Shop floor']);
 
-        $branchA = Branch::create(['tenant_id' => $tenant->id, 'name' => 'Westlands', 'status' => 'active']);
-        $branchB = Branch::create(['tenant_id' => $tenant->id, 'name' => 'Eastlands', 'status' => 'active']);
-
-        // Two active branches but no terminals yet — location pricing is locked.
+        // No branches yet — location pricing is locked.
         $this->as($owner, $tenant)
             ->getJson("/api/v1/tenants/{$tenant->uuid}/products/{$productId}/price-overrides")
             ->assertOk()
@@ -725,10 +722,27 @@ class PosTest extends TestCase
             ->postJson("/api/v1/tenants/{$tenant->uuid}/products/{$productId}/price-overrides", [
                 'variant_id' => $variantId,
                 'target_type' => 'branch',
-                'branch_id' => $branchA->uuid,
+                'branch_id' => 'missing',
                 'price' => 100,
             ])
             ->assertStatus(422);
+
+        $branchA = Branch::create(['tenant_id' => $tenant->id, 'name' => 'Westlands', 'status' => 'active']);
+        $branchB = Branch::create(['tenant_id' => $tenant->id, 'name' => 'Eastlands', 'status' => 'active']);
+
+        // Two active branches unlock the feature — no terminals required.
+        $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/products/{$productId}/price-overrides")
+            ->assertOk()
+            ->assertJsonPath('data.enabled', true);
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/products/{$productId}/price-overrides", [
+                'variant_id' => $variantId,
+                'target_type' => 'branch',
+                'branch_id' => $branchA->uuid,
+                'price' => 100,
+            ])
+            ->assertCreated();
 
         $openTill = function (string $name, Branch $branch) use ($owner, $tenant): array {
             $terminal = $this->as($owner, $tenant)
@@ -748,20 +762,7 @@ class PosTest extends TestCase
         $tillB = $openTill('Westlands Till 2', $branchA);
         $tillC = $openTill('Eastlands Till', $branchB);
 
-        $this->as($owner, $tenant)
-            ->getJson("/api/v1/tenants/{$tenant->uuid}/products/{$productId}/price-overrides")
-            ->assertOk()
-            ->assertJsonPath('data.enabled', true);
-
-        // Branch A sells at 100; terminal Till 2 sells at 90 (beats the branch price).
-        $this->as($owner, $tenant)
-            ->postJson("/api/v1/tenants/{$tenant->uuid}/products/{$productId}/price-overrides", [
-                'variant_id' => $variantId,
-                'target_type' => 'branch',
-                'branch_id' => $branchA->uuid,
-                'price' => 100,
-            ])
-            ->assertCreated();
+        // Terminal Till 2 sells at 90 (beats the branch price).
         $this->as($owner, $tenant)
             ->postJson("/api/v1/tenants/{$tenant->uuid}/products/{$productId}/price-overrides", [
                 'variant_id' => $variantId,

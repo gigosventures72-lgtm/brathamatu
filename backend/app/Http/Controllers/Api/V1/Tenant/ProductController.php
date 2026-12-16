@@ -763,20 +763,11 @@ final class ProductController extends Controller
 
     /**
      * Location pricing unlocks once the business runs at least two active
-     * branches and two active terminals — the setup where a per-location
-     * price actually matters.
+     * branches — the setup where a per-location price actually matters.
      */
     private function locationPricingEnabled(Tenant $tenant): bool
     {
-        $activeBranches = Branch::query()
-            ->where('tenant_id', $tenant->id)
-            ->where('status', 'active')
-            ->count();
-        if ($activeBranches < 2) {
-            return false;
-        }
-
-        return PosTerminal::query()
+        return Branch::query()
             ->where('tenant_id', $tenant->id)
             ->where('status', 'active')
             ->count() >= 2;
@@ -786,7 +777,7 @@ final class ProductController extends Controller
     {
         if (! $this->locationPricingEnabled($tenant)) {
             throw ValidationException::withMessages([
-                'price_overrides' => ['Location pricing unlocks when the business has at least two active branches and two active terminals.'],
+                'price_overrides' => ['Location pricing unlocks when the business has at least two active branches.'],
             ]);
         }
     }
