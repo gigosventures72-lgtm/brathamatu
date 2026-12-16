@@ -2413,6 +2413,17 @@ export function PosTerminalPage() {
             >
               <button
                 type="button"
+                onClick={startNewOrder}
+                disabled={cart.length === 0}
+                aria-label="Start a new order"
+                title="New order — parks nothing, asks before discarding"
+                className="flex h-8 items-center gap-1 rounded-full px-2 text-xs font-bold text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 disabled:opacity-40"
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden xl:inline">New</span>
+              </button>
+              <button
+                type="button"
                 onClick={holdCurrentOrder}
                 disabled={cart.length === 0}
                 aria-label="Hold order"
