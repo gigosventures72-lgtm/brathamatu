@@ -387,7 +387,7 @@ final class TenantSettingsController extends Controller
             'printer.auto_print' => ['sometimes', 'boolean'],
             'printer.copies' => ['sometimes', 'integer', 'min:1', 'max:3'],
             'scanner.mode' => ['sometimes', 'string', 'in:auto,keyboard-wedge,camera'],
-            'scanner.suffix' => ['sometimes', 'string', 'max:4'],
+            'scanner.suffix' => ['sometimes', 'string', 'max:10'],
             'scanner.phone_enabled' => ['sometimes', 'boolean'],
         ]);
 

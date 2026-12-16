@@ -236,4 +236,35 @@ class TenantSettingsTest extends TestCase
             ->assertJsonPath('data.etims.enabled', true)
             ->assertJsonPath('data.etims.kra_pin', 'P051234567X');
     }
+
+    public function test_pos_devices_settings_accept_the_default_scanner_suffix(): void
+    {
+        $tenant = Tenant::create(['name' => 'Devices Shop', 'status' => 'active']);
+        $owner = $this->addOwner($tenant);
+        $this->asTenant($owner, $tenant);
+
+        // The frontend default suffix "Enter" is 5 characters — saving the
+        // stock configuration must not fail validation.
+        $this->putJson("/api/v1/tenants/{$tenant->uuid}/settings/pos-devices", [
+            'printer' => [
+                'mode' => 'auto',
+                'device_name' => '',
+                'paper_width_mm' => 80,
+                'auto_print' => true,
+                'copies' => 1,
+            ],
+            'scanner' => [
+                'mode' => 'auto',
+                'suffix' => 'Enter',
+                'phone_enabled' => true,
+            ],
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.scanner.suffix', 'Enter')
+            ->assertJsonPath('data.scanner.phone_enabled', true);
+
+        $this->getJson("/api/v1/tenants/{$tenant->uuid}/settings/pos-devices")
+            ->assertOk()
+            ->assertJsonPath('data.scanner.suffix', 'Enter');
+    }
 }
