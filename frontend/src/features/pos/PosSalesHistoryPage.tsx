@@ -206,8 +206,8 @@ export function PosSalesHistoryPage() {
     source: source || undefined,
     payment_status: paymentStatus || undefined,
     payment_method: paymentMethod || undefined,
-    cashier: mineOnly ? undefined : cashier || undefined,
-    cashier_id: mineOnly ? user?.id : undefined,
+    cashier: mineOnly || cashierMasked ? undefined : cashier || undefined,
+    cashier_id: mineOnly || cashierMasked ? user?.id : undefined,
     search: debouncedSearch || undefined,
     discount: discount || undefined,
     page,
@@ -217,6 +217,7 @@ export function PosSalesHistoryPage() {
   });
   const creditSalesQuery = usePosSales(tenantId, {
     payment_status: "unpaid,partial",
+    cashier_id: cashierMasked ? user?.id : undefined,
     per_page: PER_PAGE,
   });
   const terminalsQuery = usePosTerminals(tenantId);
@@ -491,28 +492,30 @@ export function PosSalesHistoryPage() {
             <option value="with">With discount</option>
             <option value="without">No discount</option>
           </Select>
-          <Select
-            label="Cashier"
-            value={mineOnly ? "__mine__" : cashier}
-            onChange={(e) => {
-              if (e.target.value === "__mine__") {
-                setMineOnly(true);
-                setCashier("");
-              } else {
-                setMineOnly(false);
-                setCashier(e.target.value);
-              }
-              resetPage();
-            }}
-          >
-            <option value="">All cashiers</option>
-            {user?.id && <option value="__mine__">My sales</option>}
-            {cashiers.map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-          </Select>
+          {!cashierMasked && (
+            <Select
+              label="Cashier"
+              value={mineOnly ? "__mine__" : cashier}
+              onChange={(e) => {
+                if (e.target.value === "__mine__") {
+                  setMineOnly(true);
+                  setCashier("");
+                } else {
+                  setMineOnly(false);
+                  setCashier(e.target.value);
+                }
+                resetPage();
+              }}
+            >
+              <option value="">All cashiers</option>
+              {user?.id && <option value="__mine__">My sales</option>}
+              {cashiers.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </Select>
+          )}
           <Field
             label="From"
             type="date"

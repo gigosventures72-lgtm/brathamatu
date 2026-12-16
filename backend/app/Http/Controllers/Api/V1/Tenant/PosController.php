@@ -171,9 +171,15 @@ final class PosController extends Controller
         $user = $request->user();
         $includeCostProfit = $user->hasPermission('pos.manage', $tenant->id)
             || $user->hasPermission('report.view', $tenant->id);
+        $filters = $request->only(['status', 'terminal_id', 'activity_id', 'from', 'to', 'source', 'channel', 'customer_id', 'payment_status', 'payment_method', 'cashier', 'cashier_id', 'search', 'discount']);
+        if (! $includeCostProfit) {
+            // Cashier-level users only ever see their own sales history.
+            $filters['cashier'] = null;
+            $filters['cashier_id'] = $user->uuid;
+        }
         $result = $pos->listSales(
             $tenant,
-            $request->only(['status', 'terminal_id', 'activity_id', 'from', 'to', 'source', 'channel', 'customer_id', 'payment_status', 'payment_method', 'cashier', 'cashier_id', 'search', 'discount']),
+            $filters,
             $perPage,
             $includeCostProfit,
         );

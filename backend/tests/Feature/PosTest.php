@@ -607,6 +607,59 @@ class PosTest extends TestCase
             ->assertJsonCount(0, 'data');
     }
 
+    public function test_cashier_sales_history_is_scoped_to_their_own_sales(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variantId] = $this->tenantWithProduct();
+        StockLocation::create(['tenant_id' => $tenant->id, 'name' => 'Shop floor']);
+        $terminal = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals", ['name' => 'Till 1'])
+            ->assertCreated()
+            ->json('data');
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals/{$terminal['id']}/shifts/open", [])
+            ->assertCreated();
+
+        $cashier = $this->memberOf($tenant, 'pos-cashier');
+        $payload = [
+            'terminal_id' => $terminal['id'],
+            'items' => [['variant_id' => $variantId, 'quantity' => 1]],
+        ];
+        $ownerSale = $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", $payload)
+            ->assertCreated()
+            ->json('data.id');
+        $cashierSale = $this->as($cashier, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", $payload)
+            ->assertCreated()
+            ->json('data.id');
+
+        // No filter: the cashier only ever sees their own sale.
+        $this->as($cashier, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/sales")
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $cashierSale);
+
+        // A forged filter for someone else's sales is ignored.
+        $this->as($cashier, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/sales?cashier_id={$owner->uuid}")
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $cashierSale);
+
+        $this->as($cashier, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/sales?cashier={$owner->name}")
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $cashierSale);
+
+        // Managers still see the full ledger.
+        $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/pos/sales")
+            ->assertOk()
+            ->assertJsonCount(2, 'data');
+    }
+
     public function test_pos_summary_scopes_to_the_callers_active_branch(): void
     {
         ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variantId] = $this->tenantWithProduct();
