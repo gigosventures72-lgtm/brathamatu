@@ -54,6 +54,7 @@ import {
   useCreatePosTerminal,
   useOpenPosShift,
   usePosActivities,
+  usePosCategories,
   usePosCustomers,
   usePosDevicesConfig,
   usePosDiscountAllowance,
@@ -226,6 +227,7 @@ export function PosTerminalPage() {
   const [brandTerm, setBrandTerm] = useState("");
   const [letter, setLetter] = useState("");
   const [letterTerm, setLetterTerm] = useState("");
+  const [categoryTerm, setCategoryTerm] = useState("");
   const [searchPage, setSearchPage] = useState(1);
   const [lookupBusy, setLookupBusy] = useState(false);
   const [cart, setCart] = useState<CartLine[]>([]);
@@ -414,12 +416,14 @@ export function PosTerminalPage() {
       activityId: activityId || undefined,
       search: searchTerm || undefined,
       brand: brandTerm || undefined,
+      category: categoryTerm || undefined,
       letter: letterTerm || undefined,
       page: searchPage,
       perPage: 24,
     },
     posEnabled,
   );
+  const categoriesQuery = usePosCategories(tenantId, posEnabled);
   const activitiesListQuery = usePosActivities(
     tenantId,
     activeTerminal?.id,
@@ -2113,6 +2117,58 @@ export function PosTerminalPage() {
             </details>
           </div>
 
+          {(categoriesQuery.data?.length ?? 0) > 0 && (
+            <div
+              className="flex items-center gap-1.5 overflow-x-auto border-b border-slate-200 bg-white px-3 py-2 sm:px-4"
+              role="group"
+              aria-label="Browse products by section"
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setCategoryTerm("");
+                  setSearchPage(1);
+                  setSelectedProductIndex(-1);
+                }}
+                className={`flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-bold transition ${
+                  categoryTerm === ""
+                    ? "border-amber-500 bg-amber-500 text-slate-900"
+                    : "border-slate-200 bg-white text-slate-600 hover:border-amber-400 hover:text-slate-900"
+                }`}
+              >
+                All sections
+              </button>
+              {categoriesQuery.data!.map((category) => {
+                const active = categoryTerm === category.id;
+                return (
+                  <button
+                    key={category.id}
+                    type="button"
+                    onClick={() => {
+                      setCategoryTerm(active ? "" : category.id);
+                      setSearchPage(1);
+                      setSelectedProductIndex(-1);
+                    }}
+                    className={`flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-bold transition ${
+                      active
+                        ? "border-amber-500 bg-amber-500 text-slate-900"
+                        : "border-slate-200 bg-white text-slate-600 hover:border-amber-400 hover:text-slate-900"
+                    }`}
+                  >
+                    <span className="max-w-40 truncate">{category.name}</span>
+                    <span
+                      className={`rounded-full px-1.5 py-px text-[9px] font-bold ${
+                        active ? "bg-slate-900/15 text-slate-900" : "bg-slate-100 text-slate-400"
+                      }`}
+                    >
+                      {category.products_count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-24 pt-2 sm:px-4 lg:pb-3">
             {productsQuery.isFetching && (
               <p role="status" className="mb-2 text-sm text-slate-400">
@@ -2131,7 +2187,7 @@ export function PosTerminalPage() {
                   : "Products could not be loaded. Check the connection and try the search again."}
               </Alert>
             )}
-            {(searchTerm !== "" || brandTerm !== "" || letterTerm !== "") &&
+            {(searchTerm !== "" || brandTerm !== "" || letterTerm !== "" || categoryTerm !== "") &&
               !productsQuery.isFetching &&
               searchResults.length === 0 && (
                 <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-400">
@@ -2142,13 +2198,18 @@ export function PosTerminalPage() {
               !productsQuery.isFetching &&
               searchTerm === "" &&
               brandTerm === "" &&
-              letterTerm === "" && (
+              letterTerm === "" &&
+              categoryTerm === "" && (
                 <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-400">
                   No active catalogue products are available for this terminal.
                 </p>
               )}
             {searchResults.length > 0 && (
-              <ul id="pos-product-results" className="grid gap-2" aria-label="Products">
+              <ul
+                id="pos-product-results"
+                className="grid grid-cols-1 gap-2.5 min-[420px]:grid-cols-2 sm:grid-cols-3 xl:grid-cols-4"
+                aria-label="Products"
+              >
                 {searchResults.map((product, index) => {
                   const variant = product.variants.find(
                     (item) => item.status === "active" && item.selling_price !== null,
@@ -2173,7 +2234,7 @@ export function PosTerminalPage() {
                     <li
                       key={product.id}
                       id={`pos-product-${product.id}`}
-                      className={`flex items-center gap-3 rounded-2xl border bg-white p-2.5 shadow-sm transition active:bg-slate-50 lg:gap-4 lg:p-3.5 ${
+                      className={`flex flex-col overflow-hidden rounded-2xl border bg-white shadow-sm transition ${
                         selectedProductIndex === index
                           ? "border-amber-500 ring-2 ring-amber-300"
                           : "border-slate-200"
@@ -2184,7 +2245,7 @@ export function PosTerminalPage() {
                         onClick={() => openProductDetails(product)}
                         aria-label={`Options for ${product.name}`}
                         title="Product options"
-                        className="relative h-14 w-14 shrink-0 overflow-hidden rounded-2xl bg-slate-100 lg:h-16 lg:w-16"
+                        className="relative block aspect-[4/3] w-full shrink-0 bg-slate-100"
                       >
                         <ProductImage
                           imageUrl={product.image_url}
@@ -2197,10 +2258,11 @@ export function PosTerminalPage() {
                           </span>
                         )}
                       </button>
+                      <div className="flex min-h-0 flex-1 flex-col gap-1.5 p-2.5">
                       <button
                         type="button"
                         onClick={() => openProductDetails(product)}
-                        className="min-w-0 flex-1 py-1 text-left"
+                        className="min-w-0 flex-1 text-left"
                       >
                         <p className="line-clamp-2 break-words text-[15px] font-semibold leading-5 text-slate-800 lg:text-base">
                           {product.name}
@@ -2212,7 +2274,7 @@ export function PosTerminalPage() {
                           {product.sku ? ` · ${product.sku}` : ""}
                         </p>
                       </button>
-                      <div className="flex shrink-0 flex-col items-end gap-1.5">
+                      <div className="flex items-center justify-between gap-2">
                         <p
                           className={`whitespace-nowrap text-sm font-bold leading-none ${belowCost ? "text-red-600" : "text-[#43b02a]"}`}
                           title={belowCost ? "Selling price is at or below cost" : undefined}
@@ -2240,11 +2302,11 @@ export function PosTerminalPage() {
                                     Math.round((line.quantity - step) * 1000) / 1000,
                                   );
                               }}
-                              className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-100 active:bg-slate-200"
+                              className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-100 active:bg-slate-200"
                             >
-                              <Minus className="h-4 w-4" aria-hidden="true" />
+                              <Minus className="h-3.5 w-3.5" aria-hidden="true" />
                             </button>
-                            <span className="min-w-7 text-center text-sm font-bold text-slate-800">
+                            <span className="min-w-6 text-center text-xs font-bold text-slate-800">
                               {cartQuantity}
                             </span>
                             <button
@@ -2253,9 +2315,9 @@ export function PosTerminalPage() {
                               title="Increase quantity"
                               onClick={() => variant && addToCart(product, undefined, variant.id)}
                               disabled={lookupBusy || !canAdd}
-                              className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-500 text-slate-900 transition hover:bg-amber-400 active:bg-amber-300 disabled:opacity-50"
+                              className="flex h-9 w-9 items-center justify-center rounded-full bg-amber-500 text-slate-900 transition hover:bg-amber-400 active:bg-amber-300 disabled:opacity-50"
                             >
-                              <Plus className="h-4 w-4" aria-hidden="true" />
+                              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                             </button>
                           </div>
                         ) : (
@@ -2264,12 +2326,13 @@ export function PosTerminalPage() {
                             aria-label={`Add ${product.name}`}
                             onClick={() => variant && addToCart(product, undefined, variant.id)}
                             disabled={lookupBusy || !canAdd}
-                            className="flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-amber-500 px-4 text-sm font-bold text-slate-900 shadow-sm transition hover:bg-amber-400 active:bg-amber-300 disabled:opacity-50"
+                            className="flex h-9 shrink-0 items-center gap-1 rounded-full bg-amber-500 px-3 text-xs font-bold text-slate-900 shadow-sm transition hover:bg-amber-400 active:bg-amber-300 disabled:opacity-50"
                           >
-                            <Plus className="h-4 w-4" aria-hidden="true" />
+                            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                             Add
                           </button>
                         )}
+                      </div>
                       </div>
                     </li>
                   );
@@ -2402,29 +2465,60 @@ export function PosTerminalPage() {
             className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3"
           >
             <div className={checkoutStep === 2 ? "max-lg:hidden space-y-3" : "space-y-3"}>
-              {customer && (
-                <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <User className="h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-semibold text-slate-800">
-                        {customer.name}
-                      </p>
-                      <p className="truncate text-[10px] text-slate-500">
-                        {customer.phone ?? customer.email ?? "POS customer"}
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    aria-label={`Remove customer ${customer.name}`}
-                    onClick={() => setCustomer(null)}
-                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-slate-400 hover:bg-amber-100 hover:text-slate-700"
-                  >
-                    <X className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
+              <div
+                className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 transition ${
+                  customer
+                    ? "border-amber-200 bg-amber-50"
+                    : "border-slate-200 bg-slate-50 hover:border-amber-400 hover:bg-amber-50/60"
+                }`}
+              >
+                <div
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
+                    customer ? "bg-amber-200 text-amber-800" : "bg-slate-200 text-slate-500"
+                  }`}
+                >
+                  <User className="h-4 w-4" aria-hidden="true" />
                 </div>
-              )}
+                <button
+                  type="button"
+                  onClick={() => setShowCustomerDialog(true)}
+                  className="min-w-0 flex-1 text-left"
+                  aria-label={
+                    customer
+                      ? `Customer ${customer.name} — tap to change`
+                      : "Attach a customer — currently a walk-in sale"
+                  }
+                >
+                  <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                    Customer
+                  </p>
+                  <p className="truncate text-xs font-bold text-slate-800">
+                    {customer ? customer.name : "Walk-in customer"}
+                  </p>
+                  {!customer && (
+                    <p className="truncate text-[10px] font-medium text-slate-400">
+                      Tap to attach a customer
+                    </p>
+                  )}
+                </button>
+                {customer ? (
+                  <>
+                    <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-emerald-700">
+                      Attached
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={`Remove customer ${customer.name}`}
+                      onClick={() => setCustomer(null)}
+                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-slate-400 hover:bg-amber-100 hover:text-slate-700"
+                    >
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </>
+                ) : (
+                  <ChevronRight className="h-4 w-4 shrink-0 text-slate-300" aria-hidden="true" />
+                )}
+              </div>
 
               {activeTerminal?.profile_key === "restaurant" && selectedOrderType === "Dine in" && (
                 <Field
