@@ -61,6 +61,7 @@ interface ToolLink {
   title: string;
   description: string;
   permission?: string;
+  anyPermission?: string[];
 }
 
 const TOOL_LINKS: ToolLink[] = [
@@ -123,6 +124,13 @@ const TOOL_LINKS: ToolLink[] = [
     title: "Stock transfers",
     description: "Move stock between branches and warehouses.",
     permission: "pos.manage",
+  },
+  {
+    to: "/pos/shifts",
+    icon: <Timer />,
+    title: "Shifts",
+    description: "Open and closed till shifts with cash reconciliation.",
+    anyPermission: ["pos.shift.open", "pos.shift.close", "pos.manage"],
   },
   {
     to: "/pos/daily-summary",
@@ -268,7 +276,10 @@ export function PosBackOfficePage() {
 
   const visiblePanels = panels.filter((panel) => panel.visible);
   const visibleTools = TOOL_LINKS.filter(
-    (tool) => !tool.permission || permissions.includes(tool.permission),
+    (tool) =>
+      (!tool.permission || permissions.includes(tool.permission)) &&
+      (!tool.anyPermission ||
+        tool.anyPermission.some((permission) => permissions.includes(permission))),
   );
   const quickLinks = QUICK_LINK_DESTINATIONS.map((to) =>
     visibleTools.find((tool) => tool.to === to),

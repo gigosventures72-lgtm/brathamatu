@@ -81,8 +81,8 @@ describe("PosBackOfficePage", () => {
     const discountLinks = screen.getAllByRole("link", { name: /Discounts/ });
     expect(discountLinks.some((link) => link.getAttribute("href") === "/pos/discounts")).toBe(true);
 
-    // Panels exist as collapsed rows.
-    expect(screen.getByText("Shifts")).toBeInTheDocument();
+    // Panels exist as collapsed rows ("Shifts" also appears as a tool link).
+    expect(screen.getAllByText("Shifts").length).toBeGreaterThan(0);
     expect(screen.getByText("Process return")).toBeInTheDocument();
   });
 
