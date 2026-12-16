@@ -7,9 +7,11 @@ use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\Catalogue;
 use App\Models\PosPurchaseItem;
+use App\Models\PosTerminal;
 use App\Models\Product;
 use App\Models\ProductBarcode;
 use App\Models\ProductCategory;
+use App\Models\ProductPriceOverride;
 use App\Models\ProductVariant;
 use App\Models\Tenant;
 use App\Models\UnitConversion;
@@ -633,6 +635,160 @@ final class ProductController extends Controller
         $audit->log('product.barcode_removed', $product, null, ['barcode' => $barcode->barcode], null, $tenant->id);
 
         return ApiResponse::success(['status' => 'removed']);
+    }
+
+    public function priceOverrides(Request $request, Tenant $tenant, Product $product): JsonResponse
+    {
+        $this->assertCan($request, $tenant, 'catalogue.view');
+        $this->assertBelongsToTenant($tenant, $product);
+
+        $overrides = ProductPriceOverride::query()
+            ->where('tenant_id', $tenant->id)
+            ->whereIn('product_variant_id', $product->variants()->pluck('id'))
+            ->with(['variant:id,uuid,name', 'branch:id,uuid,name', 'terminal:id,uuid,name'])
+            ->orderBy('id')
+            ->get()
+            ->map(fn (ProductPriceOverride $override): array => [
+                'id' => $override->uuid,
+                'variant_id' => $override->variant?->uuid,
+                'variant_name' => $override->variant?->name,
+                'target_type' => $override->target_type,
+                'branch_id' => $override->branch?->uuid,
+                'branch_name' => $override->branch?->name,
+                'terminal_id' => $override->terminal?->uuid,
+                'terminal_name' => $override->terminal?->name,
+                'price' => (float) $override->price,
+            ])
+            ->values();
+
+        return ApiResponse::success([
+            'enabled' => $this->locationPricingEnabled($tenant),
+            'overrides' => $overrides,
+        ]);
+    }
+
+    public function storePriceOverride(
+        Request $request,
+        Tenant $tenant,
+        Product $product,
+        AuditLogger $audit,
+    ): JsonResponse {
+        $this->assertCan($request, $tenant, 'catalogue.update');
+        $this->assertBelongsToTenant($tenant, $product);
+        $this->assertLocationPricingEnabled($tenant);
+
+        $data = $request->validate([
+            'variant_id' => ['required', 'string', 'max:64'],
+            'target_type' => ['required', Rule::in([ProductPriceOverride::TARGET_BRANCH, ProductPriceOverride::TARGET_TERMINAL])],
+            'branch_id' => ['nullable', 'string', 'max:64', 'required_if:target_type,branch'],
+            'terminal_id' => ['nullable', 'string', 'max:64', 'required_if:target_type,terminal'],
+            'price' => ['required', 'numeric', 'gt:0', 'max:10000000'],
+        ]);
+
+        $variant = $product->variants()->where('uuid', $data['variant_id'])->first();
+        if ($variant === null) {
+            throw ValidationException::withMessages(['variant_id' => ['The selected variety does not belong to this product.']]);
+        }
+
+        $attributes = ['tenant_id' => $tenant->id, 'product_variant_id' => $variant->id];
+        if ($data['target_type'] === ProductPriceOverride::TARGET_BRANCH) {
+            $branch = Branch::query()
+                ->where('tenant_id', $tenant->id)
+                ->where('uuid', $data['branch_id'])
+                ->where('status', 'active')
+                ->first();
+            if ($branch === null) {
+                throw ValidationException::withMessages(['branch_id' => ['Select an active branch belonging to this business.']]);
+            }
+            $attributes['target_type'] = ProductPriceOverride::TARGET_BRANCH;
+            $attributes['branch_id'] = $branch->id;
+            $attributes['terminal_id'] = null;
+        } else {
+            $terminal = PosTerminal::query()
+                ->where('tenant_id', $tenant->id)
+                ->where('uuid', $data['terminal_id'])
+                ->where('status', 'active')
+                ->first();
+            if ($terminal === null) {
+                throw ValidationException::withMessages(['terminal_id' => ['Select an active terminal belonging to this business.']]);
+            }
+            $attributes['target_type'] = ProductPriceOverride::TARGET_TERMINAL;
+            $attributes['terminal_id'] = $terminal->id;
+            $attributes['branch_id'] = null;
+        }
+
+        $override = ProductPriceOverride::query()->updateOrCreate(
+            $attributes,
+            ['price' => round((float) $data['price'], 2), 'created_by' => $request->user()->id],
+        );
+
+        $audit->log('product.price_override_saved', $override, null, null, [
+            'variant_id' => $variant->uuid,
+            'target_type' => $override->target_type,
+            'branch_id' => $override->branch?->uuid,
+            'terminal_id' => $override->terminal?->uuid,
+            'price' => (float) $override->price,
+        ], $tenant->id);
+
+        return ApiResponse::success([
+            'id' => $override->uuid,
+            'price' => (float) $override->price,
+        ], $override->wasRecentlyCreated ? 201 : 200);
+    }
+
+    public function destroyPriceOverride(
+        Request $request,
+        Tenant $tenant,
+        Product $product,
+        ProductPriceOverride $override,
+        AuditLogger $audit,
+    ): JsonResponse {
+        $this->assertCan($request, $tenant, 'catalogue.update');
+        $this->assertBelongsToTenant($tenant, $product);
+        $this->assertBelongsToTenant($tenant, $override);
+
+        if (! $product->variants()->whereKey($override->product_variant_id)->exists()) {
+            abort(404);
+        }
+
+        $audit->log('product.price_override_removed', $override, 'Location price override removed.', [
+            'price' => (float) $override->price,
+            'target_type' => $override->target_type,
+        ], null, $tenant->id);
+
+        $override->delete();
+
+        return ApiResponse::success(['status' => 'removed']);
+    }
+
+    /**
+     * Location pricing unlocks once the business runs at least two active
+     * branches and two active terminals — the setup where a per-location
+     * price actually matters.
+     */
+    private function locationPricingEnabled(Tenant $tenant): bool
+    {
+        $activeBranches = Branch::query()
+            ->where('tenant_id', $tenant->id)
+            ->where('status', 'active')
+            ->count();
+        if ($activeBranches < 2) {
+            return false;
+        }
+
+        return PosTerminal::query()
+            ->where('tenant_id', $tenant->id)
+            ->where('status', 'active')
+            ->count() >= 2;
+    }
+
+    private function assertLocationPricingEnabled(Tenant $tenant): void
+    {
+        if (! $this->locationPricingEnabled($tenant)) {
+            throw ValidationException::withMessages([
+                'price_overrides' => ['Location pricing unlocks when the business has at least two active branches and two active terminals.'],
+            ]);
+        }
     }
 
     public function storeVariant(

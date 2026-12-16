@@ -431,6 +431,9 @@ Route::prefix('v1')->group(function (): void {
         Route::patch('/tenants/{tenant:uuid}/products/{product:uuid}', [ProductController::class, 'update']);
         Route::delete('/tenants/{tenant:uuid}/products/{product:uuid}', [ProductController::class, 'destroy']);
         Route::post('/tenants/{tenant:uuid}/products/{product:uuid}/variants', [ProductController::class, 'storeVariant']);
+        Route::get('/tenants/{tenant:uuid}/products/{product:uuid}/price-overrides', [ProductController::class, 'priceOverrides']);
+        Route::post('/tenants/{tenant:uuid}/products/{product:uuid}/price-overrides', [ProductController::class, 'storePriceOverride']);
+        Route::delete('/tenants/{tenant:uuid}/products/{product:uuid}/price-overrides/{override:uuid}', [ProductController::class, 'destroyPriceOverride']);
         Route::post('/tenants/{tenant:uuid}/products/{product:uuid}/barcodes', [ProductController::class, 'addBarcode']);
         Route::delete('/tenants/{tenant:uuid}/products/{product:uuid}/barcodes/{barcode:uuid}', [ProductController::class, 'removeBarcode']);
 

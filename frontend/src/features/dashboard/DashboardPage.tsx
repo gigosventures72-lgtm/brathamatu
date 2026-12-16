@@ -546,23 +546,6 @@ export function DashboardPage() {
       />,
     );
   }
-  if (canViewTenant && tenant) {
-    tenantStats.push(
-      <StatCard
-        key="operating-mode"
-        label="Operating mode"
-        value={
-          <span className="text-lg">{formatOperatingMode(tenant?.operating_mode ?? "manual")}</span>
-        }
-        hint={
-          tenant?.status === "active" ? "Tenant approved" : formatStatusLabel(tenant?.status ?? "")
-        }
-        icon={<Store />}
-        to="/settings"
-      />,
-    );
-  }
-
   const tenantDashboardDescription = [
     hasStocktakingModule ? "stock-taking readiness" : null,
     isPosTenant ? "POS sales" : hasPosModule ? "POS setup" : null,

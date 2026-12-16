@@ -16,17 +16,22 @@ import { ApiError } from "../../lib/api/client";
 import type { Product } from "../../lib/api/schemas";
 import {
   useAddProductBarcode,
+  useBranches,
   useCreateProductVariant,
   useCurrentUser,
+  useDeleteProductPriceOverride,
   useDiscontinueProduct,
   useProduct,
+  useProductPriceOverrides,
   useProductPurchaseHistory,
   useRemoveProductBarcode,
+  useSaveProductPriceOverride,
   useTenantActivities,
   useUnitDirectory,
   useUploadProductImage,
   useUpdateProduct,
 } from "../../lib/auth/hooks";
+import { usePosTerminals } from "../../lib/pos/hooks";
 import { formatDateTime, formatKes } from "../../lib/formatting";
 import { atOrBelowCostPrice, attributeSellingPrice, variantCostPrice } from "../../lib/pricing";
 import { CollapsibleForm } from "../../components/ui";
@@ -710,6 +715,178 @@ function AddVariantForm({ tenantId, product }: { tenantId: string; product: Prod
   );
 }
 
+function PriceOverridesCard({
+  tenantId,
+  product,
+  canUpdate,
+}: {
+  tenantId: string;
+  product: Product;
+  canUpdate: boolean;
+}) {
+  const overridesQuery = useProductPriceOverrides(tenantId, product.id);
+  const enabled = overridesQuery.data?.enabled === true;
+  const branchesQuery = useBranches(tenantId, enabled);
+  const terminalsQuery = usePosTerminals(tenantId, enabled);
+  const save = useSaveProductPriceOverride(tenantId);
+  const remove = useDeleteProductPriceOverride(tenantId);
+
+  const [variantId, setVariantId] = useState("");
+  const [targetType, setTargetType] = useState<"branch" | "terminal">("branch");
+  const [targetId, setTargetId] = useState("");
+  const [price, setPrice] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  if (!enabled) return null;
+
+  const variants = product.variants.filter((variant) => variant.status === "active");
+  const branches = (branchesQuery.data ?? []).filter((branch) => branch.status === "active");
+  const terminals = (terminalsQuery.data ?? []).filter((terminal) => terminal.status === "active");
+  const targets = targetType === "branch" ? branches : terminals;
+  const overrides = overridesQuery.data?.overrides ?? [];
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    setError(null);
+    const numericPrice = Number(price);
+    if (!variantId || !targetId || !Number.isFinite(numericPrice) || numericPrice <= 0) {
+      setError("Choose a variety, a branch or terminal, and a price above zero.");
+      return;
+    }
+    save.mutate(
+      {
+        productId: product.id,
+        input: {
+          variant_id: variantId,
+          target_type: targetType,
+          ...(targetType === "branch" ? { branch_id: targetId } : { terminal_id: targetId }),
+          price: numericPrice,
+        },
+      },
+      {
+        onSuccess: () => {
+          setTargetId("");
+          setPrice("");
+        },
+        onError: (err) => setError(describeError(err)),
+      },
+    );
+  }
+
+  return (
+    <Card
+      title="Branch & terminal prices"
+      description="Sell this product at a different price per branch or terminal. A terminal price wins over a branch price; both override the catalogue price at the till."
+    >
+      {error && <Alert kind="error">{error}</Alert>}
+      {overrides.length === 0 ? (
+        <p className="text-sm text-gray-500">
+          No location prices set — every branch and terminal charges the catalogue price.
+        </p>
+      ) : (
+        <ul className="divide-y divide-gray-100">
+          {overrides.map((override) => (
+            <li key={override.id} className="flex items-center justify-between gap-3 py-2">
+              <div>
+                <p className="text-sm font-medium text-gray-900">
+                  {override.variant_name ?? product.name} ·{" "}
+                  {override.target_type === "branch"
+                    ? (override.branch_name ?? "Branch")
+                    : (override.terminal_name ?? "Terminal")}
+                </p>
+                <p className="text-xs text-gray-500">
+                  {override.target_type === "branch" ? "Branch price" : "Terminal price"}
+                </p>
+              </div>
+              <div className="flex items-center gap-3">
+                <span className="text-sm font-semibold text-gray-900">
+                  {formatKes(override.price)}
+                </span>
+                {canUpdate && (
+                  <Button
+                    variant="secondary"
+                    loading={remove.isPending}
+                    onClick={() =>
+                      remove.mutate(
+                        { productId: product.id, overrideId: override.id },
+                        { onError: (err) => setError(describeError(err)) },
+                      )
+                    }
+                  >
+                    Remove
+                  </Button>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {canUpdate && (
+        <form onSubmit={submit} className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <Select
+            label="Variety"
+            name="override_variant"
+            value={variantId}
+            onChange={(e) => setVariantId(e.target.value)}
+            required
+          >
+            <option value="">Choose variety…</option>
+            {variants.map((variant) => (
+              <option key={variant.id} value={variant.id}>
+                {variant.name ?? product.name}
+              </option>
+            ))}
+          </Select>
+          <Select
+            label="Applies to"
+            name="override_target_type"
+            value={targetType}
+            onChange={(e) => {
+              setTargetType(e.target.value === "terminal" ? "terminal" : "branch");
+              setTargetId("");
+            }}
+            required
+          >
+            <option value="branch">Branch</option>
+            <option value="terminal">Terminal</option>
+          </Select>
+          <Select
+            label={targetType === "branch" ? "Branch" : "Terminal"}
+            name="override_target"
+            value={targetId}
+            onChange={(e) => setTargetId(e.target.value)}
+            required
+          >
+            <option value="">
+              {targetType === "branch" ? "Choose branch…" : "Choose terminal…"}
+            </option>
+            {targets.map((target) => (
+              <option key={target.id} value={target.id}>
+                {target.name}
+              </option>
+            ))}
+          </Select>
+          <Field
+            label="Price (KSh)"
+            name="override_price"
+            type="number"
+            min="0"
+            step="any"
+            value={price}
+            onChange={(e) => setPrice(e.target.value)}
+            required
+          />
+          <div className="flex items-end">
+            <Button type="submit" variant="secondary" loading={save.isPending} className="w-full">
+              Save price
+            </Button>
+          </div>
+        </form>
+      )}
+    </Card>
+  );
+}
+
 function BarcodesCard({
   tenantId,
   product,
@@ -1077,6 +1254,7 @@ export function ProductDetailPage({ autoEdit = false }: { autoEdit?: boolean }) 
         </div>
       </Card>
 
+      <PriceOverridesCard tenantId={tenantId} product={item} canUpdate={canUpdate} />
       <BarcodesCard tenantId={tenantId} product={item} canUpdate={canUpdate} />
       <PurchaseHistoryCard tenantId={tenantId} productId={item.id} />
       {canUpdate && <EditProductForm key={item.id} tenantId={tenantId} product={item} defaultOpen={autoEdit} />}

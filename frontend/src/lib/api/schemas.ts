@@ -574,6 +574,25 @@ export const productSchema = z.object({
 });
 export type Product = z.infer<typeof productSchema>;
 
+export const productPriceOverrideSchema = z.object({
+  id: z.string(),
+  variant_id: z.string().nullable(),
+  variant_name: z.string().nullable(),
+  target_type: z.enum(["branch", "terminal"]),
+  branch_id: z.string().nullable(),
+  branch_name: z.string().nullable(),
+  terminal_id: z.string().nullable(),
+  terminal_name: z.string().nullable(),
+  price: z.number(),
+});
+export type ProductPriceOverride = z.infer<typeof productPriceOverrideSchema>;
+
+export const productPriceOverridesResponseSchema = z.object({
+  enabled: z.boolean().default(false),
+  overrides: z.array(productPriceOverrideSchema).default([]),
+});
+export type ProductPriceOverridesResponse = z.infer<typeof productPriceOverridesResponseSchema>;
+
 export const catalogueImportRowSchema = z.object({
   row_number: z.number(),
   status: z.string(),

@@ -28,6 +28,7 @@ import {
   pricingEstimateSchema,
   pricingPolicySchema,
   productCategorySchema,
+  productPriceOverridesResponseSchema,
   productSchema,
   stockBinSchema,
   stockLocationSchema,
@@ -1374,6 +1375,58 @@ export function useDiscontinueProduct(tenantId: string | undefined) {
     meta: { successMessage: "Product discontinued" },
     mutationFn: async (productId: string) =>
       api.delete<{ status: string }>(`/tenants/${tenantId}/products/${productId}`),
+    onSuccess: invalidate,
+  });
+}
+
+export function useProductPriceOverrides(
+  tenantId: string | null | undefined,
+  productId: string | null | undefined,
+) {
+  return useQuery({
+    queryKey: ["tenants", tenantId, "products", productId, "price-overrides"],
+    queryFn: async () =>
+      productPriceOverridesResponseSchema.parse(
+        await api.get(`/tenants/${tenantId}/products/${productId}/price-overrides`),
+      ),
+    enabled: Boolean(tenantId && productId),
+    retry: false,
+  });
+}
+
+export function useSaveProductPriceOverride(tenantId: string | undefined) {
+  const invalidate = useCatalogueInvalidator(tenantId);
+  return useMutation({
+    meta: { successMessage: "Location price saved" },
+    mutationFn: async ({
+      productId,
+      input,
+    }: {
+      productId: string;
+      input: {
+        variant_id: string;
+        target_type: "branch" | "terminal";
+        branch_id?: string;
+        terminal_id?: string;
+        price: number;
+      };
+    }) =>
+      api.post<{ id: string; price: number }>(
+        `/tenants/${tenantId}/products/${productId}/price-overrides`,
+        input,
+      ),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteProductPriceOverride(tenantId: string | undefined) {
+  const invalidate = useCatalogueInvalidator(tenantId);
+  return useMutation({
+    meta: { successMessage: "Location price removed" },
+    mutationFn: async ({ productId, overrideId }: { productId: string; overrideId: string }) =>
+      api.delete<{ status: string }>(
+        `/tenants/${tenantId}/products/${productId}/price-overrides/${overrideId}`,
+      ),
     onSuccess: invalidate,
   });
 }

@@ -708,6 +708,84 @@ class PosTest extends TestCase
             ->assertJsonPath('data.total_amount', 120);
     }
 
+    public function test_location_price_overrides_apply_per_branch_and_terminal_at_the_till(): void
+    {
+        ['tenant' => $tenant, 'owner' => $owner, 'variant' => $variantId, 'product' => $productId] = $this->tenantWithProduct();
+        StockLocation::create(['tenant_id' => $tenant->id, 'name' => 'Shop floor']);
+
+        $branchA = Branch::create(['tenant_id' => $tenant->id, 'name' => 'Westlands', 'status' => 'active']);
+        $branchB = Branch::create(['tenant_id' => $tenant->id, 'name' => 'Eastlands', 'status' => 'active']);
+
+        // Two active branches but no terminals yet — location pricing is locked.
+        $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/products/{$productId}/price-overrides")
+            ->assertOk()
+            ->assertJsonPath('data.enabled', false);
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/products/{$productId}/price-overrides", [
+                'variant_id' => $variantId,
+                'target_type' => 'branch',
+                'branch_id' => $branchA->uuid,
+                'price' => 100,
+            ])
+            ->assertStatus(422);
+
+        $openTill = function (string $name, Branch $branch) use ($owner, $tenant): array {
+            $terminal = $this->as($owner, $tenant)
+                ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals", [
+                    'name' => $name,
+                    'branch_id' => $branch->uuid,
+                ])
+                ->assertCreated()
+                ->json('data');
+            $this->as($owner, $tenant)
+                ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/terminals/{$terminal['id']}/shifts/open", [])
+                ->assertCreated();
+
+            return $terminal;
+        };
+        $tillA = $openTill('Westlands Till 1', $branchA);
+        $tillB = $openTill('Westlands Till 2', $branchA);
+        $tillC = $openTill('Eastlands Till', $branchB);
+
+        $this->as($owner, $tenant)
+            ->getJson("/api/v1/tenants/{$tenant->uuid}/products/{$productId}/price-overrides")
+            ->assertOk()
+            ->assertJsonPath('data.enabled', true);
+
+        // Branch A sells at 100; terminal Till 2 sells at 90 (beats the branch price).
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/products/{$productId}/price-overrides", [
+                'variant_id' => $variantId,
+                'target_type' => 'branch',
+                'branch_id' => $branchA->uuid,
+                'price' => 100,
+            ])
+            ->assertCreated();
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/products/{$productId}/price-overrides", [
+                'variant_id' => $variantId,
+                'target_type' => 'terminal',
+                'terminal_id' => $tillB['id'],
+                'price' => 90,
+            ])
+            ->assertCreated();
+
+        $sell = function (array $terminal) use ($owner, $tenant, $variantId): float {
+            return (float) $this->as($owner, $tenant)
+                ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                    'terminal_id' => $terminal['id'],
+                    'items' => [['variant_id' => $variantId, 'quantity' => 1]],
+                ])
+                ->assertCreated()
+                ->json('data.items.0.unit_price');
+        };
+
+        $this->assertSame(100.0, $sell($tillA));
+        $this->assertSame(90.0, $sell($tillB));
+        $this->assertSame(120.0, $sell($tillC));
+    }
+
     public function test_service_products_are_searchable_and_sell_without_inventory_movements(): void
     {
         ['tenant' => $tenant, 'owner' => $owner] = $this->tenantWithProduct();

@@ -27,6 +27,7 @@ use App\Models\PosTransfer;
 use App\Models\PosTransferItem;
 use App\Models\Product;
 use App\Models\ProductCategory;
+use App\Models\ProductPriceOverride;
 use App\Models\ProductVariant;
 use App\Models\StockLocation;
 use App\Models\Tenant;
@@ -273,8 +274,8 @@ final class PosService
         $page = $query->paginate($filters['per_page'] ?? 50);
         // Buying cost is management data — cashiers and portal shoppers never see it.
         $includeCost = $user !== null && $this->canViewSaleProfit($user, $tenant);
-        $products = collect($page->items())->map(function (Product $product) use ($activity, $includeCost): array {
-            $variants = $product->variants->map(function (ProductVariant $variant) use ($activity): array {
+        $products = collect($page->items())->map(function (Product $product) use ($activity, $includeCost, $tenant, $terminal): array {
+            $variants = $product->variants->map(function (ProductVariant $variant) use ($activity, $tenant, $terminal): array {
                 $primaryBarcode = $variant->barcodes->firstWhere('is_primary', true)
                     ?? $variant->barcodes->first();
 
@@ -292,7 +293,11 @@ final class PosService
                         'is_primary' => (bool) $barcode->is_primary,
                     ])->values(),
                     'barcode' => $primaryBarcode?->barcode,
-                    'selling_price' => $this->configuredSellingPrice($variant, $activity),
+                    'selling_price' => $this->configuredSellingPrice(
+                        $variant,
+                        $activity,
+                        $this->locationPriceOverride($tenant, $variant->id, $terminal?->id, $terminal?->branch_id),
+                    ),
                     'second_price' => $this->configuredSecondPrice($variant),
                 ];
             })->values();
@@ -1056,7 +1061,11 @@ final class PosService
                         ]);
                     }
                 } else {
-                    $unitPrice = $this->configuredSellingPrice($variant, $activity);
+                    $unitPrice = $this->configuredSellingPrice(
+                        $variant,
+                        $activity,
+                        $this->locationPriceOverride($tenant, $variant->id, $terminal->id, $terminal->branch_id),
+                    );
                     if ($unitPrice === null) {
                         throw ValidationException::withMessages([
                             'items' => ["No selling price is configured for {$variant->product->name}. Add a retail_price, selling_price, unit_price or price to the catalogue variant, or sell it at a custom price."],
@@ -1810,7 +1819,11 @@ final class PosService
             $priceType = ($item['price_type'] ?? null) === 'second' ? 'second' : 'standard';
             $cataloguePrice = $priceType === 'second'
                 ? $this->configuredSecondPrice($variant)
-                : $this->configuredSellingPrice($variant, $activity);
+                : $this->configuredSellingPrice(
+                    $variant,
+                    $activity,
+                    $this->locationPriceOverride($tenant, $variant->id, null, $branch?->id),
+                );
             $customPrice = $item['unit_price'] ?? null;
             $priceOverridden = $customPrice !== null && $customPrice !== ''
                 && ($cataloguePrice === null
@@ -4662,13 +4675,58 @@ final class PosService
         return $ids;
     }
 
-    private function configuredSellingPrice(ProductVariant $variant, ?TenantActivity $activity = null): ?float
+    /**
+     * Per-request cache of resolved location prices, keyed by
+     * tenant:variant:terminal:branch so a sale with repeated variants only
+     * queries the overrides table once per variant.
+     *
+     * @var array<string, float|null>
+     */
+    private array $locationPriceCache = [];
+
+    /**
+     * The admin-configured selling price for a variant at a specific terminal
+     * or branch. Terminal overrides win over branch overrides; either beats
+     * the catalogue price but not an explicit activity price.
+     */
+    private function locationPriceOverride(Tenant $tenant, int $variantId, ?int $terminalId, ?int $branchId): ?float
+    {
+        $key = implode(':', [$tenant->id, $variantId, $terminalId ?? 0, $branchId ?? 0]);
+        if (array_key_exists($key, $this->locationPriceCache)) {
+            return $this->locationPriceCache[$key];
+        }
+
+        $price = null;
+        if ($terminalId !== null || $branchId !== null) {
+            $overrides = ProductPriceOverride::query()
+                ->where('tenant_id', $tenant->id)
+                ->where('product_variant_id', $variantId)
+                ->get(['target_type', 'terminal_id', 'branch_id', 'price']);
+
+            $match = $terminalId !== null
+                ? $overrides->first(fn (ProductPriceOverride $override): bool => $override->target_type === ProductPriceOverride::TARGET_TERMINAL && $override->terminal_id === $terminalId)
+                : null;
+            $match ??= $branchId !== null
+                ? $overrides->first(fn (ProductPriceOverride $override): bool => $override->target_type === ProductPriceOverride::TARGET_BRANCH && $override->branch_id === $branchId)
+                : null;
+
+            $price = $match !== null ? (float) $match->price : null;
+        }
+
+        return $this->locationPriceCache[$key] = $price;
+    }
+
+    private function configuredSellingPrice(ProductVariant $variant, ?TenantActivity $activity = null, ?float $locationPrice = null): ?float
     {
         if ($activity !== null) {
             $override = $this->activityCatalogue->sellingPriceOverride($variant, $activity);
             if ($override !== null) {
                 return $override;
             }
+        }
+
+        if ($locationPrice !== null && $locationPrice > 0) {
+            return round($locationPrice, 2);
         }
 
         foreach (['retail_price', 'selling_price', 'unit_price', 'price'] as $key) {
