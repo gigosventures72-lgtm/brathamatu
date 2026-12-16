@@ -90,6 +90,7 @@ export const routes = rootRoute("__root.tsx", [
   route("/business/stocktaking/counts", "business/stocktaking/counts.tsx"),
   route("/business/stocktaking/reviews", "business/stocktaking/reviews.tsx"),
   route("/business/stocktaking/configuration", "business/stocktaking/configuration.tsx"),
+  route("/business/stocktaking/back-office", "business/stocktaking/back-office.tsx"),
   route("/business/stocktaking/$jobId", "business/stocktaking/$jobId.tsx"),
   route("/business/stocktaking/$jobId/review", "business/stocktaking/$jobId/review.tsx"),
   route("/business/stocktaking/$jobId/edit", "business/stocktaking/$jobId/edit.tsx"),

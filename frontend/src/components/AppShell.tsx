@@ -9,7 +9,6 @@ import {
   Briefcase,
   Building2,
   Calendar,
-  CalendarClock,
   Check,
   ChevronDown,
   ChevronsLeft,
@@ -124,60 +123,23 @@ function useNavigation() {
     const sections: NavSection[] = [];
     const add = (items: Array<NavLink | false>) =>
       items.filter((item): item is NavLink => Boolean(item));
-    // Single source of truth for the Stocktaking module nav so the section is
-    // identical whether the tenant also has POS or not. POS workspaces
-    // additionally get the till-integrated commission stock-take link.
-    const stocktakeNavPrimary = (includeCommissionStocktake: boolean) =>
+    // Stocktaking workspaces live inside the back office hub — the sidebar
+    // keeps a single entry point, mirroring the POS back office pattern.
+    const stocktakeBackOfficeNavItem = () =>
       add([
         hasStocktakingModule &&
-          TENANT_STOCKTAKE_VIEW_PERMISSIONS.some(can) && {
-            to: "/business/stocktaking",
-            label: "Stock-taking jobs",
-            icon: ClipboardCheck,
-          },
-        hasStocktakingModule &&
-          TENANT_STOCKTAKE_VIEW_PERMISSIONS.some(can) && {
-            to: "/business/stocktaking/assignments",
-            label: "Assignments",
-            icon: UserCheck,
-          },
-        hasStocktakingModule &&
-          TENANT_STOCKTAKE_VIEW_PERMISSIONS.some(can) && {
-            to: "/business/stocktaking/counts",
-            label: "Physical counts",
-            icon: PackageSearch,
-          },
-        hasStocktakingModule &&
           canAny(
-            "stocktake.results.review",
-            "stocktake.results.accept",
-            "stocktake.dispute.create",
-            "stocktake.count.recount.request",
-          ) && {
-            to: "/business/stocktaking/reviews",
-            label: "Reviews & approvals",
-            icon: ClipboardList,
-          },
-            // Commission stock-take (/pos/stocktake) is intentionally not a
-            // sidebar item — it lives inside the POS back office hub.
-      ]);
-    const stocktakeNavSecondary = () =>
-      add([
-        hasStocktakingModule &&
-          canAny("stocktake.schedule.manage", "stocktake.request.create") && {
-            to: "/business/schedules",
-            label: "Schedules",
-            icon: CalendarClock,
-          },
-        hasStocktakingModule &&
-          canAny(
-            "stocktake.schedule.manage",
+            ...TENANT_STOCKTAKE_VIEW_PERMISSIONS,
             "stocktake.request.create",
+            "stocktake.schedule.manage",
+            "stocktake.count.view",
+            "stocktake.results.review",
+            "pos.manage",
             "tenant.update",
           ) && {
-            to: "/business/stocktaking/configuration",
-            label: "Configuration",
-            icon: Settings,
+            to: "/business/stocktaking/back-office",
+            label: "Back office",
+            icon: ClipboardCheck,
           },
       ]);
     // The Point of sale section keeps the till and the back office hub;
@@ -378,7 +340,7 @@ function useNavigation() {
         {
           id: "stocktaking",
           label: "Stocktaking",
-          items: [...stocktakeNavPrimary(true), ...stocktakeNavSecondary()],
+          items: stocktakeBackOfficeNavItem(),
         },
         {
           id: "products-inventory",
@@ -492,7 +454,7 @@ function useNavigation() {
             label: "Integrations",
             icon: Plug,
           },
-          ...stocktakeNavPrimary(currentTenant.operating_mode === "brathamatu_pos"),
+          ...stocktakeBackOfficeNavItem(),
           can("tenant.users.manage") && {
             to: "/business/team",
             label: "Team members",
@@ -513,7 +475,6 @@ function useNavigation() {
             label: "Sell on marketplace",
             icon: Megaphone,
           },
-          ...stocktakeNavSecondary(),
           can("tenant.audit.view") && {
             to: "/business/audit",
             label: "Activity log",
