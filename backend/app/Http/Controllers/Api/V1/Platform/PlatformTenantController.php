@@ -8,6 +8,7 @@ use App\Models\AuditLog;
 use App\Models\Tenant;
 use App\Models\TenantMembership;
 use App\Models\User;
+use App\Services\Finance\TenantBillingService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -30,8 +31,15 @@ final class PlatformTenantController extends Controller
 
         $paginator = $query->latest()->paginate(50)->withQueryString();
 
+        $billing = app(TenantBillingService::class)->summaries($paginator->items());
+        $rows = TenantResource::collection($paginator->items())->resolve();
+        foreach ($rows as $index => $row) {
+            $tenantId = $paginator->items()[$index]->id;
+            $rows[$index]['billing'] = $billing[$tenantId] ?? null;
+        }
+
         return ApiResponse::success(
-            TenantResource::collection($paginator->items())->resolve(),
+            $rows,
             200,
             [
                 'current_page' => $paginator->currentPage(),

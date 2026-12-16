@@ -128,6 +128,17 @@ export const tenantSchema = z.object({
     .optional(),
   members_count: z.number().optional(),
   branches_count: z.number().optional(),
+  billing: z
+    .object({
+      collected: z.number(),
+      outstanding: z.number(),
+      in_transit: z.number(),
+      account_state: z.enum(["owing", "pending", "settled", "none"]),
+      label: z.string(),
+      detail: z.string(),
+    })
+    .nullable()
+    .optional(),
   created_at: z.string().nullable().optional(),
 });
 export type Tenant = z.infer<typeof tenantSchema>;

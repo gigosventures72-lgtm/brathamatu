@@ -2,7 +2,10 @@
 
 namespace Tests\Feature;
 
-use App\Models\AuditLog;
+use App\Models\Payment;
+use App\Models\Role;
+use App\Models\StocktakeDeposit;
+use App\Models\StocktakeJob;
 use App\Models\Tenant;
 use App\Models\User;
 use Database\Seeders\RbacSeeder;
@@ -141,6 +144,75 @@ class TenancyTest extends TestCase
             ->assertStatus(403);
     }
 
+    public function test_platform_tenants_expose_billing_account_state(): void
+    {
+        $owing = Tenant::create(['name' => 'Owing Biz', 'status' => 'active']);
+        $settled = Tenant::create(['name' => 'Settled Biz', 'status' => 'active']);
+        $quiet = Tenant::create(['name' => 'Quiet Biz', 'status' => 'active']);
+
+        $owingJob = StocktakeJob::create([
+            'tenant_id' => $owing->id,
+            'reference' => 'STJ-OWE-1',
+            'title' => 'Owing count',
+            'status' => 'awaiting_deposit',
+            'priority' => 'normal',
+            'count_method' => 'quantity',
+            'required_team_size' => 1,
+            'product_scope' => 'all',
+            'scope' => ['label' => 'Store'],
+        ]);
+        StocktakeDeposit::create([
+            'tenant_id' => $owing->id,
+            'job_id' => $owingJob->id,
+            'status' => 'pending',
+            'amount' => 5000,
+            'paid_amount' => 0,
+        ]);
+
+        $settledJob = StocktakeJob::create([
+            'tenant_id' => $settled->id,
+            'reference' => 'STJ-SET-1',
+            'title' => 'Settled count',
+            'status' => 'scheduled',
+            'priority' => 'normal',
+            'count_method' => 'quantity',
+            'required_team_size' => 1,
+            'product_scope' => 'all',
+            'scope' => ['label' => 'Store'],
+        ]);
+        Payment::create([
+            'tenant_id' => $settled->id,
+            'job_id' => $settledJob->id,
+            'purpose' => 'balance',
+            'method' => 'manual',
+            'provider' => 'manual',
+            'internal_reference' => 'PAY-SET-1',
+            'amount' => 20000,
+            'status' => 'succeeded',
+        ]);
+
+        $admin = User::factory()->create();
+        $admin->assignRole('super-admin');
+        $token = $admin->createToken('test')->plainTextToken;
+
+        $rows = collect($this->withToken($token)
+            ->getJson('/api/v1/platform/tenants')
+            ->assertOk()
+            ->json('data'))->keyBy('name');
+
+        $this->assertSame('owing', $rows['Owing Biz']['billing']['account_state']);
+        $this->assertEquals(5000, $rows['Owing Biz']['billing']['outstanding']);
+        $this->assertSame('settled', $rows['Settled Biz']['billing']['account_state']);
+        $this->assertEquals(20000, $rows['Settled Biz']['billing']['collected']);
+        $this->assertSame('none', $rows['Quiet Biz']['billing']['account_state']);
+
+        $this->withToken($token)
+            ->getJson('/api/v1/tenants/'.$owing->uuid)
+            ->assertOk()
+            ->assertJsonPath('data.billing.account_state', 'owing')
+            ->assertJsonPath('data.billing.outstanding', 5000);
+    }
+
     public function test_tenant_update_requires_tenant_update_permission(): void
     {
         $tenant = Tenant::create(['name' => 'Tenant A', 'status' => 'active']);
@@ -250,12 +322,12 @@ class TenancyTest extends TestCase
         $this->assertDatabaseHas('user_roles', [
             'user_id' => $staff->id,
             'tenant_id' => $tenant->id,
-            'role_id' => \App\Models\Role::where('slug', 'tenant-read-only')->value('id'),
+            'role_id' => Role::where('slug', 'tenant-read-only')->value('id'),
         ]);
         $this->assertDatabaseMissing('user_roles', [
             'user_id' => $staff->id,
             'tenant_id' => $tenant->id,
-            'role_id' => \App\Models\Role::where('slug', 'business-owner')->value('id'),
+            'role_id' => Role::where('slug', 'business-owner')->value('id'),
         ]);
     }
 

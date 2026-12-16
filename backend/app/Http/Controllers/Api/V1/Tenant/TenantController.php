@@ -10,6 +10,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Capabilities\EntitlementService;
+use App\Services\Finance\TenantBillingService;
 use App\Services\Tenancy\DefaultHeadOfficeProvisioner;
 use App\Services\Tenancy\DomainEngine;
 use App\Services\Tenancy\TenantBusinessProfileService;
@@ -98,7 +99,15 @@ final class TenantController extends Controller
     {
         $this->authorize('view', $tenant);
 
-        return ApiResponse::success(new TenantResource($tenant->loadCount(['members', 'branches'])->load('activities.category')));
+        $data = (new TenantResource($tenant->loadCount(['members', 'branches'])->load('activities.category')))
+            ->resolve($request);
+
+        // Platform billing position is only exposed to platform administrators.
+        if ($request->user()?->hasPermission('tenant.view')) {
+            $data['billing'] = app(TenantBillingService::class)->summary($tenant);
+        }
+
+        return ApiResponse::success($data);
     }
 
     public function update(

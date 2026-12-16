@@ -13,7 +13,7 @@ import {
 } from "../../components/ui";
 import { ApiError } from "../../lib/api/client";
 import { useMembers, usePlatformTenant, useUpdateTenant } from "../../lib/auth/hooks";
-import { formatDateTime, formatOperatingMode } from "../../lib/formatting";
+import { formatDateTime, formatMoney, formatOperatingMode } from "../../lib/formatting";
 
 export function PlatformTenantDetailPage() {
   const params = useParams({ strict: false }) as { tenantId?: string };
@@ -194,6 +194,59 @@ export function PlatformTenantDetailPage() {
           </div>
         </div>
       </Card>
+
+      {data.billing && (
+          <Card title="Billing &amp; payments">
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center gap-3">
+                <Badge
+                  tone={
+                    data.billing.account_state === "owing"
+                      ? "red"
+                      : data.billing.account_state === "pending"
+                        ? "amber"
+                        : data.billing.account_state === "settled"
+                          ? "green"
+                          : "gray"
+                  }
+                >
+                  {data.billing.label}
+                </Badge>
+                <p className="text-sm text-gray-500">{data.billing.detail}</p>
+              </div>
+              <dl className="grid gap-3 text-sm sm:grid-cols-3">
+                <div className="rounded-xl border border-gray-100 bg-gray-50 px-4 py-3">
+                  <dt className="text-xs font-medium uppercase tracking-wide text-gray-500">
+                    Collected
+                  </dt>
+                  <dd className="mt-1 text-lg font-semibold text-gray-900">
+                    {formatMoney(data.billing.collected)}
+                  </dd>
+                </div>
+                <div className="rounded-xl border border-gray-100 bg-gray-50 px-4 py-3">
+                  <dt className="text-xs font-medium uppercase tracking-wide text-gray-500">
+                    Outstanding
+                  </dt>
+                  <dd
+                    className={`mt-1 text-lg font-semibold ${
+                      data.billing.outstanding > 0 ? "text-red-600" : "text-gray-900"
+                    }`}
+                  >
+                    {formatMoney(data.billing.outstanding)}
+                  </dd>
+                </div>
+                <div className="rounded-xl border border-gray-100 bg-gray-50 px-4 py-3">
+                  <dt className="text-xs font-medium uppercase tracking-wide text-gray-500">
+                    In transit
+                  </dt>
+                  <dd className="mt-1 text-lg font-semibold text-gray-900">
+                    {formatMoney(data.billing.in_transit)}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          </Card>
+        )}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Organisation profile">

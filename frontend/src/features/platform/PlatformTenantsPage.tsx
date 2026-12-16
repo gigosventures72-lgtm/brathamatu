@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { Alert, Badge, Button, PageHeader, PageLoader, Table } from "../../components/ui";
 import { usePlatformTenants } from "../../lib/auth/hooks";
-import { formatDate, formatOperatingMode } from "../../lib/formatting";
+import { formatDate, formatMoney, formatOperatingMode } from "../../lib/formatting";
 
 export function PlatformTenantsPage() {
   const [search, setSearch] = useState("");
@@ -64,6 +64,7 @@ export function PlatformTenantsPage() {
               "Organisation",
               "Industry",
               "Status",
+              "Account",
               "Operating mode",
               "Members",
               "Branches",
@@ -95,6 +96,37 @@ export function PlatformTenantsPage() {
                   >
                     {tenant.status}
                   </Badge>
+                </td>
+                <td className="px-4 py-3">
+                  {tenant.billing ? (
+                    <div className="space-y-1">
+                      <Badge
+                        tone={
+                          tenant.billing.account_state === "owing"
+                            ? "red"
+                            : tenant.billing.account_state === "pending"
+                              ? "amber"
+                              : tenant.billing.account_state === "settled"
+                                ? "green"
+                                : "gray"
+                        }
+                      >
+                        {tenant.billing.label}
+                      </Badge>
+                      {tenant.billing.account_state === "owing" && (
+                        <p className="text-xs font-medium text-red-600">
+                          {formatMoney(tenant.billing.outstanding)} due
+                        </p>
+                      )}
+                      {tenant.billing.account_state === "settled" && (
+                        <p className="text-xs text-gray-500">
+                          {formatMoney(tenant.billing.collected)} collected
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    <span className="text-gray-400">—</span>
+                  )}
                 </td>
                 <td className="px-4 py-3 text-gray-600">
                   {formatOperatingMode(tenant.operating_mode)}
