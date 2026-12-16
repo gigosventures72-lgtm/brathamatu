@@ -583,8 +583,18 @@ class PosTest extends TestCase
             ->assertStatus(422)
             ->assertJsonPath(
                 'error.details.items.0',
-                'No selling price is configured for Sugar 1kg. Add a retail_price, selling_price, unit_price or price to the catalogue variant before selling.',
+                'No selling price is configured for Sugar 1kg. Add a retail_price, selling_price, unit_price or price to the catalogue variant, or sell it at a custom price.',
             );
+
+        // The same unpriced product sells fine at an explicit custom price.
+        $this->as($owner, $tenant)
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/pos/sales", [
+                'terminal_id' => $terminal['id'],
+                'items' => [['variant_id' => $variantId, 'quantity' => 1, 'unit_price' => 120]],
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.used_custom_price', true)
+            ->assertJsonPath('data.total_amount', 120);
     }
 
     public function test_service_products_are_searchable_and_sell_without_inventory_movements(): void

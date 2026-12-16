@@ -1033,29 +1033,12 @@ final class PosService
                 throw ValidationException::withMessages(['items' => ['Item quantities must be greater than zero.']]);
             }
 
-            $priceType = ($item['price_type'] ?? null) === 'second' ? 'second' : 'standard';
-            if ($priceType === 'second') {
-                $unitPrice = $this->configuredSecondPrice($variant);
-                if ($unitPrice === null || $unitPrice <= 0) {
-                    throw ValidationException::withMessages([
-                        'items' => ["No second price is configured for {$variant->product->name}. Set a second price on the catalogue variant before selling at it."],
-                    ]);
-                }
-            } else {
-                $unitPrice = $this->configuredSellingPrice($variant, $activity);
-                if ($unitPrice === null) {
-                    throw ValidationException::withMessages([
-                        'items' => ["No selling price is configured for {$variant->product->name}. Add a retail_price, selling_price, unit_price or price to the catalogue variant before selling."],
-                    ]);
-                }
-                if ($unitPrice <= 0) {
-                    throw ValidationException::withMessages(['items' => ['Item prices must be greater than zero.']]);
-                }
-            }
-            $priceOverridden = false;
+            // An explicit unit price always wins — including on products with
+            // no catalogue price, so unpriced items can still be sold.
             $customPrice = isset($item['unit_price']) && $item['unit_price'] !== null && $item['unit_price'] !== ''
                 ? round((float) $item['unit_price'], 2)
                 : null;
+            $priceOverridden = false;
             if ($customPrice !== null) {
                 if ($customPrice <= 0) {
                     throw ValidationException::withMessages(['items' => ['Item prices must be greater than zero.']]);
@@ -1063,6 +1046,26 @@ final class PosService
                 $unitPrice = $customPrice;
                 $priceType = 'standard';
                 $priceOverridden = true;
+            } else {
+                $priceType = ($item['price_type'] ?? null) === 'second' ? 'second' : 'standard';
+                if ($priceType === 'second') {
+                    $unitPrice = $this->configuredSecondPrice($variant);
+                    if ($unitPrice === null || $unitPrice <= 0) {
+                        throw ValidationException::withMessages([
+                            'items' => ["No second price is configured for {$variant->product->name}. Set a second price on the catalogue variant before selling at it."],
+                        ]);
+                    }
+                } else {
+                    $unitPrice = $this->configuredSellingPrice($variant, $activity);
+                    if ($unitPrice === null) {
+                        throw ValidationException::withMessages([
+                            'items' => ["No selling price is configured for {$variant->product->name}. Add a retail_price, selling_price, unit_price or price to the catalogue variant, or sell it at a custom price."],
+                        ]);
+                    }
+                    if ($unitPrice <= 0) {
+                        throw ValidationException::withMessages(['items' => ['Item prices must be greater than zero.']]);
+                    }
+                }
             }
 
             $options = $this->resolveProductOptions($variant->product, $item['options'] ?? []);
@@ -1806,8 +1809,8 @@ final class PosService
                 : $this->configuredSellingPrice($variant, $activity);
             $customPrice = $item['unit_price'] ?? null;
             $priceOverridden = $customPrice !== null && $customPrice !== ''
-                && $cataloguePrice !== null
-                && abs(round((float) $customPrice, 2) - round($cataloguePrice, 2)) > 0.005;
+                && ($cataloguePrice === null
+                    || abs(round((float) $customPrice, 2) - round($cataloguePrice, 2)) > 0.005);
             if ($priceOverridden && ! $user->hasPermission('pos.manage', $tenant->id)) {
                 throw ValidationException::withMessages([
                     'items' => ['Changing an item price on an external sale requires POS manager approval. Record the catalogue price or ask a manager to record the sale.'],

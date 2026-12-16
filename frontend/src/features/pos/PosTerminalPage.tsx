@@ -829,7 +829,13 @@ export function PosTerminalPage() {
       return;
     }
     const variant = activeVariants.find((item) => item.selling_price !== null);
-    addToCart(product, scannedBarcode, variant?.id);
+    if (!variant) {
+      // No catalogue price — open the details dialog so the cashier can
+      // enter a custom price instead of hitting a dead-end error.
+      openProductDetails(product);
+      return;
+    }
+    addToCart(product, scannedBarcode, variant.id);
     searchInputRef.current?.focus();
   }
 
@@ -856,11 +862,21 @@ export function PosTerminalPage() {
       setError(`${product.name} has no active variant to sell.`);
       return false;
     }
-    let priceType: "standard" | "second" = requestedPriceType === "second" ? "second" : "standard";
+    const priceOverridden = requestedPriceType === "custom";
     const standardPrice = variant.selling_price;
     const secondPrice = variant.second_price ?? null;
+    let priceType: "standard" | "second" = requestedPriceType === "second" ? "second" : "standard";
     let unitPrice: number;
-    if (priceType === "second") {
+    if (priceOverridden) {
+      // Custom prices work even when the catalogue has no price configured.
+      const custom = customPrice !== null && customPrice !== undefined ? Number(customPrice) : NaN;
+      if (!Number.isFinite(custom) || custom <= 0) {
+        setError("Enter a selling price greater than zero for the custom price.");
+        return false;
+      }
+      unitPrice = Math.round(custom * 100) / 100;
+      priceType = "standard";
+    } else if (priceType === "second") {
       if (secondPrice === null || secondPrice <= 0) {
         setError(
           `No second price is configured for ${product.name}. Set a second price on the product's catalogue details first.`,
@@ -871,21 +887,11 @@ export function PosTerminalPage() {
     } else {
       if (standardPrice === null || standardPrice <= 0) {
         setError(
-          `No selling price is configured for ${product.name}. Set a catalogue variant retail_price, selling_price, unit_price or price before selling.`,
+          `No selling price is configured for ${product.name}. Open the product options and choose Custom price, or set a catalogue price first.`,
         );
         return false;
       }
       unitPrice = standardPrice;
-    }
-    const priceOverridden = requestedPriceType === "custom";
-    if (priceOverridden) {
-      const custom = customPrice !== null && customPrice !== undefined ? Number(customPrice) : NaN;
-      if (!Number.isFinite(custom) || custom <= 0) {
-        setError("Enter a selling price greater than zero for the custom price.");
-        return false;
-      }
-      unitPrice = Math.round(custom * 100) / 100;
-      priceType = "standard";
     }
     const lineCostPrice = variantCostPrice(variant.attributes, product.cost_price);
     const options = product.pos_options.filter((option) => selectedOptionIds.includes(option.id));
@@ -965,7 +971,11 @@ export function PosTerminalPage() {
     const firstVariant = product.variants.find((variant) => variant.status === "active");
     setDetailsProduct(product);
     setDetailsVariantId(firstVariant?.id ?? "");
-    setDetailsPriceType("standard");
+    // Unpriced products default to the custom-price picker so the cashier
+    // can sell immediately instead of hitting a dead-end "not set" state.
+    setDetailsPriceType(
+      firstVariant && (firstVariant.selling_price ?? 0) > 0 ? "standard" : "custom",
+    );
     setSelectedOptionIds([]);
   }
 
@@ -989,6 +999,17 @@ export function PosTerminalPage() {
       );
       if (!match) {
         setUnknownBarcode(code);
+        return;
+      }
+      const barcodeVariant = match.variants.find((variant) =>
+        variant.barcodes.some((candidate) => candidate.barcode === code),
+      );
+      if (
+        barcodeVariant &&
+        (barcodeVariant.selling_price === null || barcodeVariant.selling_price <= 0)
+      ) {
+        // Unpriced product — open details so the cashier can set a custom price.
+        openProductDetails(match);
         return;
       }
       addToCart(match, code);
@@ -2470,8 +2491,12 @@ export function PosTerminalPage() {
                               type="button"
                               aria-label={`Add one ${product.name}`}
                               title="Increase quantity"
-                              onClick={() => variant && addToCart(product, undefined, variant.id)}
-                              disabled={lookupBusy || !canAdd}
+                              onClick={() =>
+                                variant
+                                  ? addToCart(product, undefined, variant.id)
+                                  : openProductDetails(product)
+                              }
+                              disabled={lookupBusy}
                               className="flex h-9 w-9 items-center justify-center rounded-full bg-amber-500 text-slate-900 transition hover:bg-amber-400 active:bg-amber-300 disabled:opacity-50"
                             >
                               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -2481,8 +2506,12 @@ export function PosTerminalPage() {
                           <button
                             type="button"
                             aria-label={`Add ${product.name}`}
-                            onClick={() => variant && addToCart(product, undefined, variant.id)}
-                            disabled={lookupBusy || !canAdd}
+                            onClick={() =>
+                              variant
+                                ? addToCart(product, undefined, variant.id)
+                                : openProductDetails(product)
+                            }
+                            disabled={lookupBusy}
                             className="flex h-9 shrink-0 items-center gap-1 rounded-full bg-amber-500 px-3 text-xs font-bold text-slate-900 shadow-sm transition hover:bg-amber-400 active:bg-amber-300 disabled:opacity-50"
                           >
                             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -4281,7 +4310,12 @@ export function PosTerminalPage() {
                 value={detailsVariantId}
                 onChange={(event) => {
                   setDetailsVariantId(event.target.value);
-                  setDetailsPriceType("standard");
+                  const nextVariant = detailsProduct?.variants.find(
+                    (variant) => variant.id === event.target.value,
+                  );
+                  setDetailsPriceType(
+                    nextVariant && (nextVariant.selling_price ?? 0) > 0 ? "standard" : "custom",
+                  );
                   setSelectedOptionIds([]);
                 }}
               >
