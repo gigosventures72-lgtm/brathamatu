@@ -1,0 +1,1111 @@
+/*
+ * Tailwind v4 entry: config lives here, with no tailwind.config.js or PostCSS plugin.
+ * - Keep every @import in this top block, above @theme and the rest of the file. Never @import a
+ *   remote URL: web fonts load through a <link> in src/routes/__root.tsx.
+ */
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* ------------------------------------------------------------------
+ * BrathaMatu workspace tokens (carried over from the original
+ * src/styles/index.css — used across dashboards, forms and POS).
+ * ------------------------------------------------------------------ */
+@theme {
+  --color-brand-50: #ecfdf5;
+  --color-brand-100: #d1fae5;
+  --color-brand-200: #a7f3d0;
+  --color-brand-300: #6ee7b7;
+  --color-brand-400: #34d399;
+  --color-brand-500: #10b981;
+  --color-brand-600: #059669;
+  --color-brand-700: #047857;
+  --color-brand-800: #065f46;
+  --color-brand-900: #064e3b;
+  --color-ink-900: #111827;
+  --color-ink-700: #374151;
+  --color-ink-500: #6b7280;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Inter Tight", "Inter", ui-sans-serif, system-ui, sans-serif;
+}
+
+/* ------------------------------------------------------------------
+ * Semantic tokens (public site + shared surfaces). Same emerald / ink
+ * family as the workspace so the homepage and app read as one product.
+ * ------------------------------------------------------------------ */
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-paper: var(--paper);
+  --color-sand: var(--sand);
+  --color-signal: var(--signal);
+  --color-signal-soft: var(--signal-soft);
+  --color-night: var(--night);
+  --color-night-raised: var(--night-raised);
+  --color-night-foreground: var(--night-foreground);
+  --color-night-muted: var(--night-muted);
+  --color-night-line: var(--night-line);
+  --color-ws-bg: var(--ws-bg);
+  --color-ws-sunken: var(--ws-sunken);
+  --color-ws-surface: var(--ws-surface);
+  --color-ws-raised: var(--ws-raised);
+  --color-ws-line: var(--ws-line);
+  --color-ws-line-strong: var(--ws-line-strong);
+  --color-ws-text: var(--ws-text);
+  --color-ws-muted: var(--ws-muted);
+  --color-ws-faint: var(--ws-faint);
+  --color-ws-gold: var(--ws-gold);
+  --color-ws-gold-deep: var(--ws-gold-deep);
+  --color-ws-gold-ink: var(--ws-gold-ink);
+  --color-ws-gold-soft: var(--ws-gold-soft);
+  --color-ws-success: var(--ws-success);
+  --color-ws-success-soft: var(--ws-success-soft);
+  --color-ws-warning: var(--ws-warning);
+  --color-ws-warning-soft: var(--ws-warning-soft);
+  --color-ws-danger: var(--ws-danger);
+  --color-ws-danger-soft: var(--ws-danger-soft);
+  --color-ws-info: var(--ws-info);
+  --color-ws-info-soft: var(--ws-info-soft);
+  --color-ws-edge: var(--ws-edge);
+  --color-ws-hero: var(--ws-hero-bg);
+  --color-ws-hero-edge: var(--ws-hero-edge);
+  --color-ws-chart-base: var(--ws-chart-base);
+  --shadow-ws-card: var(--ws-shadow-card);
+  --shadow-ws-pop: var(--ws-shadow-pop);
+  --shadow-ws-glow: var(--ws-shadow-glow);
+  --shadow-soft: var(--elevation-soft);
+  --shadow-card: var(--elevation-card);
+  --shadow-float: var(--elevation-float);
+}
+
+:root {
+  --radius: 0.875rem;
+  /* Warm paper + deep green ink */
+  --background: oklch(0.985 0.005 100);
+  --foreground: oklch(0.2 0.02 168);
+  --paper: oklch(0.972 0.008 95);
+  --sand: oklch(0.94 0.022 85);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.2 0.02 168);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.2 0.02 168);
+  /* Deep emerald for primary actions; bright emerald as the signal accent */
+  --primary: oklch(0.43 0.09 165);
+  --primary-foreground: oklch(0.985 0.005 100);
+  --signal: oklch(0.7 0.16 160);
+  --signal-soft: oklch(0.95 0.04 162);
+  --secondary: oklch(0.955 0.01 120);
+  --secondary-foreground: oklch(0.2 0.02 168);
+  --muted: oklch(0.955 0.008 110);
+  --muted-foreground: oklch(0.47 0.016 165);
+  --accent: oklch(0.95 0.02 160);
+  --accent-foreground: oklch(0.3 0.06 165);
+  --destructive: oklch(0.577 0.245 27.325);
+  --destructive-foreground: oklch(0.985 0 0);
+  --border: oklch(0.905 0.008 120);
+  --input: oklch(0.9 0.008 120);
+  --ring: oklch(0.6 0.12 162);
+  /* Dark "night" surfaces match the workspace sidebar */
+  --night: oklch(0.19 0.02 170);
+  --night-raised: oklch(0.24 0.022 170);
+  --night-foreground: oklch(0.97 0.006 100);
+  --night-muted: oklch(0.74 0.015 160);
+  --night-line: oklch(1 0 0 / 0.1);
+  /* Elevation */
+  --elevation-soft: 0 1px 2px oklch(0.2 0.02 168 / 0.05), 0 2px 8px -2px oklch(0.2 0.02 168 / 0.06);
+  --elevation-card: 0 1px 2px oklch(0.2 0.02 168 / 0.04), 0 1px 3px oklch(0.2 0.02 168 / 0.05), 0 16px 40px -16px oklch(0.2 0.02 168 / 0.18);
+  --elevation-float: 0 2px 4px oklch(0.2 0.02 168 / 0.06), 0 32px 64px -24px oklch(0.2 0.02 168 / 0.32);
+
+  /* Workspace content (dashboards, forms, POS): warm paper surfaces with deep emerald accents —
+     the same palette as the public site. Dark "night" chrome lives under .ws-chrome below. */
+  --ws-bg: var(--paper);
+  --ws-sunken: var(--sand);
+  --ws-surface: var(--card);
+  --ws-raised: oklch(0.955 0.01 120);
+  --ws-line: var(--border);
+  --ws-line-strong: oklch(0.86 0.012 120);
+  --ws-text: var(--foreground);
+  --ws-muted: var(--muted-foreground);
+  --ws-faint: oklch(0.58 0.015 165);
+  --ws-gold: var(--primary);
+  --ws-gold-deep: oklch(0.35 0.08 165);
+  --ws-gold-ink: var(--primary-foreground);
+  --ws-gold-soft: var(--signal-soft);
+  --ws-success: oklch(0.56 0.14 155);
+  --ws-success-soft: oklch(0.92 0.06 155);
+  --ws-warning: oklch(0.6 0.13 70);
+  --ws-warning-soft: oklch(0.94 0.07 85);
+  --ws-danger: oklch(0.55 0.2 25);
+  --ws-danger-soft: oklch(0.94 0.05 25);
+  --ws-info: oklch(0.55 0.12 245);
+  --ws-info-soft: oklch(0.94 0.04 245);
+  --ws-shadow-card: var(--elevation-card);
+  --ws-shadow-pop: var(--elevation-float);
+  --ws-shadow-glow: 0 0 0 1px oklch(0.43 0.09 165 / 0.22), 0 10px 36px -12px oklch(0.43 0.09 165 / 0.4);
+  /* Solid "3D" edge under cards, hero surface and chart series (original look) */
+  --ws-edge: oklch(0.86 0.012 120);
+  --ws-hero-bg: var(--night);
+  --ws-hero-edge: oklch(0.14 0.018 170);
+  --ws-chart-base: oklch(0.8 0.02 165);
+  --ws-chart-1: oklch(0.52 0.14 162);
+  --ws-chart-2: oklch(0.58 0.13 190);
+  --ws-chart-3: oklch(0.55 0.13 135);
+  --ws-chart-4: oklch(0.5 0.11 235);
+  --ws-chart-5: oklch(0.62 0.15 75);
+  --ws-chart-6: oklch(0.45 0.1 205);
+}
+
+/*
+ * Workspace scope. Content surfaces use the public site's light paper/emerald
+ * palette: the @theme defaults (brand-* emerald, ink-*, Tailwind neutrals) apply
+ * as-is, so pages written against the original light palette render correctly.
+ */
+.ws {
+  color-scheme: light;
+  background-color: var(--ws-bg);
+  color: var(--ws-text);
+}
+
+/*
+ * Workspace chrome (sidebar, header, mobile drawer, auth brand panel). Mirrors
+ * the public site's dark "night" sections: deep green-tinted surfaces with the
+ * bright signal emerald as the accent. Everything inside inherits the dark
+ * ws-* values, while content outside stays on the light paper palette.
+ */
+.ws-chrome,
+.ws-hero {
+  color-scheme: dark;
+  background-color: var(--ws-bg);
+  color: var(--ws-text);
+  --ws-bg: var(--night);
+  --ws-sunken: oklch(0.16 0.018 170);
+  --ws-surface: var(--night-raised);
+  --ws-raised: oklch(0.29 0.022 170);
+  --ws-line: var(--night-line);
+  --ws-line-strong: oklch(1 0 0 / 0.18);
+  --ws-text: var(--night-foreground);
+  --ws-muted: var(--night-muted);
+  --ws-faint: oklch(0.6 0.012 165);
+  --ws-gold: oklch(0.72 0.16 160);
+  --ws-gold-deep: oklch(0.6 0.15 160);
+  --ws-gold-ink: var(--night);
+  --ws-gold-soft: oklch(0.72 0.16 160 / 0.16);
+  --ws-success: oklch(0.8 0.15 152);
+  --ws-success-soft: oklch(0.8 0.15 152 / 0.12);
+  --ws-warning: oklch(0.83 0.14 85);
+  --ws-warning-soft: oklch(0.83 0.14 85 / 0.13);
+  --ws-danger: oklch(0.72 0.18 25);
+  --ws-danger-soft: oklch(0.72 0.18 25 / 0.13);
+  --ws-info: oklch(0.78 0.1 235);
+  --ws-info-soft: oklch(0.78 0.1 235 / 0.13);
+  --ws-shadow-card: inset 0 1px 0 oklch(1 0 0 / 0.045), 0 1px 2px oklch(0 0 0 / 0.45), 0 18px 40px -24px oklch(0 0 0 / 0.8);
+  --ws-shadow-pop: inset 0 1px 0 oklch(1 0 0 / 0.06), 0 2px 6px oklch(0 0 0 / 0.5), 0 28px 60px -20px oklch(0 0 0 / 0.85);
+  --ws-shadow-glow: 0 0 0 1px oklch(0.72 0.16 160 / 0.35), 0 10px 40px -10px oklch(0.72 0.16 160 / 0.45);
+}
+
+.ws ::selection {
+  background: oklch(0.43 0.09 165 / 0.22);
+}
+
+.ws-chrome ::selection {
+  background: oklch(0.72 0.16 160 / 0.3);
+}
+
+.ws input::placeholder,
+.ws textarea::placeholder {
+  color: var(--ws-faint);
+}
+
+.ws input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+.ws select,
+.ws textarea {
+  background-color: var(--ws-sunken);
+}
+
+.ws input[type="checkbox"],
+.ws input[type="radio"] {
+  accent-color: var(--ws-gold);
+}
+
+/* Workspace defaults carried over from the original stylesheet. */
+@layer base {
+  body {
+    @apply bg-gray-50 text-gray-900 antialiased;
+    overflow-x: clip;
+  }
+}
+
+/* ------------------------------------------------------------------
+ * Public site utilities
+ * ------------------------------------------------------------------ */
+@utility container-site {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 76rem;
+  padding-inline: 1.25rem;
+  @media (min-width: 640px) {
+    padding-inline: 2rem;
+  }
+}
+
+@utility eyebrow {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--primary);
+}
+
+@utility headline {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+
+@utility grain-grid {
+  background-image:
+    linear-gradient(to right, oklch(0.2 0.02 168 / 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, oklch(0.2 0.02 168 / 0.05) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+
+@utility night-grid {
+  background-image:
+    linear-gradient(to right, oklch(1 0 0 / 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, oklch(1 0 0 / 0.045) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+
+/* Scroll-linked entrance where supported; content is always visible otherwise. */
+@utility reveal {
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      animation: reveal-up linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 30%;
+    }
+  }
+}
+
+@utility rise {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: rise-in 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+}
+
+@keyframes reveal-up {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes scan-line {
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.2;
+  }
+  50% {
+    transform: translateY(34px);
+    opacity: 1;
+  }
+}
+
+@utility ws-card {
+  background:
+    linear-gradient(180deg, oklch(1 0 0 / 0.6), transparent 42%),
+    var(--ws-surface);
+  border: 1px solid var(--ws-line);
+  border-radius: 1.15rem;
+  box-shadow: var(--ws-shadow-card);
+  transition:
+    border-color 200ms ease,
+    box-shadow 250ms ease;
+}
+
+/* ------------------------------------------------------------------
+ * Premium motion — page entrances, popovers, drawers. Everything
+ * collapses to static under prefers-reduced-motion.
+ * ------------------------------------------------------------------ */
+@keyframes bm-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes bm-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes bm-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes bm-slide-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes bm-badge-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.18);
+  }
+}
+
+@keyframes bm-nav-bar {
+  from {
+    opacity: 0;
+    transform: translateY(-50%) scaleY(0.3);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(-50%) scaleY(1);
+  }
+}
+
+.page-enter {
+  animation: bm-page-in 0.38s cubic-bezier(0.22, 0.8, 0.3, 1) both;
+}
+
+.pop-in {
+  transform-origin: top center;
+  animation: bm-pop-in 0.22s cubic-bezier(0.22, 0.8, 0.3, 1) both;
+}
+
+.fade-in {
+  animation: bm-fade-in 0.2s ease both;
+}
+
+.drawer-in {
+  animation: bm-slide-in-left 0.3s cubic-bezier(0.22, 0.8, 0.3, 1) both;
+}
+
+.badge-pulse {
+  animation: bm-badge-pulse 2.4s ease-in-out infinite;
+}
+
+.nav-bar {
+  animation: bm-nav-bar 0.18s cubic-bezier(0.22, 0.8, 0.3, 1) both;
+  transform-origin: center;
+}
+
+/* Staggered card/grid reveals — children cascade in on mount. */
+.stagger > * {
+  animation: bm-page-in 0.4s cubic-bezier(0.22, 0.8, 0.3, 1) both;
+}
+.stagger > *:nth-child(2) { animation-delay: 50ms; }
+.stagger > *:nth-child(3) { animation-delay: 100ms; }
+.stagger > *:nth-child(4) { animation-delay: 150ms; }
+.stagger > *:nth-child(5) { animation-delay: 200ms; }
+.stagger > *:nth-child(6) { animation-delay: 250ms; }
+.stagger > *:nth-child(7) { animation-delay: 300ms; }
+.stagger > *:nth-child(8) { animation-delay: 350ms; }
+.stagger > *:nth-child(n + 9) { animation-delay: 400ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .page-enter,
+  .pop-in,
+  .fade-in,
+  .drawer-in,
+  .badge-pulse,
+  .nav-bar,
+  .stagger > * {
+    animation: none;
+  }
+}
+
+@utility ws-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: oklch(0.2 0.02 168 / 0.22) transparent;
+}
+
+.ws-chrome .ws-scroll {
+  scrollbar-color: oklch(1 0 0 / 0.14) transparent;
+}
+
+@utility skeleton {
+  background: linear-gradient(90deg, oklch(0.2 0.02 168 / 0.04), oklch(0.2 0.02 168 / 0.09), oklch(0.2 0.02 168 / 0.04));
+  background-size: 200% 100%;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: shimmer 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@utility scan {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: scan-line 2.8s ease-in-out infinite;
+  }
+}
+
+body:has(.ws) {
+  background-color: var(--ws-bg);
+}
+
+::selection {
+  background: color-mix(in oklch, var(--ws-gold) 26%, transparent);
+  color: var(--ws-text);
+}
+
+.pos-kiosk-page {
+  --ws-bg: #f3f3ea;
+  --ws-sunken: #f7f8f6;
+  --ws-surface: #ffffff;
+  --ws-raised: #eef3f0;
+  --ws-line: rgb(39 42 46 / 10%);
+  --ws-line-strong: rgb(39 42 46 / 18%);
+  --ws-text: #242629;
+  --ws-muted: #687176;
+  --ws-faint: #899196;
+  --ws-gold: oklch(0.43 0.09 165);
+  --ws-gold-deep: oklch(0.35 0.08 165);
+  --ws-gold-ink: #ffffff;
+  --ws-gold-soft: oklch(0.43 0.09 165 / 0.1);
+  --ws-success: #24784b;
+  --ws-success-soft: rgb(36 120 75 / 10%);
+  --ws-warning: #a56a11;
+  --ws-warning-soft: rgb(165 106 17 / 11%);
+  --ws-danger: #b3313a;
+  --ws-danger-soft: rgb(179 49 58 / 10%);
+  --ws-info: #365d96;
+  --ws-info-soft: rgb(54 93 150 / 10%);
+  --ws-shadow-card: 0 8px 22px -18px rgb(22 28 35 / 35%);
+  --ws-shadow-pop: 0 18px 48px -20px rgb(22 28 35 / 45%);
+  --ws-shadow-glow: 0 0 0 1px oklch(0.43 0.09 165 / 0.3), 0 8px 24px -8px oklch(0.43 0.09 165 / 0.32);
+}
+
+/* Phones: keep form controls at 16px so iOS Safari doesn't auto-zoom on focus */
+@media (max-width: 639px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* Public site header: mark the nav link for the current page */
+header nav a[aria-current="page"] {
+  color: var(--foreground);
+  font-weight: 500;
+}
+
+header nav#mobile-nav a[aria-current="page"] {
+  background: var(--muted);
+}
+
+/* Required-field marker for hand-rolled label/control pairs that bypass
+   the Field/Select components (Field and Select render their own mark). */
+label:not(.ws-field-label):has(+ :is(input, select, textarea)[required])::after,
+label:not(.ws-field-label):has(+ span > :is(input, select, textarea)[required])::after,
+.ws-required::after {
+  content: " *";
+  color: var(--ws-danger);
+}
+
+/* ==================================================================
+ * Workspace looks: "midnight" (dark navy), "dusk" (blue-grey) and
+ * "day" (light). Set as html[data-ws-theme] by useApplyWorkspaceTheme
+ * while a workspace screen is mounted; "original" keeps the palette
+ * above untouched. The side menu (.ws-chrome) defines its own tokens
+ * and is deliberately left as it is.
+ *
+ * House rules for these looks: solid fills only, no glows, no drop
+ * shadows — depth comes from a solid darker edge under each card.
+ * ================================================================== */
+html[data-ws-theme="midnight"] {
+  color-scheme: dark;
+  --ws-bg: #071a33;
+  --ws-sunken: #051327;
+  --ws-surface: #0d2748;
+  --ws-raised: #15335c;
+  --ws-line: #1c3f6e;
+  --ws-line-strong: #2b568f;
+  --ws-edge: #030d1c;
+  --ws-text: #ffffff;
+  --ws-muted: #c6d5ec;
+  --ws-faint: #98afd1;
+  --ws-gold: #2ad4ee;
+  --ws-gold-deep: #0e9cb8;
+  --ws-gold-ink: #03182b;
+  --ws-gold-soft: #0e3f5e;
+  --ws-success: #3ddc97;
+  --ws-success-soft: #0e3b36;
+  --ws-warning: #fbbf24;
+  --ws-warning-soft: #3b3113;
+  --ws-danger: #ff8090;
+  --ws-danger-soft: #44192a;
+  --ws-info: #74b4ff;
+  --ws-info-soft: #13376a;
+  --ws-hero-bg: #12407f;
+  --ws-hero-edge: #0a2852;
+  --ws-topbar-bg: #0a2140;
+  --ws-chart-base: #3f5c8e;
+  --ws-chart-1: #22d3ee;
+  --ws-chart-2: #3b82f6;
+  --ws-chart-3: #2dd4bf;
+  --ws-chart-4: #93a8d8;
+  --ws-chart-5: #1e63c9;
+  --ws-chart-6: #c3cfe6;
+
+  /* Neutral ramps flip so pages written with gray/slate utilities stay legible. */
+  --color-gray-50: #0a2040;
+  --color-gray-100: #133057;
+  --color-gray-200: #1c3f6e;
+  --color-gray-300: #2b568f;
+  --color-gray-400: #8ea6c9;
+  --color-gray-500: #b4c6e2;
+  --color-gray-600: #c9d7ee;
+  --color-gray-700: #dde7f6;
+  --color-gray-800: #eef3fb;
+  --color-gray-900: #ffffff;
+  --color-slate-50: #0a2040;
+  --color-slate-100: #071a33;
+  --color-slate-200: #1c3f6e;
+  --color-slate-300: #2b568f;
+  --color-slate-400: #8ea6c9;
+  --color-slate-500: #b4c6e2;
+  --color-slate-600: #c9d7ee;
+  --color-slate-700: #dde7f6;
+  --color-slate-800: #eef3fb;
+  --color-slate-900: #ffffff;
+  --color-ink-500: #b4c6e2;
+  --color-ink-700: #dde7f6;
+  --color-ink-900: #ffffff;
+  /* Tinted panels become solid dark tints */
+  --color-amber-50: #33290f;
+  --color-amber-100: #3f3312;
+  --color-amber-200: #5c4a17;
+  --color-yellow-50: #33290f;
+  --color-yellow-100: #3f3312;
+  --color-orange-50: #3a2412;
+  --color-orange-100: #472c15;
+  --color-red-50: #3d1826;
+  --color-red-100: #4a1c2d;
+  --color-red-200: #6b2740;
+  --color-rose-50: #3d1826;
+  --color-rose-100: #4a1c2d;
+  --color-green-50: #0e3530;
+  --color-green-100: #11423b;
+  --color-green-200: #17594f;
+  --color-emerald-50: #0e3530;
+  --color-emerald-100: #11423b;
+  --color-emerald-200: #17594f;
+  --color-blue-50: #10305c;
+  --color-blue-100: #143a6f;
+  --color-blue-200: #1d4f94;
+  --color-blue-300: #2b568f;
+  --color-sky-50: #10305c;
+  --color-sky-100: #143a6f;
+  --color-indigo-50: #1a2a63;
+  --color-indigo-100: #213478;
+  --color-brand-50: #0e3f5e;
+  --color-brand-100: #114a6e;
+  --color-brand-200: #17628f;
+}
+
+html[data-ws-theme="dusk"],
+html[data-ws-theme="day"] {
+  color-scheme: light;
+  --ws-text: #0f1738;
+  --ws-muted: #2c3661;
+  --ws-faint: #465180;
+  --ws-gold: #0b7f95;
+  --ws-gold-deep: #085f70;
+  --ws-gold-ink: #ffffff;
+  --ws-gold-soft: #d3eff4;
+  --ws-success: #0f7a4d;
+  --ws-success-soft: #d5f0e2;
+  --ws-warning: #94590a;
+  --ws-warning-soft: #fbeacb;
+  --ws-danger: #b4233a;
+  --ws-danger-soft: #fadbe0;
+  --ws-info: #1d4fb8;
+  --ws-info-soft: #dbe6fb;
+  --ws-hero-bg: #18234f;
+  --ws-hero-edge: #0b1230;
+  --ws-chart-base: #2b3559;
+  --ws-chart-1: #18c3d8;
+  --ws-chart-2: #2f6fe0;
+  --ws-chart-3: #14a89a;
+  --ws-chart-4: #5a6ea8;
+  --ws-chart-5: #17214a;
+  --ws-chart-6: #9aa6c6;
+
+  --color-gray-50: #edf1f9;
+  --color-gray-100: #e3e9f5;
+  --color-gray-200: #cfd8ea;
+  --color-gray-300: #b3bfda;
+  --color-gray-400: #6f7ca4;
+  --color-gray-500: #465180;
+  --color-gray-600: #36406c;
+  --color-gray-700: #262f5a;
+  --color-gray-800: #19224a;
+  --color-gray-900: #0f1738;
+  --color-slate-50: #edf1f9;
+  --color-slate-200: #cfd8ea;
+  --color-slate-300: #b3bfda;
+  --color-slate-400: #6f7ca4;
+  --color-slate-500: #465180;
+  --color-slate-600: #36406c;
+  --color-slate-700: #262f5a;
+  --color-slate-800: #19224a;
+  --color-slate-900: #0f1738;
+  --color-ink-500: #465180;
+  --color-ink-700: #262f5a;
+  --color-ink-900: #0f1738;
+}
+
+html[data-ws-theme="dusk"] {
+  --ws-bg: #93a0c2;
+  --ws-sunken: #e6ebf6;
+  --ws-surface: #f3f6fc;
+  --ws-raised: #e0e7f4;
+  --ws-line: #cdd6e9;
+  --ws-line-strong: #aebad6;
+  --ws-edge: #6a789f;
+  --ws-topbar-bg: #18234f;
+  --color-slate-100: #93a0c2;
+}
+
+html[data-ws-theme="day"] {
+  --ws-bg: #e4e8f5;
+  --ws-sunken: #eaeef8;
+  --ws-surface: #fafbfe;
+  --ws-raised: #e6ebf7;
+  --ws-line: #d3dbec;
+  --ws-line-strong: #b5c0da;
+  --ws-edge: #b3bfda;
+  --ws-topbar-bg: #fafbfe;
+  --color-slate-100: #e4e8f5;
+}
+
+/* Shared by the three looks: brand ramp follows the cyan accent, and the
+   shadcn tokens used by dialogs and menus follow the workspace surfaces. */
+html[data-ws-theme="midnight"],
+html[data-ws-theme="dusk"],
+html[data-ws-theme="day"] {
+  --color-brand-300: #67dff0;
+  --color-brand-400: #2ad4ee;
+  --color-brand-500: #14b8d0;
+  --color-brand-600: #0e9cb8;
+  --color-brand-700: #0b7f95;
+  --color-brand-800: #0a6678;
+  --color-brand-900: #084c5a;
+
+  --background: var(--ws-bg);
+  --foreground: var(--ws-text);
+  --card: var(--ws-surface);
+  --card-foreground: var(--ws-text);
+  --popover: var(--ws-surface);
+  --popover-foreground: var(--ws-text);
+  --primary: var(--ws-gold);
+  --primary-foreground: var(--ws-gold-ink);
+  --secondary: var(--ws-raised);
+  --secondary-foreground: var(--ws-text);
+  --muted: var(--ws-raised);
+  --muted-foreground: var(--ws-muted);
+  --accent: var(--ws-raised);
+  --accent-foreground: var(--ws-text);
+  --destructive: var(--ws-danger);
+  --border: var(--ws-line);
+  --input: var(--ws-line-strong);
+  --ring: var(--ws-gold);
+
+  --ws-shadow-card: none;
+  --ws-shadow-pop: none;
+  --ws-shadow-glow: none;
+  --elevation-soft: none;
+  --elevation-card: none;
+  --elevation-float: none;
+}
+
+html[data-ws-theme="dusk"] {
+  --color-brand-50: #d3eff4;
+  --color-brand-100: #bfe8ef;
+  --color-brand-200: #96d9e4;
+}
+html[data-ws-theme="day"] {
+  --color-brand-50: #d3eff4;
+  --color-brand-100: #bfe8ef;
+  --color-brand-200: #96d9e4;
+}
+
+/* Hero cards and the dusk top bar: solid navy with light text in every look. */
+html[data-ws-theme="midnight"] .ws-hero,
+html[data-ws-theme="dusk"] .ws-hero,
+html[data-ws-theme="day"] .ws-hero,
+html[data-ws-theme="dusk"] .ws-topbar {
+  color-scheme: dark;
+  --ws-bg: var(--ws-hero-bg);
+  --ws-sunken: #0c1838;
+  --ws-surface: #223067;
+  --ws-raised: #2b3b7a;
+  --ws-line: #34458a;
+  --ws-line-strong: #4a5ca6;
+  --ws-text: #ffffff;
+  --ws-muted: #cdd8f2;
+  --ws-faint: #a3b3da;
+  --ws-gold: #3cdcf2;
+  --ws-gold-deep: #14b8d0;
+  --ws-gold-ink: #03182b;
+  --ws-gold-soft: #1d4a78;
+  --ws-success: #5ee6ab;
+  --ws-success-soft: #174a4a;
+  --ws-warning: #fcd34d;
+  --ws-warning-soft: #4a3f1c;
+  --ws-danger: #ff9aa6;
+  --ws-danger-soft: #55233a;
+  --ws-info: #8cc0ff;
+  --ws-info-soft: #22417f;
+  --ws-chart-base: #5067a8;
+}
+html[data-ws-theme="midnight"] .ws-hero {
+  --ws-sunken: #0c2f61;
+  --ws-surface: #1a4f96;
+  --ws-raised: #2260b0;
+  --ws-line: #2b6cc2;
+  --ws-line-strong: #4a8ae0;
+  --ws-chart-base: #4d7fc4;
+}
+
+/* The side menu (.ws-chrome) follows the active workspace look instead of
+   staying on the original dark-green chrome. Each look keeps the rail a
+   step deeper than the content surfaces so it still reads as chrome. */
+html[data-ws-theme="midnight"] .ws-chrome {
+  --ws-bg: #051327;
+  --ws-sunken: #030d1c;
+  --ws-surface: #0d2748;
+  --ws-raised: #15335c;
+  --ws-line: #1c3f6e;
+  --ws-line-strong: #2b568f;
+  --ws-text: #ffffff;
+  --ws-muted: #c6d5ec;
+  --ws-faint: #98afd1;
+  --ws-gold: #2ad4ee;
+  --ws-gold-deep: #0e9cb8;
+  --ws-gold-ink: #03182b;
+  --ws-gold-soft: #0e3f5e;
+  --ws-success: #3ddc97;
+  --ws-success-soft: #0e3b36;
+  --ws-warning: #fbbf24;
+  --ws-warning-soft: #3b3113;
+  --ws-danger: #ff8090;
+  --ws-danger-soft: #44192a;
+  --ws-info: #74b4ff;
+  --ws-info-soft: #13376a;
+  --ws-shadow-card: none;
+  --ws-shadow-pop: none;
+  --ws-shadow-glow: none;
+}
+
+html[data-ws-theme="dusk"] .ws-chrome {
+  color-scheme: light;
+  --ws-bg: #dfe6f4;
+  --ws-sunken: #d3dcEE;
+  --ws-surface: #eef2fa;
+  --ws-raised: #e0e7f4;
+  --ws-line: #c3cde4;
+  --ws-line-strong: #a3b1d2;
+  --ws-text: #0f1738;
+  --ws-muted: #2c3661;
+  --ws-faint: #465180;
+  --ws-gold: #0b7f95;
+  --ws-gold-deep: #085f70;
+  --ws-gold-ink: #ffffff;
+  --ws-gold-soft: #d3eff4;
+  --ws-success: #0f7a4d;
+  --ws-success-soft: #d5f0e2;
+  --ws-warning: #94590a;
+  --ws-warning-soft: #fbeacb;
+  --ws-danger: #b4233a;
+  --ws-danger-soft: #fadbe0;
+  --ws-info: #1d4fb8;
+  --ws-info-soft: #dbe6fb;
+  --ws-shadow-card: none;
+  --ws-shadow-pop: none;
+  --ws-shadow-glow: none;
+}
+
+html[data-ws-theme="day"] .ws-chrome {
+  color-scheme: light;
+  --ws-bg: #dfe5f3;
+  --ws-sunken: #d8e0ef;
+  --ws-surface: #f2f5fc;
+  --ws-raised: #e6ebf7;
+  --ws-line: #ccd5e8;
+  --ws-line-strong: #b0bddd;
+  --ws-text: #0f1738;
+  --ws-muted: #2c3661;
+  --ws-faint: #465180;
+  --ws-gold: #0b7f95;
+  --ws-gold-deep: #085f70;
+  --ws-gold-ink: #ffffff;
+  --ws-gold-soft: #d3eff4;
+  --ws-success: #0f7a4d;
+  --ws-success-soft: #d5f0e2;
+  --ws-warning: #94590a;
+  --ws-warning-soft: #fbeacb;
+  --ws-danger: #b4233a;
+  --ws-danger-soft: #fadbe0;
+  --ws-info: #1d4fb8;
+  --ws-info-soft: #dbe6fb;
+  --ws-shadow-card: none;
+  --ws-shadow-pop: none;
+  --ws-shadow-glow: none;
+}
+
+.ws-hero {
+  background-color: var(--ws-hero-bg);
+  color: var(--ws-text);
+  border: 1px solid var(--ws-hero-edge);
+  border-bottom-width: 4px;
+  border-radius: 1.35rem;
+}
+
+.ws-topbar {
+  background-color: var(--ws-topbar-bg);
+  color: var(--ws-text);
+}
+
+html:is([data-ws-theme="midnight"], [data-ws-theme="dusk"], [data-ws-theme="day"]) {
+  & body,
+  & body:has(.ws) {
+    background-color: var(--ws-bg);
+    color: var(--ws-text);
+  }
+
+  /* Solid card with a darker edge underneath: depth without a shadow. */
+  & .ws-card,
+  & .pos-tile {
+    background: var(--ws-surface);
+    border: 1px solid var(--ws-line);
+    border-bottom: 4px solid var(--ws-edge);
+    border-radius: 1.35rem;
+    box-shadow: none;
+  }
+  & .ws-card:is(a, button, a > *):hover {
+    border-color: var(--ws-line-strong);
+    border-bottom-color: var(--ws-gold-deep);
+  }
+
+  /* No shadows, glows, blurs or gradient washes anywhere outside the side menu. */
+  & [class*="shadow"]:not(.ws-chrome, .ws-chrome *) {
+    --tw-shadow: 0 0 #0000 !important;
+    --tw-drop-shadow: none !important;
+  }
+  & :is(.blur-3xl, .blur-2xl):not(.ws-chrome *) {
+    display: none;
+  }
+  & :is(.ws, .pos-terminal) [class*="bg-gradient-"]:not(.ws-chrome, .ws-chrome *),
+  & :is(.ws, .pos-terminal) [class*="bg-linear-"]:not(.ws-chrome, .ws-chrome *) {
+    background-image: none;
+  }
+  & :is(.ws, .pos-terminal) [class*="backdrop-blur"]:not(.ws-chrome, .ws-chrome *) {
+    backdrop-filter: none;
+  }
+
+  /* Raw white surfaces follow the card colour. */
+  & .bg-white:not(.ws-chrome *),
+  & [class*="bg-white/"]:not(.ws-chrome *, [class*=":bg-white/"]) {
+    background-color: var(--ws-surface);
+  }
+  & :is(.bg-gray-900, .bg-gray-800, .bg-slate-900, .bg-slate-800):not(.ws-chrome *) {
+    background-color: var(--ws-hero-bg);
+    color: #ffffff;
+  }
+  /* Bright amber fills always carry dark ink. */
+  & :is(.bg-amber-300, .bg-amber-400, .bg-amber-500):not(.ws-chrome *) {
+    color: #1b1403;
+  }
+  & .text-white:not(.ws-chrome *) {
+    color: #ffffff;
+  }
+
+  /* Clean, heavier type so words read clearly on solid colour. */
+  & :is(.ws main, .pos-terminal, [role="dialog"]:not(.ws-chrome)) {
+    font-weight: 500;
+    & .font-medium {
+      font-weight: 600;
+    }
+    & .font-semibold {
+      font-weight: 700;
+    }
+    & .font-bold {
+      font-weight: 800;
+    }
+    & :is(h1, h2, h3) {
+      letter-spacing: -0.015em;
+    }
+    & thead th {
+      color: var(--ws-muted);
+      font-weight: 700;
+    }
+  }
+
+  & .ws ::selection {
+    background: var(--ws-gold);
+    color: var(--ws-gold-ink);
+  }
+  & .ws-scroll {
+    scrollbar-color: var(--ws-line-strong) transparent;
+  }
+  & .skeleton {
+    background: var(--ws-raised);
+    animation: none;
+  }
+
+  /* POS terminal keeps its layout; panels become solid blocks with an edge. */
+  & .pos-terminal {
+    background-color: var(--ws-bg);
+    color: var(--ws-text);
+    & :is(.border-blue-300, .lg\:border-blue-300) {
+      border-color: var(--ws-edge);
+    }
+  }
+  & .pos-kiosk-page {
+    --ws-bg: inherit;
+    --ws-sunken: inherit;
+    --ws-surface: inherit;
+    --ws-raised: inherit;
+    --ws-line: inherit;
+    --ws-line-strong: inherit;
+    --ws-text: inherit;
+    --ws-muted: inherit;
+    --ws-faint: inherit;
+    --ws-gold: inherit;
+    --ws-gold-deep: inherit;
+    --ws-gold-ink: inherit;
+    --ws-gold-soft: inherit;
+    --ws-success: inherit;
+    --ws-success-soft: inherit;
+    --ws-warning: inherit;
+    --ws-warning-soft: inherit;
+    --ws-danger: inherit;
+    --ws-danger-soft: inherit;
+    --ws-info: inherit;
+    --ws-info-soft: inherit;
+    --ws-shadow-card: none;
+    --ws-shadow-pop: none;
+    --ws-shadow-glow: none;
+  }
+}
+
+/* Dark navy look: coloured status text switches to its light shade. */
+html[data-ws-theme="midnight"] {
+  & :is(.text-amber-600, .text-amber-700, .text-amber-800, .text-amber-900, .text-yellow-700, .text-yellow-800, .text-orange-700, .text-orange-800):not(.ws-chrome *) {
+    color: #fcd34d;
+  }
+  & :is(.text-red-600, .text-red-700, .text-red-800, .text-red-900, .text-rose-600, .text-rose-700):not(.ws-chrome *) {
+    color: #ff9aa6;
+  }
+  & :is(.text-green-600, .text-green-700, .text-green-800, .text-green-900, .text-emerald-600, .text-emerald-700, .text-emerald-800, .text-emerald-900):not(.ws-chrome *) {
+    color: #5ee6ab;
+  }
+  & :is(.text-blue-600, .text-blue-700, .text-blue-800, .text-blue-900, .text-sky-700, .text-indigo-600, .text-indigo-700):not(.ws-chrome *) {
+    color: #8cc0ff;
+  }
+  & :is(.text-brand-600, .text-brand-700, .text-brand-800, .text-brand-900):not(.ws-chrome *) {
+    color: #3cdcf2;
+  }
+  & :is(.bg-brand-500, .bg-brand-600, .bg-brand-700, .bg-brand-800):not(.ws-chrome *) {
+    background-color: var(--ws-gold);
+    color: var(--ws-gold-ink);
+  }
+  & :is(.border-amber-200, .border-amber-300, .border-amber-400):not(.ws-chrome *) {
+    border-color: #7a6220;
+  }
+  & :is(.border-red-200, .border-red-300):not(.ws-chrome *) {
+    border-color: #7d2f49;
+  }
+  & :is(.border-brand-200, .border-green-200, .border-emerald-200):not(.ws-chrome *) {
+    border-color: #1d6b78;
+  }
+  & .ws input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  & .ws select,
+  & .ws textarea,
+  & .pos-terminal :is(input, select, textarea) {
+    color: var(--ws-text);
+  }
+  & select option {
+    background-color: var(--ws-surface);
+    color: var(--ws-text);
+  }
+}
