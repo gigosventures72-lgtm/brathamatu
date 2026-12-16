@@ -587,8 +587,9 @@ label:not(.ws-field-label):has(+ span > :is(input, select, textarea)[required]):
  * above untouched. The side menu (.ws-chrome) defines its own tokens
  * and is deliberately left as it is.
  *
- * House rules for these looks: solid fills only, no glows, no drop
- * shadows — depth comes from a solid darker edge under each card.
+ * House rules for these looks: layered surfaces, soft elevation and a
+ * light sheen on cards — the same premium, glassy depth as "original",
+ * re-tinted to each palette.
  * ================================================================== */
 html[data-ws-theme="midnight"] {
   color-scheme: dark;
@@ -624,6 +625,19 @@ html[data-ws-theme="midnight"] {
   --ws-chart-4: #93a8d8;
   --ws-chart-5: #1e63c9;
   --ws-chart-6: #c3cfe6;
+
+  /* Dark glass elevation: deep shadows with a faint top highlight. */
+  --ws-shadow-card: inset 0 1px 0 oklch(1 0 0 / 0.05), 0 1px 2px oklch(0 0 0 / 0.4), 0 18px 40px -24px oklch(0 0 0 / 0.7);
+  --ws-shadow-pop: inset 0 1px 0 oklch(1 0 0 / 0.06), 0 2px 6px oklch(0 0 0 / 0.5), 0 28px 60px -20px oklch(0 0 0 / 0.85);
+  --ws-shadow-glow: 0 0 0 1px oklch(0.5 0.18 225 / 0.35), 0 10px 40px -10px oklch(0.5 0.18 225 / 0.4);
+  --elevation-soft: 0 1px 2px oklch(0 0 0 / 0.4);
+  --elevation-card: var(--ws-shadow-card);
+  --elevation-float: var(--ws-shadow-pop);
+  --ws-card-sheen: oklch(1 0 0 / 0.06);
+  --ws-body-bg:
+    radial-gradient(1100px 560px at 82% -12%, oklch(0.22 0.07 235 / 0.55), transparent 62%),
+    radial-gradient(900px 520px at -12% 108%, oklch(0.16 0.05 230 / 0.5), transparent 60%),
+    var(--ws-bg);
 
   /* Neutral ramps flip so pages written with gray/slate utilities stay legible. */
   --color-gray-50: #0a2040;
@@ -709,6 +723,19 @@ html[data-ws-theme="day"] {
   --ws-chart-5: #17214a;
   --ws-chart-6: #9aa6c6;
 
+  /* Soft blue-grey elevation, same recipe as the original light look. */
+  --ws-shadow-card: 0 1px 2px oklch(0.16 0.05 265 / 0.05), 0 1px 3px oklch(0.16 0.05 265 / 0.05), 0 16px 40px -16px oklch(0.16 0.05 265 / 0.16);
+  --ws-shadow-pop: 0 2px 4px oklch(0.16 0.05 265 / 0.06), 0 32px 64px -24px oklch(0.16 0.05 265 / 0.28);
+  --ws-shadow-glow: 0 0 0 1px oklch(0.4 0.12 240 / 0.22), 0 10px 36px -12px oklch(0.4 0.12 240 / 0.35);
+  --elevation-soft: 0 1px 2px oklch(0.16 0.05 265 / 0.05), 0 2px 8px -2px oklch(0.16 0.05 265 / 0.06);
+  --elevation-card: var(--ws-shadow-card);
+  --elevation-float: var(--ws-shadow-pop);
+  --ws-card-sheen: oklch(1 0 0 / 0.6);
+  --ws-body-bg:
+    radial-gradient(1000px 520px at 85% -12%, oklch(0.62 0.09 255 / 0.22), transparent 62%),
+    radial-gradient(820px 500px at -12% 108%, oklch(0.58 0.1 235 / 0.16), transparent 60%),
+    var(--ws-bg);
+
   --color-gray-50: #edf1f9;
   --color-gray-100: #e3e9f5;
   --color-gray-200: #cfd8ea;
@@ -788,13 +815,6 @@ html[data-ws-theme="day"] {
   --border: var(--ws-line);
   --input: var(--ws-line-strong);
   --ring: var(--ws-gold);
-
-  --ws-shadow-card: none;
-  --ws-shadow-pop: none;
-  --ws-shadow-glow: none;
-  --elevation-soft: none;
-  --elevation-card: none;
-  --elevation-float: none;
 }
 
 html[data-ws-theme="dusk"] {
@@ -850,6 +870,9 @@ html[data-ws-theme="midnight"] .ws-hero {
    staying on the original dark-green chrome. Each look keeps the rail a
    step deeper than the content surfaces so it still reads as chrome. */
 html[data-ws-theme="midnight"] .ws-chrome {
+  background-color: oklch(0.08 0.03 255 / 0.6);
+  -webkit-backdrop-filter: blur(22px) saturate(1.6);
+  backdrop-filter: blur(22px) saturate(1.6);
   --ws-bg: #051327;
   --ws-sunken: #030d1c;
   --ws-surface: #0d2748;
@@ -871,13 +894,13 @@ html[data-ws-theme="midnight"] .ws-chrome {
   --ws-danger-soft: #44192a;
   --ws-info: #74b4ff;
   --ws-info-soft: #13376a;
-  --ws-shadow-card: none;
-  --ws-shadow-pop: none;
-  --ws-shadow-glow: none;
 }
 
 html[data-ws-theme="dusk"] .ws-chrome {
   color-scheme: light;
+  background-color: oklch(0.9 0.035 265 / 0.55);
+  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+  backdrop-filter: blur(20px) saturate(1.5);
   --ws-bg: #dfe6f4;
   --ws-sunken: #d3dcEE;
   --ws-surface: #eef2fa;
@@ -899,13 +922,13 @@ html[data-ws-theme="dusk"] .ws-chrome {
   --ws-danger-soft: #fadbe0;
   --ws-info: #1d4fb8;
   --ws-info-soft: #dbe6fb;
-  --ws-shadow-card: none;
-  --ws-shadow-pop: none;
-  --ws-shadow-glow: none;
 }
 
 html[data-ws-theme="day"] .ws-chrome {
   color-scheme: light;
+  background-color: oklch(0.92 0.03 265 / 0.5);
+  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+  backdrop-filter: blur(20px) saturate(1.5);
   --ws-bg: #dfe5f3;
   --ws-sunken: #d8e0ef;
   --ws-surface: #f2f5fc;
@@ -927,9 +950,6 @@ html[data-ws-theme="day"] .ws-chrome {
   --ws-danger-soft: #fadbe0;
   --ws-info: #1d4fb8;
   --ws-info-soft: #dbe6fb;
-  --ws-shadow-card: none;
-  --ws-shadow-pop: none;
-  --ws-shadow-glow: none;
 }
 
 .ws-hero {
@@ -945,41 +965,55 @@ html[data-ws-theme="day"] .ws-chrome {
   color: var(--ws-text);
 }
 
+/* Translucent top bars so the frosted blur has something to blur. */
+html[data-ws-theme="midnight"] .ws-topbar {
+  background-color: oklch(0.1 0.045 255 / 0.62);
+}
+html[data-ws-theme="dusk"] .ws-topbar {
+  background-color: oklch(0.16 0.07 265 / 0.72);
+}
+html[data-ws-theme="day"] .ws-topbar {
+  background-color: oklch(0.96 0.012 265 / 0.55);
+}
+
 html:is([data-ws-theme="midnight"], [data-ws-theme="dusk"], [data-ws-theme="day"]) {
   & body,
   & body:has(.ws) {
-    background-color: var(--ws-bg);
+    background: var(--ws-body-bg, var(--ws-bg));
     color: var(--ws-text);
   }
 
-  /* Solid card with a darker edge underneath: depth without a shadow. */
+  /* Glass card: surface colour under a soft top sheen, lifted by the
+     theme's elevation shadow — the same recipe as the original look. */
   & .ws-card,
   & .pos-tile {
-    background: var(--ws-surface);
+    background:
+      linear-gradient(180deg, var(--ws-card-sheen, transparent), transparent 45%),
+      var(--ws-surface);
     border: 1px solid var(--ws-line);
-    border-bottom: 4px solid var(--ws-edge);
     border-radius: 1.35rem;
-    box-shadow: none;
+    box-shadow: var(--ws-shadow-card);
+    transition:
+      border-color 200ms ease,
+      box-shadow 250ms ease;
   }
   & .ws-card:is(a, button, a > *):hover {
     border-color: var(--ws-line-strong);
-    border-bottom-color: var(--ws-gold-deep);
+    box-shadow: var(--ws-shadow-pop);
   }
 
-  /* No shadows, glows, blurs or gradient washes anywhere outside the side menu. */
-  & [class*="shadow"]:not(.ws-chrome, .ws-chrome *) {
-    --tw-shadow: 0 0 #0000 !important;
-    --tw-drop-shadow: none !important;
+  /* Frosted chrome: the header bar and floating surfaces blur what
+     scrolls beneath them, like the original workspace. */
+  & .ws-topbar {
+    -webkit-backdrop-filter: blur(18px) saturate(1.5);
+    backdrop-filter: blur(18px) saturate(1.5);
   }
-  & :is(.blur-3xl, .blur-2xl):not(.ws-chrome *) {
-    display: none;
-  }
-  & :is(.ws, .pos-terminal) [class*="bg-gradient-"]:not(.ws-chrome, .ws-chrome *),
-  & :is(.ws, .pos-terminal) [class*="bg-linear-"]:not(.ws-chrome, .ws-chrome *) {
-    background-image: none;
-  }
-  & :is(.ws, .pos-terminal) [class*="backdrop-blur"]:not(.ws-chrome, .ws-chrome *) {
-    backdrop-filter: none;
+
+  /* Hero panels get the same glass treatment: light wash over the navy
+     surface plus the theme's floating shadow. */
+  & .ws-hero {
+    background-image: linear-gradient(155deg, oklch(1 0 0 / 0.12), transparent 55%);
+    box-shadow: var(--ws-shadow-pop);
   }
 
   /* Raw white surfaces follow the card colour. */
