@@ -1405,6 +1405,22 @@ export function PosTerminalPage() {
       .slice(0, 2)
       .map((part) => part[0]?.toUpperCase())
       .join("") || "BM";
+  const cashierRoleLabel =
+    Array.from(
+      new Set(
+        (user?.roles ?? [])
+          .filter((role) => role.scope === "tenant")
+          .map((role) => role.name),
+      ),
+    )[0] ??
+    Array.from(
+      new Set(
+        (user?.roles ?? [])
+          .filter((role) => role.scope !== "workforce")
+          .map((role) => role.name),
+      ),
+    )[0] ??
+    "Staff";
 
   function startNewOrder() {
     if (cart.length > 0) {
@@ -1927,10 +1943,20 @@ export function PosTerminalPage() {
           <Link
             to="/profile"
             aria-label={`Cashier ${user?.name ?? ""}`}
-            title={user?.name ? `Cashier — ${user.name}` : "Cashier profile"}
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-amber-400 text-[10px] font-bold text-slate-900"
+            title={user?.name ? `${user.name} — ${cashierRoleLabel}` : "Cashier profile"}
+            className="flex h-9 items-center gap-2 rounded-full border border-slate-200 bg-slate-50 py-1 pl-1 pr-3 transition hover:bg-slate-100"
           >
-            {cashierInitials}
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-400 text-[10px] font-bold text-slate-900">
+              {cashierInitials}
+            </span>
+            <span className="hidden min-w-0 text-left sm:block">
+              <span className="block max-w-28 truncate text-[11px] font-bold leading-tight text-slate-800 lg:max-w-36">
+                {user?.name ?? "Cashier"}
+              </span>
+              <span className="block max-w-28 truncate text-[9px] font-semibold uppercase tracking-wide text-slate-400 lg:max-w-36">
+                {cashierRoleLabel}
+              </span>
+            </span>
           </Link>
         </div>
       </header>
@@ -2154,15 +2180,6 @@ export function PosTerminalPage() {
                   >
                     {selectedOrderType}
                     <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    className="h-9 px-3 text-xs font-semibold"
-                    onClick={startNewOrder}
-                    disabled={cart.length === 0}
-                  >
-                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                    New order
                   </Button>
                   <span className="mx-1 hidden h-6 w-px bg-slate-200 lg:block" aria-hidden="true" />
                 </>
