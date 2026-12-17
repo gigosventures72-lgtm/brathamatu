@@ -237,32 +237,60 @@ function printHtmlDocument(input) {
       reject(error instanceof Error ? error : new Error(String(error)));
     };
     printWindow.webContents.once("did-finish-load", () => {
-      printWindow.webContents.print(
-        {
-          silent: true,
-          deviceName,
-          copies,
-          printBackground: true,
-          margins: { marginType: "none" },
-          // Thermal roll width in microns; a tall page keeps long receipts
-          // on one continuous feed instead of paginating like A4.
-          pageSize: { width: paperWidthMm * 1000, height: 1000000 },
-        },
-        (success, failureReason) => {
-          if (!printWindow.isDestroyed()) printWindow.destroy();
-          if (success) {
-            resolve({ printed: true });
-          } else {
-            reject(new Error(failureReason || "Printing did not complete."));
-          }
-        },
-      );
+      // Measure the rendered receipt so the page height matches the content
+      // exactly — a fixed oversized page makes thermal printers feed blank
+      // paper long after the receipt has finished.
+      void printWindow.webContents
+        .executeJavaScript(
+          "Math.ceil(Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0))",
+          true,
+        )
+        .then((contentHeightPx) => {
+          // CSS px → microns at 96dpi, plus ~10mm of slack for descenders and
+          // feed margin. Clamped so a measurement failure can never produce
+          // an endless or paper-thin page.
+          const pxToMicrons = 25400 / 96;
+          const measured = Number(contentHeightPx);
+          const contentMicrons = Number.isFinite(measured) && measured > 0
+            ? Math.round(measured * pxToMicrons) + 10000
+            : 297000;
+          const pageHeightMicrons = Math.min(2000000, Math.max(120000, contentMicrons));
+          printWindow.webContents.print(
+            {
+              silent: true,
+              deviceName,
+              copies,
+              printBackground: true,
+              margins: { marginType: "none" },
+              // Thermal roll width in microns; the height is measured from the
+              // receipt itself so printing stops right after the last line.
+              pageSize: { width: paperWidthMm * 1000, height: pageHeightMicrons },
+            },
+            (success, failureReason) => {
+              if (!printWindow.isDestroyed()) printWindow.destroy();
+              if (success) {
+                resolve({ printed: true });
+              } else {
+                reject(new Error(failureReason || "Printing did not complete."));
+              }
+            },
+          );
+        })
+        .catch((error) => fail(error));
     });
     printWindow.webContents.once("did-fail-load", (_event, code, description) => {
       fail(new Error(`Could not load the receipt for printing (${code}: ${description}).`));
     });
+    // Strip page chrome and body margins so only the document contents reach
+    // the paper — receipts already hide their action button under @media print.
+    const printableHtml = /<\/head>/i.test(html)
+      ? html.replace(
+          /<\/head>/i,
+          "<style>@media print{html,body{margin:0!important;padding:0!important}button{display:none!important}}</style></head>",
+        )
+      : `<style>@media print{html,body{margin:0!important;padding:0!important}button{display:none!important}}</style>${html}`;
     void printWindow
-      .loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`)
+      .loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(printableHtml)}`)
       .catch(fail);
   });
 }
