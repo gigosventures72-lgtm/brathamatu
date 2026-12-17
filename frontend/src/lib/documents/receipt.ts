@@ -135,7 +135,15 @@ export function buildReceiptHtml(
         .watermark{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:10}
         .watermark span{transform:rotate(-32deg);font-size:72px;font-weight:900;letter-spacing:.2em;color:rgba(185,28,28,.12);white-space:nowrap;text-transform:uppercase}
         button{display:block;margin:20px auto;padding:10px 18px}
-        @media print{body{margin:0 auto}button{display:none}.watermark span{color:rgba(185,28,28,.15)}}
+        @media print{
+          body{margin:0 auto}
+          button{display:none}
+          .watermark span{color:rgba(185,28,28,.15)}
+          h1,h2,hr,.brand-rule{page-break-after:avoid;break-after:avoid}
+          thead{display:table-header-group}
+          .totals,.payments,.etims{page-break-inside:avoid;break-inside:avoid}
+          p{orphans:3;widows:3}
+        }
       </style></head><body>
       ${duplicate ? `<div class="watermark" aria-hidden="true"><span>DUPLICATE COPY</span></div>` : ""}
       ${logo}

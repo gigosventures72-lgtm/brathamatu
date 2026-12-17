@@ -190,7 +190,14 @@ ${doc.notes ? `<div class="notes"><strong>Notes:</strong> ${escapeHtml(doc.notes
  */
 const PRINT_BASE_CSS = `<style>@media print{
 button,#bm-view-bar,.bm-no-print{display:none!important}
+html{ -webkit-print-color-adjust:exact; print-color-adjust:exact }
 body{margin:0 auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+h1,h2,h3,hr,.brand-rule,.party{page-break-after:avoid;break-after:avoid}
+table{page-break-inside:auto}
+thead{display:table-header-group}
+tfoot{display:table-footer-group}
+tr,td,th,.total,.payments,.etims,.notes,.totals{page-break-inside:avoid;break-inside:avoid}
+p{orphans:3;widows:3}
 }</style>`;
 
 /**

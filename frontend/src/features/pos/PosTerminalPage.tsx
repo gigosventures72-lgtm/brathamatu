@@ -3984,6 +3984,14 @@ export function PosTerminalPage() {
         }}
       >
         <DialogContent className="border-ws-line bg-ws-surface text-ws-text sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Discount</DialogTitle>
+            <DialogDescription>
+              {numPad?.mode === "discount" && numPad.lineIndex !== null
+                ? `Applied to ${padLine?.product_name ?? "this item"}. Enter the amount to take off.`
+                : "Applied to the whole checkout. Enter the amount to take off."}
+            </DialogDescription>
+          </DialogHeader>
           {numPad?.mode === "discount" && (
             <PosNumPad
               title={
