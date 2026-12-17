@@ -209,31 +209,72 @@ p{orphans:3;widows:3}
  */
 const PRINT_AUTO_CLOSE_SCRIPT = `<script>(function(){var done=false;function close(){if(done)return;done=true;setTimeout(function(){try{window.close()}catch(e){}},100)}window.addEventListener("afterprint",close);var mq=window.matchMedia("print");if(mq.addEventListener){mq.addEventListener("change",function(e){if(!e.matches)close()})}})();</script>`;
 
-function withPrintAutoClose(html: string): string {
+/**
+ * Injected into print/preview windows: once the document has fully loaded
+ * (images included), measure the rendered height and pin the printed page to
+ * exactly that size. Roll-fed printer drivers otherwise treat the page as the
+ * full roll length and keep feeding blank paper long after the receipt ends.
+ * `__BM_PAGE_W__` is replaced with the paper width in mm (0 disables sizing).
+ */
+const PRINT_FIT_SCRIPT = `<script>(function(){
+var fitted=false;
+function fit(){
+  if(fitted)return;fitted=true;
+  try{
+    var w=__BM_PAGE_W__;
+    var h=Math.max(document.documentElement.scrollHeight,document.body?document.body.scrollHeight:0);
+    if(w>0&&h>0){
+      var st=document.createElement("style");
+      st.textContent="@page{size:"+w+"mm "+Math.ceil(h*25.4/96)+"mm;margin:0}";
+      document.head.appendChild(st);
+    }
+  }catch(e){}
+}
+var done=false;
+function ready(){
+  if(done)return;done=true;
+  fit();
+  if(window.__bmAutoPrint){window.__bmAutoPrint=false;window.print();}
+}
+if(document.readyState==="complete"){ready();}else{
+  window.addEventListener("load",ready);
+  setTimeout(ready,4000);
+}
+})();</script>`;
+
+function withPrintAutoClose(html: string, options?: { paperWidthMm?: number; autoPrint?: boolean }): string {
   let out = html;
   if (/<head[^>]*>/i.test(out)) {
     out = out.replace(/<head([^>]*)>/i, `<head$1>${PRINT_BASE_CSS}`);
   } else {
     out = `${PRINT_BASE_CSS}${out}`;
   }
+  const widthMm = options?.paperWidthMm && options.paperWidthMm > 0 ? options.paperWidthMm : 0;
+  const fitScript = PRINT_FIT_SCRIPT.replace("__BM_PAGE_W__", String(widthMm));
+  const autoPrintFlag = options?.autoPrint ? "window.__bmAutoPrint=true;" : "";
+  const tail = `${autoPrintFlag}${fitScript}${PRINT_AUTO_CLOSE_SCRIPT}`;
   return /<\/body>/i.test(out)
-    ? out.replace(/<\/body>/i, `${PRINT_AUTO_CLOSE_SCRIPT}</body>`)
-    : `${out}${PRINT_AUTO_CLOSE_SCRIPT}`;
+    ? out.replace(/<\/body>/i, `${tail}</body>`)
+    : `${out}${tail}`;
 }
 
 /** Open a print window with the given document HTML and trigger printing. */
-export function printDocumentHtml(title: string, html: string): Window | null {
+export function printDocumentHtml(
+  title: string,
+  html: string,
+  options?: { paperWidthMm?: number },
+): Window | null {
   const printWindow = window.open("", "_blank", "width=820,height=900");
   if (!printWindow) return null;
   printWindow.document.write(
-    withPrintAutoClose(html).replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(title)}</title>`),
+    withPrintAutoClose(html, { ...options, autoPrint: true }).replace(
+      /<title>[^<]*<\/title>/,
+      `<title>${escapeHtml(title)}</title>`,
+    ),
   );
   printWindow.document.close();
   printWindow.opener = null;
-  window.setTimeout(() => {
-    printWindow.focus();
-    printWindow.print();
-  }, 250);
+  window.setTimeout(() => printWindow.focus(), 250);
   return printWindow;
 }
 
@@ -244,7 +285,11 @@ export function printDocumentHtml(title: string, html: string): Window | null {
  * can review the document, then print, save, or dismiss it. The bar is
  * hidden by `@media print` and the window still auto-closes after printing.
  */
-export function viewDocumentHtml(title: string, html: string): Window | null {
+export function viewDocumentHtml(
+  title: string,
+  html: string,
+  options?: { paperWidthMm?: number },
+): Window | null {
   const viewWindow = window.open("", "_blank", "width=860,height=960");
   if (!viewWindow) return null;
   const safeHtml = JSON.stringify(html).replace(/</g, "\\u003c");
@@ -259,7 +304,10 @@ export function viewDocumentHtml(title: string, html: string): Window | null {
     ? html.replace(/<\/body>/i, `${bar}</body>`)
     : `${html}${bar}`;
   viewWindow.document.write(
-    withPrintAutoClose(injected).replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(title)}</title>`),
+    withPrintAutoClose(injected, options).replace(
+      /<title>[^<]*<\/title>/,
+      `<title>${escapeHtml(title)}</title>`,
+    ),
   );
   viewWindow.document.close();
   viewWindow.opener = null;

@@ -121,7 +121,9 @@ export async function printReceiptDocument(
     }
   }
 
-  return printDocumentHtml(title, html) ? "browser" : "skipped";
+  return printDocumentHtml(title, html, { paperWidthMm: printer.paper_width_mm })
+    ? "browser"
+    : "skipped";
 }
 
 /**
